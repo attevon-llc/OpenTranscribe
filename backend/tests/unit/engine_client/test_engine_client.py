@@ -108,8 +108,8 @@ def test_a_stream_that_aborts_with_a_status_raises_the_typed_error(engine_and_cl
     import grpc
 
     def script(request, context):
+        yield from ()
         context.abort(grpc.StatusCode.UNAVAILABLE, "draining")
-        yield  # pragma: no cover
 
     client = engine_and_client(FakeEngine(script))
     with pytest.raises(errors.EngineUnavailableError):

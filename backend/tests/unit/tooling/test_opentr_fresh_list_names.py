@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._opentr_source import function_body
 from tests.unit.tooling._opentr_source import opentr_text
 
 OPENTR = Path(__file__).resolve().parents[4] / "opentr.sh"
@@ -19,21 +20,15 @@ OPENTR = Path(__file__).resolve().parents[4] / "opentr.sh"
 pytestmark = pytest.mark.skipif(not OPENTR.exists(), reason="opentr.sh not present")
 
 
-def _function_body(text: str, name: str) -> str:
-    start = text.index(f"\n{name}() {{")
-    end = text.index("\n}\n", start)
-    return text[start : end + len("\n}\n")]
-
-
 def _fresh_list(tmp_path: Path, *args: str) -> subprocess.CompletedProcess[str]:
     text = opentr_text()
     parts = [
         # `docker` must never be reached by --names; make any call fail loudly.
         "docker() { echo DOCKER-WAS-CALLED; return 9; }",
-        _function_body(text, "fresh_sanitize_name"),
-        _function_body(text, "fresh_project_name"),
-        _function_body(text, "fresh_read_offset"),
-        _function_body(text, "fresh_list"),
+        function_body(text, "fresh_sanitize_name"),
+        function_body(text, "fresh_project_name"),
+        function_body(text, "fresh_read_offset"),
+        function_body(text, "fresh_list"),
         f'FRESH_OVERLAY_DIR="{tmp_path}"',
         f"fresh_list {' '.join(args)}",
     ]

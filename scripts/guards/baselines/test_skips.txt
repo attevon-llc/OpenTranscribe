@@ -143,7 +143,6 @@ backend/tests/unit/tooling/test_as_assert_never_evals_interpolated_data.py	1	con
 backend/tests/unit/auth/test_auth_config_has_readers.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/tooling/test_backend_named_volume_ownership.py	2	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/tooling/test_backend_test_runner_provenance.py	2	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
-backend/tests/unit/backup/test_backup_tasks.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/tooling/test_build_all_version_plumbing.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/tooling/test_build_bare_tag_host_arch.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/tooling/test_build_dev_tag_version.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
@@ -224,7 +223,6 @@ backend/tests/unit/tooling/test_ldap_fixture_credentials_single_source.py	3	cond
 backend/tests/unit/core/test_ldap_test_overlay_tls.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/tooling/test_live_keys_script.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/auth/test_lockout_atomicity.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
-backend/tests/unit/embeddings/test_migration_progress_service.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/tooling/test_model_cache_dir_resolver.py	3	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/tooling/test_model_parity_harness.py	12	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/storage/test_multipart_upload.py	2	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall

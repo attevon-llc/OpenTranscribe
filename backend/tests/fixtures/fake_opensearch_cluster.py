@@ -105,11 +105,6 @@ class FakeCluster:
         self.on_create: Callable[[FakeCluster, str], None] | None = None
         self.indices_api = _Indices(self)
 
-    # ``client.indices`` is an attribute of the real client; expose it the same way.
-    @property
-    def indices_(self) -> _Indices:  # pragma: no cover - alias for readability in tests
-        return self.indices_api
-
     def bindings(self, alias: str) -> list[str]:
         return sorted(n for n, spec in self.indices.items() if alias in spec["aliases"])
 

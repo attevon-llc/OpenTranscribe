@@ -30,6 +30,7 @@ import pytest
 from tests.fixtures.chunks_plane import point_chunks_plane
 from tests.fixtures.chunks_plane import remove_chunks_plane
 from tests.fixtures.opensearch_test_index import delete_test_index
+from tests.fixtures.two_speaker_file import make_file_with_two_speakers
 
 _OPENSEARCH_ABSENT = os.environ.get("SKIP_OPENSEARCH", "True").lower() == "true"
 
@@ -164,50 +165,9 @@ def _make_user(db, created_user_ids: list[int]):
 
 
 def _make_file_with_two_speakers(db, user, created_media_file_ids: list[int]):
-    from app.core.enums import FileStatus
-    from app.models.media import MediaFile
-    from app.models.speaker import Speaker
-    from app.models.transcript_segment import TranscriptSegment
-
-    media_file = MediaFile(
-        user_id=user.id,
-        filename=f"reindex666-{uuid.uuid4().hex[:8]}.wav",
-        storage_path=f"test/reindex666/{uuid.uuid4().hex[:8]}.wav",
-        content_type="audio/wav",
-        file_size=1000,
-        status=FileStatus.COMPLETED,
-    )
-    db.add(media_file)
-    db.commit()
-    db.refresh(media_file)
-    created_media_file_ids.append(media_file.id)
-
-    speaker_a = Speaker(media_file_id=media_file.id, user_id=user.id, name="SPEAKER_00")
-    speaker_b = Speaker(media_file_id=media_file.id, user_id=user.id, name="SPEAKER_01")
-    db.add_all([speaker_a, speaker_b])
-    db.commit()
-    db.refresh(speaker_a)
-    db.refresh(speaker_b)
-
-    seg1 = TranscriptSegment(
-        media_file_id=media_file.id,
-        speaker_id=speaker_a.id,
-        start_time=0.0,
-        end_time=5.0,
-        text="the original wording nobody has corrected yet",
-    )
-    seg2 = TranscriptSegment(
-        media_file_id=media_file.id,
-        speaker_id=speaker_b.id,
-        start_time=5.0,
-        end_time=10.0,
-        text="a second segment from the other speaker",
-    )
-    db.add_all([seg1, seg2])
-    db.commit()
-    db.refresh(seg1)
-    db.refresh(seg2)
-    return media_file, speaker_a, speaker_b, seg1, seg2
+    rows = make_file_with_two_speakers(db, user, prefix="reindex666")
+    created_media_file_ids.append(rows[0].id)
+    return rows
 
 
 def _task_kwargs(dispatch_kwargs: dict[str, Any]) -> dict[str, Any]:

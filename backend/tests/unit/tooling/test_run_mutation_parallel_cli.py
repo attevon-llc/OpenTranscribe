@@ -22,8 +22,19 @@ def _run(out_dir: Path, *args: str, env_extra: dict[str, str] | None = None):
 
 
 def test_dry_run_prints_the_per_module_isolation_and_touches_no_docker(tmp_path):
-    r = _run(tmp_path, "--parallel", "--modules", "spans,session", "--dry-run", "--jobs", "2",
-             env_extra={"OT_MUTATION_WORKTREE_ROOT": str(tmp_path / "wt"), "OT_MUTATION_CPU_BUDGET": "20"})  # fmt: skip
+    r = _run(
+        tmp_path,
+        "--parallel",
+        "--modules",
+        "spans,session",
+        "--dry-run",
+        "--jobs",
+        "2",
+        env_extra={
+            "OT_MUTATION_WORKTREE_ROOT": str(tmp_path / "wt"),
+            "OT_MUTATION_CPU_BUDGET": "20",
+        },
+    )
     assert r.returncode == 0, r.stderr
     out = r.stdout
     assert "module session:" in out and "module spans:" in out

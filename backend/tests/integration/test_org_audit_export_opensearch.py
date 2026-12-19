@@ -22,8 +22,8 @@ import pytest
 from app.api.endpoints.organizations.org_admin import org_audit_query
 from app.auth.audit_query import query_audit_logs
 from app.services.access.request_context import RequestContext
-from tests.fixtures.opensearch_test_index import create_test_index
-from tests.fixtures.opensearch_test_index import delete_test_index
+from tests.fixtures.opensearch_test_index import audit_event
+from tests.fixtures.opensearch_test_index import audit_index_session
 
 _OPENSEARCH_ABSENT = os.environ.get("SKIP_OPENSEARCH", "True").lower() == "true"
 
@@ -38,29 +38,7 @@ pytestmark = [
 
 @pytest.fixture
 def audit_index():
-    from app.auth.audit_sink import AUDIT_PROPERTIES
-    from app.services.opensearch_service import get_opensearch_client
-
-    client = get_opensearch_client()
-    assert client is not None, "SKIP_OPENSEARCH said a cluster was reachable but it is not"
-    name = f"test_audit_org_scope_{uuid_pkg.uuid4().hex[:12]}"
-    try:
-        create_test_index(
-            client,
-            name,
-            {
-                "mappings": {"properties": AUDIT_PROPERTIES},
-                "settings": {"number_of_shards": 1, "number_of_replicas": 0},
-            },
-        )
-        yield client, name
-    finally:
-        delete_test_index(client, name)
-
-
-def _event(label: str, **fields) -> dict:
-    base = {"timestamp": "2026-10-25T12:00:00Z", "event_type": "x", "outcome": "success"}
-    return {**base, "details": {"label": label}, **fields}
+    yield from audit_index_session("test_audit_org_scope_")
 
 
 def _read(gov, index: str, **filters) -> set[str]:
@@ -92,7 +70,7 @@ def test_the_read_holds_the_organizations_events_and_nobody_elses(gov, audit_ind
     os_client, index = audit_index
     file_uuid = str(uuid_pkg.uuid4())
     for doc in (
-        _event(
+        audit_event(
             "org-view",
             user_id=gov.bob.id,
             organization_id=gov.org.id,
@@ -100,12 +78,12 @@ def test_the_read_holds_the_organizations_events_and_nobody_elses(gov, audit_ind
             resource_type="media_file",
             resource_uuid=file_uuid,
         ),
-        _event("personal-view", user_id=gov.bob.id, tenant_scope="personal"),
-        _event(
+        audit_event("personal-view", user_id=gov.bob.id, tenant_scope="personal"),
+        audit_event(
             "other-org", user_id=gov.bob.id, organization_id=gov.other_org.id, tenant_scope="org"
         ),
-        _event("legacy-login", user_id=gov.bob.id),
-        _event("stranger", user_id=gov.outsider.id),
+        audit_event("legacy-login", user_id=gov.bob.id),
+        audit_event("stranger", user_id=gov.outsider.id),
     ):
         os_client.index(index=index, body=doc)
     os_client.indices.refresh(index=index)

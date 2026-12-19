@@ -97,8 +97,11 @@ async def test_the_scope_is_streamed_with_its_metadata_and_the_bands_on_the_firs
     assert messages[-1].not_visible == [uuid_pkg.UUID(int=9).bytes]
     for m in messages:
         assert (m.scope_key, m.embedding_model, m.model_revision, m.math) == (
-            "owner:-", "wespeaker", "rev-1", "fp32",
-        )  # fmt: skip
+            "owner:-",
+            "wespeaker",
+            "rev-1",
+            "fp32",
+        )
         assert m.scope_version == ps.scope_version(SCOPE, PIN)
     assert messages[0].HasField("bands") and not messages[1].HasField("bands")
     assert messages[0].bands.hold_ticks == 3
@@ -159,8 +162,8 @@ async def test_naming_more_profiles_than_the_bound_is_invalid_argument(channel):
 @pytest.mark.asyncio
 async def test_an_unreadable_index_is_unavailable_not_an_empty_answer(channel, monkeypatch):
     def broken(scope, only=None):
+        yield from ()
         raise OpenSearchUnavailableError("down")
-        yield  # pragma: no cover
 
     monkeypatch.setattr(servicer_mod.profile_scope, "iter_centroids", broken)
 

@@ -84,8 +84,12 @@ class Ffmpeg:
         """The encoder names this build was compiled with."""
         out = subprocess.run(
             [str(self.ffmpeg), "-hide_banner", "-encoders"],
-            capture_output=True, text=True, check=True, timeout=60, env=self.env,
-        ).stdout  # fmt: skip
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=60,
+            env=self.env,
+        ).stdout
         names: set[str] = set()
         for line in out.splitlines():
             fields = line.split()
@@ -223,7 +227,7 @@ ROWS: tuple[Row, ...] = (
         "0",
         "-c:a",
         "pcm_s16le",
-    ),  # fmt: skip
+    ),
     Row("theora.ogv", "video/ogg", "hls_video", "theora", "vorbis", committed="theora_vorbis.ogv"),
     # --- the picture plays but one browser plays no sound (#1055): HLS with the picture copied and
     # the sound re-encoded (route 2), so it all plays
@@ -256,7 +260,7 @@ ROWS: tuple[Row, ...] = (
         "libmp3lame",
         loops=SEEK_LOOPS,
         tags=frozenset({"seek"}),
-    ),  # fmt: skip
+    ),
     _v(
         LOAD_ROW,
         "video/x-msvideo",
@@ -269,7 +273,7 @@ ROWS: tuple[Row, ...] = (
         "libmp3lame",
         loops=LOAD_LOOPS,
         tags=frozenset({"load"}),
-    ),  # fmt: skip
+    ),
 )
 
 BY_NAME: dict[str, Row] = {row.name: row for row in ROWS}
@@ -289,9 +293,19 @@ def generate(row: Row, out_dir: Path, ffmpeg: Ffmpeg) -> Path:
     source = SPEECH_VIDEO if row.has_picture else SPEECH_AUDIO
     loop = ["-stream_loop", str(row.loops)] if row.loops else []
     command = [
-        str(ffmpeg.ffmpeg), "-hide_banner", "-loglevel", "error", "-y",
-        *loop, "-i", str(source), *row.args, "-map_metadata", "-1", str(out),
-    ]  # fmt: skip
+        str(ffmpeg.ffmpeg),
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-y",
+        *loop,
+        "-i",
+        str(source),
+        *row.args,
+        "-map_metadata",
+        "-1",
+        str(out),
+    ]
     subprocess.run(command, check=True, timeout=300, env=ffmpeg.env)
     return out
 
@@ -328,11 +342,23 @@ def probe_codecs(path: Path, ffmpeg: Ffmpeg) -> tuple[str | None, str | None]:
     for kind in ("v", "a"):
         result = subprocess.run(
             [
-                str(ffmpeg.ffprobe), "-v", "error", "-select_streams", f"{kind}:0",
-                "-show_entries", "stream=codec_name", "-of", "default=noprint_wrappers=1:nokey=1", str(path),
-            ],  # fmt: skip
-            capture_output=True, text=True, check=True, timeout=60, env=ffmpeg.env,
-        )  # fmt: skip
+                str(ffmpeg.ffprobe),
+                "-v",
+                "error",
+                "-select_streams",
+                f"{kind}:0",
+                "-show_entries",
+                "stream=codec_name",
+                "-of",
+                "default=noprint_wrappers=1:nokey=1",
+                str(path),
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=60,
+            env=ffmpeg.env,
+        )
         if result.stdout.strip():
             found[kind] = result.stdout.strip().splitlines()[0]
     return found.get("v"), found.get("a")

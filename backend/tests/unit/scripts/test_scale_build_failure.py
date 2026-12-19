@@ -82,8 +82,9 @@ def test_a_failure_after_the_first_commit_leaves_a_provisional_manifest(
 ) -> None:
     monkeypatch.setattr(builder, "PgWriter", lambda e: FakePg(e, fail_on_call=2))
     with pytest.raises(RuntimeError, match="COPY failed"):
-        builder.run_build(_ctx(tmp_path), _ENGINE, tmp_path / "out", media="rows", tier=None,
-                          os_router=_router())  # fmt: skip
+        builder.run_build(
+            _ctx(tmp_path), _ENGINE, tmp_path / "out", media="rows", tier=None, os_router=_router()
+        )
     manifest = df.read_manifest(tmp_path / "out", "ds1")
     assert manifest["complete"] is False
     assert manifest["media_mode"] == "rows"
@@ -103,8 +104,9 @@ def test_the_manifest_exists_before_the_first_row_is_written(
             super().add(rows, force)
 
     monkeypatch.setattr(builder, "PgWriter", Probe)
-    builder.run_build(_ctx(tmp_path), _ENGINE, tmp_path / "out", media="rows", tier=None,
-                      os_router=_router())  # fmt: skip
+    builder.run_build(
+        _ctx(tmp_path), _ENGINE, tmp_path / "out", media="rows", tier=None, os_router=_router()
+    )
     assert seen and all(seen)
     final = json.loads((tmp_path / "out" / "datasets" / "ds1" / "manifest.json").read_text())
     assert final["complete"] is True
@@ -115,16 +117,30 @@ def test_clean_uses_the_provisional_manifest_of_a_failed_build(
 ) -> None:
     monkeypatch.setattr(builder, "PgWriter", lambda _e: FakePg(_e, fail_on_call=2))
     with pytest.raises(RuntimeError):
-        builder.run_build(_ctx(tmp_path), _ENGINE, tmp_path / "out", media="stub", tier=None,
-                          os_router=_router())  # fmt: skip
+        builder.run_build(
+            _ctx(tmp_path), _ENGINE, tmp_path / "out", media="stub", tier=None, os_router=_router()
+        )
     cleaned: dict[str, Any] = {}
     monkeypatch.setattr(cli, "_stack", lambda: (object(), object()))
     monkeypatch.setattr(cli, "require_isolated_target", lambda *_a, **_k: "fresh:x")
     monkeypatch.setattr(
         cleaner, "clean_dataset", lambda *a, **kw: cleaned.update(kw, dataset=a[3]) or {}
     )
-    assert cli.main(["--results-dir", str(tmp_path / "out"), "clean", "--fresh", "x",
-                     "--dataset", "ds1", "--yes"]) == 0  # fmt: skip
+    assert (
+        cli.main(
+            [
+                "--results-dir",
+                str(tmp_path / "out"),
+                "clean",
+                "--fresh",
+                "x",
+                "--dataset",
+                "ds1",
+                "--yes",
+            ]
+        )
+        == 0
+    )
     assert cleaned == {"drop_objects": True, "dataset": "ds1"}
 
 
@@ -134,8 +150,14 @@ def test_index_settings_are_restored_when_the_final_postgres_flush_fails(
     router = FakeRouter()
     monkeypatch.setattr(builder, "PgWriter", lambda e: FakePg(e, close_error=True))
     with pytest.raises(RuntimeError, match="final flush failed"):
-        builder.run_build(_ctx(tmp_path), _ENGINE, tmp_path / "out", media="rows", tier=None,
-                          os_router=cast(OsRouter, router))  # fmt: skip
+        builder.run_build(
+            _ctx(tmp_path),
+            _ENGINE,
+            tmp_path / "out",
+            media="rows",
+            tier=None,
+            os_router=cast(OsRouter, router),
+        )
     assert router.restored
 
 

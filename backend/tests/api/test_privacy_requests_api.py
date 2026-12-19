@@ -78,15 +78,18 @@ def test_a_request_starts_its_clock_and_is_audited_without_its_message(
 ):
     before = datetime.now(UTC)
     response = client.post(
-        ME, json={"kind": "rectification", "message": "My name is spelled wrong in SECRET-TEXT"},
+        ME,
+        json={"kind": "rectification", "message": "My name is spelled wrong in SECRET-TEXT"},
         headers=user_token_headers,
-    )  # fmt: skip
+    )
 
     assert response.status_code == status.HTTP_201_CREATED, response.text
     body = response.json()
     assert (body["kind"], body["status"], body["channel"]) == (
-        "rectification", "received", "self_service",
-    )  # fmt: skip
+        "rectification",
+        "received",
+        "self_service",
+    )
     due = datetime.fromisoformat(body["due_at"])
     assert timedelta(days=29, hours=23) < due - before < timedelta(days=30, minutes=5)
     assert body["overdue"] is False and body["effective_due_at"] == body["due_at"]
@@ -182,9 +185,13 @@ def test_a_wrong_password_is_refused_and_records_no_request(
 def test_the_list_is_the_callers_own_and_paged(client, user_token_headers, db_session):
     other = make_user(db_session, "z")
     dsr_queries.insert_request(
-        db_session, kind="access", channel="self_service", subject_user_id=other.id,
-        subject_user_uuid=other.uuid, due_at=datetime.now(UTC),
-    )  # fmt: skip
+        db_session,
+        kind="access",
+        channel="self_service",
+        subject_user_id=other.id,
+        subject_user_uuid=other.uuid,
+        due_at=datetime.now(UTC),
+    )
     db_session.commit()
     made = [
         client.post(ME, json={"kind": "objection"}, headers=user_token_headers).json()["uuid"]
@@ -224,9 +231,13 @@ def test_another_persons_request_cannot_be_withdrawn_or_found(
 ):
     other = make_user(db_session, "elsewhere")
     theirs = dsr_queries.insert_request(
-        db_session, kind="access", channel="self_service", subject_user_id=other.id,
-        subject_user_uuid=other.uuid, due_at=datetime.now(UTC),
-    )  # fmt: skip
+        db_session,
+        kind="access",
+        channel="self_service",
+        subject_user_id=other.id,
+        subject_user_uuid=other.uuid,
+        due_at=datetime.now(UTC),
+    )
     db_session.commit()
 
     response = client.post(f"{ME}/{theirs.uuid}/cancel", headers=user_token_headers)
@@ -272,9 +283,10 @@ def test_a_recorded_request_must_name_a_subject_and_a_possible_date(
 ):
     nobody = client.post(ADMIN, json={"kind": "access"}, headers=super_admin_token_headers)
     old = _record(
-        client, super_admin_token_headers,
+        client,
+        super_admin_token_headers,
         received_at=(datetime.now(UTC) - timedelta(days=900)).isoformat(),
-    )  # fmt: skip
+    )
     unknown = _record(client, super_admin_token_headers, subject_user_uuid=str(uuid.uuid4()))
 
     assert nobody.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
@@ -286,14 +298,16 @@ def test_the_overdue_view_lists_open_requests_past_their_deadline_only(
     client, super_admin_token_headers
 ):
     late = _record(
-        client, super_admin_token_headers,
+        client,
+        super_admin_token_headers,
         received_at=(datetime.now(UTC) - timedelta(days=40)).isoformat(),
-    ).json()  # fmt: skip
+    ).json()
     fresh = _record(client, super_admin_token_headers).json()
     extended = _record(
-        client, super_admin_token_headers,
+        client,
+        super_admin_token_headers,
         received_at=(datetime.now(UTC) - timedelta(days=40)).isoformat(),
-    ).json()  # fmt: skip
+    ).json()
     client.patch(
         f"{ADMIN}/{extended['uuid']}",
         json={
@@ -358,8 +372,9 @@ def test_a_request_walks_received_to_in_progress_to_completed_and_is_then_closed
     assert (reopened.status_code, reopened.json()["detail"]["code"]) == (409, "not_open")
     moves = _kinds(events, AuditEventType.PRIVACY_DSR_STATUS_CHANGE)
     assert [(e["details"]["from"], e["details"]["to"]) for e in moves] == [
-        ("received", "in_progress"), ("in_progress", "completed"),
-    ]  # fmt: skip
+        ("received", "in_progress"),
+        ("in_progress", "completed"),
+    ]
     assert "Sent by post" not in repr(moves)
 
 
@@ -411,15 +426,30 @@ def test_the_deadline_extends_once_and_never_past_the_cap(client, super_admin_to
     url = f"{ADMIN}/{created['uuid']}"
     due = datetime.fromisoformat(created["due_at"])
 
-    too_long = client.patch(url, json={
-        "extended_due_at": (due + timedelta(days=DSR_MAX_EXTENSION_DAYS + 1)).isoformat(),
-        "extension_reason": "r"}, headers=super_admin_token_headers)  # fmt: skip
-    ok = client.patch(url, json={
-        "extended_due_at": (due + timedelta(days=DSR_MAX_EXTENSION_DAYS)).isoformat(),
-        "extension_reason": "Large volume."}, headers=super_admin_token_headers)  # fmt: skip
-    twice = client.patch(url, json={
-        "extended_due_at": (due + timedelta(days=5)).isoformat(),
-        "extension_reason": "again"}, headers=super_admin_token_headers)  # fmt: skip
+    too_long = client.patch(
+        url,
+        json={
+            "extended_due_at": (due + timedelta(days=DSR_MAX_EXTENSION_DAYS + 1)).isoformat(),
+            "extension_reason": "r",
+        },
+        headers=super_admin_token_headers,
+    )
+    ok = client.patch(
+        url,
+        json={
+            "extended_due_at": (due + timedelta(days=DSR_MAX_EXTENSION_DAYS)).isoformat(),
+            "extension_reason": "Large volume.",
+        },
+        headers=super_admin_token_headers,
+    )
+    twice = client.patch(
+        url,
+        json={
+            "extended_due_at": (due + timedelta(days=5)).isoformat(),
+            "extension_reason": "again",
+        },
+        headers=super_admin_token_headers,
+    )
 
     assert (too_long.status_code, too_long.json()["detail"]["code"]) == (422, "extension_too_long")
     assert ok.status_code == 200 and ok.json()["extension_reason"] == "Large volume."
@@ -435,9 +465,16 @@ def test_a_failed_step_changes_nothing(client, super_admin_token_headers):
     url = f"{ADMIN}/{created['uuid']}"
     due = datetime.fromisoformat(created["due_at"])
 
-    refused = client.patch(url, json={
-        "extended_due_at": (due + timedelta(days=5)).isoformat(), "extension_reason": "r",
-        "status": "completed", "outcome": "fulfilled"}, headers=super_admin_token_headers)  # fmt: skip
+    refused = client.patch(
+        url,
+        json={
+            "extended_due_at": (due + timedelta(days=5)).isoformat(),
+            "extension_reason": "r",
+            "status": "completed",
+            "outcome": "fulfilled",
+        },
+        headers=super_admin_token_headers,
+    )
 
     assert refused.status_code == 409
     after = client.get(url, headers=super_admin_token_headers).json()
@@ -448,9 +485,10 @@ def test_an_export_can_be_linked_only_to_the_request_of_the_same_person(
     client, super_admin_token_headers, normal_user, db_session, queued
 ):
     subject = client.post(
-        ADMIN, json={"kind": "export", "subject_user_uuid": str(normal_user.uuid)},
+        ADMIN,
+        json={"kind": "export", "subject_user_uuid": str(normal_user.uuid)},
         headers=super_admin_token_headers,
-    ).json()  # fmt: skip
+    ).json()
     other_request = _record(
         client, super_admin_token_headers, subject_user_uuid=str(make_user(db_session, "q").uuid)
     ).json()
@@ -485,9 +523,10 @@ def test_another_persons_export_cannot_be_linked_to_a_request(
     client, super_admin_token_headers, normal_user, db_session
 ):
     mine = client.post(
-        ADMIN, json={"kind": "export", "subject_user_uuid": str(normal_user.uuid)},
+        ADMIN,
+        json={"kind": "export", "subject_user_uuid": str(normal_user.uuid)},
         headers=super_admin_token_headers,
-    ).json()  # fmt: skip
+    ).json()
     other = make_user(db_session, "link")
     export, _ = export_queries.insert_or_get_active(db_session, user_id=other.id, scope="account")
     db_session.commit()
@@ -552,9 +591,13 @@ def test_an_organization_admin_sees_and_moves_only_the_organizations_requests(cl
             ORG, json={"kind": "access", "subject_user_uuid": str(gov.outsider.uuid)}
         )
     foreign = dsr_queries.insert_request(
-        gov.db, kind="access", channel="admin_recorded", subject_reference="elsewhere",
-        organization_id=gov.other_org.id, due_at=datetime.now(UTC) + timedelta(days=5),
-    )  # fmt: skip
+        gov.db,
+        kind="access",
+        channel="admin_recorded",
+        subject_reference="elsewhere",
+        organization_id=gov.other_org.id,
+        due_at=datetime.now(UTC) + timedelta(days=5),
+    )
     gov.db.commit()
 
     with gov.acting_as(gov.admin):

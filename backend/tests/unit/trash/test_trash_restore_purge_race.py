@@ -172,6 +172,30 @@ def _restore_in_thread(
     return thread
 
 
+def _start_a_purge_held_mid_destroy(world, monkeypatch):
+    """Start a due purge of ``world["file"]`` and hold it inside the destroy until released.
+
+    Returns ``(purge, purger, release)``: the dict the outcome lands in, the thread, and the
+    event that lets the purge finish.
+    """
+    locked, release = threading.Event(), threading.Event()
+    real_purge = file_cleanup_service.purge_media_file
+
+    def held_purge(db, media_file, **kw):
+        locked.set()
+        assert release.wait(15), "the test never released the purge"
+        return real_purge(db, media_file, **kw)
+
+    monkeypatch.setattr(file_cleanup_service, "purge_media_file", held_purge)
+    purge: dict = {}
+    purger = threading.Thread(
+        target=lambda: purge.update(outcome=trash_purge.purge_one(world["file"], trigger="due"))
+    )
+    purger.start()
+    assert locked.wait(10), "the purge never took the row"
+    return purge, purger, release
+
+
 def test_a_restore_that_holds_the_row_wins_over_a_purge_that_becomes_due_meanwhile(world):
     """Restore evaluated while not due, then held its lock past ``purge_after``: the purge
     waits on the lock, re-reads the restored row and skips it."""
@@ -206,21 +230,7 @@ def test_a_restore_after_the_purge_took_the_row_is_refused(world, monkeypatch):
     restore's own snapshot, so the refusal is immediate and the purge finishes undisturbed.
     """
     _set_purge_after(world["file"], "- interval '1 minute'")
-    locked, release = threading.Event(), threading.Event()
-    real_purge = file_cleanup_service.purge_media_file
-
-    def held_purge(db, media_file, **kw):
-        locked.set()
-        assert release.wait(15), "the test never released the purge"
-        return real_purge(db, media_file, **kw)
-
-    monkeypatch.setattr(file_cleanup_service, "purge_media_file", held_purge)
-    purge: dict = {}
-    purger = threading.Thread(
-        target=lambda: purge.update(outcome=trash_purge.purge_one(world["file"], trigger="due"))
-    )
-    purger.start()
-    assert locked.wait(10), "the purge never took the row"
+    purge, purger, release = _start_a_purge_held_mid_destroy(world, monkeypatch)
 
     restore: dict = {}
     restorer = _restore_in_thread(world["file"], world["user"], restore)
@@ -251,21 +261,7 @@ def test_a_restore_whose_transaction_began_before_the_row_was_due_is_still_refus
     assert restore["begun"].wait(10)
     _wait_until_due(world["file"])  # due by the clock; the restore's now() is still before it
 
-    locked, release = threading.Event(), threading.Event()
-    real_purge = file_cleanup_service.purge_media_file
-
-    def held_purge(db, media_file, **kw):
-        locked.set()
-        assert release.wait(15), "the test never released the purge"
-        return real_purge(db, media_file, **kw)
-
-    monkeypatch.setattr(file_cleanup_service, "purge_media_file", held_purge)
-    purge: dict = {}
-    purger = threading.Thread(
-        target=lambda: purge.update(outcome=trash_purge.purge_one(world["file"], trigger="due"))
-    )
-    purger.start()
-    assert locked.wait(10), "the purge never took the row"
+    purge, purger, release = _start_a_purge_held_mid_destroy(world, monkeypatch)
     go.set()
     restorer.join(3)
     release.set()

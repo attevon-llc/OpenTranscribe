@@ -27,7 +27,7 @@ use tokio_tungstenite::tungstenite::Message;
 use crate::common::{claims, serve, settings};
 use crate::diar_online::{VOICE, Voices};
 use crate::voiceprint_common::{unit, uuid};
-use crate::ws::{close_code, started};
+use crate::ws::{close_code, started, until_suggestion};
 use crate::ws_identity::matcher;
 
 /// One audio frame of `n` samples of voice 1, starting at sample `first`.
@@ -64,24 +64,7 @@ async fn a_voice_gets_a_number_turns_and_a_suggestion_from_the_matcher() {
     };
     let h = serve(1, parts, settings(), false).await;
     let mut ws = started(&h, &c).await;
-    let mut seen: Vec<Value> = Vec::new();
-    let mut suggestion = None;
-    for frame in 0..400_u64 {
-        ws.send(voiced(frame * 640, 640)).await.unwrap();
-        // At least 40 ms of wall time per 40 ms frame: never faster than real time.
-        while let Ok(Some(Ok(Message::Text(t)))) =
-            tokio::time::timeout(Duration::from_millis(40), ws.next()).await
-        {
-            let v: Value = serde_json::from_str(t.as_str()).unwrap();
-            if v["type"] == "speaker_suggestion" {
-                suggestion = Some(v.clone());
-            }
-            seen.push(v);
-        }
-        if suggestion.is_some() {
-            break;
-        }
-    }
+    let (seen, suggestion) = until_suggestion(&mut ws, 400, |frame| voiced(frame * 640, 640)).await;
     let kinds = |t: &str| seen.iter().filter(|v| v["type"] == t).count();
     let suggestion = suggestion.unwrap_or_else(|| panic!("no suggestion; saw {seen:?}"));
     assert_eq!(suggestion["speaker"], 1);

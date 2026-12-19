@@ -10,28 +10,18 @@ drives the real ``ChatService._prepare_context`` with ``route``,
 
 from __future__ import annotations
 
-from contextlib import contextmanager
-
 import pytest
 
 from app.services.chat import context_prep
 from app.services.chat.mapreduce import DigestScopeHits
 from app.services.chat.redactor import MaskedChunk
 from app.services.chat.retrieval import RetrievalResult
-from app.services.chat.router import Route
 from app.services.chat.settings import ChatSettings
 from app.services.search.chunk_retrieval import ChunkHit
+from tests.fixtures.chat_prepare_stubs import null_session
+from tests.fixtures.chat_prepare_stubs import summarize_route
 
 pytestmark = pytest.mark.unit
-
-
-@contextmanager
-def _null_session():
-    yield None
-
-
-def _summarize_route() -> Route:
-    return Route(intent="summarize", tiers=("digest", "chunk"))
 
 
 def _summary_hit(uuid: str, file_id: int, *, content: str) -> ChunkHit:
@@ -60,9 +50,9 @@ def _digest_hit(uuid: str, file_id: int, *, content: str) -> ChunkHit:
 
 
 def _prepare(monkeypatch, *, settings, map_hits, digests=()):
-    monkeypatch.setattr("app.db.session_utils.session_scope", _null_session)
+    monkeypatch.setattr("app.db.session_utils.session_scope", null_session)
     monkeypatch.setattr(context_prep, "_drop_quarantined_hits", lambda _db, hits: hits)
-    monkeypatch.setattr("app.services.chat.router.route", lambda *_a, **_k: _summarize_route())
+    monkeypatch.setattr("app.services.chat.router.route", lambda *_a, **_k: summarize_route())
     monkeypatch.setattr(
         context_prep,
         "retrieve_context",

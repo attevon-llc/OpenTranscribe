@@ -92,7 +92,7 @@ def _docker_ps(filters: list[str], fmt: str) -> list[str]:
         argv += ["--filter", spec]
     argv += ["--format", fmt]
     try:
-        completed = subprocess.run(  # fixed argv, no shell  # nosec B603
+        completed = subprocess.run(  # fixed argv, no shell
             argv,
             capture_output=True,
             text=True,
@@ -191,7 +191,7 @@ def queue_rivals(worker: str, queues: set[str]) -> list[str]:
     commands: dict[str, list[str]] = {}
     for name in names:
         try:
-            completed = subprocess.run(  # fixed argv, no shell  # nosec B603
+            completed = subprocess.run(  # fixed argv, no shell
                 ["docker", "inspect", "--format", "{{json .Config.Cmd}}", name],
                 capture_output=True,
                 text=True,

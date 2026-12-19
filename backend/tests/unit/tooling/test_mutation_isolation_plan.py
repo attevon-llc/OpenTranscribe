@@ -10,9 +10,17 @@ import pytest
 
 _LIB = Path(__file__).resolve().parents[4] / "scripts" / "lib"
 KEYS = [
-    "spans", "password_policy", "security", "dependencies", "lifecycle_gates",
-    "external_token", "lockout", "lockout_store", "lockout_admin", "session",
-]  # fmt: skip
+    "spans",
+    "password_policy",
+    "security",
+    "dependencies",
+    "lifecycle_gates",
+    "external_token",
+    "lockout",
+    "lockout_store",
+    "lockout_admin",
+    "session",
+]
 
 
 @pytest.fixture

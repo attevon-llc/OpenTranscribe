@@ -21,17 +21,17 @@ from __future__ import annotations
 
 import uuid as uuid_pkg
 
-from app.models.collection import Collection
 from app.models.collection import CollectionMember
 from app.models.file_facts import FileFacts
 from app.models.media import MediaFile
-from app.models.sharing import CollectionShare
 from app.schemas.chat import ChatScope
 from app.services.access.request_context import RequestContext
 from app.services.chat.context_resolver import resolve_scope_file_uuids
 from app.services.chat.mapreduce import build_file_summaries
 from app.services.chat.mapreduce import build_overview
 from app.services.chat.mapreduce import scope_digest_hits
+from tests.fixtures.media_rows import add_collection_with
+from tests.fixtures.media_rows import share_collection
 
 
 def _ctx(user, org_id=None) -> RequestContext:
@@ -79,30 +79,6 @@ def _overview_for(db, file_uuids):
     return hits, overview
 
 
-def _share_collection(db, collection, *, owner, with_user=None, with_group=None):
-    db.add(
-        CollectionShare(
-            uuid=uuid_pkg.uuid4(),
-            collection_id=collection.id,
-            shared_by_id=owner.id,
-            target_type="user" if with_user is not None else "group",
-            target_user_id=with_user.id if with_user is not None else None,
-            target_group_id=with_group.id if with_group is not None else None,
-            permission="viewer",
-        )
-    )
-    db.commit()
-
-
-def _collection_with(db, owner, media, *, name="Shared"):
-    collection = Collection(uuid=uuid_pkg.uuid4(), name=name, user_id=owner.id)
-    db.add(collection)
-    db.commit()
-    db.add(CollectionMember(collection_id=collection.id, media_file_id=media.id))
-    db.commit()
-    return collection
-
-
 # ------------------------------------------------------------------------ LEAK
 
 
@@ -147,8 +123,8 @@ def test_a_collection_shared_files_digest_is_covered_by_the_map(
     make this pass vacuously."""
     theirs = _file(db_session, other_user, title="Q3 Budget Review")
     _facts(db_session, theirs, text="budget numbers were reviewed line by line")
-    collection = _collection_with(db_session, other_user, theirs, name="Finance")
-    _share_collection(db_session, collection, owner=other_user, with_user=normal_user)
+    collection = add_collection_with(db_session, other_user, theirs, name="Finance")
+    share_collection(db_session, collection, owner=other_user, with_user=normal_user)
 
     resolved = resolve_scope_file_uuids(
         db_session, _ctx(normal_user), ChatScope(collection_uuids=[str(collection.uuid)])
@@ -174,8 +150,8 @@ def test_a_group_shared_files_digest_is_covered_by_the_map(db_session, normal_us
 
     theirs = _file(db_session, other_user, title="Group Standup")
     _facts(db_session, theirs, text="standup notes from the whole team")
-    collection = _collection_with(db_session, other_user, theirs, name="Team Docs")
-    _share_collection(db_session, collection, owner=other_user, with_group=group)
+    collection = add_collection_with(db_session, other_user, theirs, name="Team Docs")
+    share_collection(db_session, collection, owner=other_user, with_group=group)
 
     resolved = resolve_scope_file_uuids(
         db_session, _ctx(normal_user), ChatScope(collection_uuids=[str(collection.uuid)])
@@ -201,10 +177,10 @@ def test_a_shared_file_with_no_digest_counts_rather_than_silently_dropping(
     enriched = _file(db_session, other_user, title="Has A Digest")
     _facts(db_session, enriched, text="notes that were actually written down")
     never_enriched = _file(db_session, other_user, title="Never Enriched")
-    collection = _collection_with(db_session, other_user, enriched, name="Team Docs")
+    collection = add_collection_with(db_session, other_user, enriched, name="Team Docs")
     db_session.add(CollectionMember(collection_id=collection.id, media_file_id=never_enriched.id))
     db_session.commit()
-    _share_collection(db_session, collection, owner=other_user, with_user=normal_user)
+    share_collection(db_session, collection, owner=other_user, with_user=normal_user)
 
     resolved = resolve_scope_file_uuids(
         db_session, _ctx(normal_user), ChatScope(collection_uuids=[str(collection.uuid)])

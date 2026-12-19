@@ -56,8 +56,12 @@ def _measure(tmp_path: Path, plan: Sequence[tuple[int, int | None]], inflight: i
             _proc(tmp_path, 200, _ENGINE, 0, child)
 
     tick()  # the state the first sample sees; every sleep then advances one step
-    return rss.run(_args(duration=float(len(plan)), inflight=inflight), proc_root=tmp_path,
-                   sleep=tick, pid=_ENGINE)  # fmt: skip
+    return rss.run(
+        _args(duration=float(len(plan)), inflight=inflight),
+        proc_root=tmp_path,
+        sleep=tick,
+        pid=_ENGINE,
+    )
 
 
 def test_per_job_memory_is_anon_above_baseline_plus_the_childs_rss(tmp_path):
@@ -88,16 +92,30 @@ def test_a_job_that_leaks_with_duration_fails_the_committed_gate(tmp_path):
     assert got["per_job_mb"] == 410.0  # 360 grown + 50 child
 
     out = tmp_path / "rss.json"
-    out.write_text(json.dumps({
-        "schema": "ot-parity-score/v1",
-        "aggregate": {"per_job_mb": {"value": got["per_job_mb"], "n": n}},
-    }))  # fmt: skip
+    out.write_text(
+        json.dumps(
+            {
+                "schema": "ot-parity-score/v1",
+                "aggregate": {"per_job_mb": {"value": got["per_job_mb"], "n": n}},
+            }
+        )
+    )
     gate = subprocess.run(
-        [sys.executable, str(_REPO / "scripts" / "bench" / "parity_gate.py"), "--scores", str(out),
-         "--thresholds", str(_REPO / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"),
-         "--family", "rss"],
-        capture_output=True, text=True, timeout=60, check=False,
-    )  # fmt: skip
+        [
+            sys.executable,
+            str(_REPO / "scripts" / "bench" / "parity_gate.py"),
+            "--scores",
+            str(out),
+            "--thresholds",
+            str(_REPO / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"),
+            "--family",
+            "rss",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
     assert gate.returncode == 1, gate.stdout + gate.stderr
 
 

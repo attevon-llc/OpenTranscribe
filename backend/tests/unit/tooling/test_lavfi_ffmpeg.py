@@ -84,8 +84,11 @@ def test_the_container_mounts_the_test_ffmpeg_tree_read_only(tmp_path):
     }
     proc = subprocess.run(
         [str(SHIM), "--dry-run", "-m", "pytest", "tests/unit", "-q"],
-        env=env, capture_output=True, text=True, timeout=30,
-    )  # fmt: skip
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
     assert proc.returncode == 4, proc.stderr
     words = shlex.split(proc.stdout.strip())
     tree = binary.parent.parent

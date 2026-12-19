@@ -54,3 +54,32 @@ def dispatch_arm(command: str) -> str:
     if match is None:
         raise LookupError(f"no {command}) arm in {DISPATCH.name}")
     return match.group("body")
+
+
+def function_body(text: str, name: str) -> str:
+    """Source of ``name() { ... }`` up to the first line that is a lone ``}``."""
+    start = text.index(f"\n{name}() {{")
+    end = text.index("\n}\n", start)
+    return text[start : end + len("\n}\n")]
+
+
+def braced_function_body(text: str, name: str) -> str:
+    """Source of one top-level ``name() { ... }`` block, from its own ``{`` to its closing ``}``.
+
+    Brace-counted from the function's own opening ``{`` rather than matched to the next
+    top-level ``^}``, which a nested ``case``/``if`` block containing its own brace group would
+    fool.
+    """
+    match = re.search(rf"^{re.escape(name)}\(\)\s*\{{", text, re.MULTILINE)
+    assert match, f"{name}() not found"
+    start = match.end() - 1
+    depth = 0
+    for index in range(start, len(text)):
+        char = text[index]
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return text[start : index + 1]
+    raise AssertionError(f"unbalanced braces scanning {name}()")

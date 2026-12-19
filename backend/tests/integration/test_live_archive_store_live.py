@@ -134,16 +134,30 @@ def store():
     try:
         run_container(
             [
-                "run", "-d", "--rm", "--name", name, "--network", "bridge",
-                "-p", f"127.0.0.1:{port}:9000",
-                "-e", f"MINIO_ROOT_USER={ROOT_USER}",
-                "-e", f"MINIO_ROOT_PASSWORD={ROOT_PASSWORD}",
-                "-e", "MINIO_UPDATE=off",
-                "-e", "MINIO_CALLHOME_ENABLE=off",
-                "-e", f"MINIO_API_STALE_UPLOADS_EXPIRY={_compose_expiry()}",
-                _compose_image(), "server", "/data",
+                "run",
+                "-d",
+                "--rm",
+                "--name",
+                name,
+                "--network",
+                "bridge",
+                "-p",
+                f"127.0.0.1:{port}:9000",
+                "-e",
+                f"MINIO_ROOT_USER={ROOT_USER}",
+                "-e",
+                f"MINIO_ROOT_PASSWORD={ROOT_PASSWORD}",
+                "-e",
+                "MINIO_UPDATE=off",
+                "-e",
+                "MINIO_CALLHOME_ENABLE=off",
+                "-e",
+                f"MINIO_API_STALE_UPLOADS_EXPIRY={_compose_expiry()}",
+                _compose_image(),
+                "server",
+                "/data",
             ]
-        )  # fmt: skip
+        )
         s = Store(name, port)
         deadline = time.monotonic() + READY_TIMEOUT_S
         while True:

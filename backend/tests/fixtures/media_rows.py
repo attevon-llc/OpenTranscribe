@@ -141,6 +141,32 @@ def add_collection_share(
     return collection
 
 
+def share_collection(db, collection, *, owner, with_user=None, with_group=None) -> None:
+    """Share ``collection`` as viewer with a user or a group, as ``owner``."""
+    db.add(
+        CollectionShare(
+            uuid=uuid.uuid4(),
+            collection_id=collection.id,
+            shared_by_id=owner.id,
+            target_type="user" if with_user is not None else "group",
+            target_user_id=with_user.id if with_user is not None else None,
+            target_group_id=with_group.id if with_group is not None else None,
+            permission="viewer",
+        )
+    )
+    db.commit()
+
+
+def add_collection_with(db, owner, media, *, name="Shared") -> Collection:
+    """A committed collection of ``owner`` holding the one file ``media``."""
+    collection = Collection(uuid=uuid.uuid4(), name=name, user_id=owner.id)
+    db.add(collection)
+    db.commit()
+    db.add(CollectionMember(collection_id=collection.id, media_file_id=media.id))
+    db.commit()
+    return collection
+
+
 def add_watch_source(
     db, owner_id: int, *, source_type: str = "local", commit: bool = True, **columns: Any
 ) -> WatchSource:

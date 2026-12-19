@@ -46,7 +46,7 @@ main() {{
 }}
 main
 """
-    proc = subprocess.run(  # fixed argv, no untrusted input  # nosec B603 B607
+    proc = subprocess.run(  # fixed argv, no untrusted input
         ["bash", "-c", driver], capture_output=True, text=True, timeout=30, check=False
     )
 

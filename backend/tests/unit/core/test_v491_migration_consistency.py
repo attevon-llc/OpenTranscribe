@@ -49,9 +49,10 @@ def test_the_error_code_check_names_exactly_the_codes_the_enum_has():
         assert f"'{code.value}'" in sql
     assert tuple(c.value for c in LLMErrorCode) == ERROR_CODES
     constraint = next(
-        c for c in cast(Table, UserLLMSettings.__table__).constraints
+        c
+        for c in cast(Table, UserLLMSettings.__table__).constraints
         if c.name == "ck_user_llm_settings_last_error_code"
-    )  # fmt: skip
+    )
     assert isinstance(constraint, CheckConstraint)
     assert all(f"'{code}'" in str(constraint.sqltext) for code in ERROR_CODES)
 

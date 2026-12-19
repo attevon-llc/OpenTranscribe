@@ -34,7 +34,7 @@ const DEFAULT_SERVICE_NAME: &str = "ot-engine";
 /// Flushes and stops the span exporter when dropped; hold it for the life of the process.
 #[derive(Debug)]
 #[must_use = "dropping the guard stops the span exporter"]
-pub struct TraceGuard(Option<SdkTracerProvider>);
+pub(crate) struct TraceGuard(Option<SdkTracerProvider>);
 
 impl Drop for TraceGuard {
     fn drop(&mut self) {
@@ -84,8 +84,10 @@ fn provider() -> Result<SdkTracerProvider, opentelemetry_otlp::ExporterBuildErro
         .build())
 }
 
-/// Installs the global subscriber. A second call (tests) leaves the first in place.
-pub fn init(format: LogFormat) -> TraceGuard {
+/// Installs the global subscriber. A second call (tests) leaves the first in place. Hold the
+/// returned guard for the life of the process: dropping it flushes and stops the span exporter.
+#[must_use = "dropping the guard stops the span exporter"]
+pub fn init(format: LogFormat) -> impl std::fmt::Debug {
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
     let fmt = tracing_subscriber::fmt::layer().with_writer(std::io::stderr);
     let fmt = match format {

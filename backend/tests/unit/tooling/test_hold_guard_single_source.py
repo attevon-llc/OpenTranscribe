@@ -16,6 +16,9 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+from tests.unit.tooling._app_scan import all_sites
+from tests.unit.tooling._app_scan import is_allowed
+
 _APP_ROOT = Path(__file__).resolve().parents[3] / "app"
 
 _PLATFORM_TAKEDOWN = (
@@ -71,19 +74,8 @@ def scan(source: str, relpath: str) -> list[str]:
     return found
 
 
-def _allowed(site: str) -> bool:
-    return site in ALLOWED or site.split("::", 1)[0] in ALLOWED
-
-
-def _all_sites() -> set[str]:
-    sites: set[str] = set()
-    for path in sorted(_APP_ROOT.rglob("*.py")):
-        sites.update(scan(path.read_text(), path.relative_to(_APP_ROOT).as_posix()))
-    return sites
-
-
 def test_nothing_outside_the_guard_and_the_takedown_flow_reads_the_platform_flag():
-    offenders = sorted(s for s in _all_sites() if not _allowed(s))
+    offenders = sorted(s for s in all_sites(scan) if not is_allowed(s, ALLOWED))
     assert not offenders, (
         "These sites read `.legal_hold` directly, which ignores organization holds. Ask "
         "services/hold_guard (hold_state, held_pred, not_held_pred, is_held) instead, or "
@@ -93,7 +85,7 @@ def test_nothing_outside_the_guard_and_the_takedown_flow_reads_the_platform_flag
 
 
 def test_every_allowlist_entry_still_matches_a_site():
-    sites = _all_sites()
+    sites = all_sites(scan)
     stale = sorted(
         key for key in ALLOWED if not any(s == key or s.split("::", 1)[0] == key for s in sites)
     )
@@ -103,7 +95,7 @@ def test_every_allowlist_entry_still_matches_a_site():
 def test_scanner_fires_on_a_destroy_path_read():
     src = "def sweep(file):\n    if file.legal_hold:\n        return\n    purge(file)\n"
     assert scan(src, "tasks/sweep.py") == ["tasks/sweep.py::sweep"]
-    assert not _allowed("tasks/sweep.py::sweep")
+    assert not is_allowed("tasks/sweep.py::sweep", ALLOWED)
 
 
 def test_scanner_fires_on_a_query_predicate_read():
@@ -120,6 +112,6 @@ def test_scanner_stays_clean_on_a_name_that_only_contains_the_word():
 
 
 def test_an_allowlisted_site_and_a_whole_module_entry_both_count_as_allowed():
-    assert _allowed("services/takedown/takedown_service.py::release_file")
-    assert _allowed("services/holds/hold_guard.py::anything_at_all")
-    assert not _allowed("services/takedown/takedown_service.py::some_new_function")
+    assert is_allowed("services/takedown/takedown_service.py::release_file", ALLOWED)
+    assert is_allowed("services/holds/hold_guard.py::anything_at_all", ALLOWED)
+    assert not is_allowed("services/takedown/takedown_service.py::some_new_function", ALLOWED)

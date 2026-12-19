@@ -17,13 +17,15 @@
 
 mod common;
 mod gpu;
+mod lane_drive;
+mod lane_inputs;
 
-use std::sync::Arc;
-
-use common::{Loaded, TestResult, features, greedy_oracle, loaded, logit_rules};
+use common::{Loaded, TestResult, greedy_oracle, loaded, logit_rules};
+use lane_drive::drive;
+use lane_inputs::{Input, inputs, window};
 use ot_whisper::align::HeadAttention;
 use ot_whisper::cuda::{CudaLane, DeviceModel, StepLaunch};
-use ot_whisper::lane::{LaneConfig, LaneRules, LaneShape, LaneWindow, OpenGate, WhisperLane};
+use ot_whisper::lane::{LaneConfig, LaneRules, LaneShape, WhisperLane};
 use ot_whisper::reference::search::{Strategy, WindowResult, WindowSearch};
 use ot_whisper::search::step_limit;
 
@@ -37,8 +39,6 @@ const ARGMAX_DIFFERING: f64 = 0.06;
 
 /// How far a captured line's sum may be from 1: 1500 FP16 probabilities.
 const SUM_SLACK: f32 = 1e-2;
-
-type Input = (Arc<[f32]>, Vec<u32>);
 
 fn search(loaded: &Loaded) -> TestResult<WindowSearch> {
     Ok(WindowSearch {
@@ -88,28 +88,13 @@ fn run(
         rules,
     };
     let mut lane = WhisperLane::new(device, config)?;
-    let mut out: Vec<Option<Outcome>> = vec![None; inputs.len()];
-    let mut queue = (0..inputs.len()).peekable();
-    while queue.peek().is_some() || !lane.is_idle() {
-        while lane.free_groups() > 0 {
-            let Some(i) = queue.next() else { break };
-            let window = LaneWindow {
-                input: Arc::clone(&inputs[i].0).into(),
-                prompt: inputs[i].1.clone(),
-                search: search.clone(),
-                align: None,
-                capture,
-                tag: i,
-            };
-            lane.admit(window).map_err(|r| r.error)?;
-        }
-        for done in lane.advance(&mut OpenGate)?.finished {
-            out[done.tag] = Some((done.result?, done.capture));
-        }
-    }
-    out.into_iter()
-        .map(|o| o.ok_or_else(|| "a window never finished".into()))
-        .collect()
+    drive(
+        &mut lane,
+        inputs.len(),
+        0..inputs.len(),
+        |i| Ok(window(inputs, i, &search, capture)),
+        |done| Ok((done.result?, done.capture)),
+    )
 }
 
 /// The FP32 host reference's most attended frame of every line of `sequence` on input `i`.
@@ -146,11 +131,7 @@ fn a_captured_decode_on_the_device_matches_the_reference_attention() -> TestResu
     };
     let loaded = loaded()?;
     let oracle = greedy_oracle()?;
-    let inputs: Vec<Input> = oracle
-        .sequences
-        .iter()
-        .map(|s| Ok((Arc::from(features(s.input)?), s.prompt.clone())))
-        .collect::<TestResult<_>>()?;
+    let inputs = inputs()?;
     let model = DeviceModel::new(&runtime, &loaded.weights)?;
     let captured = run(&model, loaded, &inputs, (true, 1))?;
     let plain = run(&model, loaded, &inputs, (false, 1))?;

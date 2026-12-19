@@ -169,15 +169,11 @@ def test_a_row_may_carry_no_coverage_at_all(db_session):
 
 def test_the_orm_mirrors_the_column(db_session):
     """The half ``test_schema_drift.py`` cannot see: it compares names, not nullability."""
-    from app.db.base import Base
+    from tests.unit.support._migration_detection import (
+        assert_orm_column_is_nullable_like_the_database,
+    )
 
-    live = {
-        c["name"]: c["nullable"] for c in inspect(db_session.connection()).get_columns("media_file")
-    }
-    model = Base.metadata.tables["media_file"]
-    assert _COLUMN in live, "the column is not in the database"
-    assert model.columns[_COLUMN].nullable == live[_COLUMN]
-    assert live[_COLUMN] is True, "a pre-v391 row must be able to say nothing at all"
+    assert_orm_column_is_nullable_like_the_database(db_session, "media_file", _COLUMN)
 
 
 def test_detection_arm_returns_v391_or_later_on_current_schema(db_session):

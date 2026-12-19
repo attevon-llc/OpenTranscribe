@@ -51,9 +51,10 @@ def test_the_check_names_exactly_the_tasks_the_enum_has():
     literal = "task IN (" + ", ".join(f"'{t.value}'" for t in LLMTask) + ")"
     assert literal in sql
     constraint = next(
-        c for c in cast(Table, model.LLMTaskAssignment.__table__).constraints
+        c
+        for c in cast(Table, model.LLMTaskAssignment.__table__).constraints
         if c.name == "ck_llm_task_assignment_task"
-    )  # fmt: skip
+    )
     assert isinstance(constraint, CheckConstraint)
     assert str(constraint.sqltext) == literal
 

@@ -24,6 +24,8 @@ from unittest.mock import patch
 
 import pandas as pd
 
+from tests.fixtures.two_speaker_file import make_file_with_two_speakers
+
 
 def _make_user(db):
     from app.core.security import get_password_hash
@@ -44,48 +46,7 @@ def _make_user(db):
 
 
 def _make_file_with_two_speakers(db, user):
-    from app.core.enums import FileStatus
-    from app.models.media import MediaFile
-    from app.models.speaker import Speaker
-    from app.models.transcript_segment import TranscriptSegment
-
-    media_file = MediaFile(
-        user_id=user.id,
-        filename=f"rediarize-pandas3-{uuid.uuid4().hex[:8]}.wav",
-        storage_path=f"test/rediarize-pandas3/{uuid.uuid4().hex[:8]}.wav",
-        content_type="audio/wav",
-        file_size=1000,
-        status=FileStatus.COMPLETED,
-    )
-    db.add(media_file)
-    db.commit()
-    db.refresh(media_file)
-
-    speaker_a = Speaker(media_file_id=media_file.id, user_id=user.id, name="SPEAKER_00")
-    speaker_b = Speaker(media_file_id=media_file.id, user_id=user.id, name="SPEAKER_01")
-    db.add_all([speaker_a, speaker_b])
-    db.commit()
-    db.refresh(speaker_a)
-    db.refresh(speaker_b)
-
-    seg1 = TranscriptSegment(
-        media_file_id=media_file.id,
-        speaker_id=speaker_a.id,
-        start_time=0.0,
-        end_time=5.0,
-        text="the original wording nobody has corrected yet",
-    )
-    seg2 = TranscriptSegment(
-        media_file_id=media_file.id,
-        speaker_id=speaker_b.id,
-        start_time=5.0,
-        end_time=10.0,
-        text="a second segment from the other speaker",
-    )
-    db.add_all([seg1, seg2])
-    db.commit()
-
-    return media_file
+    return make_file_with_two_speakers(db, user, prefix="rediarize-pandas3")[0]
 
 
 class _FakeLocalEngine:

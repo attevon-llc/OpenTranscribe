@@ -24,7 +24,7 @@ KMS = "MINIO_KMS_SECRET_KEY=opentranscribe-key:abc\nMINIO_KMS_AUTO_ENCRYPTION=on
 def _run(tmp_path: Path, env_text: str) -> subprocess.CompletedProcess[str]:
     env_file = tmp_path / "scratch.env"
     env_file.write_text(env_text)
-    return subprocess.run(  # fixed argv, hermetic temp file  # nosec B603 B607
+    return subprocess.run(  # fixed argv, hermetic temp file
         ["bash", "-c", f'. "{LIB}"; ot_require_service_credentials "{env_file}"'],
         capture_output=True,
         text=True,
@@ -59,7 +59,7 @@ def test_never_writes_the_env_file(tmp_path: Path) -> None:
     env_file = tmp_path / "scratch.env"
     env_file.write_text("REDIS_PASSWORD=x\n")
     subprocess.run(
-        ["bash", "-c", f'. "{LIB}"; ot_require_service_credentials "{env_file}"'],  # nosec B603 B607
+        ["bash", "-c", f'. "{LIB}"; ot_require_service_credentials "{env_file}"'],
         capture_output=True,
         check=False,
         timeout=30,

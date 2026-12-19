@@ -145,6 +145,12 @@ jobs:
         working-directory: tools/engine-spikes
         run: rustup toolchain install && rustc --version
 
+      # guard-rust-unused-pub runs `rust-analyzer scip` from engine/, so the rustup shim needs the
+      # pinned toolchain with the rust-analyzer component engine/rust-toolchain.toml names.
+      - name: Install the engine's Rust toolchain
+        working-directory: engine
+        run: rustup toolchain install && rust-analyzer --version
+
       - name: Install cargo-deny and cargo-shear
         if: needs.changes.outputs.rust == 'true' || github.event_name == 'workflow_dispatch'
         uses: ./.github/actions/setup-cargo-tools

@@ -135,7 +135,7 @@ def workers():
             "PYTHONPATH": str(BACKEND),
             **extra_env,
         }
-        proc = subprocess.Popen(  # fixed argv, test-owned process  # nosec B603
+        proc = subprocess.Popen(  # fixed argv, test-owned process
             [
                 sys.executable,
                 "-m",

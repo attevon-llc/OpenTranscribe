@@ -57,7 +57,7 @@ def _run(
         env["OT_PARITY_VENV_PIP"] = str(venv_pip)
     if project is not None:
         env["COMPOSE_PROJECT_NAME"] = project
-    proc = subprocess.run(  # fixed argv  # nosec B603
+    proc = subprocess.run(  # fixed argv
         ["bash", str(script)], capture_output=True, text=True, env=env, timeout=60, check=False
     )
     return proc, log.read_text(encoding="utf-8") if log.exists() else ""

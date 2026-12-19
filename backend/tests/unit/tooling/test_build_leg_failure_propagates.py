@@ -29,7 +29,7 @@ if {fn}; then echo "FN_OK"; else echo "FN_FAILED"; fi
 
 
 def _run(fn: str) -> subprocess.CompletedProcess:
-    return subprocess.run(  # fixed argv  # nosec B603 B607
+    return subprocess.run(  # fixed argv
         ["bash", "-c", _DRIVER.format(script=SCRIPT, fn=fn)],
         capture_output=True,
         cwd=SCRIPT.parents[2],

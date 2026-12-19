@@ -21,13 +21,14 @@ from app.core.exceptions import InvalidInputError
 from app.models.collection import Collection
 from app.models.collection import CollectionMember
 from app.models.media import MediaFile
-from app.models.sharing import CollectionShare
 from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.schemas.chat import ChatScope
 from app.services.access.request_context import RequestContext
 from app.services.chat.context_resolver import count_scope_files
 from app.services.chat.context_resolver import resolve_scope_file_uuids
+from tests.fixtures.media_rows import add_collection_with
+from tests.fixtures.media_rows import share_collection
 
 
 def _resolved(db, ctx, scope) -> list[str]:
@@ -216,30 +217,6 @@ def test_tag_does_not_reach_an_unshared_file_of_another_user(db_session, normal_
 # ---------------------------------------------------------------------------
 
 
-def _share_collection(db, collection, *, owner, with_user=None, with_group=None):
-    db.add(
-        CollectionShare(
-            uuid=uuid_pkg.uuid4(),
-            collection_id=collection.id,
-            shared_by_id=owner.id,
-            target_type="user" if with_user is not None else "group",
-            target_user_id=with_user.id if with_user is not None else None,
-            target_group_id=with_group.id if with_group is not None else None,
-            permission="viewer",
-        )
-    )
-    db.commit()
-
-
-def _collection_with(db, owner, media, *, name="Shared"):
-    collection = Collection(uuid=uuid_pkg.uuid4(), name=name, user_id=owner.id)
-    db.add(collection)
-    db.commit()
-    db.add(CollectionMember(collection_id=collection.id, media_file_id=media.id))
-    db.commit()
-    return collection
-
-
 def _tagged(db, media, name):
     """Attach ``name`` to ``media``, reusing the owner's existing tag row.
 
@@ -268,8 +245,8 @@ def test_tag_scope_reaches_a_file_shared_with_the_caller(db_session, normal_user
     """
     theirs = _make_file(db_session, other_user, title="Atlas kickoff")
     tag = _tagged(db_session, theirs, f"atlas-{uuid_pkg.uuid4().hex[:6]}")
-    collection = _collection_with(db_session, other_user, theirs)
-    _share_collection(db_session, collection, owner=other_user, with_user=normal_user)
+    collection = add_collection_with(db_session, other_user, theirs)
+    share_collection(db_session, collection, owner=other_user, with_user=normal_user)
 
     resolved = _resolved(db_session, _ctx(normal_user), ChatScope(tag_names=[tag.name]))
 
@@ -291,8 +268,8 @@ def test_tag_scope_reaches_a_file_shared_via_a_group(db_session, normal_user, ot
 
     theirs = _make_file(db_session, other_user, title="Group shared")
     tag = _tagged(db_session, theirs, f"team-{uuid_pkg.uuid4().hex[:6]}")
-    collection = _collection_with(db_session, other_user, theirs)
-    _share_collection(db_session, collection, owner=other_user, with_group=group)
+    collection = add_collection_with(db_session, other_user, theirs)
+    share_collection(db_session, collection, owner=other_user, with_group=group)
 
     resolved = _resolved(db_session, _ctx(normal_user), ChatScope(tag_names=[tag.name]))
 
@@ -313,8 +290,8 @@ def test_tag_scope_unions_owned_and_shared_files(db_session, normal_user, other_
 
     theirs = _make_file(db_session, other_user, title="Theirs")
     _tagged(db_session, theirs, name)
-    collection = _collection_with(db_session, other_user, theirs)
-    _share_collection(db_session, collection, owner=other_user, with_user=normal_user)
+    collection = add_collection_with(db_session, other_user, theirs)
+    share_collection(db_session, collection, owner=other_user, with_user=normal_user)
 
     resolved = _resolved(db_session, _ctx(normal_user), ChatScope(tag_names=[name]))
 
@@ -329,8 +306,8 @@ def test_tag_scope_still_excludes_a_file_whose_share_does_not_cover_it(
 
     shared_file = _make_file(db_session, other_user, title="Shared")
     _tagged(db_session, shared_file, name)
-    collection = _collection_with(db_session, other_user, shared_file)
-    _share_collection(db_session, collection, owner=other_user, with_user=normal_user)
+    collection = add_collection_with(db_session, other_user, shared_file)
+    share_collection(db_session, collection, owner=other_user, with_user=normal_user)
 
     private_file = _make_file(db_session, other_user, title="Private")
     _tagged(db_session, private_file, name)
@@ -346,8 +323,8 @@ def test_tag_scope_matches_collection_scope_for_the_same_shared_file(
     """The two axes must agree — the asymmetry itself was the defect."""
     theirs = _make_file(db_session, other_user, title="Atlas kickoff")
     tag = _tagged(db_session, theirs, f"atlas-{uuid_pkg.uuid4().hex[:6]}")
-    collection = _collection_with(db_session, other_user, theirs)
-    _share_collection(db_session, collection, owner=other_user, with_user=normal_user)
+    collection = add_collection_with(db_session, other_user, theirs)
+    share_collection(db_session, collection, owner=other_user, with_user=normal_user)
 
     ctx = _ctx(normal_user)
     by_tag = _resolved(db_session, ctx, ChatScope(tag_names=[tag.name]))
@@ -360,8 +337,8 @@ def test_tag_scope_excludes_a_quarantined_shared_file(db_session, normal_user, o
     """Quarantine outranks sharing; it is invisible to everyone but admins."""
     theirs = _make_file(db_session, other_user, quarantined=True, title="Quarantined")
     tag = _tagged(db_session, theirs, f"atlas-{uuid_pkg.uuid4().hex[:6]}")
-    collection = _collection_with(db_session, other_user, theirs)
-    _share_collection(db_session, collection, owner=other_user, with_user=normal_user)
+    collection = add_collection_with(db_session, other_user, theirs)
+    share_collection(db_session, collection, owner=other_user, with_user=normal_user)
 
     resolved = _resolved(db_session, _ctx(normal_user), ChatScope(tag_names=[tag.name]))
 
@@ -372,8 +349,8 @@ def test_tag_scope_excludes_a_shared_file_that_is_not_finished(db_session, norma
     """Retrieval has nothing to search until transcription completes."""
     theirs = _make_file(db_session, other_user, status="processing", title="In flight")
     tag = _tagged(db_session, theirs, f"atlas-{uuid_pkg.uuid4().hex[:6]}")
-    collection = _collection_with(db_session, other_user, theirs)
-    _share_collection(db_session, collection, owner=other_user, with_user=normal_user)
+    collection = add_collection_with(db_session, other_user, theirs)
+    share_collection(db_session, collection, owner=other_user, with_user=normal_user)
 
     resolved = _resolved(db_session, _ctx(normal_user), ChatScope(tag_names=[tag.name]))
 

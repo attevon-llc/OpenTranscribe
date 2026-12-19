@@ -42,8 +42,11 @@ def test_the_pool_comes_from_the_roster_and_the_privileged_identities_stay_the_s
         f"perf-{i}@loadtest.invalid" for i in (1, 2, 3)
     ]
     assert [scenario.identity(i) for i in (4, 5, 6, 7)] == [
-        "ds-1@loadtest.invalid", "ds-2@loadtest.invalid", "ds-3@loadtest.invalid", "ds-1@loadtest.invalid",
-    ]  # fmt: skip
+        "ds-1@loadtest.invalid",
+        "ds-2@loadtest.invalid",
+        "ds-3@loadtest.invalid",
+        "ds-1@loadtest.invalid",
+    ]
 
 
 def test_roster_bots_sign_in_with_the_bot_password_from_the_environment(

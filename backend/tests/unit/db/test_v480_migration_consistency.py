@@ -53,9 +53,10 @@ def test_the_revision_creates_everything_the_model_declares(cls):
 
 def test_the_value_check_has_the_models_body():
     constraint = next(
-        c for c in cast(Table, model.LiveSession.__table__).constraints
+        c
+        for c in cast(Table, model.LiveSession.__table__).constraints
         if c.name == "ck_live_session_values"
-    )  # fmt: skip
+    )
     assert isinstance(constraint, CheckConstraint)
     assert _flat(str(constraint.sqltext)) in _flat(load_revision_module(REVISION).UPGRADE_SQL)
     assert "live" in cast(Table, MediaFile.__table__).columns

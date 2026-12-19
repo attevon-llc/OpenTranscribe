@@ -55,7 +55,7 @@ _INTERPOLATION = re.compile(r"\$\{[^}]*\}")
 #: this way any more: which services run the backend image decides, not the mount path
 #: (`_backend_service_names`), because `/app/data` and `/var/log/opentranscribe` lie
 #: outside these prefixes and went unchecked.
-_PIPELINE_SCRATCH_PREFIXES = ("/scratch/", "/tmp/")  # noqa: S108 - path prefixes the test matches against; nothing is created  # nosec B108
+_PIPELINE_SCRATCH_PREFIXES = ("/scratch/", "/tmp/")  # noqa: S108 - path prefixes the test matches against; nothing is created
 
 
 def _compose_services(path: Path) -> dict[str, dict]:

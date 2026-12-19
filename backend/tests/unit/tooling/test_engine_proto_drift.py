@@ -22,7 +22,7 @@ _PROTO = _REPO / "engine" / "proto" / "ot_engine" / "v1" / "engine.proto"
 
 
 def _check(*extra: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(  # nosec B603 - fixed argv
+    return subprocess.run(
         [str(_SCRIPT), "--check", "--python", sys.executable, *extra],
         capture_output=True,
         text=True,

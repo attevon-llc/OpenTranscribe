@@ -60,9 +60,8 @@ def test_blocked_profile_names_unions_blacklist_and_partners_profile_casefolded(
     assert rules.blocked_profile_names(db_session, []) == {}
 
 
-def test_speaker_blocked_from_profile_by_blacklist_by_partner_link_and_not_otherwise(
-    db_session, normal_user
-):
+def _world_with_a_blacklist_and_a_partner_link(db_session, normal_user):
+    """``a`` is blacklisted from Bob and cannot link to ``b``, who sits on Carol's profile."""
     _, (a, b, c) = _world(db_session, normal_user)
     bob = make_profile(db_session, normal_user, "Bob")
     carol = make_profile(db_session, normal_user, "Carol")
@@ -70,6 +69,13 @@ def test_speaker_blocked_from_profile_by_blacklist_by_partner_link_and_not_other
     db_session.add(SpeakerProfileBlacklist(speaker_id=a.id, profile_id=bob.id, reason="x"))
     db_session.add(SpeakerCannotLink(speaker_id=a.id, cannot_link_speaker_id=b.id, reason="x"))
     db_session.flush()
+    return (a, b, c), bob, carol
+
+
+def test_speaker_blocked_from_profile_by_blacklist_by_partner_link_and_not_otherwise(
+    db_session, normal_user
+):
+    (a, b, c), bob, carol = _world_with_a_blacklist_and_a_partner_link(db_session, normal_user)
 
     assert rules.speaker_blocked_from_profile(db_session, a.id, bob.id) is True
     assert rules.speaker_blocked_from_profile(db_session, a.id, carol.id) is True
@@ -121,13 +127,7 @@ def test_has_other_identity_cases(db_session, normal_user):
 def test_blocking_profile_ids_named_matches_only_the_named_blocking_profiles(
     db_session, normal_user
 ):
-    _, (a, b, c) = _world(db_session, normal_user)
-    bob = make_profile(db_session, normal_user, "Bob")
-    carol = make_profile(db_session, normal_user, "Carol")
-    b.profile_id = carol.id
-    db_session.add(SpeakerProfileBlacklist(speaker_id=a.id, profile_id=bob.id, reason="x"))
-    db_session.add(SpeakerCannotLink(speaker_id=a.id, cannot_link_speaker_id=b.id, reason="x"))
-    db_session.flush()
+    (a, b, c), bob, carol = _world_with_a_blacklist_and_a_partner_link(db_session, normal_user)
 
     assert rules.blocking_profile_ids_named(db_session, a.id, " BOB ") == {bob.id}
     assert rules.blocking_profile_ids_named(db_session, a.id, "carol") == {carol.id}

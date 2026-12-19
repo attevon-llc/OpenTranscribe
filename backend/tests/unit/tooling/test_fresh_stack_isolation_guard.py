@@ -43,7 +43,7 @@ def _run(
         echo PASSED
         """
     )
-    return subprocess.run(  # fixed argv, stub docker  # nosec B603 B607
+    return subprocess.run(  # fixed argv, stub docker
         ["bash", "-c", script],
         env={
             "PATH": f"{bin_dir}:/usr/bin:/bin",

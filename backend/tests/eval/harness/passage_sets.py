@@ -205,9 +205,25 @@ _MIRACL_TOPICS, _MIRACL_QRELS = _flat_layout_paths("miracl", "v1.0")
 
 #: The 18 languages MIRACL v1.0 publishes.
 MIRACL_LANGUAGES = (
-    "ar", "bn", "de", "en", "es", "fa", "fi", "fr", "hi",
-    "id", "ja", "ko", "ru", "sw", "te", "th", "yo", "zh",
-)  # fmt: skip
+    "ar",
+    "bn",
+    "de",
+    "en",
+    "es",
+    "fa",
+    "fi",
+    "fr",
+    "hi",
+    "id",
+    "ja",
+    "ko",
+    "ru",
+    "sw",
+    "te",
+    "th",
+    "yo",
+    "zh",
+)
 
 MIRACL = Layout(
     name="miracl",
@@ -221,9 +237,18 @@ MIRACL = Layout(
 
 #: Mr. TyDi languages are spelled out (``arabic``), matching the NAS directory names.
 MRTYDI_LANGUAGES = (
-    "arabic", "bengali", "english", "finnish", "indonesian", "japanese",
-    "korean", "russian", "swahili", "telugu", "thai",
-)  # fmt: skip
+    "arabic",
+    "bengali",
+    "english",
+    "finnish",
+    "indonesian",
+    "japanese",
+    "korean",
+    "russian",
+    "swahili",
+    "telugu",
+    "thai",
+)
 
 MRTYDI = Layout(
     name="mrtydi",

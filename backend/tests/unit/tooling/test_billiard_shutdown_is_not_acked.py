@@ -84,7 +84,7 @@ def test_the_shutdown_systemexit_is_reported_as_a_lost_worker_not_a_result():
     factor = _load_factor()
     pool_wait, process_timeout = _budget(factor)
     try:
-        proc = subprocess.run(  # fixed argv, no shell  # nosec B603
+        proc = subprocess.run(  # fixed argv, no shell
             [sys.executable, "-I", "-c", _SCRIPT.replace("__POOL_WAIT_S__", str(pool_wait))],
             capture_output=True,
             text=True,

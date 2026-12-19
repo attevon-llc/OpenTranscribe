@@ -36,6 +36,8 @@ from app.auth import lockout_admin
 from app.auth import lockout_store
 from app.core.config import settings
 
+pytestmark = pytest.mark.usefixtures("lockout_settings", "reset_module_state")
+
 
 class _FakeRedis:
     """Redis stand-in implementing GET plus the compare-and-set script contract.
@@ -107,30 +109,6 @@ class _BrokenRedis(_FakeRedis):
 
     def register_script(self, src: str):
         raise ConnectionError("redis down")
-
-
-@pytest.fixture(autouse=True)
-def lockout_settings(monkeypatch):
-    """Pin lockout tunables so dev/CI env overrides cannot change the expectations."""
-    monkeypatch.setattr(settings, "ACCOUNT_LOCKOUT_ENABLED", True)
-    monkeypatch.setattr(settings, "ACCOUNT_LOCKOUT_THRESHOLD", 3)
-    monkeypatch.setattr(settings, "ACCOUNT_LOCKOUT_DURATION_MINUTES", 15)
-    monkeypatch.setattr(settings, "ACCOUNT_LOCKOUT_MAX_DURATION_MINUTES", 1440)
-    monkeypatch.setattr(settings, "ACCOUNT_LOCKOUT_PROGRESSIVE", True)
-
-
-@pytest.fixture(autouse=True)
-def reset_module_state(monkeypatch):
-    """Clear the module singletons so each test starts on a known store."""
-    monkeypatch.setattr(lockout_store, "_redis_client", None)
-    monkeypatch.setattr(lockout_store, "_in_memory_store", None)
-    monkeypatch.setattr(lockout_store, "_store_initialized", False)
-    monkeypatch.setattr(lockout, "_cas_script", None)
-    monkeypatch.setattr(lockout, "_cas_script_client", None)
-    # issue #810: this fixture set five cached globals but missed `_last_redis_probe`,
-    # so monkeypatch (which only restores what it itself set) left a live
-    # `time.monotonic()` reading behind for whichever test reaches `_get_store()` next.
-    monkeypatch.setattr(lockout_store, "_last_redis_probe", 0.0)
 
 
 def _use(monkeypatch, client) -> None:

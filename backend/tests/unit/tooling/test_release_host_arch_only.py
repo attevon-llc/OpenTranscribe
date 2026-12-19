@@ -108,7 +108,7 @@ def _run(repo: Path, stage: str, *, host_only: bool = False) -> subprocess.Compl
     }
     if host_only:
         env["RELEASE_HOST_ARCH_ONLY"] = "1"
-    return subprocess.run(  # fixed argv in a scratch tree  # nosec B603 B607
+    return subprocess.run(  # fixed argv in a scratch tree
         ["bash", str(repo / "scripts" / "release" / stage), VERSION],
         capture_output=True,
         text=True,

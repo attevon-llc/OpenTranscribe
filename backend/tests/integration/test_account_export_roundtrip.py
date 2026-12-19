@@ -103,19 +103,31 @@ def world(shared_session):
     db.add(profile)
     db.flush()
     consent.insert_record(
-        db, subject_kind="profile", speaker_profile_id=profile.id, subject_uuid=profile.uuid,
-        action="grant", purpose="cross_recording_identification", lawful_basis="consent",
-        method="subject_self", notice_key=NOTICE_UPLOAD_STATEMENT, notice_version="1",
-        notice_sha256="c" * 64, recorded_by_user_id=user.id,
-    )  # fmt: skip
+        db,
+        subject_kind="profile",
+        speaker_profile_id=profile.id,
+        subject_uuid=profile.uuid,
+        action="grant",
+        purpose="cross_recording_identification",
+        lawful_basis="consent",
+        method="subject_self",
+        notice_key=NOTICE_UPLOAD_STATEMENT,
+        notice_version="1",
+        notice_sha256="c" * 64,
+        recorded_by_user_id=user.id,
+    )
     conversation = ChatConversation(user_id=user.id, title="Standup chat")
     db.add(conversation)
     db.flush()
     db.add(ChatMessage(conversation_id=conversation.id, role="user", content="what was decided?"))
     dsr_queries.insert_request(
-        db, kind="export", channel="self_service", subject_user_id=user.id,
-        subject_user_uuid=user.uuid, due_at=NOW,
-    )  # fmt: skip
+        db,
+        kind="export",
+        channel="self_service",
+        subject_user_id=user.id,
+        subject_user_uuid=user.uuid,
+        due_at=NOW,
+    )
     db.flush()
     return {"user": user, "org": org, "files": (personal, in_org, hidden), "profile": profile}
 
@@ -227,9 +239,12 @@ def test_another_persons_profile_cannot_be_exported_through_a_target_of_someone_
     shared_session.add(foreign)
     shared_session.flush()
     target = ExportTarget(
-        user_id=world["user"].id, user_uuid=str(world["user"].uuid), scope="profile",
-        profile_id=foreign.id, profile_uuid=str(foreign.uuid),
-    )  # fmt: skip
+        user_id=world["user"].id,
+        user_uuid=str(world["user"].uuid),
+        scope="profile",
+        profile_id=foreign.id,
+        profile_uuid=str(foreign.uuid),
+    )
 
     with pytest.raises(LookupError):
         builder.build_archive(target, tmp_path / "x.zip", now=NOW)

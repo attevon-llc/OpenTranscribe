@@ -16,17 +16,15 @@ Run (visible on XRDP):
 from __future__ import annotations
 
 import os
-import tempfile
 import uuid
 
 import pytest
 import requests
-from conftest import E2E_STORAGE_STATE_PREFIX
-from login_wait import wait_until_logged_in
+from form_login import authenticated_app_page
+from form_login import logged_in_storage_state
 from page_state import console_errors
 from playwright.sync_api import Page
 from playwright.sync_api import expect
-from timeouts import LOGIN_FORM_READY_MS
 
 # This module used to define its own ``FRONTEND_URL``/``BACKEND_URL`` constants here.
 # A module constant is evaluated at import time, so it could not see ``--base-url`` /
@@ -151,63 +149,15 @@ def _unexpected_console_errors(errors: list[str]) -> list[str]:
     return [e for e in errors if not any(sub in e for sub in BENIGN_CONSOLE_SUBSTRINGS)]
 
 
-def _form_login_with_retry(page, base_url: str, attempts: int = 4) -> None:
-    last_error: Exception | None = None
-    for attempt in range(attempts):
-        try:
-            page.goto(base_url)
-            if page.locator(".user-button").count():
-                page.wait_for_selector(".user-button", timeout=10000)
-                return
-            page.wait_for_selector("#email", timeout=LOGIN_FORM_READY_MS)
-            page.fill("#email", TEST_ADMIN_EMAIL)
-            page.fill("#password", TEST_ADMIN_PASSWORD)
-            page.click("button[type=submit]")
-            wait_until_logged_in(page, timeout=20000)
-            return
-        except Exception as exc:
-            last_error = exc
-            # Kept deliberately: this wait IS the rate-limit backoff, not a settle for
-            # something a locator could poll for (issue #431).
-            page.wait_for_timeout(5000 * (attempt + 1))
-    raise AssertionError(f"Could not log in via form after {attempts} attempts: {last_error}")
-
-
 @pytest.fixture(scope="module")
 def auth_storage_state(browser, base_url: str):
-    fd, state_file = tempfile.mkstemp(prefix=E2E_STORAGE_STATE_PREFIX, suffix=".json")
-    try:
-        os.close(fd)
-        context = browser.new_context(
-            viewport={"width": 1920, "height": 1080}, ignore_https_errors=True
-        )
-        page = context.new_page()
-        _form_login_with_retry(page, base_url)
-        context.storage_state(path=state_file)
-        page.close()
-        context.close()
-        yield state_file
-    finally:
-        if os.path.exists(state_file):
-            os.unlink(state_file)
+    """Login once and persist browser storage state for reuse across tests."""
+    yield from logged_in_storage_state(browser, base_url)
 
 
 @pytest.fixture
 def app_page(browser, auth_storage_state: str, base_url: str):
-    context = browser.new_context(
-        storage_state=auth_storage_state,
-        viewport={"width": 1920, "height": 1080},
-        ignore_https_errors=True,
-    )
-    page = context.new_page()
-    errors: list[str] = []
-    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
-    console_errors.attach(page, errors)
-    page.goto(base_url)
-    page.wait_for_selector(".user-button", timeout=30000)
-    yield page
-    page.close()
-    context.close()
+    yield from authenticated_app_page(browser, auth_storage_state, base_url)
 
 
 def _open_watch_sources(page: Page) -> None:

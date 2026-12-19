@@ -37,13 +37,13 @@ from app.services.speakers.speaker_provenance_view import attach_speaker_provena
 from app.utils.speaker_identity_detail import llm_detail
 from app.utils.speaker_identity_detail import voiceprint_detail
 from tests.fixtures.speaker_cleanup_seams import RENAME_DELAY
-from tests.fixtures.speaker_cleanup_seams import VOICE_A
 from tests.fixtures.speaker_cleanup_seams import auto_accept_match
 from tests.fixtures.speaker_cleanup_seams import labelled_and_unlabelled
 from tests.fixtures.speaker_cleanup_seams import make_cluster
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_profile
 from tests.fixtures.speaker_cleanup_seams import make_speaker
+from tests.fixtures.speaker_cleanup_seams import promoted_cluster_with_a_joiner_and_a_loose_merge
 from tests.fixtures.speaker_cleanup_seams import propagate_onto_typed_name
 
 pytestmark = pytest.mark.usefixtures("speaker_os_seams", "speaker_assignment_seams")
@@ -357,15 +357,11 @@ def test_promoting_a_cluster_records_the_person_on_every_member(db_session, norm
 def test_a_cluster_merge_is_a_persons_act_and_an_upload_join_is_the_voiceprints(
     db_session, normal_user, speaker_assignment_seams
 ):
-    profile = make_profile(db_session, normal_user, "Alice")
-    member = make_speaker(db_session, normal_user, make_file(db_session, normal_user))
-    joiner = make_speaker(db_session, normal_user, make_file(db_session, normal_user))
-    merged = make_speaker(db_session, normal_user, make_file(db_session, normal_user))
-    for speaker in (member, joiner, merged):
-        speaker_assignment_seams["voiceprints"][str(speaker.uuid)] = VOICE_A
-    promoted = make_cluster(db_session, normal_user, member, promoted_to=profile.id, label="Alice")
-    loose = make_cluster(db_session, normal_user, merged, label="loose")
-    speaker_assignment_seams["clusters"][str(promoted.uuid)] = VOICE_A
+    profile, member, joiner, merged, promoted, loose = (
+        promoted_cluster_with_a_joiner_and_a_loose_merge(
+            db_session, normal_user, speaker_assignment_seams
+        )
+    )
     service = SpeakerClusteringService(db_session)
 
     with patch(RENAME_DELAY):

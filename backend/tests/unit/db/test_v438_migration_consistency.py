@@ -13,8 +13,6 @@ import pytest
 from sqlalchemy import inspect
 from sqlalchemy import text
 
-from tests.unit.support._migration_scratch import load_revision
-
 REVISION = "v438_add_speaker_correction_carryover"
 TABLE = "speaker_correction_carryover"
 _REVISION_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
@@ -88,18 +86,11 @@ def test_a_row_names_exactly_one_target(db_session, normal_user):
 
 
 def test_downgrade_and_upgrade_are_idempotent(ddl_session):
-    module = load_revision(REVISION)
-    conn = ddl_session.connection()
-    try:
-        conn.execute(text(module.DOWNGRADE_SQL))
-        conn.execute(text(module.DOWNGRADE_SQL))
-        assert TABLE not in inspect(conn).get_table_names()
+    from tests.unit.support._migration_detection import (
+        assert_table_downgrade_and_upgrade_are_idempotent,
+    )
 
-        conn.execute(text(module.UPGRADE_SQL))
-        conn.execute(text(module.UPGRADE_SQL))
-        assert TABLE in inspect(conn).get_table_names()
-    finally:
-        ddl_session.rollback()
+    assert_table_downgrade_and_upgrade_are_idempotent(ddl_session, REVISION, TABLE)
 
 
 def test_detection_arm_returns_v438_or_later_on_current_schema(db_session):

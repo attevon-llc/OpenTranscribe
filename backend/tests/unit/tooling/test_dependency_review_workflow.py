@@ -37,15 +37,30 @@ JOBS = {
 ARTIFACTS = {"dependency-diff": "dependency-diff", "license-gate": "license-evidence"}
 REVIEW_ACTION = "actions/dependency-review-action"
 # Inputs documented in the action's action.yml; a typo is silently ignored by GitHub.
-# `fmt: skip` below keeps this flat word list in rows; formatted, it becomes one value per line.
 REVIEW_INPUTS = {
-    "repo-token", "fail-on-severity", "fail-on-scopes", "base-ref", "head-ref", "config-file",
-    "allow-licenses", "deny-licenses", "allow-dependencies-licenses", "allow-ghsas",
-    "external-repo-token", "license-check", "vulnerability-check", "comment-summary-in-pr",
-    "deny-packages", "deny-groups", "retry-on-snapshot-warnings",
-    "retry-on-snapshot-warnings-timeout", "warn-only", "show-openssf-scorecard",
-    "warn-on-openssf-scorecard-level", "show-patched-versions",
-}  # fmt: skip
+    "repo-token",
+    "fail-on-severity",
+    "fail-on-scopes",
+    "base-ref",
+    "head-ref",
+    "config-file",
+    "allow-licenses",
+    "deny-licenses",
+    "allow-dependencies-licenses",
+    "allow-ghsas",
+    "external-repo-token",
+    "license-check",
+    "vulnerability-check",
+    "comment-summary-in-pr",
+    "deny-packages",
+    "deny-groups",
+    "retry-on-snapshot-warnings",
+    "retry-on-snapshot-warnings-timeout",
+    "warn-only",
+    "show-openssf-scorecard",
+    "warn-on-openssf-scorecard-level",
+    "show-patched-versions",
+}
 _PIN_RE = re.compile(r"^[^@\s]+@[0-9a-f]{40}$")
 _VERSION_COMMENT_RE = re.compile(r"#\s*v\d+\.\d+\.\d+\s*$")
 _SCRIPT_RE = re.compile(r"scripts/((?:[\w-]+/)*[\w-]+\.py)")

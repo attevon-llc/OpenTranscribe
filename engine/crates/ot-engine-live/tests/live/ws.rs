@@ -78,6 +78,33 @@ pub(crate) async fn connect(h: &Harness, c: &LiveClaims) -> Ws {
         .unwrap()
 }
 
+/// Sends `frames` frames built by `frame`, never faster than real time (40 ms of waiting each),
+/// and collects every event until a speaker suggestion arrives; returns the events and it.
+pub(crate) async fn until_suggestion(
+    ws: &mut Ws,
+    frames: u64,
+    frame: impl Fn(u64) -> Message,
+) -> (Vec<Value>, Option<Value>) {
+    let mut seen: Vec<Value> = Vec::new();
+    let mut suggestion = None;
+    for n in 0..frames {
+        ws.send(frame(n)).await.unwrap();
+        while let Ok(Some(Ok(Message::Text(t)))) =
+            tokio::time::timeout(Duration::from_millis(40), ws.next()).await
+        {
+            let v: Value = serde_json::from_str(t.as_str()).unwrap();
+            if v["type"] == "speaker_suggestion" {
+                suggestion = Some(v.clone());
+            }
+            seen.push(v);
+        }
+        if suggestion.is_some() {
+            break;
+        }
+    }
+    (seen, suggestion)
+}
+
 /// The next server event, skipping Pings; `Err(code)` when the socket closed.
 pub(crate) async fn next(ws: &mut Ws) -> Result<Value, Option<u16>> {
     loop {

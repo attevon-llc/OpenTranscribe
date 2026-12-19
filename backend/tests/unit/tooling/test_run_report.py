@@ -145,13 +145,21 @@ def whisper_normaliser() -> None:
 def world(tmp_path: Path, whisper_normaliser: None) -> dict[str, Path]:
     refs = _write_refs(tmp_path, ["R1", "R2", "R3"])
     base = _write_run(
-        tmp_path, "base", {"R1": 1, "R2": 2, "R3": 0, "R4": 0}, {"R1": 10, "R2": 20, "R3": 30, "R4": 20},
-        speakers=False, vram=True,
-    )  # fmt: skip
+        tmp_path,
+        "base",
+        {"R1": 1, "R2": 2, "R3": 0, "R4": 0},
+        {"R1": 10, "R2": 20, "R3": 30, "R4": 20},
+        speakers=False,
+        vram=True,
+    )
     new = _write_run(
-        tmp_path, "new", {"R1": 0, "R2": 1, "R3": 0, "R4": 0}, {"R1": 20, "R2": 40, "R3": 60, "R4": 40},
-        speakers=True, vram=False,
-    )  # fmt: skip
+        tmp_path,
+        "new",
+        {"R1": 0, "R2": 1, "R3": 0, "R4": 0},
+        {"R1": 20, "R2": 40, "R3": 60, "R4": 40},
+        speakers=True,
+        vram=False,
+    )
     return {"root": tmp_path, "refs": refs, "base": base, "new": new}
 
 
@@ -185,7 +193,7 @@ def test_report_numbers_equal_the_scorer_cli(world: dict[str, Path]) -> None:
                 "--recordings",
                 "R1,R2,R3",
             ]
-        )  # fmt: skip
+        )
         == 0
     )
     expected = json.loads(cli.read_text())

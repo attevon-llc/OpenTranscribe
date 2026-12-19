@@ -24,8 +24,12 @@ ENV_VAR = "OT_ENGINE_TEST_FFMPEG"
 def _has_lavfi(binary: str, env: dict[str, str]) -> bool:
     out = subprocess.run(
         [binary, "-hide_banner", "-devices"],
-        capture_output=True, text=True, env=env, timeout=30, check=False,
-    )  # fmt: skip
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=30,
+        check=False,
+    )
     return " lavfi" in out.stdout
 
 

@@ -17,33 +17,11 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
-
-def _benchmark_rag():
-    """Gather the ``scripts/bench/rag_bench`` package's modules under one name."""
-    scripts_dir = Path(__file__).resolve().parents[3] / "scripts" / "bench"
-    sys.path.insert(0, str(scripts_dir))
-    try:
-        from rag_bench import baselines
-        from rag_bench import compare
-        from rag_bench import corpus
-        from rag_bench import fusion
-        from rag_bench import parser
-        from rag_bench import scoring
-    finally:
-        sys.path.remove(str(scripts_dir))
-    return SimpleNamespace(
-        baselines=baselines,
-        compare=compare,
-        corpus=corpus,
-        fusion=fusion,
-        parser=parser,
-        scoring=scoring,
-    )
+from tests.eval.rag_bench_modules import benchmark_rag
 
 
 class FakeChunkClient:
@@ -115,7 +93,7 @@ class TestFingerprint:
         """Two SEPARATE list/dict objects with equal content, not the same reference
         called twice — that would be true by construction regardless of what
         ``_fingerprint`` does with it."""
-        module = _benchmark_rag()
+        module = benchmark_rag()
         first = [{"key": "qmsum", "version": "abc"}]
         second = [{"key": "qmsum", "version": "abc"}]
         assert first is not second
@@ -128,7 +106,7 @@ class TestFingerprint:
         import hashlib
         import json as _json
 
-        module = _benchmark_rag()
+        module = benchmark_rag()
         entries = [{"key": "qmsum", "version": "abc"}]
         expected = hashlib.sha256(
             _json.dumps(entries, sort_keys=True, separators=(",", ":")).encode("utf-8")
@@ -136,20 +114,20 @@ class TestFingerprint:
         assert module.corpus.fingerprint(entries) == expected
 
     def test_key_order_inside_an_entry_does_not_matter(self):
-        module = _benchmark_rag()
+        module = benchmark_rag()
         a = [{"key": "qmsum", "version": "abc"}]
         b = [{"version": "abc", "key": "qmsum"}]
         assert module.corpus.fingerprint(a) == module.corpus.fingerprint(b)
 
     def test_a_different_version_changes_the_fingerprint(self):
-        module = _benchmark_rag()
+        module = benchmark_rag()
         a = [{"key": "qmsum", "version": "abc"}]
         b = [{"key": "qmsum", "version": "def"}]
         assert module.corpus.fingerprint(a) != module.corpus.fingerprint(b)
 
     def test_an_extra_corpus_changes_the_fingerprint(self):
         """The AMI-distractor case: same scored corpus, one extra entry present."""
-        module = _benchmark_rag()
+        module = benchmark_rag()
         qmsum_only = [{"key": "qmsum", "version": "abc"}]
         qmsum_plus_ami = [{"key": "qmsum", "version": "abc"}, {"key": "ami", "version": "1.6.2"}]
         assert module.corpus.fingerprint(qmsum_only) != module.corpus.fingerprint(qmsum_plus_ami)
@@ -162,7 +140,7 @@ class TestFingerprint:
 
 class TestScanInjectionIdentity:
     def test_only_manifests_with_indexed_files_are_recorded(self, tmp_path: Path):
-        module = _benchmark_rag()
+        module = benchmark_rag()
         manifest_root = tmp_path / "injections"
         _write_manifest(
             manifest_root / "qmsum", "qmsum", "abc123", {"m1": "uuid-1", "m2": "uuid-2"}
@@ -179,7 +157,7 @@ class TestScanInjectionIdentity:
         assert keys == ["qmsum"]
 
     def test_a_distractor_corpus_is_recorded_as_unscored(self, tmp_path: Path):
-        module = _benchmark_rag()
+        module = benchmark_rag()
         manifest_root = tmp_path / "injections"
         _write_manifest(manifest_root / "qmsum", "qmsum", "abc123", {"m1": "uuid-1"})
         _write_manifest(manifest_root / "ami", "ami", "1.6.2", {"EN2001a": "uuid-ami-1"})
@@ -194,7 +172,7 @@ class TestScanInjectionIdentity:
         assert by_key["ami"]["files_present_in_index"] == 1
 
     def test_entries_are_sorted_by_key_for_a_stable_fingerprint(self, tmp_path: Path):
-        module = _benchmark_rag()
+        module = benchmark_rag()
         manifest_root = tmp_path / "injections"
         _write_manifest(manifest_root / "z_corpus", "z_corpus", "1", {"m1": "uuid-z"})
         _write_manifest(manifest_root / "a_corpus", "a_corpus", "1", {"m2": "uuid-a"})
@@ -205,7 +183,7 @@ class TestScanInjectionIdentity:
         assert [c["key"] for c in identity["corpora"]] == ["a_corpus", "z_corpus"]
 
     def test_a_missing_manifest_root_yields_an_empty_but_valid_identity(self, tmp_path: Path):
-        module = _benchmark_rag()
+        module = benchmark_rag()
         client = FakeChunkClient(present={})
         identity = module.corpus.scan_injection_identity(
             client, "chunks-index", tmp_path / "does-not-exist", scored_keys=set()
@@ -232,14 +210,14 @@ def _baseline_dir(tmp_path: Path, name: str, injection_identity: dict[str, Any] 
 
 class TestRefuseOnDifferingInjectionIdentity:
     def test_identical_identity_is_allowed(self, tmp_path: Path):
-        module = _benchmark_rag()
+        module = benchmark_rag()
         identity = {"corpora": [{"key": "qmsum"}], "fingerprint": "same-fp"}
         a = _baseline_dir(tmp_path, "a", identity)
         b = _baseline_dir(tmp_path, "b", identity)
         assert module.corpus.refuse_on_differing_injection_identity(str(a), str(b)) is None
 
     def test_a_qmsum_only_run_vs_a_qmsum_plus_ami_run_is_refused(self, tmp_path: Path):
-        module = _benchmark_rag()
+        module = benchmark_rag()
         qmsum_only = {"corpora": [{"key": "qmsum"}], "fingerprint": "fp-qmsum-only"}
         qmsum_plus_ami = {
             "corpora": [{"key": "ami"}, {"key": "qmsum"}],
@@ -254,20 +232,20 @@ class TestRefuseOnDifferingInjectionIdentity:
     def test_both_missing_runinfo_warns_but_does_not_refuse(self, tmp_path: Path):
         """Every baseline committed before #461 A5 has no injection_identity at all —
         refusing every legacy comparison would be a regression, not a safety win."""
-        module = _benchmark_rag()
+        module = benchmark_rag()
         a = _baseline_dir(tmp_path, "a", None)
         b = _baseline_dir(tmp_path, "b", None)
         assert module.corpus.refuse_on_differing_injection_identity(str(a), str(b)) is None
 
     def test_one_missing_runinfo_also_warns_rather_than_refuses(self, tmp_path: Path):
-        module = _benchmark_rag()
+        module = benchmark_rag()
         identity = {"corpora": [{"key": "qmsum"}], "fingerprint": "fp"}
         a = _baseline_dir(tmp_path, "a", identity)
         b = _baseline_dir(tmp_path, "b", None)
         assert module.corpus.refuse_on_differing_injection_identity(str(a), str(b)) is None
 
     def test_refusal_names_both_baselines_and_their_corpora(self, tmp_path: Path):
-        module = _benchmark_rag()
+        module = benchmark_rag()
         identity_a = {"corpora": [{"key": "qmsum"}], "fingerprint": "fp-a"}
         identity_b = {"corpora": [{"key": "qmsum"}, {"key": "ami"}], "fingerprint": "fp-b"}
         a = _baseline_dir(tmp_path, "control-a", identity_a)
@@ -285,7 +263,7 @@ class TestRefuseOnDifferingInjectionIdentity:
 
 class TestCompareOnlyCliRefuses:
     def test_compare_only_exits_3_on_differing_identity(self, tmp_path: Path, monkeypatch):
-        module = _benchmark_rag()
+        module = benchmark_rag()
         monkeypatch.setattr(module.baselines, "DEFAULT_BASELINE_ROOT", tmp_path)
         qmsum_only = {"corpora": [{"key": "qmsum"}], "fingerprint": "fp-qmsum-only"}
         qmsum_plus_ami = {
@@ -318,7 +296,7 @@ class TestCompareOnlyCliRefuses:
     def test_compare_only_still_runs_when_neither_baseline_has_an_identity(
         self, tmp_path: Path, monkeypatch
     ):
-        module = _benchmark_rag()
+        module = benchmark_rag()
         monkeypatch.setattr(module.baselines, "DEFAULT_BASELINE_ROOT", tmp_path)
         rows = [
             {

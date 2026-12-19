@@ -19,8 +19,11 @@ _GRPC = ["--s3", "b/k", "--identity-json", _ID, "--system", "s"]
 def _run(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run(
         [sys.executable, str(_SCRIPT), *args],
-        capture_output=True, text=True, timeout=60, check=False,
-    )  # fmt: skip
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
 
 
 @pytest.mark.parametrize("probe", ["cancel", "reattach", "shadow-assembly", "rss"])
@@ -74,7 +77,16 @@ def test_the_deadline_is_bounded():
 
 
 def test_the_rss_duration_is_bounded():
-    done = _run("rss", "--identity-json", _ID, "--system", "s", "--container", "c",
-                "--duration", str(5 * 3600))  # fmt: skip
+    done = _run(
+        "rss",
+        "--identity-json",
+        _ID,
+        "--system",
+        "s",
+        "--container",
+        "c",
+        "--duration",
+        str(5 * 3600),
+    )
     assert done.returncode == 2
     assert "--duration" in done.stderr

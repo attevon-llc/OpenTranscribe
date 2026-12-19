@@ -27,10 +27,26 @@ NATIVE_FILES = {"config.json", "generation_config.json", "tokenizer.json", "mode
 #: faster-whisper 1.2.1's ``_MODELS`` keys, read from the package on 2026-12-08; ``large`` and
 #: ``turbo`` are its short names of large-v3 and large-v3-turbo.
 FASTER_WHISPER_MODELS = (
-    "tiny.en", "tiny", "base.en", "base", "small.en", "small", "medium.en", "medium",
-    "large-v1", "large-v2", "large-v3", "large", "distil-large-v2", "distil-medium.en",
-    "distil-small.en", "distil-large-v3", "distil-large-v3.5", "large-v3-turbo", "turbo",
-)  # fmt: skip
+    "tiny.en",
+    "tiny",
+    "base.en",
+    "base",
+    "small.en",
+    "small",
+    "medium.en",
+    "medium",
+    "large-v1",
+    "large-v2",
+    "large-v3",
+    "large",
+    "distil-large-v2",
+    "distil-medium.en",
+    "distil-small.en",
+    "distil-large-v3",
+    "distil-large-v3.5",
+    "large-v3-turbo",
+    "turbo",
+)
 
 
 @pytest.fixture(scope="module")

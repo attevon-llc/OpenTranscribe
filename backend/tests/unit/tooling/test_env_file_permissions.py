@@ -34,6 +34,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._opentr_source import braced_function_body
 from tests.unit.tooling._opentr_source import opentr_text
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -49,32 +50,10 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def _function_body(text: str, name: str) -> str:
-    """Source of one top-level ``name() { ... }`` block, closing brace included.
-
-    Brace-counted from the function's own opening ``{`` rather than matched to the
-    next top-level ``^}``, which a nested ``case``/``if`` block containing its own
-    brace group would fool.
-    """
-    match = re.search(rf"^{re.escape(name)}\(\)\s*\{{", text, re.MULTILINE)
-    assert match, f"{name}() not found"
-    start = match.end() - 1
-    depth = 0
-    for index in range(start, len(text)):
-        char = text[index]
-        if char == "{":
-            depth += 1
-        elif char == "}":
-            depth -= 1
-            if depth == 0:
-                return text[start : index + 1]
-    raise AssertionError(f"unbalanced braces scanning {name}()")
-
-
 def test_the_function_extractor_can_actually_fail():
     """Guard the guard: a brace-matcher that finds nothing would pass every case below."""
     with pytest.raises(AssertionError):
-        _function_body("echo hello\n", "not_a_real_function")
+        braced_function_body("echo hello\n", "not_a_real_function")
 
 
 def test_the_string_alone_would_have_passed_throughout():
@@ -95,7 +74,7 @@ def test_the_string_alone_would_have_passed_throughout():
 def test_common_sh_defines_ensure_env_permissions():
     source = COMMON.read_text(encoding="utf-8")
     assert "ensure_env_permissions() {" in source
-    body = _function_body(source, "ensure_env_permissions")
+    body = braced_function_body(source, "ensure_env_permissions")
     assert "chmod 600" in body
 
 
@@ -103,7 +82,7 @@ def test_ensure_minio_kms_secret_delegates_to_the_shared_helper():
     """One implementation, not two: the placeholder-gated chmod inside
     ensure_minio_kms_secret must call the shared helper rather than repeating its own
     inline chmod — otherwise a future edit to one silently stops matching the other."""
-    body = _function_body(COMMON.read_text(encoding="utf-8"), "ensure_minio_kms_secret")
+    body = braced_function_body(COMMON.read_text(encoding="utf-8"), "ensure_minio_kms_secret")
     assert "ensure_env_permissions" in body
 
 
@@ -129,7 +108,7 @@ def test_create_initial_env_locks_permissions_immediately_after_the_copy():
     freshly-copied `.env` and never chmod'd it. RED before the fix — this is the one
     call site the plan's own investigation names as "provably unreachable" via the old
     placeholder-gated path."""
-    body = _function_body(SETUP.read_text(encoding="utf-8"), "_create_initial_env")
+    body = braced_function_body(SETUP.read_text(encoding="utf-8"), "_create_initial_env")
     assert "cp .env.example .env" in body
     assert "ensure_env_permissions" in body
     # Must run BEFORE the sed block writes secrets into the file, not merely
@@ -149,11 +128,11 @@ def test_https_rerun_path_also_locks_permissions():
     locked down — this path runs whenever HTTPS/NGINX_SERVER_NAME is (re)configured,
     independent of whether `_create_initial_env` ran in this invocation."""
     source = SETUP.read_text(encoding="utf-8")
-    writer = _function_body(source, "write_nginx_server_name_to_env")
+    writer = braced_function_body(source, "write_nginx_server_name_to_env")
     assert "NGINX_SERVER_NAME=" in writer
     assert "ensure_env_permissions" in writer
     # Both the interactive and the unattended branch must go through that one writer.
-    https = _function_body(source, "configure_https_settings") + _function_body(
+    https = braced_function_body(source, "configure_https_settings") + braced_function_body(
         source, "https_unattended"
     )
     assert https.count("write_nginx_server_name_to_env") >= 2, (
@@ -170,7 +149,7 @@ def test_opentr_sh_locks_permissions_at_both_first_run_paths(function_name):
     """Same reasoning as the sibling ensure_minio_kms_secret test
     (test_opentr_minio_kms_first_run.py): a start_app-only wiring would leave
     `./opentr.sh reset dev` -- which also brings every volume up fresh -- unprotected."""
-    body = _function_body(opentr_text(), function_name)
+    body = braced_function_body(opentr_text(), function_name)
     assert "ensure_env_permissions" in body, (
         f"{function_name}() never calls ensure_env_permissions — a .env left over from "
         f"an older install, or created by a path this fix doesn't cover, stays "

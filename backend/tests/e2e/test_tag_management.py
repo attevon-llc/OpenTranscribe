@@ -27,6 +27,7 @@ stages those directly and is the right home for that case.
 import uuid
 
 import pytest
+from manager_checks import console_errors_opening_a_manager
 from playwright.sync_api import Page
 from playwright.sync_api import expect
 from timeouts import APP_SHELL_READY_MS
@@ -147,22 +148,13 @@ class TestTagManagerRoute:
     def test_no_console_errors_on_load(self, browser, shared_auth_state, base_url, tag_api):
         """A render that logs an error is a broken render even when it looks fine."""
         tag_api.post("/api/tags", {"name": _unique_tag_name()})
-        context = browser.new_context(
-            storage_state=shared_auth_state,
-            viewport={"width": 1440, "height": 950},
-            ignore_https_errors=True,
+        errors = console_errors_opening_a_manager(
+            browser,
+            shared_auth_state,
+            base_url,
+            _open_manager,
+            lambda page: expect(page.locator(".list-skeleton")).to_have_count(0, timeout=10000),
         )
-        page = context.new_page()
-        errors: list[str] = []
-        page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
-
-        page.goto(base_url)
-        page.wait_for_selector(".gallery-action-buttons", timeout=APP_SHELL_READY_MS)
-        _open_manager(page)
-        expect(page.locator(".list-skeleton")).to_have_count(0, timeout=10000)
-
-        page.close()
-        context.close()
         assert errors == [], f"console errors opening the tag manager: {errors}"
 
 

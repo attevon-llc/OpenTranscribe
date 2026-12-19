@@ -32,27 +32,14 @@ import ast
 from functools import cache
 from pathlib import Path
 
+from tests.unit.tooling._app_scan import enclosing_function_names
+
 _APP_ROOT = Path(__file__).resolve().parents[3] / "app"
 
 #: Identifier fragments marking a record that DOES carry a stamped ``organization_id``.
 _STAMPED_RECORD_FRAGMENTS = ("profile", "cluster", "collection", "doc", "hit", "payload")
 
 _GENERIC_TENANT_HELPERS = {"scope_to_context", "sql_filters"}
-
-
-def _enclosing_function_names(tree: ast.AST) -> dict[int, str]:
-    names: dict[int, str] = {}
-
-    def visit(node: ast.AST, current: str) -> None:
-        for child in ast.iter_child_nodes(node):
-            inner = current
-            if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef):
-                inner = child.name
-            names[id(child)] = inner
-            visit(child, inner)
-
-    visit(tree, "<module>")
-    return names
 
 
 def _is_speaker_row_name(node: ast.AST) -> bool:
@@ -105,7 +92,7 @@ def _is_speaker_tenant_read(node: ast.AST) -> bool:
 def scan_source(source: str, rel_path: str) -> tuple[set[str], int]:
     """Return ``("<path>::<function>" keys of every offending site, organization_id reads seen)``."""
     tree = ast.parse(source)
-    enclosing = _enclosing_function_names(tree)
+    enclosing = enclosing_function_names(tree)
     found = {
         f"{rel_path}::{enclosing.get(id(node), '<module>')}"
         for node in ast.walk(tree)

@@ -42,6 +42,7 @@ from pathlib import Path
 import pytest
 
 from tests.unit.support._shell_extract import extract_function
+from tests.unit.tooling._opentr_source import braced_function_body
 from tests.unit.tooling._opentr_source import opentr_text
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -56,29 +57,6 @@ pytestmark = pytest.mark.skipif(
 )
 
 PLACEHOLDER = "CHANGE_ME_auto_generated_on_install"
-
-
-def _function_body(text: str, name: str) -> str:
-    """Source of one top-level ``name() { ... }`` block, closing brace included.
-
-    Brace-counted from the function's own opening `{` (the
-    `test_opentr_reset_flag_parity.py` pattern) rather than matched to the next
-    top-level `^}`, which a nested `case`/`if` block containing its own brace
-    group would fool.
-    """
-    match = re.search(rf"^{re.escape(name)}\(\)\s*\{{", text, re.MULTILINE)
-    assert match, f"{name}() not found"
-    start = match.end() - 1
-    depth = 0
-    for index in range(start, len(text)):
-        char = text[index]
-        if char == "{":
-            depth += 1
-        elif char == "}":
-            depth -= 1
-            if depth == 0:
-                return text[start : index + 1]
-    raise AssertionError(f"unbalanced braces scanning {name}()")
 
 
 def _start_command_body() -> str:
@@ -105,7 +83,7 @@ def test_both_start_and_reset_call_ensure_minio_kms_secret(function_name):
     crash on its very first real-world use: a reset IS a fresh boot of every
     volume, MinIO's included.
     """
-    body = _function_body(opentr_text(), function_name)
+    body = braced_function_body(opentr_text(), function_name)
     assert "ensure_minio_kms_secret" in body, (
         f"{function_name}() never calls ensure_minio_kms_secret — a fresh .env with the "
         f".env.example placeholder still crash-loops MinIO from this path (issue #614)"
@@ -115,7 +93,7 @@ def test_both_start_and_reset_call_ensure_minio_kms_secret(function_name):
 def test_the_function_extractor_can_actually_fail():
     """Guard the guard: a brace-matcher that finds nothing would pass every case above."""
     with pytest.raises(AssertionError):
-        _function_body("echo hello\n", "not_a_real_function")
+        braced_function_body("echo hello\n", "not_a_real_function")
 
 
 def test_opentranscribe_sh_start_arm_calls_ensure_minio_kms_secret():

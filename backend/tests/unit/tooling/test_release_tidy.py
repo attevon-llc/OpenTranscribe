@@ -200,7 +200,8 @@ def _tree(repo: Path) -> dict[str, Path]:
     wt_target = repo / ".claude/worktrees/lane/.claude/tmp/cargo-target/x"
     eng_target = repo / ".claude/worktrees/lane/engine/target"
     shared_hooks = repo / ".claude/tmp/cargo-target/hooks"
-    for d in (wt_target, eng_target, repo / "engine/target", shared_hooks):
+    shared_spikes = repo / ".claude/tmp/cargo-target/engine-spikes"
+    for d in (wt_target, eng_target, repo / "engine/target", shared_hooks, shared_spikes):
         d.mkdir(parents=True)
         (d / "junk").write_bytes(b"0" * 2048)
     (repo / "venv/lib").mkdir(parents=True)
@@ -255,8 +256,9 @@ def test_yes_cleans_old_runs_keeps_newest_per_kind_and_the_copy(repo: Path, tmp_
 
     assert proc.returncode == 0, proc.stderr
     cargo = [c for c in log.read_text().splitlines() if c.startswith("CARGO clean")]
-    assert len(cargo) == 4 and all("--target-dir" in c for c in cargo), cargo
+    assert len(cargo) == 5 and all("--target-dir" in c for c in cargo), cargo
     assert any(c.endswith("/.claude/tmp/cargo-target/hooks") for c in cargo), cargo
+    assert any(c.endswith("/.claude/tmp/cargo-target/engine-spikes") for c in cargo), cargo
     left = sorted(p.name for p in t["runs"].glob("ot-reltest-*"))
     assert left == ["ot-reltest-fresh-20261205-000000", "ot-reltest-upgrade-20261210-000000"]
     assert not (t["cache"] / "engine").exists()

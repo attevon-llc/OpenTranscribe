@@ -19,7 +19,7 @@
 #                   scripts/dev/cleanup-test-data.py --planes tmp (owner, shape and age guards;
 #                   --execute-unambiguous only with --yes). Needs no running stack.
 #   build-output   cargo target dirs: `<main>/.claude/tmp/cargo-target/hooks` (the engine hooks'
-#                  dir every checkout shares, engine-cargo-hook.sh), `<main>/.claude/worktrees/*/.claude/tmp/cargo-target/*`,
+#                  dir every checkout shares, engine-cargo-hook.sh; and `.../cargo-target/engine-spikes`, the spike gates'), `<main>/.claude/worktrees/*/.claude/tmp/cargo-target/*`,
 #                  `<main>/.claude/worktrees/*/engine/target` and the main checkout's own
 #                  `engine/target`, each removed by `cargo clean --target-dir <dir>`; sizes listed.
 #                  Never models/, a venv or node_modules.
@@ -177,7 +177,7 @@ rehearsal_running() {
 
 echo "== build-output =="
 targets=()
-for d in "$MAIN_ROOT/.claude/tmp/cargo-target/hooks" \
+for d in "$MAIN_ROOT/.claude/tmp/cargo-target/hooks" "$MAIN_ROOT/.claude/tmp/cargo-target/engine-spikes" \
     "$MAIN_ROOT"/.claude/worktrees/*/.claude/tmp/cargo-target/* \
     "$MAIN_ROOT"/.claude/worktrees/*/engine/target "$MAIN_ROOT/engine/target"; do
     [ -d "$d" ] && [ ! -L "$d" ] && targets+=("$d")

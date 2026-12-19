@@ -143,6 +143,7 @@ mod real {
             finish_capacity: count("pipeline.edges.diar_post", cfg.pipeline.edges.diar_post)?,
             backfill_min_share: cfg.admission.backfill_min_share,
             live_reserve: Duration::from_millis(cfg.live.diar.tick_ms.into()),
+            live_follow_up: ot_engine_diar::DEFAULT_LIVE_FOLLOW_UP,
         })
     }
 
@@ -164,6 +165,7 @@ mod real {
             live_backend,
             RunnerConfig {
                 live_reserve: Duration::ZERO,
+                live_follow_up: ot_engine_diar::DEFAULT_LIVE_FOLLOW_UP,
                 ..runner_cfg
             },
             Arc::clone(ctx.metrics),

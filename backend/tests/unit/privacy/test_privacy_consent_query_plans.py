@@ -13,6 +13,7 @@ import pytest
 from app_plan import assert_index_used
 from app_plan import assert_no_seq_scan
 from app_plan import explain_last
+from sqlalchemy import text
 
 from app.models.speaker import SpeakerProfile
 from app.services.live import profile_scope_queries as live_queries
@@ -47,20 +48,41 @@ def world(db_session):
     return profile
 
 
-def test_the_candidate_filter_reads_speaker_profile_by_primary_key(db_session, world):
+@pytest.fixture
+def analyzed_profiles(db_session, world):
+    """Enough profiles, with statistics, for the planner's own choice to be meaningful.
+
+    On a table of one fresh row every index that can read ``id`` costs the same, so which one
+    wins is a tie-break that moved with the other tests' rows (``tests/notes/plan-tests-and-
+    access-matrix.md``: the default asserts the planner's choice and needs a seeded, ANALYZEd
+    table; ``forced=True`` only proves some index CAN serve).
+    """
+    db_session.execute(
+        text(
+            "INSERT INTO speaker_profile (uuid, user_id, name) "
+            "SELECT gen_random_uuid(), :uid, 'filler-' || n FROM generate_series(1, 3000) AS n"
+        ),
+        {"uid": world.user_id},
+    )
+    db_session.execute(text("ANALYZE speaker_profile"))
+    return world
+
+
+def test_the_candidate_filter_reads_speaker_profile_by_primary_key(db_session, analyzed_profiles):
+    world = analyzed_profiles
     plan = explain_last(
         db_session,
         lambda: gate.consented_ids(db_session, [world.id], organization_id=None),
-        forced=True,
     )
 
     assert_index_used(plan, "speaker_profile_pkey")
     assert_no_seq_scan(plan, "speaker_profile")
 
 
-def test_the_single_profile_read_uses_the_primary_key(db_session, world):
+def test_the_single_profile_read_uses_the_primary_key(db_session, analyzed_profiles):
+    world = analyzed_profiles
     plan = explain_last(
-        db_session, lambda: profile_consent_queries.profile_state(db_session, world.id), forced=True
+        db_session, lambda: profile_consent_queries.profile_state(db_session, world.id)
     )
 
     assert_index_used(plan, "speaker_profile_pkey")

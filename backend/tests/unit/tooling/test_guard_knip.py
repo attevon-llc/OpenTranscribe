@@ -365,6 +365,28 @@ def test_production_does_not_run_madge(prod):
     assert run(PROD_KNIP, "--madge-output", "/no/such/file") == 0
 
 
+@pytest.mark.parametrize("production", [False, True])
+def test_knip_runs_without_a_result_cache(monkeypatch, tmp_path, production):
+    """A persisted knip cache once reported 86 test-only exports on a tree that has none.
+
+    The stale ``.cache/knip-production`` of the main checkout outlived the sources it was built
+    from; deleting it gave 0 findings. A whole run takes 4 to 5 s, so a wrong answer kept for
+    speed is a bad trade: no run may read or write a cache.
+    """
+    calls: list[list[str]] = []
+
+    def fake_run(argv, cwd):
+        calls.append(argv)
+        return subprocess.CompletedProcess(argv, 0, stdout='{"issues": []}', stderr="")
+
+    monkeypatch.setattr(guard, "_run", fake_run)
+    guard.run_knip(tmp_path, production=production, sync=False)
+
+    (argv,) = calls
+    assert "knip" in argv
+    assert not [a for a in argv if "cache" in a], argv
+
+
 def test_committed_production_baseline_is_well_formed_and_reasoned():
     assert _PROD_BASELINE.is_file()
     for key, entry in guard.bl.load(_PROD_BASELINE).items():

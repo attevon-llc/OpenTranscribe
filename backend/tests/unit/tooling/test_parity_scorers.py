@@ -699,6 +699,11 @@ def test_diar_cli_is_deterministic_and_rejects_missing_rttm(tmp_path: Path) -> N
     assert score_diar_parity.main([*missing, "--rttm-root", str(tmp_path / "nowhere")]) == 2
 
 
+@pytest.mark.skipif(
+    not (_KARPATHY / "reference.rttm").is_file(),
+    reason="needs the Karpathy reference.rttm in the git-ignored local benchmark/ data "
+    "(local dev data, never shipped)",
+)
 def test_karpathy_clip_scores_perfect_when_cropped_and_catastrophic_when_not(
     tmp_path: Path,
 ) -> None:

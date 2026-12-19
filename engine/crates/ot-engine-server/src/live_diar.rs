@@ -243,6 +243,7 @@ mod tests {
                 finish_capacity: 1,
                 backfill_min_share: 0.0,
                 live_reserve: Duration::ZERO,
+                live_follow_up: ot_engine_diar::DEFAULT_LIVE_FOLLOW_UP,
             },
             Arc::clone(&metrics),
             readiness.fault_latch(),

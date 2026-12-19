@@ -183,6 +183,7 @@ fn runner_config() -> RunnerConfig {
         finish_capacity: 4,
         backfill_min_share: 0.0,
         live_reserve: Duration::ZERO,
+        live_follow_up: ot_engine_diar::DEFAULT_LIVE_FOLLOW_UP,
     }
 }
 

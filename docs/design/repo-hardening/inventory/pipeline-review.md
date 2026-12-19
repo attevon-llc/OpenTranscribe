@@ -1,8 +1,8 @@
-# Pipeline review, pass 1 (TST-6, R12)
+# Pipeline review, passes 1 and 2 (TST-6, R12; XL-5b)
 
 Taken on `66bc72515` (branch `hardening/phase-2`), 2026-12-17. Read-only: no hook, workflow,
 script or test changed, and no suite was run. Pass 2 runs in phase 6 on the final suite and adds
-the release-round timing.
+the release-round timing. Pass 2 is the last section, "Pass 2".
 
 Read as one pipeline: `.pre-commit-config.yaml` (127 hooks: 94 at the commit stage, 31 at the push
 stage, 2 at `commit-msg`; 13 with `always_run`), the 14 files in `.github/workflows/`,
@@ -111,3 +111,115 @@ Source: `.claude/work/repo-hardening/phase-0-review-2026-12-17.md`, "Pipeline as
    in two variants, Scenario H) with the total for the owner. Not looked at in pass 1.
 4. CI job times from a real run of the final tree (`gh run view --json jobs`); the last runs on the
    remote are from 2026-12-06 and predate this branch.
+
+## Pass 2 (TST-6 pass 2 with XL-5b), 2026-12-18
+
+Branch `ci/xl-5b-pipeline-converge` on `6c2f7ba40`, merged up to the `hardening/phase-2` tip `cb9acbe35`. Per-hook times come from the two `--verbose`
+logs the coordinator took on `c2cd32e4c` (Ruling R14, `.claude/work/hooks-verbose-c2cd32e4c/`);
+this pass ran no whole-tree hook run of its own. CI times come from `gh run view --json jobs` on
+the last run of each workflow (2026-12-06 to 2026-12-18).
+
+### Per-hook times (row N1's table)
+
+Commit stage, all files: 103 hooks timed, 1,068 s of hook time, 17 min 53 s wall, exit 1. The ten
+slowest:
+
+| Hook | Seconds | Takes file names | Decision |
+|---|---|---|---|
+| `engine-clippy` | 172.67 (cold target) | no | Moved to the push stage (N2) |
+| `mypy` | 143.59 | yes | Kept: a two-file commit measured 3.25 s warm, 72.3 s on a cold cache |
+| `shellcheck` | 129.74 | yes | Kept: a two-file commit measured 10.5 s |
+| `engine-spikes-test` | 107.94 (cold) | no | Kept, under two minutes; path-gated in CI (N7) |
+| `guard-scripts-mypy` | 77.74 | no | Kept, under two minutes |
+| `engine-spikes-clippy` | 70.42 (cold) | no | Kept; path-gated in CI (N7) |
+| `frontend-check` | 66.15 | no | Kept |
+| `whisper-native-test` | 29.20 (cold) | no | Kept; path-gated in CI (N7) |
+| `bandit` | 28.93 | yes | Kept |
+| `guard-vulture` | 27.71 | no | Kept |
+
+Every cargo hook above compiled from a cold target (the log shows the `Compiling` lines), so these
+are the times a fresh lane worktree pays. The seven `always_run` hooks (five layout guards,
+`check-tier-matrix`, `check-parity-ledger`) took 1.12 s together.
+
+Push stage, all files: 41 hooks timed, 3,871 s of hook time, 64 min 41 s wall, exit 1. The ten
+slowest (all at the push stage already, so nothing moves; whether to split or cache them is
+TST-5 s2's call):
+
+| Hook | Seconds | In CI's push leg |
+|---|---|---|
+| `engine-test` | 1,057.03 | No (engine.yml) |
+| `eslint-typed` | 754.76 | Yes, frontend PRs |
+| `engine-check` | 651.91 | No since N15 (engine.yml) |
+| `frontend-build` | 307.56 | Yes, frontend PRs |
+| `guard-shell-dead-code` | 276.39 | Yes |
+| `engine-patched` | 130.69 | No since N15 (engine.yml) |
+| `engine-doc` | 127.36 | No (engine.yml) |
+| `guard-hidden-mypy` | 118.01 | Yes |
+| `guard-usage` | 115.17 | Yes |
+| `guard-svelte-unused` | 66.48 | Yes, frontend PRs |
+
+Reds in the push log (for the wave, not wiring): `guard-deptry`, `docs-vs-code`,
+`check-cited-paths`, `guard-rust-unused-pub`, `engine-test`, and `shfmt`, which ran at the push
+stage only because of its manifest (N4, now pinned to the commit stage).
+
+### What moved stage
+
+| Hook | From | To | Why |
+|---|---|---|---|
+| `engine-clippy` | commit | push | 172.67 s per engine commit (no file names, cold target); engine.yml runs the same arm in CI |
+| 22 remote hooks (`trailing-whitespace`, `end-of-file-fixer`, `check-added-large-files`, the two shebang checks, `shfmt` and 16 that already ran at the commit stage only) | manifest stages (commit and push for the six) | commit, stated in the config | A manifest's `stages` win over `default_stages`; the config now states every remote hook's stage (N4) |
+
+No hook left the gate: every hook still sits in a stage `pre-commit.yml` invokes
+(`test_precommit_stage_ci_parity.py`).
+
+### Every row of pass 1
+
+| Row | State | Commit or reason |
+|---|---|---|
+| Phase-0: seven `always_run` start-ups | Kept | 1.12 s measured for all seven; each names its rule on failure. Merging the five layout hooks (the optional item) would touch `check_layout.py`, `lane-check.sh` and the scripts index for about 0.5 s |
+| Phase-0: leg 2a repeats the frontend checks; migration tests twice; golden path twice; unit suite twice | Open, not XL-5 | TST-5 s2 and the coordinator recipe, as routed in pass 1 |
+| Phase-0 rows marked Fixed in pass 1 | Still fixed | Unchanged by this pass |
+| N1 | Done (table above) | Taken by the coordinator per R14; the decisions on it stay with TST-5 s2 |
+| N2 | Fixed | `ci(precommit): move engine-clippy to the push stage`; test `test_hooks_over_two_minutes_run_at_the_push_stage`. `guard-usage` (`check_usage.py`, about 2.5 min by a lane's report, 115.17 s in the push log) was already at the push stage; `test(precommit): pin guard-usage at the push stage` keeps it there |
+| N3 | Open, TST-5 s2 | Confirmed: every cargo hook in the commit log compiled cold |
+| N4 | Fixed | `ci(precommit): pin every remote hook to the stage it is meant for`; test `test_every_remote_hook_states_its_stages` |
+| N5 | Fixed | `ci(workflows): bound every workflow job with timeout-minutes`; test `test_every_workflow_job_has_a_timeout` (15 jobs red before) |
+| N6 | Fixed | `ci(workflows): run the test auditor once per PR, through its hooks`; test `test_the_test_auditor_runs_once_through_its_hooks` |
+| N7 | Fixed | `ci(workflows): path-gate the Rust hooks of pre-commit.yml and cache cargo`; tests `test_path_gated_hooks_run_on_every_file_they_check`, `test_toolchain_and_cargo_cache_steps_run_only_for_rust_changes`. The `rust` filter also gates `guard-rust-unused-pub`, the last hook here that compiles Rust |
+| N8 | Fixed | `ci(workflows): path-gate the docs-site hooks and cache its lock file` (`docs-build` and `docs-typecheck`, both install docs-site); tests as N7 plus the two docs tests |
+| N9-N12 | Open, TST-5 s2 | As routed in pass 1 |
+| N13 | Open, coordinator recipe | As routed in pass 1 |
+| N14 | Fixed | `ci(workflows): drop deploy-docs.yml branches for an event it never receives`; test `test_no_workflow_tests_for_an_event_it_does_not_listen_to` |
+| Recorded keeps | Kept | Reasons unchanged. The `pre-commit.yml` concurrency and `paths` keeps still hold |
+
+### New in pass 2 (found reading the pipeline as a whole)
+
+| Id | Finding | Fix |
+|---|---|---|
+| N15 | The push leg of `pre-commit.yml` ran `engine-check` and `engine-patched` with `--all-files` on every PR, compiling the whole engine, while `engine.yml` runs both arms on every engine PR | Fixed: both in `ENGINE_GATE_HOOKS` (`test_engine_gates_wired.py` pins them) |
+| N16 | The `helm-lint` commit hook linted the chart on every PR; `helm.yml` runs `static.sh`, whose first check is the same lint, same image, over every values set, on every chart change | Fixed: `helm-lint` joins `helm-static` in `CHART_GATE_HOOKS`, skipped in both legs; the test pins the shared lint, image and values file |
+| N17 | Reds in the commit-stage log at `c2cd32e4c`: `mypy` (`engine/crates/ot-engine-audio/tests/golden/make_waveform_golden.py:17` import-not-found), `guard-file-size`, `shfmt` rewrote a file, `engine-clippy` reported "files were modified by this hook" (a tracked file changed during the build) | For the wave that owns those files; not hook or workflow wiring |
+
+Hand-ins of earlier lanes, all present and in a stage CI runs: `helm-static` (push stage; CI
+skips it because `helm.yml` runs it), `helm-docs-current`, `footprints-page-current`,
+`cli-reference-current`, `env-reference-current`, `scripts-index-current`, `guard-docs-pages`,
+`guard-readme-budget`, and `hadolint` by digest (`hadolint/hadolint:v2.17.0@sha256:fcfb13bc...`).
+
+### Release round, from the rehearsal's own records
+
+No release round has run on the final tree. The newest records are the December rehearsals
+(`.claude/work/rehearse-run3.log`, `rehearse-run4.log`): Scenario A 314 s and 319 s (green),
+Scenario B 1,561 s and 1,505 s (green), Scenario C 327 s and 360 s (red both times). The last
+ledger of `release.sh` (`.release/v0.7.0/steps/`) records `test` 3,122 s, `scan` 348 s, `build`
+137 s and a failed `rehearse` of 1,858 s. Scenario H and the three-times-A shape of the next round
+have no record yet; the release round (`release-round` skill) times them from its own ledger.
+
+### CI job times (last run of each workflow)
+
+| Workflow | Job | Minutes | Timeout set |
+|---|---|---|---|
+| `pre-commit.yml` | Run Pre-commit Hooks (before the matrix split) | 14.6 | legs 30 |
+| `release-validate.yml` | install-paths / schema / docs / metadata | 8.2 / 4.3 / 1.3 / 0.8 | 30 / 15 / 15 / 10 |
+| `deploy-docs.yml` | build / deploy | 1.4 / 0.2 | 15 / 10 |
+| `seam-guard.yml`, `docs-live-check.yml`, `label-from-template.yml` | one job each | under 0.4 | 5 |
+| `engine.yml` | gates | no run on the remote (not on the default branch) | 90, to lower from the first run |

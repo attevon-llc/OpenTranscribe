@@ -34,20 +34,13 @@ remove without touching this file.
 from __future__ import annotations
 
 import re
-import shutil
 import subprocess
 import textwrap
 from pathlib import Path
 
-import pytest
-
 REPO_ROOT = Path(__file__).resolve().parents[4]
 RELEASE_TESTS = REPO_ROOT / "scripts" / "release-tests"
 
-pytestmark = pytest.mark.skipif(
-    not RELEASE_TESTS.is_dir() or shutil.which("bash") is None,
-    reason="scripts/release-tests or bash is not present in this checkout",
-)
 
 # NAME="$( ... 2>/dev/null ... )" on one line, optionally `local`-declared.
 _ASSIGN = re.compile(r'^\s*(?:local\s+)?[A-Za-z_][A-Za-z0-9_]*="\$\(.*2>/dev/null.*\)"\s*$')

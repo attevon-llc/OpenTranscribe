@@ -20,22 +20,14 @@ reports honestly rather than defaulting to "settled".
 
 from __future__ import annotations
 
-import shutil
 import subprocess
 import textwrap
 from pathlib import Path
-
-import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 DEV_TESTS = REPO_ROOT / "scripts" / "test" / "run-dev-tests.sh"
 QUIESCE = REPO_ROOT / "scripts" / "lib" / "dev-test-quiesce.sh"
 E2E_CONFTEST = REPO_ROOT / "backend" / "tests" / "e2e" / "conftest.py"
-
-pytestmark = pytest.mark.skipif(
-    not DEV_TESTS.is_file() or not QUIESCE.is_file() or shutil.which("bash") is None,
-    reason="run-dev-tests.sh, its quiesce library or bash is not present in this checkout",
-)
 
 
 def _source() -> str:

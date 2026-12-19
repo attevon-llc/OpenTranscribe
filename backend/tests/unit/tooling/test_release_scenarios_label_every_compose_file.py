@@ -52,10 +52,6 @@ SCENARIOS = [
     RELEASE_TESTS / "test-lite-mode.sh",
 ]
 
-pytestmark = pytest.mark.skipif(
-    not COMPOSE_PATCH.is_file() or shutil.which("bash") is None,
-    reason="scripts/release-tests/lib/compose-patch.sh or bash is not present in this checkout",
-)
 
 # `cp_inject_labels "<path>" ...` — the per-FILE form, which is what has to disappear from
 # the scenarios. `cp_inject_labels_all "<dir>"` must not match, hence the quote right after

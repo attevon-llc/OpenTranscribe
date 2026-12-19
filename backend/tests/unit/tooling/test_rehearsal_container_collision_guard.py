@@ -48,11 +48,6 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 GUARDRAILS = REPO_ROOT / "scripts" / "release-tests" / "lib" / "guardrails.sh"
 COMPOSE = REPO_ROOT / "docker-compose.yml"
 
-pytestmark = pytest.mark.skipif(
-    not GUARDRAILS.is_file() or not COMPOSE.is_file(),
-    reason="guardrails.sh or docker-compose.yml is not present in this checkout",
-)
-
 
 def _helper_proc(
     tmp_path: Path,

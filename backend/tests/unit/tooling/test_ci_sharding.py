@@ -36,11 +36,6 @@ GUARD = REPO_ROOT / "scripts" / "guards" / "check_shard_coverage.py"
 PRECOMMIT_CONFIG = REPO_ROOT / ".pre-commit-config.yaml"
 DURATIONS = BACKEND / "tests" / ".test_durations"
 
-pytestmark = pytest.mark.skipif(
-    not WORKFLOW.is_file() or not GUARD.is_file(),
-    reason="workflow / guard not present in this checkout",
-)
-
 
 def _duplicate_keys(node: yaml.Node, path: str = "") -> list[str]:
     """Mapping keys that occur twice. PyYAML keeps the LAST silently; GitHub rejects the workflow."""

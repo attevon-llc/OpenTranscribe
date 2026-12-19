@@ -27,7 +27,6 @@ the subject of the test, so a differing revision is the point rather than a defe
 from __future__ import annotations
 
 import re
-import shutil
 import subprocess
 import textwrap
 from pathlib import Path
@@ -38,10 +37,6 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 GUARDRAILS = REPO_ROOT / "scripts" / "release-tests" / "lib" / "guardrails.sh"
 FRESH_INSTALL = REPO_ROOT / "scripts" / "release-tests" / "test-fresh-install.sh"
 
-pytestmark = pytest.mark.skipif(
-    not GUARDRAILS.is_file() or shutil.which("bash") is None,
-    reason="scripts/release-tests/lib/guardrails.sh or bash is not present in this checkout",
-)
 
 _FAKE_SHA_A = "a" * 40
 _FAKE_SHA_B = "b" * 40

@@ -8,7 +8,6 @@ image carries.
 
 from __future__ import annotations
 
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -16,11 +15,6 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 VERSIONS_SH = REPO_ROOT / "scripts" / "release-tests" / "lib" / "versions.sh"
-
-pytestmark = pytest.mark.skipif(
-    not VERSIONS_SH.is_file() or shutil.which("bash") is None,
-    reason="versions.sh or bash is not present in this checkout",
-)
 
 
 def _normalize(value: str) -> subprocess.CompletedProcess[str]:

@@ -42,10 +42,6 @@ STACK_OWNERSHIP = REPO_ROOT / "scripts" / "release-tests" / "lib" / "stack-owner
 STOCK_VOLUMES = REPO_ROOT / "scripts" / "release-tests" / "lib" / "guardrails-stock-volumes.sh"
 SCRIPTS = REPO_ROOT / "scripts"
 
-pytestmark = pytest.mark.skipif(
-    not GUARDRAILS.is_file() or shutil.which("bash") is None,
-    reason="scripts/release-tests/lib/guardrails.sh or bash is not present in this checkout",
-)
 
 # `docker run` ... eventually `alpine`, on one logical line, not inside a comment.
 # Deliberately matches `postgres:17.12-alpine` too: the hazard is an un-platformed

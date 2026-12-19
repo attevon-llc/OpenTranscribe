@@ -26,12 +26,10 @@ message pointing at compose instead of at this function.
 
 from __future__ import annotations
 
-import shutil
 import subprocess
 import textwrap
 from pathlib import Path
 
-import pytest
 import yaml
 
 from tests.fixtures.compose_tree import compose_files
@@ -41,10 +39,6 @@ COMPOSE_PATCH = REPO_ROOT / "scripts" / "release-tests" / "lib" / "compose-patch
 PROD_COMPOSE = REPO_ROOT / "deploy/compose/docker-compose.prod.yml"
 LITE_COMPOSE = REPO_ROOT / "deploy/compose/docker-compose.lite.yml"
 
-pytestmark = pytest.mark.skipif(
-    not COMPOSE_PATCH.is_file() or shutil.which("bash") is None,
-    reason="scripts/release-tests/lib/compose-patch.sh or bash is not present in this checkout",
-)
 
 INTERPOLATED = "${BACKEND_IMAGE:-davidamacey/opentranscribe-backend:${OT_IMAGE_TAG:-latest}}"
 

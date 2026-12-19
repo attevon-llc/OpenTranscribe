@@ -50,10 +50,6 @@ PUSH_SH = REPO_ROOT / "scripts" / "build" / "docker-build-push.sh"
 BUILD_ARGS_SH = REPO_ROOT / "scripts" / "lib" / "docker-build-push" / "build-args.sh"
 PLATFORMS_SH = REPO_ROOT / "scripts" / "lib" / "docker-build-push" / "platforms.sh"
 
-pytestmark = pytest.mark.skipif(
-    not BUILD_SH.exists() or not PUSH_SH.exists(),
-    reason="scripts/release/40-build.sh or scripts/build/docker-build-push.sh not in this checkout",
-)
 
 VERSION = "v9.9.9"
 HOST_PLATFORM = "linux/amd64"

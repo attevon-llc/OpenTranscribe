@@ -42,10 +42,6 @@ UPGRADE_SH = REPO_ROOT / "scripts" / "release-tests" / "test-upgrade.sh"
 DOCS_DOCKERFILE = REPO_ROOT / "docs-site" / "Dockerfile.prod"
 DOCS_DOCKERIGNORE = REPO_ROOT / "docs-site" / ".dockerignore"
 
-pytestmark = pytest.mark.skipif(
-    not COMPOSE_PATCH.exists() or not UPGRADE_SH.exists(),
-    reason="release-test harness not present in this checkout",
-)
 
 # What a real docs-site looks like, in miniature: the three regenerated artifact dirs plus
 # the files the compose build context genuinely needs.

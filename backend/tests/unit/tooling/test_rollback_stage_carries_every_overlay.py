@@ -24,20 +24,12 @@ GPU stack, which is a worse bug than the one being fixed.
 from __future__ import annotations
 
 import re
-import shutil
 from pathlib import Path
-
-import pytest
 
 from tests.unit.support._shell_extract import script_text
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 UPGRADE = REPO_ROOT / "scripts" / "release-tests" / "test-upgrade.sh"
-
-pytestmark = pytest.mark.skipif(
-    not UPGRADE.is_file() or shutil.which("bash") is None,
-    reason="scripts/release-tests/test-upgrade.sh or bash is not present in this checkout",
-)
 
 
 def _stage_rollback_body() -> str:

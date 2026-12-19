@@ -19,9 +19,10 @@ import pytest
 from fixtures.media_rows import add_collection_share
 
 from app.models.media import MediaFile
-from app.models.prompt import UserSetting
 from app.services.redaction.config import resolve_effective_config
 from app.services.system.system_settings_service import set_setting
+from tests.fixtures.media_rows import add_media_file
+from tests.fixtures.user_owned_rows import enable_redaction
 
 # The admin floor lives in SystemSettings, whose key namespace is shared state.
 pytestmark = pytest.mark.xdist_group("redaction_system_settings")
@@ -59,26 +60,15 @@ _NAME_SENTENCES = (
 _PHONE_SENTENCE = f"The number on file is {PHONE}."
 
 
-def _make_file(db_session, user, summary: dict | None = None) -> MediaFile:
-    media_file = MediaFile(
-        user_id=user.id,
+def _make_file(db_session, owner, summary: dict | None = None) -> MediaFile:
+    return add_media_file(
+        db_session,
+        owner.id,
         filename="summary-redaction.wav",
         storage_path="test/summary-redaction.wav",
-        content_type="audio/wav",
         file_size=1234,
-        status="completed",
         summary_data=summary,
     )
-    db_session.add(media_file)
-    db_session.commit()
-    db_session.refresh(media_file)
-    return media_file
-
-
-def _enable_redaction(db_session, user, categories: str = '["pii"]') -> None:
-    for key, value in (("redaction_enabled", "true"), ("redaction_categories", categories)):
-        db_session.add(UserSetting(user_id=user.id, setting_key=key, setting_value=value))
-    db_session.commit()
 
 
 def _get_summary(client, headers, media_file) -> dict[str, Any]:
@@ -124,7 +114,7 @@ def test_pii_in_the_bluf_is_masked(
         normal_user,
         {"bluf": _NAME_SENTENCES[0], "brief_summary": _PHONE_SENTENCE},
     )
-    _enable_redaction(db_session, normal_user)
+    enable_redaction(db_session, normal_user)
 
     returned = _get_summary(client, user_token_headers, media_file)
 
@@ -153,7 +143,7 @@ def test_every_section_is_masked_not_only_the_first(
             "major_topics": [{"topic": "Pricing", "key_points": [_NAME_SENTENCES[2]]}],
         },
     )
-    _enable_redaction(db_session, normal_user)
+    enable_redaction(db_session, normal_user)
 
     returned = _get_summary(client, user_token_headers, media_file)
 
@@ -172,7 +162,7 @@ def test_nested_lists_and_dicts_are_masked(
         normal_user,
         {"custom_prompt_output": {"risks": [{"detail": _NAME_SENTENCES[2]}]}},
     )
-    _enable_redaction(db_session, normal_user)
+    enable_redaction(db_session, normal_user)
 
     returned = _get_summary(client, user_token_headers, media_file)
 
@@ -188,7 +178,7 @@ def test_the_container_shape_survives_masking(client, db_session, normal_user, u
         "major_topics": [{"topic": "Budget", "key_points": ["one", "two"]}],
     }
     media_file = _make_file(db_session, normal_user, stored)
-    _enable_redaction(db_session, normal_user, categories='["profanity"]')
+    enable_redaction(db_session, normal_user, categories='["profanity"]')
 
     returned = _get_summary(client, user_token_headers, media_file)
 
@@ -208,7 +198,7 @@ def test_processing_metadata_is_not_masked(client, db_session, normal_user, user
     media_file = _make_file(
         db_session, normal_user, {"bluf": "Damn, that slipped.", "metadata": metadata}
     )
-    _enable_redaction(db_session, normal_user, categories='["profanity"]')
+    enable_redaction(db_session, normal_user, categories='["profanity"]')
 
     returned = _get_summary(client, user_token_headers, media_file)
 
@@ -248,7 +238,7 @@ def test_a_profanity_only_policy_never_calls_the_pii_analyzer(
     expensive outcome this gate exists to prevent.
     """
     media_file = _make_file(db_session, normal_user, {"bluf": f"Damn. {_PHONE_SENTENCE}"})
-    _enable_redaction(db_session, normal_user, categories='["profanity"]')
+    enable_redaction(db_session, normal_user, categories='["profanity"]')
 
     bluf = _get_summary(client, user_token_headers, media_file)["bluf"]
 
@@ -270,7 +260,7 @@ def test_a_share_recipients_own_policy_governs_not_the_owners(
     # product actually does: other_user's collection, shared to normal_user.
     media_file = _make_file(db_session, other_user, {"bluf": _NAME_SENTENCES[0]})
     add_collection_share(db_session, other_user, media_file, normal_user)
-    _enable_redaction(db_session, normal_user)
+    enable_redaction(db_session, normal_user)
 
     owner_cfg = resolve_effective_config(db_session, other_user.id)
     assert not owner_cfg.enabled, "fixture precondition: the owner must have redaction off"

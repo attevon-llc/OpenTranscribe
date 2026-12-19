@@ -301,3 +301,12 @@ def seed_owned_rows(db: Session, user: User) -> OwnedRows:
         prompt_id=int(prompt.id),
         expectations=expectations,
     )
+
+
+def enable_redaction(db: Session, user: User, categories: str = '["pii"]') -> None:
+    """Turn the user's content redaction on for ``categories`` (a JSON list string)."""
+    from app.models.prompt import UserSetting
+
+    for key, value in (("redaction_enabled", "true"), ("redaction_categories", categories)):
+        db.add(UserSetting(user_id=user.id, setting_key=key, setting_value=value))
+    db.commit()

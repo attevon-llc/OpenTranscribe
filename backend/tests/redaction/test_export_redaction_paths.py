@@ -28,7 +28,6 @@ from unittest.mock import patch
 import pytest
 
 from app.models.media import MediaFile
-from app.models.prompt import UserSetting
 from app.models.transcript_segment import TranscriptSegment
 from app.services.captions.subtitle_service import SubtitleService
 from app.services.redaction.config import resolve_effective_config
@@ -36,6 +35,7 @@ from app.services.redaction.export_policy import ExportRedactionNotReadyError
 from app.services.redaction.export_policy import export_masking_is_pending
 from app.services.redaction.export_policy import export_policy_fingerprint
 from app.services.system.system_settings_service import set_setting
+from tests.fixtures.user_owned_rows import enable_redaction
 
 # The admin floor lives in SystemSettings, whose key namespace is shared state.
 pytestmark = pytest.mark.xdist_group("redaction_system_settings")
@@ -101,10 +101,7 @@ def _make_file(db_session, owner, *, redaction_status: str = "done") -> MediaFil
     return media_file
 
 
-def _enable_redaction(db_session, user, categories: str = '["profanity", "pii"]') -> None:
-    for key, value in (("redaction_enabled", "true"), ("redaction_categories", categories)):
-        db_session.add(UserSetting(user_id=user.id, setting_key=key, setting_value=value))
-    db_session.commit()
+ALL_CATEGORIES = '["profanity", "pii"]'
 
 
 def _archive_for(db_session, reader, media_file, fmt: str = "srt") -> tuple[str, int, int]:
@@ -132,7 +129,7 @@ class TestBulkExportArchive:
     def test_the_archive_masks_with_the_requesting_users_policy(
         self, db_session, sample_user, owned_file
     ):
-        _enable_redaction(db_session, sample_user)
+        enable_redaction(db_session, sample_user, ALL_CATEGORIES)
 
         content, exported, _ = _archive_for(db_session, sample_user, owned_file)
 
@@ -183,7 +180,9 @@ class TestBulkExportArchive:
         would hand this reader an unmasked ZIP of a file the transcript page and the
         single-file download both mask for them.
         """
-        _enable_redaction(db_session, other_user)  # the READER masks; the OWNER does not
+        enable_redaction(
+            db_session, other_user, ALL_CATEGORIES
+        )  # the READER masks; the OWNER does not
 
         reader_content, _, _ = _archive_for(db_session, other_user, owned_file)
         owner_content, _, _ = _archive_for(db_session, sample_user, owned_file)
@@ -203,7 +202,7 @@ class TestBulkExportArchive:
         The single-file endpoint answers 409; a batch cannot fail 99 files for one, so
         it skips. What it must never do is write the unmasked transcript into the ZIP.
         """
-        _enable_redaction(db_session, sample_user)
+        enable_redaction(db_session, sample_user, ALL_CATEGORIES)
         unscanned = _make_file(db_session, sample_user, redaction_status="processing")
 
         content, exported, skipped = _archive_for(db_session, sample_user, unscanned)
@@ -222,7 +221,7 @@ class TestBulkExportArchive:
         turning masking on would have destroyed the original transcript, which the
         entire read-time-masking design exists to preserve.
         """
-        _enable_redaction(db_session, sample_user)
+        enable_redaction(db_session, sample_user, ALL_CATEGORIES)
 
         _archive_for(db_session, sample_user, owned_file)
         db_session.commit()  # exactly what session_scope does when the task returns
@@ -241,7 +240,7 @@ class TestBulkExportArchive:
         It means the scan could not run, not that it is coming — the same disposition
         every other status-aware reader takes.
         """
-        _enable_redaction(db_session, sample_user)
+        enable_redaction(db_session, sample_user, ALL_CATEGORIES)
         failed = _make_file(db_session, sample_user, redaction_status="failed")
 
         content, exported, skipped = _archive_for(db_session, sample_user, failed)
@@ -258,7 +257,7 @@ class TestBulkExportWorker:
     ):
         from app.tasks.files import media_download as mdl
 
-        _enable_redaction(db_session, sample_user)
+        enable_redaction(db_session, sample_user, ALL_CATEGORIES)
 
         @contextlib.contextmanager
         def _scope():
@@ -356,7 +355,7 @@ class TestBurnedInSubtitles:
         return srt.decode("utf-8")
 
     def test_the_burned_in_srt_is_masked(self, db_session, sample_user, owned_file, monkeypatch):
-        _enable_redaction(db_session, sample_user)
+        enable_redaction(db_session, sample_user, ALL_CATEGORIES)
 
         srt = self._render(db_session, monkeypatch, sample_user, owned_file)
 
@@ -375,7 +374,7 @@ class TestBurnedInSubtitles:
         self, db_session, sample_user, monkeypatch
     ):
         burn, service = self._service()
-        _enable_redaction(db_session, sample_user)
+        enable_redaction(db_session, sample_user, ALL_CATEGORIES)
         unscanned = _make_file(db_session, sample_user, redaction_status="pending")
 
         @contextlib.contextmanager
@@ -402,8 +401,8 @@ class TestExportPolicyFingerprint:
     def test_policies_that_mask_differently_get_different_fingerprints(
         self, db_session, sample_user, other_user
     ):
-        _enable_redaction(db_session, sample_user, categories='["profanity"]')
-        _enable_redaction(db_session, other_user, categories='["profanity", "pii"]')
+        enable_redaction(db_session, sample_user, categories='["profanity"]')
+        enable_redaction(db_session, other_user, categories='["profanity", "pii"]')
 
         one = export_policy_fingerprint(resolve_effective_config(db_session, sample_user.id))
         two = export_policy_fingerprint(resolve_effective_config(db_session, other_user.id))
@@ -412,8 +411,8 @@ class TestExportPolicyFingerprint:
         assert one != two, "two policies that mask different text shared a cached render"
 
     def test_the_fingerprint_ignores_ordering(self, db_session, sample_user, other_user):
-        _enable_redaction(db_session, sample_user, categories='["profanity", "pii"]')
-        _enable_redaction(db_session, other_user, categories='["pii", "profanity"]')
+        enable_redaction(db_session, sample_user, categories='["profanity", "pii"]')
+        enable_redaction(db_session, other_user, categories='["pii", "profanity"]')
 
         assert export_policy_fingerprint(
             resolve_effective_config(db_session, sample_user.id)
@@ -428,7 +427,7 @@ class TestExportMaskingIsPending:
         [("done", False), ("failed", False), ("pending", True), ("processing", True), (None, True)],
     )
     def test_the_status_rule(self, db_session, sample_user, status, expected):
-        _enable_redaction(db_session, sample_user)
+        enable_redaction(db_session, sample_user, ALL_CATEGORIES)
         cfg = resolve_effective_config(db_session, sample_user.id)
 
         assert export_masking_is_pending(cfg, status) is expected
@@ -445,7 +444,7 @@ class TestExportRevealAudit:
     """``?redact=false`` on an export writes the same compliance event as the page."""
 
     def test_revealing_an_export_is_audited(self, client, auth_headers, db_session, sample_user):
-        _enable_redaction(db_session, sample_user)
+        enable_redaction(db_session, sample_user, ALL_CATEGORIES)
         media_file = _make_file(db_session, sample_user)
 
         calls: list[dict] = []
@@ -466,7 +465,7 @@ class TestExportRevealAudit:
 
     def test_a_masked_export_writes_no_event(self, client, auth_headers, db_session, sample_user):
         """CONTROL: only a REVEAL is auditable; an ordinary download is not."""
-        _enable_redaction(db_session, sample_user)
+        enable_redaction(db_session, sample_user, ALL_CATEGORIES)
         media_file = _make_file(db_session, sample_user)
 
         calls: list[dict] = []
@@ -484,7 +483,7 @@ class TestExportRevealAudit:
         self, client, auth_headers, db_session, sample_user
     ):
         """The floor outranks ``?redact=false``; there is nothing to audit revealing."""
-        _enable_redaction(db_session, sample_user)
+        enable_redaction(db_session, sample_user, ALL_CATEGORIES)
         set_setting(db_session, "redaction.force_pii", "true")
         set_setting(db_session, "redaction.force_export_redacted", "true")
         db_session.commit()

@@ -11,8 +11,8 @@ version replaces it.
 
 ## What the app serves
 
-{/*shot: legal-documents-settings*/}
-{/*shot: legal-operator-acknowledgment*/}
+![/settings > Legal: Acceptance list](/img/screenshots/settings/legal-documents-settings.png)
+![First-run wizard: Operator acknowledgment step](/img/screenshots/auth/legal-operator-acknowledgment.png)
 
 A self-hosted OpenTranscribe serves four documents, readable by any signed-in user:
 

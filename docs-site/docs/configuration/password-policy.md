@@ -3,6 +3,8 @@
 
 # Password policy levels
 
+![/settings > Authentication > Local Auth: Registration, approval, lockout toggles](/img/screenshots/auth/auth-local-tab.png)
+
 OpenTranscribe has four password levels, chosen in **Settings → Authentication → Local Auth**
 (a four-card picker that previews the exact rules before you save) or with
 `PASSWORD_POLICY_PROFILE`:

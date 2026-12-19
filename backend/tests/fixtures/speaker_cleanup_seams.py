@@ -187,3 +187,111 @@ def speaker_os_seams(monkeypatch) -> dict[str, Any]:
     monkeypatch.setattr("app.services.opensearch_service.update_speaker_profile", doc_profile)
     monkeypatch.setattr("app.services.opensearch_service.update_speaker_display_name", doc_name)
     return rec
+
+
+RENAME_DELAY = "app.tasks.search.rename_propagation_task.propagate_speaker_rename.delay"
+
+
+def auto_accept_match(db, user, speaker, match: dict[str, Any]) -> None:
+    """Run the real upload-time matcher with ``match`` as the one result for ``speaker``."""
+    from unittest.mock import patch
+
+    from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
+
+    service = SpeakerMatchingService(db)
+    with (
+        patch("app.services.speaker_matching.match_handling.add_speaker_embedding"),
+        patch("app.services.speaker_matching.match_handling.update_speaker_profile", create=True),
+        patch.object(SpeakerMatchingService, "find_and_store_speaker_matches"),
+        patch.object(SpeakerMatchingService, "_propagate_profile_assignment"),
+        patch.object(SpeakerMatchingService, "match_speaker_to_known_speakers", return_value=match),
+        patch(RENAME_DELAY),
+    ):
+        service.process_speaker_embeddings_native(
+            media_file_id=int(speaker.media_file_id),
+            user_id=int(user.id),
+            native_embeddings={int(speaker.id): np.ones(256, dtype=np.float32) / 16.0},
+        )
+
+
+def propagate_onto_typed_name(db, user, seams) -> tuple[Any, Any, Any]:
+    """Propagate a profile link from one speaker onto a look-alike whose name a person typed.
+
+    Returns ``(profile, seen, named)``: the profile linked, the speaker it came from and the
+    speaker it was propagated onto.
+    """
+    from unittest.mock import patch
+
+    from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
+
+    profile = make_profile(db, user, "Alice")
+    seen = make_speaker(db, user, make_file(db, user))
+    named = make_speaker(
+        db, user, make_file(db, user), display_name="Alice", identity_source="human"
+    )
+    db.commit()
+    seams["voiceprints"].update({str(seen.uuid): VOICE_A, str(named.uuid): VOICE_A})
+    service = SpeakerMatchingService(db)
+
+    with patch.object(
+        service, "_get_speaker_embedding_for_propagation", return_value=(VOICE_A, "x")
+    ):
+        service._propagate_profile_assignment(int(seen.id), int(profile.id), int(user.id))
+    return profile, seen, named
+
+
+def labelled_and_unlabelled(db, user, seams) -> tuple[Any, Any, Any]:
+    """A person-labelled speaker and a look-alike with no name, on separate recordings.
+
+    Returns ``(profile, labelled, other)``, ready for ``trigger_retroactive_matching``.
+    """
+    profile = make_profile(db, user, "Alice")
+    labelled = make_speaker(
+        db,
+        user,
+        make_file(db, user),
+        display_name="Alice",
+        profile_id=profile.id,
+        verified=True,
+        identity_source="human",
+    )
+    other = make_speaker(db, user, make_file(db, user))
+    seams["voiceprints"].update({str(labelled.uuid): VOICE_A, str(other.uuid): VOICE_A})
+    db.commit()
+    return profile, labelled, other
+
+
+def plain_headers(user_token_headers: dict) -> dict:
+    """The auth headers without the ``_``-prefixed notes the shared fixtures carry for tests."""
+    return {k: v for k, v in user_token_headers.items() if not k.startswith("_")}
+
+
+def promoted_trio(db, user, seams, name: str = "Dana") -> tuple[Any, Any, list[Any]]:
+    """Three speakers linked to a profile called ``name`` and grouped in its promoted cluster.
+
+    Returns ``(profile, cluster, speakers)``; the speakers carry voices A, B and C.
+    """
+    profile = make_profile(db, user, name)
+    speakers = []
+    for voice in (VOICE_A, VOICE_B, VOICE_C):
+        sp = make_speaker(db, user, make_file(db, user))
+        sp.profile_id, sp.display_name, sp.verified = profile.id, name, True
+        seams["voiceprints"][str(sp.uuid)] = voice
+        speakers.append(sp)
+    cluster = make_cluster(db, user, *speakers, promoted_to=profile.id, label=name)
+    return profile, cluster, speakers
+
+
+def is_blacklisted(db, speaker_id: int, profile_id: int) -> bool:
+    """Whether exactly one blacklist row bars ``speaker_id`` from ``profile_id``."""
+    from app.models.speaker import SpeakerProfileBlacklist
+
+    count: int = (
+        db.query(SpeakerProfileBlacklist)
+        .filter(
+            SpeakerProfileBlacklist.speaker_id == speaker_id,
+            SpeakerProfileBlacklist.profile_id == profile_id,
+        )
+        .count()
+    )
+    return count == 1

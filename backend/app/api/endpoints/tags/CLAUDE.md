@@ -29,11 +29,11 @@ Router conventions: `backend/app/api/CLAUDE.md`. The frontend side is `frontend/
   | `visible_to()` | system **or** owned **or** explicitly shared (`v386`) **or** attached to an accessible file | `GET /tags` (the list) |
   | `owned_or_system()` | system **or** owned | resolution, `/unused`, `/collisions` |
   | `_writable_tag_ids()` | owned always; system for an **admin**; else **404** | every mutation |
+
   Reading and rewriting are different rights: `visible_to` admits a tag on a file shared with
   you, but renaming it rewrites its owner's vocabulary everywhere. Narrowing the *list* to
   `owned_or_system` silently drops shared-file tags from the recipient's picker; widening
-  *mutation* to `visible_to` lets anyone rename anyone's tag. The non-writable case answers
-  404, not 403, so probing cannot enumerate other accounts' tags.
+  *mutation* to `visible_to` lets anyone rename anyone's tag. The non-writable case answers 404, not 403, so probing cannot enumerate other accounts' tags.
 - **Tags are per-owner; the shared tier is `user_id IS NULL`.** `TagResolver` takes a
   `TagScope` whose `user_id` and `organization_id` are both **required** (no default, so a caller
   cannot fall back to the personal workspace by omission) — an ownerless row is a *system* tag, published to every account, and

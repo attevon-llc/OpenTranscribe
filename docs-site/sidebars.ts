@@ -166,6 +166,7 @@ const sidebars: SidebarsConfig = {
         'operations/footprints',
         'operations/runbooks',
         'operations/security-hardening',
+        'operations/repository-settings',
         'operations/verify-images',
         'operations/live-engine',
         'operations/s3-quarantine',

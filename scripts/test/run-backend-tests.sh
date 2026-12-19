@@ -418,6 +418,9 @@ if $THROWAWAY_DB; then
     tpg_provision "$PY_BIN" "$REPO_ROOT/backend"
     rc=$?
     ((rc == 0)) || exit "$rc"
+    # Migrated, so the xdist controller can build the shared plan world while the workers
+    # collect (tests/fixtures/seed_cache.py, pytest_sessionstart). 0 turns it off.
+    export OT_TEST_PREBUILD_SEEDS="${OT_TEST_PREBUILD_SEEDS:-1}"
 fi
 
 # ── Run ────────────────────────────────────────────────────────────────────

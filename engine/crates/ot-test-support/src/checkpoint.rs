@@ -6,7 +6,7 @@ use safetensors::{Dtype, SafeTensorError, View};
 
 /// One stored FP32 tensor of a rewritten checkpoint.
 #[derive(Debug)]
-pub struct Owned {
+pub(crate) struct Owned {
     shape: Vec<usize>,
     bytes: Vec<u8>,
 }
@@ -14,7 +14,7 @@ pub struct Owned {
 impl Owned {
     /// A tensor of `shape` holding `values`.
     #[must_use]
-    pub fn new(shape: Vec<usize>, values: &[f32]) -> Self {
+    pub(crate) fn new(shape: Vec<usize>, values: &[f32]) -> Self {
         Self {
             shape,
             bytes: values.iter().flat_map(|v| v.to_le_bytes()).collect(),

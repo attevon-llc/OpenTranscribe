@@ -97,7 +97,7 @@ export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$(ot_main_checkout_root "$REPO_ROOT
 cd "$REPO_ROOT/engine"
 
 # The version the header pins (the test file reads the header line, so the two cannot differ).
-NEXTEST_VERSION="$(sed -n 's/^# cargo-nextest pinned: //p' "${BASH_SOURCE[0]}")"
+NEXTEST_VERSION="$(sed -n 's/^# cargo-nextest pinned: //p' "$REPO_ROOT/scripts/engine/engine-cargo-hook.sh")"
 
 # The feature legs (header): cargo arguments after the subcommand, one string per leg.
 FEATURE_LEGS=(

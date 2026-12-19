@@ -20,11 +20,13 @@ Usage::
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -60,8 +62,8 @@ def parse(output: str) -> dict[str, int]:
     return dict(counts)
 
 
-def scan(root: Path, tool: str = TOOL) -> dict[str, int]:
-    """Check every tracked shell file and return the keyed finding counts."""
+def scan(root: Path, tool: str = TOOL, jobs: int | None = None) -> dict[str, int]:
+    """Check every tracked shell file in ``jobs`` parallel batches; return keyed finding counts."""
     if shutil.which(tool) is None:
         msg = f'{tool} is not on PATH (pip install shellcheck-py==0.12.0.1, or run the hook)'
         raise bl.ScanError(msg)
@@ -80,6 +82,22 @@ def scan(root: Path, tool: str = TOOL) -> dict[str, int]:
     if not files:
         msg = f'no tracked shell files under {root}'
         raise bl.ScanError(msg)
+    jobs = max(1, min(len(files), jobs if jobs is not None else (os.cpu_count() or 1)))
+    # ShellCheck checks each file on its own (no ``-x``, so no ``source`` following) and one
+    # process runs them serially: about 85 s over the tree against about 4 s split into one
+    # batch per core. Largest files first, dealt round-robin, so no batch holds two big ones.
+    ordered = sorted(files, key=lambda f: (root / f).stat().st_size, reverse=True)
+    batches = [ordered[i::jobs] for i in range(jobs)]
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        outputs = list(pool.map(lambda batch: _check(root, tool, batch), batches))
+    total: Counter[str] = Counter()
+    for output in outputs:
+        total.update(parse(output))
+    return dict(total)
+
+
+def _check(root: Path, tool: str, files: list[str]) -> str:
+    """Run one ShellCheck process over ``files`` and return its json1 output."""
     proc = subprocess.run(  # fixed argv
         [tool, '--severity=info', '--include=SC2329,SC2317', '--format=json1', '--norc', *files],
         cwd=root,
@@ -90,7 +108,7 @@ def scan(root: Path, tool: str = TOOL) -> dict[str, int]:
     if proc.returncode not in (0, 1):
         msg = f'{tool} failed (exit {proc.returncode}): {proc.stderr.strip()[-400:]}'
         raise bl.ScanError(msg)
-    return parse(proc.stdout)
+    return proc.stdout
 
 
 def main(argv: list[str] | None = None) -> int:

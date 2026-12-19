@@ -272,9 +272,9 @@ def test_prune_removes_only_old_records_whose_run_is_gone(tmp_path: Path) -> Non
     }
     for key, extra in rows.items():
         store.record(pass_record(key, **extra))
-    assert store.prune(30, apply=False, now=now) == [store.path("a" * 64)]
+    assert store.expire(30, apply=False, now=now) == [store.path("a" * 64)]
     assert store.path("a" * 64).exists(), "a dry run removes nothing"
-    store.prune(30, apply=True, now=now)
+    store.expire(30, apply=True, now=now)
     assert [p.exists() for p in map(store.path, rows)] == [False, True, True]
 
 

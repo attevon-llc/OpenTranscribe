@@ -29,7 +29,7 @@ pipeline runner share this code::
     cache.py record --key KEY --tree TREE --leg ID --verdict V --run-dir DIR [--log F] [--wall S]
     cache.py tripwire --key KEY --verdict V
     cache.py closure --leg ID --dep-info-dir DIR --glob G...
-    cache.py prune [--days 30] [--yes]
+    cache.py expire [--days 30] [--yes]
 
 Exit: 0 ok (``lookup``: a PASS exists) · 1 ``lookup`` miss, ``tripwire`` fired, ``closure``
 failed · 2 misuse · 3 dirty or changed tree (no key, no record).
@@ -373,7 +373,7 @@ class Store:
         """True when a closure check found ``leg`` reading outside its L2 globs."""
         return self._demotion(leg).is_file()
 
-    def prune(self, days: int, *, apply: bool, now: dt.datetime | None = None) -> list[Path]:
+    def expire(self, days: int, *, apply: bool, now: dt.datetime | None = None) -> list[Path]:
         """Records older than ``days`` whose run directory is gone; deleted only with ``apply``."""
         cutoff = (now or dt.datetime.now(dt.UTC)) - dt.timedelta(days=days)
         stale = []
@@ -503,7 +503,7 @@ def _cli(argv: Sequence[str]) -> int:
     c.add_argument('--leg', required=True)
     c.add_argument('--dep-info-dir', type=Path, required=True)
     c.add_argument('--glob', action='append', required=True)
-    p = sub.add_parser('prune')
+    p = sub.add_parser('expire')
     p.add_argument('--days', type=int, default=30)
     p.add_argument('--yes', action='store_true')
     args = ap.parse_args(argv)
@@ -583,7 +583,7 @@ def _dispatch(args: argparse.Namespace, repo: Path, store: Store) -> int:
             return 1
         print(f'closure holds for {args.leg}: {len(read)} dep-info paths inside the globs')
         return 0
-    stale = store.prune(args.days, apply=args.yes)
+    stale = store.expire(args.days, apply=args.yes)
     verb = 'removed' if args.yes else 'would remove'
     for path in stale:
         print(f'  {verb} result record: {path}')

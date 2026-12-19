@@ -1373,12 +1373,16 @@ repos:
         language: system
         files: ^engine/
         pass_filenames: false
+      # Push stage (pipeline review row N2): 172.67 s on a cold target at the commit stage
+      # (--verbose, c2cd32e4c), over the two-minute budget of a commit hook, and a lane worktree
+      # always starts cold. engine-fmt and engine-shear (seconds) keep the commit-time signal.
       - id: engine-clippy
         name: engine cargo clippy -D warnings
         entry: scripts/engine/engine-cargo-hook.sh clippy
         language: system
         files: ^engine/
         pass_filenames: false
+        stages: [pre-push]
       # Unused or misplaced dependencies (cargo-shear, https://github.com/Boshen/cargo-shear).
       # No compile: it reads manifests and sources, about two seconds.
       - id: engine-shear

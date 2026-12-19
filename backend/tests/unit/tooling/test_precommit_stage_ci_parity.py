@@ -186,3 +186,21 @@ def test_remote_hook_detector_ignores_local_and_meta() -> None:
         ]
     }
     assert _remote_hooks_without_stages(config) == ["c"]
+
+
+#: Commit hooks measured over about two minutes for one commit (pipeline review row N2). A hook
+#: that does not take file names costs the same on a one-line commit as on ``--all-files``, so
+#: its ``--verbose`` all-files duration is its commit cost; a lane worktree starts with a cold
+#: cargo target. Such a hook moves to the push stage, which CI also runs, never out of the gate.
+#: hook id -> the measurement.
+OVER_TWO_MINUTES: dict[str, str] = {
+    "engine-clippy": "172.67 s, cold target, commit stage --verbose on c2cd32e4c (2026-12-18)",
+}
+
+
+def test_hooks_over_two_minutes_run_at_the_push_stage() -> None:
+    stages = dict(_hooks_with_stages())
+    wrong = {h: stages.get(h) for h in OVER_TWO_MINUTES if stages.get(h) != ("pre-push",)}
+    assert not wrong, (
+        f"Measured over two minutes per commit, so these belong at the push stage only: {wrong}"
+    )

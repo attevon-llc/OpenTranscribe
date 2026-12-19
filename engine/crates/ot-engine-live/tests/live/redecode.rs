@@ -1,6 +1,7 @@
 //! The re-decode engine end to end on a scripted decoder: a real ring, sink, worker thread and
 //! `OldestFormer`, no model.
 
+use crate::common::collect_until;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -138,18 +139,6 @@ fn start_idle(decoder: Arc<dyn FamilyDecoder>) -> RedecodeEngine {
         speech,
     )
     .unwrap()
-}
-
-/// Drains `sink` until `done` accepts what has arrived; fails after five seconds.
-fn collect_until(sink: &EventSink, done: impl Fn(&[ServerEvent]) -> bool) -> Vec<ServerEvent> {
-    let mut got = Vec::new();
-    let give_up = Instant::now() + Duration::from_secs(5);
-    while !done(&got) {
-        assert!(Instant::now() < give_up, "timed out; got {got:?}");
-        got.extend(sink.drain().into_iter().map(|f| f.event));
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    got
 }
 
 fn words(e: &ServerEvent) -> String {

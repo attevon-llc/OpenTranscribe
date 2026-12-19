@@ -85,7 +85,7 @@ backend/tests/unit/db/test_v431_migration_consistency.py	1	pre-existing duplicat
 backend/tests/unit/db/test_v438_migration_consistency.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/db/test_v460_migration_consistency.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/privacy/test_voiceprint_file_purge.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-engine/crates/ot-encoder/src/device/addmm_tests.rs	3	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
+engine/crates/ot-encoder/src/device/addmm_tests.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-encoder/src/device/exec.rs	3	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-encoder/src/device/exec32.rs	3	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-engine-align/examples/align_bench.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
@@ -110,11 +110,7 @@ engine/crates/ot-engine-diar/tests/runner_fake.rs	3	Rust clone present when the 
 engine/crates/ot-engine-diar/tests/runner_live.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-engine-gpu/tests/pcm_fake.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-engine-gpu/tests/registry_room.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-engine-live/tests/live/redecode.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-engine-live/tests/live/streaming.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-engine-live/tests/live/ws.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-engine-live/tests/live/ws_diar.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-engine-live/tests/live/ws_identity.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-engine-playback/tests/copy.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-engine-playback/tests/copy_invariant.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-engine-playback/tests/gpu_session.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4

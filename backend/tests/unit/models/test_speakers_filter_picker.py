@@ -91,9 +91,8 @@ def test_limit_bounds_the_page_size(client, db_session, normal_user, user_token_
     assert len(response.json()) == 2
 
 
-def test_is_profile_true_restricts_to_profile_linked_speakers(
-    client, db_session, normal_user, user_token_headers
-):
+def _seed_one_linked_and_one_unlinked_speaker(db_session, normal_user) -> None:
+    """ "Priya Patel" is linked to a profile, "Quinn Zhao" is not."""
     from app.models.speaker import SpeakerProfile
 
     profile = SpeakerProfile(uuid=uuid_pkg.uuid4(), user_id=normal_user.id, name="Priya")
@@ -111,6 +110,12 @@ def test_is_profile_true_restricts_to_profile_linked_speakers(
         profile_id=profile.id,
     )
     add_speaker_row(db_session, media, normal_user, display_name="Quinn Zhao", name="SPEAKER_01")
+
+
+def test_is_profile_true_restricts_to_profile_linked_speakers(
+    client, db_session, normal_user, user_token_headers
+):
+    _seed_one_linked_and_one_unlinked_speaker(db_session, normal_user)
 
     response = client.get(
         "/api/speakers",
@@ -124,23 +129,7 @@ def test_is_profile_true_restricts_to_profile_linked_speakers(
 def test_is_profile_false_restricts_to_unlinked_speakers(
     client, db_session, normal_user, user_token_headers
 ):
-    from app.models.speaker import SpeakerProfile
-
-    profile = SpeakerProfile(uuid=uuid_pkg.uuid4(), user_id=normal_user.id, name="Priya")
-    db_session.add(profile)
-    db_session.commit()
-    db_session.refresh(profile)
-
-    media = add_titled_video(db_session, normal_user)
-    add_speaker_row(
-        db_session,
-        media,
-        normal_user,
-        display_name="Priya Patel",
-        name="SPEAKER_00",
-        profile_id=profile.id,
-    )
-    add_speaker_row(db_session, media, normal_user, display_name="Quinn Zhao", name="SPEAKER_01")
+    _seed_one_linked_and_one_unlinked_speaker(db_session, normal_user)
 
     response = client.get(
         "/api/speakers",

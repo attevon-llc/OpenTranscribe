@@ -31,6 +31,7 @@ import pytest
 from app.core.config import Settings
 from app.core.config import settings
 from app.services.search.hybrid_search_service import HybridSearchService
+from tests.fixtures.collapsed_search_response import bucket_and_phase2
 from tests.fixtures.collapsed_search_response import collapsed_response
 
 SETTING_NAME = "SEARCH_SEMANTIC_HIGH_CONFIDENCE"
@@ -148,31 +149,6 @@ def test_both_confidence_call_sites_read_the_setting_directly():
     )
 
 
-def _bucket_and_phase2(score: float) -> tuple[dict, dict]:
-    """A Phase-1 bucket plus the Phase-2 lookup entry for the same file, semantic-only."""
-    bucket = {
-        "key": "file-under-test",
-        "title_kw": {"buckets": [{"key": "Quarterly planning"}]},
-        "language_kw": {"buckets": [{"key": "en"}]},
-        "content_type_kw": {"buckets": [{"key": "audio/wav"}]},
-        "speakers_kw": {"buckets": []},
-        "tags_kw": {"buckets": []},
-        "max_duration": {"value": 60.0},
-        "max_file_size": {"value": 1024},
-        "max_upload_time": {"value_as_string": "2026-01-01T00:00:00Z"},
-        "min_file_id": {"value": 1},
-    }
-    phase2 = {
-        "occurrences": [object()],
-        "title_highlighted": "",
-        "match_sources": [],
-        "keyword_count": 0,
-        "semantic_count": 1,
-        "best_score": score,
-    }
-    return bucket, phase2
-
-
 def _confidence_from_collapsed_path(score: float, *, is_fused_rrf: bool = True) -> str:
     hits, _ = HybridSearchService()._process_collapsed_results(
         collapsed_response(score), "", is_fused_rrf=is_fused_rrf
@@ -182,7 +158,7 @@ def _confidence_from_collapsed_path(score: float, *, is_fused_rrf: bool = True) 
 
 
 def _confidence_from_two_phase_path(score: float) -> str:
-    bucket, phase2 = _bucket_and_phase2(score)
+    bucket, phase2 = bucket_and_phase2(score)
     hit = HybridSearchService()._build_search_hit_from_bucket(bucket, phase2, "")
     assert hit is not None, "fixture should yield a SearchHit"
     return hit.semantic_confidence

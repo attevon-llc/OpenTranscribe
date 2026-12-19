@@ -46,23 +46,67 @@ INPUT_FORMATS = {"concat"}
 #: format/aformat/scale for the output format, null/anull, apad) and libavfilter/formats.c
 #: (scale, aresample and premultiply_dynamic as conversion filters), FFmpeg 9.1.
 IMPLICIT_FILTERS = {
-    "null", "anull", "format", "aformat", "scale", "aresample", "trim", "atrim", "crop",
-    "transpose", "hflip", "vflip", "rotate", "apad", "premultiply_dynamic",
-}  # fmt: skip
+    "null",
+    "anull",
+    "format",
+    "aformat",
+    "scale",
+    "aresample",
+    "trim",
+    "atrim",
+    "crop",
+    "transpose",
+    "hflip",
+    "vflip",
+    "rotate",
+    "apad",
+    "premultiply_dynamic",
+}
 
 #: The muxer FFmpeg 9.1 picks for an output extension: av_guess_format takes the first muxer
 #: in libavformat/allformats.c order whose ``.p.extensions`` lists it (``.asf`` also matches the
 #: earlier ``argo_asf``, a game-audio format; enabling only ``asf`` makes it the one chosen).
 EXTENSION_MUXER = {
-    ".mp4": "mp4", ".m4v": "ipod", ".mov": "mov", ".f4v": "f4v", ".m4a": "ipod",
-    ".m4b": "ipod", ".3gp": "3gp", ".3g2": "3g2", ".webm": "webm", ".mkv": "matroska",
-    ".mka": "matroska", ".ogg": "ogg", ".oga": "oga", ".ogv": "ogv", ".opus": "opus",
-    ".spx": "spx", ".wav": "wav", ".avi": "avi", ".mp3": "mp3", ".mp2": "mp2", ".mpa": "mp2",
-    ".aac": "adts", ".flac": "flac", ".aif": "aiff", ".aiff": "aiff", ".aifc": "aiff",
-    ".wma": "asf", ".wmv": "asf", ".asf": "asf", ".ts": "mpegts", ".mts": "mpegts",
-    ".m2ts": "mpegts", ".mpg": "mpeg", ".mpeg": "mpeg", ".vob": "vob", ".ac3": "ac3",
-    ".eac3": "eac3", ".flv": "flv", ".amr": "amr",
-}  # fmt: skip
+    ".mp4": "mp4",
+    ".m4v": "ipod",
+    ".mov": "mov",
+    ".f4v": "f4v",
+    ".m4a": "ipod",
+    ".m4b": "ipod",
+    ".3gp": "3gp",
+    ".3g2": "3g2",
+    ".webm": "webm",
+    ".mkv": "matroska",
+    ".mka": "matroska",
+    ".ogg": "ogg",
+    ".oga": "oga",
+    ".ogv": "ogv",
+    ".opus": "opus",
+    ".spx": "spx",
+    ".wav": "wav",
+    ".avi": "avi",
+    ".mp3": "mp3",
+    ".mp2": "mp2",
+    ".mpa": "mp2",
+    ".aac": "adts",
+    ".flac": "flac",
+    ".aif": "aiff",
+    ".aiff": "aiff",
+    ".aifc": "aiff",
+    ".wma": "asf",
+    ".wmv": "asf",
+    ".asf": "asf",
+    ".ts": "mpegts",
+    ".mts": "mpegts",
+    ".m2ts": "mpegts",
+    ".mpg": "mpeg",
+    ".mpeg": "mpeg",
+    ".vob": "vob",
+    ".ac3": "ac3",
+    ".eac3": "eac3",
+    ".flv": "flv",
+    ".amr": "amr",
+}
 #: Upload extensions no FFmpeg muxer lists, so even a full build cannot write them by name.
 NO_MUXER_EXTENSIONS = {".3ga", ".weba", ".wave", ".mpga", ".awb"}
 
@@ -209,8 +253,17 @@ ENGINE_STARTUP_ENCODERS = {
     "flac",
 }
 ENGINE_STARTUP_MUXERS = {
-    "s16le", "wav", "mp4", "ipod", "mp3", "matroska", "webp", "hls", "segment", "flac",
-}  # fmt: skip
+    "s16le",
+    "wav",
+    "mp4",
+    "ipod",
+    "mp3",
+    "matroska",
+    "webp",
+    "hls",
+    "segment",
+    "flac",
+}
 
 
 def test_the_engine_startup_check_finds_everything_it_requires() -> None:

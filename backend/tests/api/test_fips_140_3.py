@@ -819,8 +819,8 @@ class TestFIPSSafeNonSecurityHashes:
     """Non-security MD5 must declare ``usedforsecurity=False`` or it RAISES under FIPS.
 
     On a host whose OpenSSL enforces FIPS, ``hashlib.md5()`` raises unless the caller
-    clears ``usedforsecurity``. Two call sites carried only ``# noqa: S324 # nosec
-    B324`` — which silences the *linters* and changes nothing at runtime. The reviewer
+    clears ``usedforsecurity``. Two call sites carried only a linter
+    suppression for the MD5 rule, which changes nothing at runtime. The reviewer
     who wrote them judged "not security" correctly and stopped one step short: that
     judgement is exactly what ``usedforsecurity=False`` encodes to the runtime.
 

@@ -286,3 +286,40 @@ def assert_downgrade_round_trip(ddl_session, revision: str, table: str, column: 
         assert column in {c["name"] for c in inspect(conn).get_columns(table)}
     finally:
         ddl_session.rollback()
+
+
+def assert_orm_column_is_nullable_like_the_database(db_session, table: str, column: str) -> None:
+    """The half ``test_schema_drift.py`` cannot see: it compares names, not nullability.
+
+    The column must exist, the ORM must agree with the database about NULL, and the database
+    column must be nullable (a pre-existing row has to be able to say nothing at all).
+    """
+    from sqlalchemy import inspect
+
+    from app.db.base import Base
+
+    live = {c["name"]: c["nullable"] for c in inspect(db_session.connection()).get_columns(table)}
+    model = Base.metadata.tables[table]
+    assert column in live, "the column is not in the database"
+    assert model.columns[column].nullable == live[column]
+    assert live[column] is True, "a pre-existing row must be able to say nothing at all"
+
+
+def assert_table_downgrade_and_upgrade_are_idempotent(
+    ddl_session, revision: str, table: str
+) -> None:
+    """Execute ``DOWNGRADE_SQL`` and ``UPGRADE_SQL`` twice each; the table goes and comes back."""
+    from sqlalchemy import inspect
+
+    module = load_revision_module(revision)
+    conn = ddl_session.connection()
+    try:
+        conn.execute(text(module.DOWNGRADE_SQL))
+        conn.execute(text(module.DOWNGRADE_SQL))
+        assert table not in inspect(conn).get_table_names()
+
+        conn.execute(text(module.UPGRADE_SQL))
+        conn.execute(text(module.UPGRADE_SQL))
+        assert table in inspect(conn).get_table_names()
+    finally:
+        ddl_session.rollback()

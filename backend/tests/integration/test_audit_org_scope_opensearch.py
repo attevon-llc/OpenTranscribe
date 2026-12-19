@@ -15,12 +15,11 @@ Point it at an isolated stack, never the shared dev one::
 from __future__ import annotations
 
 import os
-import uuid as uuid_pkg
 
 import pytest
 
-from tests.fixtures.opensearch_test_index import create_test_index
-from tests.fixtures.opensearch_test_index import delete_test_index
+from tests.fixtures.opensearch_test_index import audit_event
+from tests.fixtures.opensearch_test_index import audit_index_session
 
 _OPENSEARCH_ABSENT = os.environ.get("SKIP_OPENSEARCH", "True").lower() == "true"
 
@@ -38,29 +37,7 @@ MEMBER, OTHER_MEMBER = 1, 2
 
 @pytest.fixture
 def audit_index():
-    from app.auth.audit_sink import AUDIT_PROPERTIES
-    from app.services.opensearch_service import get_opensearch_client
-
-    client = get_opensearch_client()
-    assert client is not None, "SKIP_OPENSEARCH said a cluster was reachable but it is not"
-    name = f"test_audit_org_scope_{uuid_pkg.uuid4().hex[:12]}"
-    try:
-        create_test_index(
-            client,
-            name,
-            {
-                "mappings": {"properties": AUDIT_PROPERTIES},
-                "settings": {"number_of_shards": 1, "number_of_replicas": 0},
-            },
-        )
-        yield client, name
-    finally:
-        delete_test_index(client, name)
-
-
-def _event(label: str, **fields) -> dict:
-    base = {"timestamp": "2026-10-25T12:00:00Z", "event_type": "x", "outcome": "success"}
-    return {**base, "details": {"label": label}, **fields}
+    yield from audit_index_session("test_audit_org_scope_")
 
 
 def _visible(client, index: str, scope_org: int, members: list[int]) -> set[str]:
@@ -76,15 +53,15 @@ def test_member_personal_file_view_invisible_to_org_admin(audit_index):
     client, index = audit_index
     docs = [
         # Stamped with the org: visible to its admin.
-        _event("org-view", user_id=MEMBER, organization_id=ORG, tenant_scope="org"),
+        audit_event("org-view", user_id=MEMBER, organization_id=ORG, tenant_scope="org"),
         # The same member viewing their OWN personal file: no organization_id by design.
-        _event("personal-view", user_id=MEMBER, tenant_scope="personal"),
+        audit_event("personal-view", user_id=MEMBER, tenant_scope="personal"),
         # Another org's event: never visible.
-        _event("other-org", user_id=MEMBER, organization_id=OTHER_ORG, tenant_scope="org"),
+        audit_event("other-org", user_id=MEMBER, organization_id=OTHER_ORG, tenant_scope="org"),
         # Pre-#1277 history with no stamp at all: the legacy rule still attributes it.
-        _event("legacy-login", user_id=MEMBER),
+        audit_event("legacy-login", user_id=MEMBER),
         # A legacy event by somebody who is not a member.
-        _event("stranger", user_id=999),
+        audit_event("stranger", user_id=999),
     ]
     for doc in docs:
         client.index(index=index, body=doc)

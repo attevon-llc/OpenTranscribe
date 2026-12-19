@@ -287,13 +287,13 @@ def test_retroactive_matching_failure_is_raised_not_zero_counts(
     assert isinstance(excinfo.value.__cause__, OperationalError)
 
 
-def test_suggestion_load_failure_still_pushes_committed_match_documents(
-    db_session, normal_user, monkeypatch
+def _commit_one_match_then_fail_the_suggestion_load(
+    db_session, normal_user, monkeypatch, failure: Exception
 ):
-    """Matches Postgres already committed must reach the index and the user even when the
-    suggestion load fails, and the failure must still be raised with the real counts."""
-    from sqlalchemy.exc import OperationalError
+    """One match is already committed when the suggestion load raises ``failure``.
 
+    Returns the trigger speaker and the two sinks the committed match must still reach.
+    """
     from app.services.speakers import speaker_update
 
     mf = _make_file(db_session, normal_user)
@@ -316,10 +316,28 @@ def test_suggestion_load_failure_still_pushes_committed_match_documents(
         lambda trig, applied, suggested: notified.append((applied, suggested)),
     )
 
-    def _boom(*args, **kwargs):
-        raise OperationalError("SELECT", {}, Exception("connection lost"))
+    def _fail(*args, **kwargs):
+        raise failure
 
-    monkeypatch.setattr(speaker_update, "_load_suggestion_speaker_documents", _boom)
+    monkeypatch.setattr(speaker_update, "_load_suggestion_speaker_documents", _fail)
+    return spk, pushed, notified, match_doc
+
+
+def test_suggestion_load_failure_still_pushes_committed_match_documents(
+    db_session, normal_user, monkeypatch
+):
+    """Matches Postgres already committed must reach the index and the user even when the
+    suggestion load fails, and the failure must still be raised with the real counts."""
+    from sqlalchemy.exc import OperationalError
+
+    from app.services.speakers import speaker_update
+
+    spk, pushed, notified, match_doc = _commit_one_match_then_fail_the_suggestion_load(
+        db_session,
+        normal_user,
+        monkeypatch,
+        OperationalError("SELECT", {}, Exception("connection lost")),
+    )
 
     with pytest.raises(speaker_update.SuggestionSyncIncompleteError) as excinfo:
         trigger_retroactive_matching(spk, db_session)
@@ -336,32 +354,9 @@ def test_an_overload_in_the_suggestion_load_is_raised_as_itself(
     matches Postgres already committed still reach the index and the user first."""
     from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
-    from app.services.speakers import speaker_update
-
-    mf = _make_file(db_session, normal_user)
-    spk = _make_speaker(db_session, normal_user, mf)
-    spk.display_name = "Dana Lee"
-    db_session.commit()
-
-    match_doc = {"speaker_uuid": "committed-match"}
-    pushed: list[list[dict]] = []
-    notified: list[tuple[int, int]] = []
-
-    monkeypatch.setattr(speaker_update, "get_speaker_embedding", lambda _uuid: [0.1, 0.2, 0.3])
-    monkeypatch.setattr(
-        speaker_update, "_persist_match_results", lambda db, trig, scored, tr: (1, 0, [match_doc])
+    spk, pushed, notified, match_doc = _commit_one_match_then_fail_the_suggestion_load(
+        db_session, normal_user, monkeypatch, PoolTimeoutError("QueuePool limit reached")
     )
-    monkeypatch.setattr(speaker_update, "_push_speaker_documents", lambda docs: pushed.append(docs))
-    monkeypatch.setattr(
-        speaker_update,
-        "_send_bulk_update_notification",
-        lambda trig, applied, suggested: notified.append((applied, suggested)),
-    )
-
-    def _overloaded(*args, **kwargs):
-        raise PoolTimeoutError("QueuePool limit reached")
-
-    monkeypatch.setattr(speaker_update, "_load_suggestion_speaker_documents", _overloaded)
 
     with pytest.raises(PoolTimeoutError):
         trigger_retroactive_matching(spk, db_session)

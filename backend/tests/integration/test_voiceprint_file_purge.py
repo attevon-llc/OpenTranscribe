@@ -22,6 +22,7 @@ from app.models.speaker import SpeakerProfile
 from app.services.privacy import purge
 from app.services.privacy import purge_scope
 from app.services.privacy.policy import clear_write_backstop_cache
+from tests.fixtures.db_session_support import KeepOpen
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_profile
 from tests.fixtures.speaker_cleanup_seams import make_speaker
@@ -32,17 +33,6 @@ if TYPE_CHECKING:
 pytestmark = pytest.mark.integration
 
 DIM = 256
-
-
-class _KeepOpen:
-    def __init__(self, session):
-        self._session = session
-
-    def __getattr__(self, name):
-        return getattr(self._session, name)
-
-    def close(self) -> None:
-        pass
 
 
 def _unit(seed: int) -> list[float]:
@@ -111,7 +101,7 @@ def test_a_file_purge_removes_its_voiceprints_and_recomputes_the_profile(
         result = purge.run_purge_pass(
             purge_scope.PurgeScope(kind="files", file_ids=(file_a.id,)),
             [purge_scope.VOICEPRINTS],
-            session_factory=lambda: cast("Session", _KeepOpen(db)),
+            session_factory=lambda: cast("Session", KeepOpen(db)),
             reindex=lambda files: 0,
         )
 

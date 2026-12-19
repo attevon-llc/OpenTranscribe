@@ -77,8 +77,14 @@ class FakeImport:
         self.total, self.step, self.stuck = total, 0, False
 
     def stats(self) -> dict[str, int]:
-        return {"total": self.total, "imported": self.total, "skipped": 0, "error": 0,
-                "pending": 0, "waiting_for_parts": 0}  # fmt: skip
+        return {
+            "total": self.total,
+            "imported": self.total,
+            "skipped": 0,
+            "error": 0,
+            "pending": 0,
+            "waiting_for_parts": 0,
+        }
 
     def counts(self) -> list[list[str]]:
         if not self.stuck:
@@ -224,10 +230,22 @@ class FakeDb:
     def __init__(self, n: int, stage_table: bool = True) -> None:
         self.stage_table = stage_table
         self.rows = [
-            [f"t{i:03d}", str(i), str(1000 + i), str(2000 + i), "", "5000", "9000", "600", "", "0",
-             "1500", f"2026-12-09 10:00:{i:02d}+00"]
+            [
+                f"t{i:03d}",
+                str(i),
+                str(1000 + i),
+                str(2000 + i),
+                "",
+                "5000",
+                "9000",
+                "600",
+                "",
+                "0",
+                "1500",
+                f"2026-12-09 10:00:{i:02d}+00",
+            ]
             for i in range(n)
-        ]  # fmt: skip
+        ]
         self.sql: list[str] = []
         self.vars: list[dict[str, str]] = []
 
@@ -298,10 +316,18 @@ H = soak_stats.HOUR_MS
 
 def _timing(done_ms: float, audio: float = 600.0, **kw: Any) -> dict[str, Any]:
     row = {
-        "task_id": f"t{done_ms}", "file_id": 1, "created_ms": done_ms, "completion_ms": done_ms,
-        "dispatch_ms": done_ms - 90_000, "perceived_ms": 50_000, "indexed_ms": 70_000,
-        "audio_s": audio, "error_ms": None, "retries": 0, "upload_ms": done_ms - 100_000,
-    }  # fmt: skip
+        "task_id": f"t{done_ms}",
+        "file_id": 1,
+        "created_ms": done_ms,
+        "completion_ms": done_ms,
+        "dispatch_ms": done_ms - 90_000,
+        "perceived_ms": 50_000,
+        "indexed_ms": 70_000,
+        "audio_s": audio,
+        "error_ms": None,
+        "retries": 0,
+        "upload_ms": done_ms - 100_000,
+    }
     return {**row, **kw}
 
 
@@ -316,15 +342,38 @@ def _data(
         for j in range(per_hour(hour)):
             timing.append(_timing(hour * H + 60_000 + j * 10_000, task_id=f"t{hour}_{j}"))
     stages = [
-        {"task_id": "a", "stage": "asr", "source": "engine", "outcome": "success",
-         "duration_ms": 60_000.0, "audio_s": 600.0},
-        {"task_id": "b", "stage": "asr", "source": "engine", "outcome": "success",
-         "duration_ms": 30_000.0, "audio_s": 600.0},
-        {"task_id": "c", "stage": "asr", "source": "engine", "outcome": "failure",
-         "duration_ms": 1000.0, "audio_s": None},
-    ]  # fmt: skip
-    data = {"window_ms": [0, int(hours * H)], "timing": timing, "stages": stages,
-            "media_counts": {"completed": len(timing)}, "failures": failures or []}  # fmt: skip
+        {
+            "task_id": "a",
+            "stage": "asr",
+            "source": "engine",
+            "outcome": "success",
+            "duration_ms": 60_000.0,
+            "audio_s": 600.0,
+        },
+        {
+            "task_id": "b",
+            "stage": "asr",
+            "source": "engine",
+            "outcome": "success",
+            "duration_ms": 30_000.0,
+            "audio_s": 600.0,
+        },
+        {
+            "task_id": "c",
+            "stage": "asr",
+            "source": "engine",
+            "outcome": "failure",
+            "duration_ms": 1000.0,
+            "audio_s": None,
+        },
+    ]
+    data = {
+        "window_ms": [0, int(hours * H)],
+        "timing": timing,
+        "stages": stages,
+        "media_counts": {"completed": len(timing)},
+        "failures": failures or [],
+    }
     return {**data, **kw}
 
 
@@ -337,11 +386,14 @@ def _samples(
 ) -> list[dict[str, Any]]:
     return [
         {
-            "elapsed_s": i * 60.0, "vram_mib": vram(i / 60), "health_ok": healthy(i / 60),
-            "containers": {"c-engine": mem(i / 60)}, "restarts": {"c-engine": restarts(i / 60)},
+            "elapsed_s": i * 60.0,
+            "vram_mib": vram(i / 60),
+            "health_ok": healthy(i / 60),
+            "containers": {"c-engine": mem(i / 60)},
+            "restarts": {"c-engine": restarts(i / 60)},
         }
         for i in range(int(hours * 60) + 1)
-    ]  # fmt: skip
+    ]
 
 
 def _verdict(

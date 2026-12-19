@@ -209,9 +209,19 @@ def test_cli_materialize_writes_selection_json_beside_the_folder_only(
     watch.mkdir()
     before = {p.name for p in tmp_path.iterdir()}
     rc = corpus.main(
-        ["--manifest", str(manifest), "--select", "soak", "--seed", "2",
-         "--corpus-root", str(root), "--materialize", str(watch / "sel")]
-    )  # fmt: skip
+        [
+            "--manifest",
+            str(manifest),
+            "--select",
+            "soak",
+            "--seed",
+            "2",
+            "--corpus-root",
+            str(root),
+            "--materialize",
+            str(watch / "sel"),
+        ]
+    )
     assert rc == 0
     assert {p.name for p in tmp_path.iterdir()} == before  # nothing new beside the watch dir
     assert {p.name for p in watch.iterdir()} == {"sel", "sel.selection.json"}

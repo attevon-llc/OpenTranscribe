@@ -10,30 +10,7 @@ from app.models.organization import Organization
 from app.models.organization import OrganizationMembership
 from app.models.user import User
 
-
-@pytest.fixture(autouse=True)
-def _spy_storage_reclaim_phase(monkeypatch):
-    """Neutralize the object-storage/OpenSearch reclaim phase (issue #695).
-
-    Same rationale as ``test_admin.py``'s sibling fixture — this module's deletion
-    tests seed rows but never upload real objects. A spy, not a silent stub: it
-    asserts the plan is shaped like an ``AccountPurgePlan`` before reporting a clean
-    sweep.
-    """
-    import app.services.accounts.account_purge as ap
-
-    calls: list[ap.AccountPurgePlan] = []
-
-    def _spy(plan: ap.AccountPurgePlan) -> list[dict]:
-        assert isinstance(plan, ap.AccountPurgePlan)
-        for file_plan in plan.files:
-            assert "file_uuid" in file_plan
-            assert "storage_path" in file_plan
-        calls.append(plan)
-        return []
-
-    monkeypatch.setattr(ap, "purge_account_external_copies", _spy)
-    yield calls
+pytestmark = pytest.mark.usefixtures("spy_storage_reclaim_phase")
 
 
 #: The five fields ``users.py`` strips on both update paths. Sending any one of

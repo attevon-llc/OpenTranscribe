@@ -16,8 +16,7 @@ import uuid
 from collections.abc import Iterator
 
 import pytest
-from conftest import TEST_ADMIN_EMAIL
-from conftest import TEST_ADMIN_PASSWORD
+from manager_checks import delete_registered_user
 from playwright.sync_api import Page
 from playwright.sync_api import expect
 
@@ -29,19 +28,7 @@ _TEST_CREATED_PREFIXES = ("reg-e2e-", "testuser_")
 
 
 def _delete_user_by_email(api_helper, email: str) -> None:
-    """Best-effort cleanup of a user this test registered (dev data hygiene)."""
-    if not email.strip().lower().startswith(_TEST_CREATED_PREFIXES):
-        return
-    try:
-        api_helper.login(TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD)
-        users = api_helper.get("/api/admin/users")
-        items = users if isinstance(users, list) else users.get("items", [])
-        for user in items:
-            if user.get("email") == email:
-                api_helper.delete(f"/api/admin/users/{user['uuid']}")
-                return
-    except Exception:
-        pass  # cleanup is best-effort; scripts/dev/cleanup-test-users.py catches strays
+    delete_registered_user(api_helper, email, _TEST_CREATED_PREFIXES)
 
 
 @pytest.fixture

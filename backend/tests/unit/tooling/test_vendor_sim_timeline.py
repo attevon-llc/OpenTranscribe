@@ -110,12 +110,16 @@ def test_late_off_extends_every_end_only() -> None:
 
 def test_coarse_merges_close_turns_then_drops_short_ones() -> None:
     base = Timeline(
-        recording_id="R", dataset="ami", duration_s=50.0, recipe="clean", seed=1,
+        recording_id="R",
+        dataset="ami",
+        duration_s=50.0,
+        recipe="clean",
+        seed=1,
         reference_rttm_sha256="0" * 64,
         participants=(
             Participant("ami:A", ("ami:A",), ((0.0, 5.0), (6.5, 9.0), (20.0, 20.3), (30.0, 33.0))),
         ),
-    )  # fmt: skip
+    )
     out = recipes.apply_recipe(base, "coarse:2", seed=1)
     assert _by_id(out)["ami:A"].turns == ((0.0, 9.0), (30.0, 33.0))
 
@@ -271,12 +275,15 @@ def _write_reference(tmp_path: Path) -> Path:
     ref.write_text(
         json.dumps(
             {
-                "schema": "ot-parity-ref/v1", "corpus": "ami", "recording_id": "REC1",
-                "scored_region": [0.0, 50.0], "turns_rttm": "ami/references/REC1.rttm",
+                "schema": "ot-parity-ref/v1",
+                "corpus": "ami",
+                "recording_id": "REC1",
+                "scored_region": [0.0, 50.0],
+                "turns_rttm": "ami/references/REC1.rttm",
                 "words": [],
             }
         )
-    )  # fmt: skip
+    )
     return ref
 
 
@@ -284,9 +291,20 @@ def test_build_is_deterministic_and_writes_one_file_per_recipe(tmp_path: Path) -
     ref = _write_reference(tmp_path)
     out = tmp_path / "out"
     argv = [
-        "build", "--ref", str(ref), "--rttm-root", str(tmp_path / "speech"),
-        "--recipe", "room:A+B", "--recipe", "join_late:5", "--seed", "1", "--out", str(out),
-    ]  # fmt: skip
+        "build",
+        "--ref",
+        str(ref),
+        "--rttm-root",
+        str(tmp_path / "speech"),
+        "--recipe",
+        "room:A+B",
+        "--recipe",
+        "join_late:5",
+        "--seed",
+        "1",
+        "--out",
+        str(out),
+    ]
     assert timeline.main(argv) == 0
     path = out / "room_A+B" / "REC1.timeline.json"
     assert path.is_file() and (out / "join_late_5" / "REC1.timeline.json").is_file()
@@ -302,9 +320,16 @@ def test_build_expands_every_room_pair(tmp_path: Path) -> None:
     ref = _write_reference(tmp_path)
     out = tmp_path / "out"
     argv = [
-        "build", "--ref", str(ref), "--rttm-root", str(tmp_path / "speech"),
-        "--recipe", "room:all", "--out", str(out),
-    ]  # fmt: skip
+        "build",
+        "--ref",
+        str(ref),
+        "--rttm-root",
+        str(tmp_path / "speech"),
+        "--recipe",
+        "room:all",
+        "--out",
+        str(out),
+    ]
     assert timeline.main(argv) == 0
     assert (out / "room_A+B" / "REC1.timeline.json").is_file()
 

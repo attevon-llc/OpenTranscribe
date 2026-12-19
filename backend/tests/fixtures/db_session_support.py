@@ -12,6 +12,7 @@ import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import TYPE_CHECKING
+from typing import Any
 
 from sqlalchemy import event
 from sqlalchemy.orm import Session
@@ -89,3 +90,20 @@ def add_user(session: Session, *, kind: str) -> User:
     session.commit()
     session.refresh(user)
     return user
+
+
+class KeepOpen:
+    """Hands code under test the test's session, ignoring its ``close()``.
+
+    Code that opens and closes its own session would end the savepoint-bound test session's
+    transaction; every other attribute is forwarded to the wrapped session.
+    """
+
+    def __init__(self, session: Any) -> None:
+        self._session = session
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._session, name)
+
+    def close(self) -> None:
+        pass

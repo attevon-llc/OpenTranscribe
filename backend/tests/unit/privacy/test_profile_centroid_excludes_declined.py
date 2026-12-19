@@ -20,6 +20,7 @@ from app.services.privacy import purge
 from app.services.privacy import purge_scope
 from app.services.privacy.policy import clear_write_backstop_cache
 from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
+from tests.fixtures.db_session_support import KeepOpen
 from tests.fixtures.fake_speaker_index import FakeOpenSearch
 from tests.fixtures.speaker_cleanup_seams import VOICE_A
 from tests.fixtures.speaker_cleanup_seams import VOICE_B
@@ -30,17 +31,6 @@ from tests.fixtures.speaker_cleanup_seams import make_speaker
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
-
-
-class _KeepOpen:
-    def __init__(self, session):
-        self._session = session
-
-    def __getattr__(self, name):
-        return getattr(self._session, name)
-
-    def close(self) -> None:
-        pass
 
 
 @pytest.fixture
@@ -154,7 +144,7 @@ def test_opt_out_purge_of_a_file_leaves_the_profile_as_the_other_file_only(
     result = purge.run_purge_pass(
         scope,
         [purge_scope.VOICEPRINTS],
-        session_factory=lambda: cast("Session", _KeepOpen(db_session)),
+        session_factory=lambda: cast("Session", KeepOpen(db_session)),
         reindex=lambda files: 0,
     )
 

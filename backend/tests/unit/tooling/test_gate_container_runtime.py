@@ -43,8 +43,12 @@ def _dry_run(
     }
     return subprocess.run(
         [str(_SHIM), "--dry-run", "-m", "pytest", "tests/unit", "-q"],
-        env=env, capture_output=True, text=True, check=False, timeout=30,
-    )  # fmt: skip
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
+    )
 
 
 def _argv(proc: subprocess.CompletedProcess[str]) -> list[str]:
@@ -170,19 +174,31 @@ def test_environment_is_forwarded_by_name_never_by_value(tmp_path: Path) -> None
 
 def test_interpreter_and_host_session_variables_stay_out(tmp_path: Path) -> None:
     blocked = {
-        "VIRTUAL_ENV": "/x", "PYTHONPATH": "/x", "CUDA_VISIBLE_DEVICES": "0", "HF_HOME": "/x",
-        "XDG_RUNTIME_DIR": "/x", "LC_ALL": "C", "DOCKER_HOST": "tcp://x",
-        "CLAUDE_CODE_MESSAGING_TOKEN": "x", "GIT_ASKPASS": "/x", "VSCODE_IPC_HOOK_CLI": "/x",
-        "TMUX_PANE": "%1", "NVM_DIR": "/x",
-    }  # fmt: skip
+        "VIRTUAL_ENV": "/x",
+        "PYTHONPATH": "/x",
+        "CUDA_VISIBLE_DEVICES": "0",
+        "HF_HOME": "/x",
+        "XDG_RUNTIME_DIR": "/x",
+        "LC_ALL": "C",
+        "DOCKER_HOST": "tcp://x",
+        "CLAUDE_CODE_MESSAGING_TOKEN": "x",
+        "GIT_ASKPASS": "/x",
+        "VSCODE_IPC_HOOK_CLI": "/x",
+        "TMUX_PANE": "%1",
+        "NVM_DIR": "/x",
+    }
     words = _argv(_dry_run(tmp_path, blocked))
     forwarded = _forwarded(words)
     assert not forwarded & {*blocked, "PATH", "HOME", "OT_GC_IMAGE", "OT_GC_ROOT"}
 
 
 def test_niceness_becomes_cpu_weight(tmp_path: Path) -> None:
-    env = {"PATH": os.environ["PATH"], "OT_GC_IMAGE": _IMAGE, "OT_GC_ROOT": str(_REPO),
-           "OT_GC_MODEL_CACHE_DIR": str(tmp_path)}  # fmt: skip
+    env = {
+        "PATH": os.environ["PATH"],
+        "OT_GC_IMAGE": _IMAGE,
+        "OT_GC_ROOT": str(_REPO),
+        "OT_GC_MODEL_CACHE_DIR": str(tmp_path),
+    }
     # `nice -n 10` adds to the niceness this test already runs at (a lane runs it at 19, where
     # the sum clamps), so the expected weight is read from what the shim's own `nice` will see.
     effective = int(
@@ -192,8 +208,12 @@ def test_niceness_becomes_cpu_weight(tmp_path: Path) -> None:
     )
     proc = subprocess.run(
         ["nice", "-n", "10", str(_SHIM), "--dry-run", "-m", "pytest"],
-        env=env, capture_output=True, text=True, check=False, timeout=30,
-    )  # fmt: skip
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
+    )
     words = _argv(proc)
     assert words[words.index("--cpu-shares") + 1] == str(1024 * (20 - effective) // 20)
 
@@ -209,12 +229,21 @@ def test_niceness_becomes_cpu_weight(tmp_path: Path) -> None:
 def test_container_name_is_deterministic_and_never_a_stack_name(
     tmp_path: Path, argv: list[str], phase: str
 ) -> None:
-    env = {"PATH": os.environ["PATH"], "OT_GC_IMAGE": _IMAGE, "OT_GC_ROOT": str(_REPO),
-           "OT_GC_MODEL_CACHE_DIR": str(tmp_path), "COMPOSE_PROJECT_NAME": "otfresh-v080w2"}  # fmt: skip
+    env = {
+        "PATH": os.environ["PATH"],
+        "OT_GC_IMAGE": _IMAGE,
+        "OT_GC_ROOT": str(_REPO),
+        "OT_GC_MODEL_CACHE_DIR": str(tmp_path),
+        "COMPOSE_PROJECT_NAME": "otfresh-v080w2",
+    }
     proc = subprocess.run(
         [str(_SHIM), "--dry-run", "-m", "pytest", *argv],
-        env=env, capture_output=True, text=True, check=False, timeout=30,
-    )  # fmt: skip
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
+    )
     words = _argv(proc)
     name = words[words.index("--name") + 1]
     assert re.fullmatch(rf"otgate-otfresh-v080w2-{re.escape(phase)}-\d+", name), name
@@ -223,9 +252,13 @@ def test_container_name_is_deterministic_and_never_a_stack_name(
 
 def test_unconfigured_shim_refuses(tmp_path: Path) -> None:
     proc = subprocess.run(
-        [str(_SHIM), "-m", "pytest"], env={"PATH": os.environ["PATH"]},
-        capture_output=True, text=True, check=False, timeout=30,
-    )  # fmt: skip
+        [str(_SHIM), "-m", "pytest"],
+        env={"PATH": os.environ["PATH"]},
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
+    )
     assert proc.returncode == 2
     assert "OT_GC_IMAGE is not set" in proc.stderr
 
@@ -237,20 +270,32 @@ def _lib(script: str, tmp_path: Path, path_prefix: str = "") -> subprocess.Compl
     env = {**os.environ, "PATH": f"{path_prefix}{os.environ['PATH']}"}
     return subprocess.run(
         ["bash", "-c", f"set -euo pipefail; source {shlex.quote(str(_LIB))}; {script}"],
-        env=env, capture_output=True, text=True, check=False, timeout=60, cwd=tmp_path,
-    )  # fmt: skip
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+        cwd=tmp_path,
+    )
 
 
 @pytest.mark.parametrize(
     ("ref", "tag"),
     [
-        ("opentranscribe-backend:latest", "opentranscribe-backend-test:gate-opentranscribe-backend-latest"),
-        ("opentranscribe-backend:otfresh-v080t1",
-         "opentranscribe-backend-test:gate-opentranscribe-backend-otfresh-v080t1"),
-        ("davidamacey/opentranscribe-backend:v0.7.0",
-         "opentranscribe-backend-test:gate-opentranscribe-backend-v0.7.0"),
+        (
+            "opentranscribe-backend:latest",
+            "opentranscribe-backend-test:gate-opentranscribe-backend-latest",
+        ),
+        (
+            "opentranscribe-backend:otfresh-v080t1",
+            "opentranscribe-backend-test:gate-opentranscribe-backend-otfresh-v080t1",
+        ),
+        (
+            "davidamacey/opentranscribe-backend:v0.7.0",
+            "opentranscribe-backend-test:gate-opentranscribe-backend-v0.7.0",
+        ),
     ],
-)  # fmt: skip
+)
 def test_gate_tag_is_derived_from_the_stacks_image(tmp_path: Path, ref: str, tag: str) -> None:
     proc = _lib(f"gc_test_tag {shlex.quote(ref)}", tmp_path)
     assert proc.stdout.strip() == tag, proc.stderr

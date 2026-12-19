@@ -88,8 +88,21 @@ def test_inputs_are_the_fp16_exact_features_the_scripts_regenerate() -> None:
 
 def test_activations_cover_every_stage_of_the_full_input() -> None:
     names = set(_safetensors_header(_FIXTURES / "transformers" / "activations.safetensors"))
-    stages = {"conv1", "conv2", "enc_in", "enc_layer0_out", "enc_layer1_out", "enc_out", "dec_embed",
-              "dec_layer0_out", "dec_layer1_out", "dec_out", "logits", "dec_cross_attn0", "dec_cross_attn1"}  # fmt: skip
+    stages = {
+        "conv1",
+        "conv2",
+        "enc_in",
+        "enc_layer0_out",
+        "enc_layer1_out",
+        "enc_out",
+        "dec_embed",
+        "dec_layer0_out",
+        "dec_layer1_out",
+        "dec_out",
+        "logits",
+        "dec_cross_attn0",
+        "dec_cross_attn1",
+    }
     assert {f"input1.{s}" for s in stages} <= names
     assert {"enc_out_input2", "enc_out_input3", "enc_out_input4"} <= names
 

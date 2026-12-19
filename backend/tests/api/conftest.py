@@ -252,6 +252,23 @@ def uncached_metrics_page(monkeypatch):
 
 
 @pytest.fixture
+def dispatch_calls(monkeypatch):
+    """Record every ``dispatch_transcription_pipeline`` call made by an endpoint."""
+    calls: list[dict] = []
+
+    def _spy(**kwargs):
+        calls.append(kwargs)
+        return "spy-task-id"
+
+    monkeypatch.setenv("SKIP_CELERY", "False")
+    monkeypatch.setattr("app.tasks.transcription.dispatch_transcription_pipeline", _spy)
+    monkeypatch.setattr(
+        "app.api.endpoints.files.bulk_rework_actions.dispatch_transcription_pipeline", _spy
+    )
+    return calls
+
+
+@pytest.fixture
 def memory_store(monkeypatch) -> lockout_store.InMemoryLockoutStore:
     """An in-memory lockout store with account lockout switched on, for one test."""
     store = lockout_store.InMemoryLockoutStore()

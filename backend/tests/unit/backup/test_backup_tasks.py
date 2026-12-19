@@ -36,16 +36,12 @@ inserting overlapping keys in different orders deadlock on
 from __future__ import annotations
 
 import contextlib
-import shutil
-import time
-import uuid
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
 from unittest import mock
 
 import pytest
-import redis
 
 from app.core.queues import CeleryQueues
 from app.core.queues import DownloadPriority
@@ -56,9 +52,6 @@ from app.services.backup import backup_service as bs
 from app.services.backup import media_mirror_service as mm
 from app.tasks.backup import backup_tasks
 from app.utils.task_lock import TaskLockManager
-from tests.fixtures.docker_ops import remove_container
-from tests.fixtures.docker_ops import run_container
-from tests.fixtures.net import free_port
 
 pytestmark = pytest.mark.xdist_group("backup_system_settings")
 
@@ -184,60 +177,16 @@ def test_run_backup_skips_perform_backup_when_lock_not_acquired(monkeypatch):
 
 # --- real-Redis proof of the overlap guard ----------------------------------
 @pytest.fixture
-def real_lock_manager(monkeypatch):
+def real_lock_manager(monkeypatch, local_model_redis):
     """A ``TaskLockManager`` wired to a throwaway, unauthenticated Redis.
 
     Isolated container (never the password-protected dev-stack Redis on
     5177) so this test proves the REAL ``redis.Redis.lock()`` mutual-exclusion
     semantics ``run_backup`` depends on, not a Python-level stand-in.
     """
-    if shutil.which("docker") is None:
-        pytest.skip("docker is not on PATH — cannot start a throwaway Redis for this test")
-
-    port = free_port()
-    name = f"ot-test-redis-backup-tasks-{uuid.uuid4().hex[:10]}"
-    # No `except` here: the precondition check above is the intended skip
-    # path (docker missing entirely, e.g. some CI runners). If the docker CLI
-    # IS present but this invocation fails for some other reason, that is a
-    # real environment problem worth failing loudly on, not masking as a skip.
-    # The try opens BEFORE run_container: a client-side timeout followed by the retry can
-    # leave a running container even though run_container raised, so teardown must
-    # remove it by name regardless of how far setup got.
-    client: redis.Redis | None = None
-    try:
-        run_container(
-            [
-                "run",
-                "-d",
-                "--rm",
-                "--name",
-                name,
-                "-p",
-                f"127.0.0.1:{port}:6379",
-                "redis:7-alpine",
-            ],
-        )
-
-        client = redis.Redis(host="127.0.0.1", port=port, db=0)
-        deadline = time.time() + 15
-        ready = False
-        while time.time() < deadline:
-            try:
-                if client.ping():
-                    ready = True
-                    break
-            except redis.exceptions.ConnectionError:
-                time.sleep(0.1)
-        if not ready:
-            pytest.fail("throwaway redis container did not become ready in time")
-
-        mgr = TaskLockManager(client_factory=lambda: client)
-        monkeypatch.setattr(backup_tasks, "task_lock_manager", mgr)
-        yield mgr
-    finally:
-        if client is not None:
-            client.close()
-        remove_container(name)
+    mgr = TaskLockManager(client_factory=lambda: local_model_redis)
+    monkeypatch.setattr(backup_tasks, "task_lock_manager", mgr)
+    return mgr
 
 
 def test_run_backup_lock_actually_prevents_a_concurrent_run(real_lock_manager):

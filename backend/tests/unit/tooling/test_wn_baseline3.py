@@ -81,9 +81,18 @@ def test_the_script_documents_itself() -> None:
         assert flag in done.stdout
 
 
-@pytest.mark.parametrize("args", [[], ["--gpu", "0"], ["--gpu", "1,0"], ["--gpu", "x"],
-                                  ["--gpu", "1,2"], ["--gpu", "1", "--beam", "0"],
-                                  ["--gpu", "1", "--native-device", "gpu0"]])  # fmt: skip
+@pytest.mark.parametrize(
+    "args",
+    [
+        [],
+        ["--gpu", "0"],
+        ["--gpu", "1,0"],
+        ["--gpu", "x"],
+        ["--gpu", "1,2"],
+        ["--gpu", "1", "--beam", "0"],
+        ["--gpu", "1", "--native-device", "gpu0"],
+    ],
+)
 def test_the_script_refuses_before_planning_anything(args: list[str]) -> None:
     done = _run("--dry-run", *args)
     assert done.returncode == 2, done.stdout
@@ -164,8 +173,13 @@ def test_the_oracle_passes_regions_through_not_through_clip_timestamps() -> None
     assert "replaces_vad" in source and "clip_timestamps=" not in source.split("def cmd_hyp")[1]
 
 
-def _side(run: Path, side: str, words: dict[str, list[str]], tokens: dict[str, list[list[int]]],
-          walls: dict[str, float]) -> None:  # fmt: skip
+def _side(
+    run: Path,
+    side: str,
+    words: dict[str, list[str]],
+    tokens: dict[str, list[list[int]]],
+    walls: dict[str, float],
+) -> None:
     """One engine's hypothesis run under ``run/side`` in the layout both engines write."""
     system = run / side / f"{side}-sys"
     system.mkdir(parents=True)
@@ -187,10 +201,20 @@ def _scores(run: Path, side: str, wer: dict[str, float], total: float) -> None:
 
 def test_the_table_puts_both_engines_side_by_side_per_file_and_in_total(tmp_path: Path) -> None:
     ids = ["a", "b"]
-    _side(tmp_path, "fw", {"a": ["x", "y", "z"], "b": ["p"]}, {"a": [[1, 2], [3]], "b": [[4]]},
-          {"a": 1.0, "b": 3.0})  # fmt: skip
-    _side(tmp_path, "native", {"a": ["x", "q", "z", "w"], "b": ["p"]},
-          {"a": [[1, 2], [5]], "b": [[4]]}, {"a": 10.0, "b": 30.0})  # fmt: skip
+    _side(
+        tmp_path,
+        "fw",
+        {"a": ["x", "y", "z"], "b": ["p"]},
+        {"a": [[1, 2], [3]], "b": [[4]]},
+        {"a": 1.0, "b": 3.0},
+    )
+    _side(
+        tmp_path,
+        "native",
+        {"a": ["x", "q", "z", "w"], "b": ["p"]},
+        {"a": [[1, 2], [5]], "b": [[4]]},
+        {"a": 10.0, "b": 30.0},
+    )
     _scores(tmp_path, "fw", {"a": 0.1, "b": 0.2}, 0.15)
     _scores(tmp_path, "native", {"a": 0.3, "b": 0.2}, 0.25)
     rows = baseline3.summarize(tmp_path, ids)
@@ -211,10 +235,20 @@ def test_a_side_that_did_not_run_is_shown_as_not_run(tmp_path: Path) -> None:
     _side(tmp_path, "fw", {"a": ["x"]}, {"a": [[1]]}, {"a": 1.0})
     _scores(tmp_path, "fw", {"a": 0.1}, 0.1)
     out = subprocess.run(
-        [sys.executable, str(_DIR / "baseline3.py"), "table", "--manifest", str(_MANIFEST),
-         "--out", str(tmp_path)],
-        capture_output=True, text=True, timeout=60, check=False,
-    )  # fmt: skip
+        [
+            sys.executable,
+            str(_DIR / "baseline3.py"),
+            "table",
+            "--manifest",
+            str(_MANIFEST),
+            "--out",
+            str(tmp_path),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
     assert out.returncode == 0, out.stderr
     summary = json.loads((tmp_path / "summary.json").read_text())
     assert list(summary) == [*_IDS, "total"]
@@ -254,8 +288,7 @@ def test_word_starts_are_compared_with_faster_whispers_on_identical_token_window
     # Window 0 (0-10 s) decodes the same tokens on both sides: three words compared, starts
     # 0.00, 0.02 and 0.06 s apart. Window 1 (20-30 s) differs in tokens and is not compared.
     _timed_side(tmp_path, "fw", [("a", 1.0), ("b", 2.0), ("c", 3.0), ("d", 21.0)], [[1], [2]])
-    _timed_side(tmp_path, "native", [("a", 1.0), ("b", 2.02), ("c", 3.06), ("e", 25.0)],
-                [[1], [3]])  # fmt: skip
+    _timed_side(tmp_path, "native", [("a", 1.0), ("b", 2.02), ("c", 3.06), ("e", 25.0)], [[1], [3]])
     _dump_windows(tmp_path, [[[0, 160_000]], [[320_000, 480_000]]])
     got = baseline3.start_agreement(tmp_path, "r")
     assert got == {"words": 3, "within_20ms": 2, "within_100ms": 3, "windows": 1}
@@ -272,6 +305,9 @@ def test_a_window_whose_words_differ_is_not_compared_and_a_missing_side_is_not_r
     _timed_side(tmp_path, "native", [("a", 1.0), ("x", 2.0)], [[1]])
     _dump_windows(tmp_path, [[[0, 160_000]]])
     assert baseline3.start_agreement(tmp_path, "r") == {
-        "words": 0, "within_20ms": 0, "within_100ms": 0, "windows": 0,
-    }  # fmt: skip
+        "words": 0,
+        "within_20ms": 0,
+        "within_100ms": 0,
+        "windows": 0,
+    }
     assert baseline3.start_agreement(tmp_path / "nothing", "r") is None

@@ -41,6 +41,7 @@ from pathlib import Path
 import pytest
 
 from tests.integration import throwaway_pg
+from tests.integration.throwaway_pg import run
 
 pytestmark = [
     pytest.mark.integration,
@@ -66,12 +67,6 @@ CREATE TABLE media_file (
     redaction_status text
 );
 """
-
-
-def _run(cmd: list[str], *, stdin_text: str | None = None) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(  # fixed argv, no shell
-        cmd, capture_output=True, text=True, input=stdin_text
-    )
 
 
 @pytest.fixture
@@ -103,7 +98,7 @@ def pg_container(isolated_pg: str) -> str:
 
 
 def _exec_sql(container: str, sql: str) -> subprocess.CompletedProcess[str]:
-    return _run(
+    return run(
         [
             "docker",
             "exec",
@@ -121,7 +116,7 @@ def _exec_sql(container: str, sql: str) -> subprocess.CompletedProcess[str]:
 
 
 def _call_wait_function(function_name: str, container: str, timeout: int) -> int:
-    proc = _run(
+    proc = run(
         [
             "bash",
             "-c",

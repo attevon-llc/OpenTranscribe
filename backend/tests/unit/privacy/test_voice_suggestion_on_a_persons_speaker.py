@@ -42,6 +42,7 @@ from app.services.speakers.speaker_provenance_view import ProvenanceViewer
 from app.services.speakers.speaker_provenance_view import attach_speaker_provenance
 from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
 from app.utils import speaker_identity_source as ids
+from tests.fixtures.db_session_support import KeepOpen
 from tests.fixtures.fake_speaker_index import FakeOpenSearch
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_profile
@@ -380,17 +381,6 @@ def test_an_llm_suggestion_block_is_shown_while_off(db_session, normal_user):
 # --- the purge -------------------------------------------------------------------------------
 
 
-class _KeepOpen:
-    def __init__(self, session):
-        self._session = session
-
-    def __getattr__(self, name):
-        return getattr(self._session, name)
-
-    def close(self) -> None:
-        pass
-
-
 @pytest.fixture
 def opensearch(monkeypatch) -> FakeOpenSearch:
     fake = FakeOpenSearch()
@@ -402,7 +392,7 @@ def _measure(db: Session, user):
     return measure_voiceprint_residual(
         purge_scope.PurgeScope(kind="user", user_id=user.id),
         VoiceprintTargets(),
-        session_factory=lambda: cast("Session", _KeepOpen(db)),
+        session_factory=lambda: cast("Session", KeepOpen(db)),
         errors=[],
     )
 

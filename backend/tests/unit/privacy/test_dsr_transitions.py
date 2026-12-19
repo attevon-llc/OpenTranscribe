@@ -37,11 +37,19 @@ DB = cast(Session, None)
 
 def _row(status: str = "received", **over: Any) -> DataSubjectRequest:
     base: dict[str, Any] = {
-        "id": 1, "uuid": uuid.uuid4(), "kind": "export", "status": status, "channel": "self_service",
-        "subject_user_id": 7, "subject_user_uuid": uuid.uuid4(), "received_at": NOW,
-        "due_at": NOW + timedelta(days=30), "extended_due_at": None, "extension_reason": None,
+        "id": 1,
+        "uuid": uuid.uuid4(),
+        "kind": "export",
+        "status": status,
+        "channel": "self_service",
+        "subject_user_id": 7,
+        "subject_user_uuid": uuid.uuid4(),
+        "received_at": NOW,
+        "due_at": NOW + timedelta(days=30),
+        "extended_due_at": None,
+        "extension_reason": None,
         "organization_id": None,
-    }  # fmt: skip
+    }
     return DataSubjectRequest(**{**base, **over})
 
 
@@ -164,8 +172,11 @@ def test_closing_stamps_the_completion_and_the_outcome(store):
         handler_id=9,
     )
     assert (done.status, done.outcome, done.response_note, done.handled_by_user_id) == (
-        "completed", "partially_fulfilled", "sent", 9,
-    )  # fmt: skip
+        "completed",
+        "partially_fulfilled",
+        "sent",
+        9,
+    )
     assert done.completed_at is not None
     assert done.retain_until is None
 
@@ -195,9 +206,13 @@ def test_the_deadline_is_the_receipt_plus_the_configured_days(store, settings_va
     monkeypatch.setattr(dsr_service, "now", lambda: NOW)
 
     dsr_service.create(
-        DB, kind="access", channel="admin_recorded", organization_id=None,
-        subject_reference="a letter from J. Doe", received_at=received,
-    )  # fmt: skip
+        DB,
+        kind="access",
+        channel="admin_recorded",
+        organization_id=None,
+        subject_reference="a letter from J. Doe",
+        received_at=received,
+    )
 
     assert made[0]["due_at"] == received + timedelta(days=45)
     assert made[0]["received_at"] == received
@@ -208,9 +223,13 @@ def test_a_request_cannot_claim_an_impossible_receipt_time(store, monkeypatch, o
     monkeypatch.setattr(dsr_service, "now", lambda: NOW)
     with pytest.raises(DsrError) as bad:
         dsr_service.create(
-            DB, kind="access", channel="admin_recorded", organization_id=None,
-            subject_reference="x", received_at=NOW + timedelta(days=offset_days),
-        )  # fmt: skip
+            DB,
+            kind="access",
+            channel="admin_recorded",
+            organization_id=None,
+            subject_reference="x",
+            received_at=NOW + timedelta(days=offset_days),
+        )
     assert (bad.value.code, bad.value.status) == ("received_at_out_of_range", 422)
 
 
@@ -332,10 +351,14 @@ def test_a_patch_extends_then_links_then_moves_and_reports_what_changed(store, m
     row = _with(store, _row("received"))
     monkeypatch.setattr(dsr_link_queries, "export_owner", lambda db, u: (5, 7, None))
     result, changes = dsr_service.apply_update(
-        DB, row, handler_id=2, status="in_progress",
-        extended_due_at=row.due_at + timedelta(days=5), extension_reason="r",
+        DB,
+        row,
+        handler_id=2,
+        status="in_progress",
+        extended_due_at=row.due_at + timedelta(days=5),
+        extension_reason="r",
         export_uuid=uuid.uuid4(),
-    )  # fmt: skip
+    )
     assert changes == ["extension", "links", "status"]
     assert result.status == "in_progress"
 
@@ -363,8 +386,13 @@ def test_a_patch_that_would_fail_its_last_step_writes_nothing_first(store):
     row = _with(store, _row("received"))
     with pytest.raises(DsrError) as refused:
         dsr_service.apply_update(
-            DB, row, handler_id=1, status="completed", outcome="fulfilled",
-            extended_due_at=row.due_at + timedelta(days=5), extension_reason="r",
-        )  # fmt: skip
+            DB,
+            row,
+            handler_id=1,
+            status="completed",
+            outcome="fulfilled",
+            extended_due_at=row.due_at + timedelta(days=5),
+            extension_reason="r",
+        )
     assert refused.value.code == "not_open"
     assert row.extended_due_at is None and row.status == "received"

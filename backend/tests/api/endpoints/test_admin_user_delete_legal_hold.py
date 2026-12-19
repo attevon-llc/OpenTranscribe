@@ -28,29 +28,7 @@ from app.models.user import User
 from tests.fixtures.user_owned_rows import make_media_file
 from tests.fixtures.user_owned_rows import seed_owned_rows
 
-
-@pytest.fixture(autouse=True)
-def _spy_storage_reclaim_phase(monkeypatch):
-    """Neutralize the object-storage/OpenSearch reclaim phase (issue #695).
-
-    Same rationale as ``test_admin.py``'s sibling fixture — these tests seed rows
-    but never upload real objects. A spy, not a silent stub: it asserts the plan is
-    shaped like an ``AccountPurgePlan`` before reporting a clean sweep.
-    """
-    import app.services.accounts.account_purge as ap
-
-    calls: list[ap.AccountPurgePlan] = []
-
-    def _spy(plan: ap.AccountPurgePlan) -> list[dict]:
-        assert isinstance(plan, ap.AccountPurgePlan)
-        for file_plan in plan.files:
-            assert "file_uuid" in file_plan
-            assert "storage_path" in file_plan
-        calls.append(plan)
-        return []
-
-    monkeypatch.setattr(ap, "purge_account_external_copies", _spy)
-    yield calls
+pytestmark = pytest.mark.usefixtures("spy_storage_reclaim_phase")
 
 
 def _place_under_legal_hold(db_session, media_file: MediaFile) -> int:

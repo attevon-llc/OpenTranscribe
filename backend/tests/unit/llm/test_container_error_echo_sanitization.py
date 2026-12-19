@@ -23,6 +23,7 @@ half survived — the subject id, the object key, the section number.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 from collections.abc import Iterator
 from typing import Any
@@ -211,19 +212,14 @@ def _integrity_error() -> Exception:
     )
 
 
-def test_erase_user_row_delete_failure_does_not_echo_the_sql(caplog):
-    subject = User(
-        id=4242, email="subject@example.invalid", uuid="11111111-1111-1111-1111-111111111111"
-    )
-    db = _FakeSession(
-        {User: subject, MediaFile: None, ErasureLedgerEntry: _LEDGER_ENTRY},
-        _integrity_error(),
-    )
+@contextlib.contextmanager
+def _erasure_seams_stubbed(caplog):
+    """Stub the seams that would reach OpenSearch, the audit store or the ledger's own writes.
 
-    # Only the three seams that would reach OpenSearch / the audit store / the
-    # ledger's own writes are patched. `_purge_files` and `_delete_owner_scoped_rows`
-    # run FOR REAL against the fake session (which yields no rows), and
-    # `ledger_entry=` is passed rather than patching `record_request`.
+    ``_purge_files`` and ``_delete_owner_scoped_rows`` run FOR REAL against the fake session
+    (which yields no rows), and the caller passes ``ledger_entry=`` rather than patching
+    ``record_request``.
+    """
     with (
         mock.patch.object(gdpr, "_erase_speaker_voiceprints", return_value=0),
         mock.patch.object(gdpr.ledger, "record_outcome"),
@@ -236,6 +232,19 @@ def test_erase_user_row_delete_failure_does_not_echo_the_sql(caplog):
         mock.patch.object(gdpr, "erase_extras"),
         caplog.at_level(logging.ERROR),
     ):
+        yield
+
+
+def test_erase_user_row_delete_failure_does_not_echo_the_sql(caplog):
+    subject = User(
+        id=4242, email="subject@example.invalid", uuid="11111111-1111-1111-1111-111111111111"
+    )
+    db = _FakeSession(
+        {User: subject, MediaFile: None, ErasureLedgerEntry: _LEDGER_ENTRY},
+        _integrity_error(),
+    )
+
+    with _erasure_seams_stubbed(caplog):
         summary = gdpr.erase_user(
             # The ONE cast in this file: `_FakeSession` implements the handful of
             # Session methods these two functions call and nothing else, which is the
@@ -268,18 +277,7 @@ def test_erase_organization_row_delete_failure_does_not_echo_the_sql(caplog):
         _integrity_error(),
     )
 
-    with (
-        mock.patch.object(gdpr, "_erase_speaker_voiceprints", return_value=0),
-        mock.patch.object(gdpr.ledger, "record_outcome"),
-        mock.patch.object(gdpr.audit_logger, "log"),
-        # The receipt reads real stores in a fresh session; this fake session cannot back it.
-        # Its own behavior is covered by integration/test_erasure_receipt_e2e.py.
-        mock.patch.object(
-            gdpr, "receipt_flow", mock.Mock(begin=mock.Mock(return_value=(mock.Mock(), {})))
-        ),
-        mock.patch.object(gdpr, "erase_extras"),
-        caplog.at_level(logging.ERROR),
-    ):
+    with _erasure_seams_stubbed(caplog):
         summary = gdpr.erase_organization(
             cast(Session, db),
             99,

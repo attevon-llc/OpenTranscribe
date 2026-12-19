@@ -39,3 +39,36 @@ def create_test_index(client: Any, name: str, body: dict[str, Any] | None = None
 def delete_test_index(client: Any, name: str) -> None:
     """Delete ``name`` if it exists (a create that failed outright leaves nothing to delete)."""
     client.indices.delete(index=name, ignore=[404], request_timeout=TEST_INDEX_REQUEST_TIMEOUT_S)
+
+
+def audit_index_session(prefix: str):
+    """Yield ``(client, index_name)`` for a throwaway audit index mapped like the real one.
+
+    Use as ``yield from audit_index_session("test_x_")`` inside a pytest fixture.
+    """
+    import uuid
+
+    from app.auth.audit_sink import AUDIT_PROPERTIES
+    from app.services.opensearch_service import get_opensearch_client
+
+    client = get_opensearch_client()
+    assert client is not None, "SKIP_OPENSEARCH said a cluster was reachable but it is not"
+    name = f"{prefix}{uuid.uuid4().hex[:12]}"
+    try:
+        create_test_index(
+            client,
+            name,
+            {
+                "mappings": {"properties": AUDIT_PROPERTIES},
+                "settings": {"number_of_shards": 1, "number_of_replicas": 0},
+            },
+        )
+        yield client, name
+    finally:
+        delete_test_index(client, name)
+
+
+def audit_event(label: str, **fields) -> dict:
+    """An audit document labelled ``label`` in ``details``, with ``fields`` overriding the rest."""
+    base = {"timestamp": "2026-10-25T12:00:00Z", "event_type": "x", "outcome": "success"}
+    return {**base, "details": {"label": label}, **fields}

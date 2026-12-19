@@ -41,8 +41,12 @@ def _wrap(event: pb.JobEvent) -> pb.SubmitResponse:
 
 
 class FakeJobs(pb_grpc.JobsServiceServicer):
-    def __init__(self, cancel_delay_s: float = 0.0, forget_dropped: bool = False,
-                 result: pb.JobResult | None = None) -> None:  # fmt: skip
+    def __init__(
+        self,
+        cancel_delay_s: float = 0.0,
+        forget_dropped: bool = False,
+        result: pb.JobResult | None = None,
+    ) -> None:
         self.cancel_delay_s = cancel_delay_s
         self.forget_dropped = forget_dropped  # plants the bug: a dropped stream loses the job
         self.result = result
@@ -90,10 +94,16 @@ class FakeAdmin(pb_grpc.AdminServiceServicer):
     def Capacity(self, request, context) -> pb.CapacityResponse:  # noqa: N802 - the generated servicer's name
         names: set[str] = set()
         for entry in contract.FIELD_FEATURES.values():
-            names.update([entry] if isinstance(entry, str) else
-                         [v for v in entry.values() if v] if isinstance(entry, dict) else [])  # fmt: skip
-        return pb.CapacityResponse(contract_version=pb.ContractVersion(major=1, minor=0),
-                                features=sorted(names))  # fmt: skip
+            names.update(
+                [entry]
+                if isinstance(entry, str)
+                else [v for v in entry.values() if v]
+                if isinstance(entry, dict)
+                else []
+            )
+        return pb.CapacityResponse(
+            contract_version=pb.ContractVersion(major=1, minor=0), features=sorted(names)
+        )
 
 
 @pytest.fixture
@@ -137,16 +147,30 @@ def test_a_slow_cancel_fails_the_committed_gate(serve, tmp_path):
     assert got["latency_s"] >= 2.3
 
     scores = tmp_path / "cancel.json"
-    scores.write_text(json.dumps({
-        "schema": "ot-parity-score/v1",
-        "aggregate": {"latency_s": probes._metric(got["latency_s"])},
-    }))  # fmt: skip
+    scores.write_text(
+        json.dumps(
+            {
+                "schema": "ot-parity-score/v1",
+                "aggregate": {"latency_s": probes._metric(got["latency_s"])},
+            }
+        )
+    )
     gate = subprocess.run(
-        [sys.executable, str(_REPO / "scripts" / "bench" / "parity_gate.py"), "--scores", str(scores),
-         "--thresholds", str(_REPO / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"),
-         "--family", "cancel"],
-        capture_output=True, text=True, timeout=60, check=False,
-    )  # fmt: skip
+        [
+            sys.executable,
+            str(_REPO / "scripts" / "bench" / "parity_gate.py"),
+            "--scores",
+            str(scores),
+            "--thresholds",
+            str(_REPO / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"),
+            "--family",
+            "cancel",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
     assert gate.returncode == 1, gate.stdout + gate.stderr
 
 
@@ -158,15 +182,29 @@ def test_cancelling_a_job_that_already_finished_is_a_probe_error_not_a_pass(serv
 
 def test_a_dropped_stream_reattaches_on_the_same_job_id(serve):
     jobs = serve(FakeJobs())
-    got = probes.probe_reattach(jobs, pb, _request("44444444-4444-4444-4444-444444444444"), [],
-                                30, hold_s=0.05, run_to_end=False)  # fmt: skip
+    got = probes.probe_reattach(
+        jobs,
+        pb,
+        _request("44444444-4444-4444-4444-444444444444"),
+        [],
+        30,
+        hold_s=0.05,
+        run_to_end=False,
+    )
     assert got == {"ok": 1.0}
 
 
 def test_an_engine_that_forgets_the_dropped_job_fails_reattach(serve):
     jobs = serve(FakeJobs(forget_dropped=True))
-    got = probes.probe_reattach(jobs, pb, _request("55555555-5555-5555-5555-555555555555"), [],
-                                30, hold_s=0.3, run_to_end=False)  # fmt: skip
+    got = probes.probe_reattach(
+        jobs,
+        pb,
+        _request("55555555-5555-5555-5555-555555555555"),
+        [],
+        30,
+        hold_s=0.3,
+        run_to_end=False,
+    )
     assert got == {"ok": 0.0}
 
 
@@ -175,13 +213,17 @@ def _word(text: str, start: float, speaker: str) -> pb.AssignedWord:
 
 
 def test_the_shadow_diff_counts_text_speakers_and_start_offsets():
-    engine = [{"w": "Hello,", "start": 0.0, "speaker": "SPEAKER_01"},
-              {"w": "world", "start": 0.5, "speaker": "SPEAKER_01"},
-              {"w": "again", "start": 1.0, "speaker": "SPEAKER_00"},
-              {"w": "extra", "start": 1.5, "speaker": "SPEAKER_00"}]  # fmt: skip
-    stored = [{"w": "hello", "start": 0.01, "speaker": "SPEAKER_00"},
-              {"w": "world", "start": 0.52, "speaker": "SPEAKER_00"},
-              {"w": "again", "start": 1.01, "speaker": "SPEAKER_01"}]  # fmt: skip
+    engine = [
+        {"w": "Hello,", "start": 0.0, "speaker": "SPEAKER_01"},
+        {"w": "world", "start": 0.5, "speaker": "SPEAKER_01"},
+        {"w": "again", "start": 1.0, "speaker": "SPEAKER_00"},
+        {"w": "extra", "start": 1.5, "speaker": "SPEAKER_00"},
+    ]
+    stored = [
+        {"w": "hello", "start": 0.01, "speaker": "SPEAKER_00"},
+        {"w": "world", "start": 0.52, "speaker": "SPEAKER_00"},
+        {"w": "again", "start": 1.01, "speaker": "SPEAKER_01"},
+    ]
 
     got = probes.shadow_diff(engine, stored)
 
@@ -192,10 +234,14 @@ def test_the_shadow_diff_counts_text_speakers_and_start_offsets():
 
 
 def test_a_planted_speaker_error_lowers_the_agreement():
-    engine = [{"w": w, "start": i * 0.5, "speaker": s}
-              for i, (w, s) in enumerate([("a", "X"), ("b", "X"), ("c", "X"), ("d", "Y")])]  # fmt: skip
-    stored = [{"w": w, "start": i * 0.5, "speaker": s}
-              for i, (w, s) in enumerate([("a", "P"), ("b", "P"), ("c", "Q"), ("d", "Q")])]  # fmt: skip
+    engine = [
+        {"w": w, "start": i * 0.5, "speaker": s}
+        for i, (w, s) in enumerate([("a", "X"), ("b", "X"), ("c", "X"), ("d", "Y")])
+    ]
+    stored = [
+        {"w": w, "start": i * 0.5, "speaker": s}
+        for i, (w, s) in enumerate([("a", "P"), ("b", "P"), ("c", "Q"), ("d", "Q")])
+    ]
 
     got = probes.shadow_diff(engine, stored)
 
@@ -204,10 +250,17 @@ def test_a_planted_speaker_error_lowers_the_agreement():
 
 
 def test_the_shadow_probe_reads_assigned_segments_from_a_chunked_result(serve):
-    result = pb.JobResult(assigned_segments=[pb.AssignedSegment(
-        text="hi there", start_s=0.0, end_s=1.0, speaker="SPEAKER_00",
-        words=[_word("hi", 0.0, "SPEAKER_00"), _word("there", 0.4, "SPEAKER_00")],
-    )])  # fmt: skip
+    result = pb.JobResult(
+        assigned_segments=[
+            pb.AssignedSegment(
+                text="hi there",
+                start_s=0.0,
+                end_s=1.0,
+                speaker="SPEAKER_00",
+                words=[_word("hi", 0.0, "SPEAKER_00"), _word("there", 0.4, "SPEAKER_00")],
+            )
+        ]
+    )
     data = result.SerializeToString()
     cut = len(data) // 2
 
@@ -227,8 +280,9 @@ def test_the_shadow_probe_reads_assigned_segments_from_a_chunked_result(serve):
 
 
 def test_build_request_sets_the_assembly_mode_and_the_source():
-    args = argparse.Namespace(s3="bucket/path/key.wav", url="", family="parakeet", model="m",
-                              job_id="", deadline_s=60.0)  # fmt: skip
+    args = argparse.Namespace(
+        s3="bucket/path/key.wav", url="", family="parakeet", model="m", job_id="", deadline_s=60.0
+    )
     raw = probes.build_request(pb, args, assigned=False)
     shadow = probes.build_request(pb, args, assigned=True)
 
@@ -241,11 +295,26 @@ def test_build_request_sets_the_assembly_mode_and_the_source():
 
 def test_the_cancel_command_runs_end_to_end_and_records_the_card(serve, ports, capsys):
     serve(FakeJobs(cancel_delay_s=0.1))
-    identity = json.dumps({"commit": "abc", "gpu": {"name": "RTX A6000",
-                                                    "pci_bus_id": "00000000:81:00.0"}})  # fmt: skip
-    code = probes.main(["cancel", "--s3", "b/k", "--family", "whisper", "--system", "t",
-                        "--identity-json", identity, "--deadline-s", "30",
-                        "--target", f"127.0.0.1:{ports[-1]}"])  # fmt: skip
+    identity = json.dumps(
+        {"commit": "abc", "gpu": {"name": "RTX A6000", "pci_bus_id": "00000000:81:00.0"}}
+    )
+    code = probes.main(
+        [
+            "cancel",
+            "--s3",
+            "b/k",
+            "--family",
+            "whisper",
+            "--system",
+            "t",
+            "--identity-json",
+            identity,
+            "--deadline-s",
+            "30",
+            "--target",
+            f"127.0.0.1:{ports[-1]}",
+        ]
+    )
     doc = json.loads(capsys.readouterr().out)
 
     assert code == 0

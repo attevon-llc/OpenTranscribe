@@ -17,8 +17,6 @@ against genuine rendered `<overview>` text, not a mocked return value.
 
 from __future__ import annotations
 
-from contextlib import contextmanager
-
 import pytest
 
 from app.services.chat import context_prep
@@ -28,19 +26,10 @@ from app.services.chat.retrieval import RetrievalResult
 from app.services.chat.router import Route
 from app.services.chat.settings import ChatSettings
 from app.services.search.chunk_retrieval import ChunkHit
+from tests.fixtures.chat_prepare_stubs import null_session
+from tests.fixtures.chat_prepare_stubs import summarize_route
 
 pytestmark = pytest.mark.unit
-
-
-@contextmanager
-def _null_session():
-    """`_prepare_context` opens its own short sessions; `scope_digest_hits` and
-    `mask_digests` are stubbed below so nothing here needs a real Postgres row."""
-    yield None
-
-
-def _summarize_route() -> Route:
-    return Route(intent="summarize", tiers=("digest", "chunk"))
 
 
 def _digest_hit(uuid: str, file_id: int, title: str) -> ChunkHit:
@@ -63,10 +52,10 @@ def _prepare(
     runs_the_map`) still reads as one call, not a body full of `patch()`s of
     its own (the `mock-heavy` finding `scripts/guards/audit-tests.py` flags a test
     for accumulating directly)."""
-    monkeypatch.setattr("app.db.session_utils.session_scope", _null_session)
+    monkeypatch.setattr("app.db.session_utils.session_scope", null_session)
     monkeypatch.setattr(context_prep, "_drop_quarantined_hits", lambda _db, hits: hits)
     monkeypatch.setattr(
-        "app.services.chat.router.route", lambda *_a, **_k: route or _summarize_route()
+        "app.services.chat.router.route", lambda *_a, **_k: route or summarize_route()
     )
     monkeypatch.setattr(
         context_prep,

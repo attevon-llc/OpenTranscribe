@@ -22,19 +22,46 @@ pytestmark = pytest.mark.unit
 
 #: Import roots that are a live-service client, or the app plane bound to the live stack.
 _FORBIDDEN_IMPORTS = (
-    "opensearchpy", "opensearch", "minio", "boto3", "botocore", "redis", "celery", "requests",
-    "httpx", "fastapi", "starlette", "app.api", "app.models", "app.services", "app.tasks",
-    "app.core", "app.db.base", "app.db.session",
-)  # fmt: skip
+    "opensearchpy",
+    "opensearch",
+    "minio",
+    "boto3",
+    "botocore",
+    "redis",
+    "celery",
+    "requests",
+    "httpx",
+    "fastapi",
+    "starlette",
+    "app.api",
+    "app.models",
+    "app.services",
+    "app.tasks",
+    "app.core",
+    "app.db.base",
+    "app.db.session",
+)
 #: Names that mean "the live stack" wherever they appear as identifiers or attributes.
 _FORBIDDEN_NAMES = frozenset(
     {"SystemSettings", "SessionLocal", "get_db", "app_engine", "TestClient", "settings"}
 )
 #: Fixtures a self-contained test may request: pytest built-ins and the throwaway-PG ones.
 _ALLOWED_FIXTURES = frozenset(
-    {"pg_container", "tmp_path", "tmp_path_factory", "monkeypatch", "capsys", "capfd",
-     "request", "seeded_db", "target", "dump_format", "platform", "throwaway_pg"}
-)  # fmt: skip
+    {
+        "pg_container",
+        "tmp_path",
+        "tmp_path_factory",
+        "monkeypatch",
+        "capsys",
+        "capfd",
+        "request",
+        "seeded_db",
+        "target",
+        "dump_format",
+        "platform",
+        "throwaway_pg",
+    }
+)
 #: Port literals of the live stack (postgres, redis, opensearch, minio, api and their fresh offsets).
 _LIVE_PORT_PREFIXES = ("localhost:55", "127.0.0.1:55", "localhost:517", "localhost:518")
 

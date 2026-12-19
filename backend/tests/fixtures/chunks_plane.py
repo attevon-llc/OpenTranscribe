@@ -89,3 +89,42 @@ class ConcreteChunkIndices:
 
     def get_mapping(self, index: str) -> dict[str, Any]:
         return {index: {"mappings": {}}}
+
+
+def segments_for(media_file, db_session) -> list[dict[str, Any]]:
+    """The file's stored transcript segments, in the shape the indexer takes."""
+    from app.services.ingest_artifacts.service import load_ordered_segments
+
+    return [
+        {
+            "start": segment["start_time"],
+            "end": segment["end_time"],
+            "text": segment["text"],
+            "speaker": segment["speaker"],
+        }
+        for segment in load_ordered_segments(db_session, media_file.id)
+    ]
+
+
+def index_media_file(
+    media_file,
+    db_session,
+    *,
+    speakers: list[str],
+    accessible_user_ids: list[int] | None = None,
+) -> dict[str, Any]:
+    """Index the file's chunks through the real service; a failure sentinel fails the test."""
+    from app.services.search.indexing_service import TranscriptIndexingService
+
+    result = TranscriptIndexingService().index_transcript_chunks(
+        file_id=media_file.id,
+        file_uuid=str(media_file.uuid),
+        user_id=media_file.user_id,
+        segments=segments_for(media_file, db_session),
+        title=media_file.title or "",
+        speakers=speakers,
+        tags=[],
+        accessible_user_ids=accessible_user_ids,
+    )
+    assert isinstance(result, dict), f"indexing returned a failure sentinel: {result!r}"
+    return result

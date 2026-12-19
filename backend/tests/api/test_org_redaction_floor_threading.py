@@ -120,6 +120,25 @@ def _make_org_file(db_session, owner, org: Organization) -> MediaFile:
     return media_file
 
 
+def _file_under_an_org_floor(db_session, normal_user, org_context) -> MediaFile:
+    """The user opts out of redaction, the org's floor forces ``custom``; returns their file."""
+    org = _org(db_session, normal_user)
+    _set_prefs(db_session, normal_user, redaction_enabled="false")
+    _make_org_file(db_session, normal_user, org)
+    media_file: MediaFile = (
+        db_session.query(MediaFile).filter(MediaFile.user_id == normal_user.id).one()
+    )
+
+    def _resolver(db, organization_id):
+        if organization_id == org.id:
+            return RedactionFloor(forced_categories=frozenset({"custom"}))
+        return None
+
+    set_redaction_floor_resolver(_resolver)
+    org_context(org_id=org.id, org_role="org:member", only_for=normal_user.id)
+    return media_file
+
+
 def test_org_redaction_floor_masks_a_word_the_users_own_prefs_leave_off(
     client, user_token_headers, normal_user, db_session, org_context
 ):
@@ -131,18 +150,7 @@ def test_org_redaction_floor_masks_a_word_the_users_own_prefs_leave_off(
     export must ship ``FORCED_WORD`` raw (pinned by the sibling assertion
     below) — the org floor must be the ONLY thing that changes the outcome.
     """
-    org = _org(db_session, normal_user)
-    _set_prefs(db_session, normal_user, redaction_enabled="false")
-    _make_org_file(db_session, normal_user, org)
-    media_file = db_session.query(MediaFile).filter(MediaFile.user_id == normal_user.id).one()
-
-    def _resolver(db, organization_id):
-        if organization_id == org.id:
-            return RedactionFloor(forced_categories=frozenset({"custom"}))
-        return None
-
-    set_redaction_floor_resolver(_resolver)
-    org_context(org_id=org.id, org_role="org:member", only_for=normal_user.id)
+    media_file = _file_under_an_org_floor(db_session, normal_user, org_context)
 
     response = client.get(
         f"/api/files/{media_file.uuid}/export",
@@ -169,18 +177,7 @@ def test_org_redaction_floor_masks_the_paged_transcript_and_the_caption_track(
     without ``organization_id``, so a page after the first came back unmasked under a
     floor the first page applied. ``/captions`` is the player track shown over the video.
     """
-    org = _org(db_session, normal_user)
-    _set_prefs(db_session, normal_user, redaction_enabled="false")
-    _make_org_file(db_session, normal_user, org)
-    media_file = db_session.query(MediaFile).filter(MediaFile.user_id == normal_user.id).one()
-
-    def _resolver(db, organization_id):
-        if organization_id == org.id:
-            return RedactionFloor(forced_categories=frozenset({"custom"}))
-        return None
-
-    set_redaction_floor_resolver(_resolver)
-    org_context(org_id=org.id, org_role="org:member", only_for=normal_user.id)
+    media_file = _file_under_an_org_floor(db_session, normal_user, org_context)
 
     response = client.get(f"/api/files/{media_file.uuid}/{path}", headers=user_token_headers)
 

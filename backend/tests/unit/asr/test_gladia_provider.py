@@ -666,12 +666,8 @@ def test_metadata_result_url_is_refused_even_with_allow_private_endpoints_set(
     assert session.get.call_count == 0
 
 
-def test_result_url_is_accepted_and_polled_when_it_is_a_normal_public_address(
-    tmp_path, monkeypatch
-):
-    """Negative control for (13): a legitimate result_url (same host family as base_url)
-    is still fetched normally — the new guard must not block real traffic.
-    """
+def _transcribe_a_job_that_finishes_on_the_first_poll(tmp_path, monkeypatch):
+    """Upload, submit and poll one job that is ``done`` at once. Returns ``(result, session)``."""
     audio_path = _make_audio_file(tmp_path)
     provider = _make_provider()
     config = ASRConfig(enable_diarization=False, language="en")
@@ -692,7 +688,16 @@ def test_result_url_is_accepted_and_polled_when_it_is_a_normal_public_address(
     )
     monkeypatch.setattr("time.sleep", lambda *_a, **_k: None)
 
-    result = provider.transcribe(audio_path, config)
+    return provider.transcribe(audio_path, config), session
+
+
+def test_result_url_is_accepted_and_polled_when_it_is_a_normal_public_address(
+    tmp_path, monkeypatch
+):
+    """Negative control for (13): a legitimate result_url (same host family as base_url)
+    is still fetched normally — the new guard must not block real traffic.
+    """
+    result, session = _transcribe_a_job_that_finishes_on_the_first_poll(tmp_path, monkeypatch)
 
     assert result.provider_name == "gladia"
     assert session.get.call_count == 1
@@ -707,27 +712,7 @@ def test_every_outbound_call_passes_allow_redirects_false(tmp_path, monkeypatch)
     would be followed with no check at all — closing the same gap
     ``app/services/llm/llm_service.py`` closes for the LLM path (issue #444).
     """
-    audio_path = _make_audio_file(tmp_path)
-    provider = _make_provider()
-    config = ASRConfig(enable_diarization=False, language="en")
-
-    upload_resp = _FakeResponse(json_data={"audio_url": "https://cdn.gladia.io/audio123"})
-    job_resp = _FakeResponse(json_data={"result_url": f"{_BASE}/v2/transcription/job1"})
-    done_resp = _FakeResponse(
-        json_data={
-            "status": "done",
-            "result": {"transcription": {"utterances": [], "languages": ["en"]}},
-        }
-    )
-    job_capture: dict = {}
-    session = _mock_session(
-        monkeypatch,
-        post_side_effect=_dispatch_post(upload_resp, job_resp, job_capture),
-        get_side_effect=lambda *a, **k: done_resp,
-    )
-    monkeypatch.setattr("time.sleep", lambda *_a, **_k: None)
-
-    provider.transcribe(audio_path, config)
+    _, session = _transcribe_a_job_that_finishes_on_the_first_poll(tmp_path, monkeypatch)
 
     assert session.post.call_count == 2  # upload, job submission
     for call in session.post.call_args_list:

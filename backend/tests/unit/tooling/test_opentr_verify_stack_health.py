@@ -35,6 +35,7 @@ from pathlib import Path
 import pytest
 
 from tests.unit.support._shell_extract import common_text
+from tests.unit.tooling._opentr_source import function_body
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 OPENTR = REPO_ROOT / "opentr.sh"
@@ -43,12 +44,6 @@ COMMON = REPO_ROOT / "scripts" / "lib" / "common.sh"
 pytestmark = pytest.mark.skipif(
     not OPENTR.exists(), reason="opentr.sh not present in this checkout"
 )
-
-
-def _function_body(text: str, name: str) -> str:
-    start = text.index(f"\n{name}() {{")
-    end = text.index("\n}\n", start)
-    return text[start : end + len("\n}\n")]
 
 
 # One line per fake container: "<cid> <name> <status> <health-or-dash>", optionally followed by
@@ -146,7 +141,7 @@ def _run(
 ) -> subprocess.CompletedProcess:
     bin_dir = tmp_path / "bin"
     _write_fake_docker(bin_dir, containers, chain)
-    body = _function_body(common_text(), "verify_stack_health")
+    body = function_body(common_text(), "verify_stack_health")
     script = f'{body}\nverify_stack_health "-f fake-compose.yml"\n'
     env = os.environ.copy()
     env["PATH"] = f"{bin_dir}:{env['PATH']}"

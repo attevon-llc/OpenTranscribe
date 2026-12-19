@@ -39,10 +39,8 @@ from __future__ import annotations
 import os
 import re
 import shutil
-import socket
 import subprocess
 import sys
-import time
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
@@ -53,8 +51,7 @@ from sqlalchemy import create_engine
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
-from tests.fixtures.docker_ops import TEST_ARTIFACT_LABEL
-from tests.integration.throwaway_pg import _READY_TIMEOUT
+from tests.integration.throwaway_pg import loopback_postgres
 
 pytestmark = [
     pytest.mark.integration,
@@ -95,107 +92,10 @@ def _run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
     return subprocess.run(cmd, capture_output=True, text=True, **kwargs)
 
 
-def _postgres_image_tag() -> str:
-    """Parse the pinned Postgres image out of docker-compose.yml — never hardcoded."""
-    compose = _COMPOSE_FILE.read_text(encoding="utf-8")
-    match = re.search(r"image:\s*(postgres:\S+)", compose)
-    assert match, "could not find an `image: postgres:<tag>` line in docker-compose.yml"
-    return match.group(1)
-
-
-def _free_port() -> int:
-    """Bind ("127.0.0.1", 0), read the OS-assigned port, close it, then publish there.
-
-    A genuine TOCTOU race is possible in principle (something else grabs the port before
-    `docker run` publishes it) but is exactly what the equivalent fixtures elsewhere in
-    this repo (e.g. release-test port allocation) already accept as the practical
-    alternative to a fixed port list.
-    """
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.bind(("127.0.0.1", 0))
-        return int(sock.getsockname()[1])
-
-
-def _wait_ready(port: int, password: str, timeout: float = _READY_TIMEOUT) -> None:
-    """Poll ``SELECT 1`` in a bounded loop until TWO CONSECUTIVE successes.
-
-    The official postgres image starts the server once to run initdb, stops it, then
-    starts it again for real. A single successful connection can land in the brief
-    window between those two starts, right before shutdown — so one "ready" reading is
-    not trustworthy. Never a bare ``sleep``: this repo's audit-tests.py has a detector
-    (``sleep-sync``) for exactly that anti-pattern.
-    """
-    deadline = time.monotonic() + timeout
-    consecutive = 0
-    last_exc: Exception | None = None
-    while time.monotonic() < deadline:
-        try:
-            probe = create_engine(
-                f"postgresql+psycopg2://{_DB_USER}:{password}@127.0.0.1:{port}/postgres"
-            )
-            try:
-                with probe.connect() as conn:
-                    conn.execute(text("SELECT 1"))
-            finally:
-                probe.dispose()
-        except Exception as exc:
-            last_exc = exc
-            consecutive = 0
-        else:
-            consecutive += 1
-            if consecutive >= 2:
-                return
-        time.sleep(0.3)
-    raise RuntimeError(f"postgres on 127.0.0.1:{port} never became ready: {last_exc}")
-
-
 @pytest.fixture(scope="module")
 def throwaway_pg() -> Iterator[dict[str, Any]]:
-    """A throwaway, loopback-published Postgres container. Always removed after the module.
-
-    See the module docstring for why this publishes a port instead of using
-    ``--network none`` like ``test_opentr_restore_roundtrip.py``'s ``pg_container`` does.
-    """
-    name = f"ot-cleanup-test-{uuid.uuid4().hex[:12]}"
-    image = _postgres_image_tag()
-    # Fresh per run, not a credential anyone relies on: the container is removed at the
-    # end of the module and published on loopback only.
-    password = uuid.uuid4().hex
-    port = _free_port()
-
-    live_port = int(os.environ.get("POSTGRES_PORT") or 5176)
-    # The one guard standing between a bug in this file and the live dev database: if
-    # this ever resolves to the dev stack's port, refuse before `docker run` even
-    # executes rather than after.
-    assert port not in {5176, live_port}, (
-        f"allocated port {port} collides with the live dev stack's port ({live_port}) — "
-        "refusing to start a throwaway container that could be mistaken for it"
-    )
-
-    try:
-        started = _run(
-            [
-                "docker",
-                "run",
-                "-d",
-                "--name",
-                name,
-                "--label",
-                TEST_ARTIFACT_LABEL,
-                "-p",
-                f"127.0.0.1:{port}:5432",
-                "-e",
-                f"POSTGRES_PASSWORD={password}",
-                "--tmpfs",
-                "/var/lib/postgresql/data",
-                image,
-            ]
-        )
-        assert started.returncode == 0, f"failed to start throwaway postgres: {started.stderr}"
-        _wait_ready(port, password)
-        yield {"container": name, "port": port, "password": password}
-    finally:
-        _run(["docker", "rm", "-f", name])
+    """A throwaway, loopback-published Postgres container, removed after the module."""
+    yield from loopback_postgres("ot-cleanup-test-")
 
 
 @pytest.fixture

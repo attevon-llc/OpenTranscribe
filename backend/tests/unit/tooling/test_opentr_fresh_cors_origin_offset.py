@@ -37,6 +37,7 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.unit.tooling._opentr_source import function_body
 from tests.unit.tooling._opentr_source import opentr_text
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -45,12 +46,6 @@ OPENTR = REPO_ROOT / "opentr.sh"
 pytestmark = pytest.mark.skipif(
     not OPENTR.exists(), reason="opentr.sh not present in this checkout"
 )
-
-
-def _function_body(text: str, name: str) -> str:
-    start = text.index(f"\n{name}() {{")
-    end = text.index("\n}\n", start)
-    return text[start : end + len("\n}\n")]
 
 
 def _generate(
@@ -62,9 +57,9 @@ def _generate(
 ) -> dict[str, Any]:
     text = opentr_text()
     script_parts = [
-        _function_body(text, "fresh_sanitize_name"),
-        _function_body(text, "fresh_project_name"),
-        _function_body(text, "fresh_generate_overlay"),
+        function_body(text, "fresh_sanitize_name"),
+        function_body(text, "fresh_project_name"),
+        function_body(text, "fresh_generate_overlay"),
     ]
     # Scoped to the two services this fix touches -- the real
     # FRESH_NAMED_SERVICES list is long and irrelevant here.

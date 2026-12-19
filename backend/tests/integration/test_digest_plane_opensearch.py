@@ -38,7 +38,9 @@ from app.models.transcript_segment import TranscriptSegment
 from app.models.user import User
 from app.services.ingest_artifacts import index_mapping as digest_mapping
 from app.services.ingest_artifacts import sizing
+from tests.fixtures.chunks_plane import index_media_file
 from tests.fixtures.chunks_plane import point_chunks_plane
+from tests.fixtures.chunks_plane import segments_for
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index
 
@@ -211,35 +213,13 @@ def chunk_index(monkeypatch, db_session):
         pipelines.reset_neural_pipeline_state()
 
 
-def _segments_for(media_file, db_session) -> list[dict[str, Any]]:
-    from app.services.ingest_artifacts.service import load_ordered_segments
-
-    return [
-        {
-            "start": segment["start_time"],
-            "end": segment["end_time"],
-            "text": segment["text"],
-            "speaker": segment["speaker"],
-        }
-        for segment in load_ordered_segments(db_session, media_file.id)
-    ]
-
-
 def _index(media_file, db_session, *, accessible_user_ids: list[int] | None = None):
-    from app.services.search.indexing_service import TranscriptIndexingService
-
-    result = TranscriptIndexingService().index_transcript_chunks(
-        file_id=media_file.id,
-        file_uuid=str(media_file.uuid),
-        user_id=media_file.user_id,
-        segments=_segments_for(media_file, db_session),
-        title=media_file.title or "",
+    return index_media_file(
+        media_file,
+        db_session,
         speakers=["SPEAKER_00", "SPEAKER_01", "SPEAKER_02"],
-        tags=[],
         accessible_user_ids=accessible_user_ids,
     )
-    assert isinstance(result, dict), f"indexing returned a failure sentinel: {result!r}"
-    return result
 
 
 def _plane(client, file_uuid: str, doc_type: str | None) -> list[dict[str, Any]]:
@@ -348,7 +328,7 @@ def test_a_full_reindex_preserves_and_regenerates_the_digest_plane(
         file_id=media_file.id,
         file_uuid=file_uuid,
         user_id=media_file.user_id,
-        segments=_segments_for(media_file, db_session),
+        segments=segments_for(media_file, db_session),
         title=media_file.title or "",
         speakers=["SPEAKER_00", "SPEAKER_01", "SPEAKER_02"],
         tags=[],
@@ -411,7 +391,7 @@ def test_a_shorter_resection_leaves_no_orphan_digest(chunk_index, transcribed_fi
         file_id=media_file.id,
         file_uuid=file_uuid,
         user_id=media_file.user_id,
-        segments=_segments_for(media_file, db_session),
+        segments=segments_for(media_file, db_session),
         title=media_file.title or "",
         speakers=["SPEAKER_00", "SPEAKER_01", "SPEAKER_02"],
         tags=[],

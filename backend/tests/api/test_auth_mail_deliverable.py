@@ -17,7 +17,6 @@ answers.
 from __future__ import annotations
 
 import uuid as uuid_pkg
-from typing import Any
 from typing import cast
 
 import pytest
@@ -32,26 +31,10 @@ from app.services.auth import auth_mail_config_service as designation
 from app.services.auth import email_service as email_mod
 from app.services.auth.email_service import EmailDeliveryError
 from app.services.auth.email_service import EmailService
+from tests.fixtures.db_session_support import KeepOpen
 
 DESIGNATION = "/api/admin/auth-config/email/designation"
 RESET_URL = "https://transcribe.example.org/reset-password?token=abc"
-
-
-class _KeepOpen:
-    """Hands the sender the test's session, ignoring its ``close()``.
-
-    ``EmailService._designated_config`` opens and closes its own session; closing
-    the savepoint-bound test session would end the test's transaction.
-    """
-
-    def __init__(self, session: Any) -> None:
-        self._session = session
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self._session, name)
-
-    def close(self) -> None:
-        pass
 
 
 def _config(db_session, *, enabled: bool) -> EmailNotificationConfig:
@@ -109,9 +92,9 @@ def test_deliverable_agrees_with_what_the_sender_does(db_session, monkeypatch, s
     _arrange(db_session, state)
 
     sent: list[str] = []
-    # _KeepOpen forwards every Session attribute to db_session and only swallows close(),
+    # KeepOpen forwards every Session attribute to db_session and only swallows close(),
     # so the cast names the type the service really receives.
-    service = EmailService(session_factory=lambda: cast(Session, _KeepOpen(db_session)))
+    service = EmailService(session_factory=lambda: cast(Session, KeepOpen(db_session)))
     monkeypatch.setattr(service, "_send_via_config", lambda *a, **k: sent.append("config"))
     monkeypatch.setattr(service, "_send_via_env_smtp", lambda *a, **k: sent.append("env"))
 

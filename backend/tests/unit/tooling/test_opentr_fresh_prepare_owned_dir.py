@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._opentr_source import function_body
 from tests.unit.tooling._opentr_source import opentr_text
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -22,12 +23,6 @@ OPENTR = REPO_ROOT / "opentr.sh"
 pytestmark = pytest.mark.skipif(
     not OPENTR.exists(), reason="opentr.sh not present in this checkout"
 )
-
-
-def _function_body(text: str, name: str) -> str:
-    start = text.index(f"\n{name}() {{")
-    end = text.index("\n}\n", start)
-    return text[start : end + len("\n}\n")]
 
 
 def _path_without_docker(tmp_path: Path) -> str:
@@ -45,7 +40,7 @@ def _path_without_docker(tmp_path: Path) -> str:
 
 
 def _run_prepare(tmp_path: Path, target: Path) -> None:
-    body = _function_body(opentr_text(), "fresh_prepare_owned_dir")
+    body = function_body(opentr_text(), "fresh_prepare_owned_dir")
     bash = shutil.which("bash") or "/bin/bash"
     subprocess.run(
         [bash, "-c", f'{body}\nfresh_prepare_owned_dir "{target}" || true'],

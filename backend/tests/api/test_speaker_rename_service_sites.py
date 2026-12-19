@@ -31,11 +31,11 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 
-from app.models.media import MediaFile
-from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerClusterMember
 from app.models.speaker import SpeakerProfile
+from tests.fixtures.media_rows import add_flushed_mp4
+from tests.fixtures.media_rows import add_flushed_speaker
 
 # These routes now run the shared speaker cleanup (#1214), which reports a store it cannot reach
 # as a failure. CI has no OpenSearch, so stand the stores in with the recorders; the live
@@ -43,33 +43,6 @@ from app.models.speaker import SpeakerProfile
 pytestmark = pytest.mark.usefixtures("speaker_os_seams")
 
 _DELAY = "app.tasks.search.rename_propagation_task.propagate_speaker_rename.delay"
-
-
-def _media_file(db_session, user, name: str) -> MediaFile:
-    media_file = MediaFile(
-        uuid=str(uuid_mod.uuid4()),
-        user_id=user.id,
-        filename=f"{name}.mp4",
-        storage_path=f"test/{name}.mp4",
-        content_type="video/mp4",
-        file_size=1000,
-    )
-    db_session.add(media_file)
-    db_session.flush()
-    return media_file
-
-
-def _speaker(db_session, user, media_file, name: str, **kwargs) -> Speaker:
-    speaker = Speaker(
-        uuid=str(uuid_mod.uuid4()),
-        media_file_id=media_file.id,
-        user_id=user.id,
-        name=name,
-        **kwargs,
-    )
-    db_session.add(speaker)
-    db_session.flush()
-    return speaker
 
 
 def _profile(db_session, user, name: str) -> SpeakerProfile:
@@ -139,8 +112,8 @@ class TestMatchingServiceAutoAccept:
     def test_auto_accepted_match_queues_the_label_the_chunks_hold(
         self, db_session, normal_user, matching_service
     ):
-        media_file = _media_file(db_session, normal_user, "auto-accept")
-        speaker = _speaker(db_session, normal_user, media_file, "SPEAKER_00")
+        media_file = add_flushed_mp4(db_session, normal_user, "auto-accept")
+        speaker = add_flushed_speaker(db_session, normal_user, media_file, "SPEAKER_00")
 
         with (
             patch.object(
@@ -164,8 +137,10 @@ class TestMatchingServiceAutoAccept:
         self, db_session, normal_user, matching_service
     ):
         """Once a speaker has a display name, that — not ``name`` — is what is indexed."""
-        media_file = _media_file(db_session, normal_user, "relabel")
-        speaker = _speaker(db_session, normal_user, media_file, "SPEAKER_00", display_name="Dana")
+        media_file = add_flushed_mp4(db_session, normal_user, "relabel")
+        speaker = add_flushed_speaker(
+            db_session, normal_user, media_file, "SPEAKER_00", display_name="Dana"
+        )
 
         with (
             patch.object(
@@ -189,8 +164,8 @@ class TestMatchingServiceAutoAccept:
         self, db_session, normal_user, matching_service
     ):
         """A suggestion leaves ``display_name`` alone, so the chunks are still right."""
-        media_file = _media_file(db_session, normal_user, "suggest-only")
-        speaker = _speaker(db_session, normal_user, media_file, "SPEAKER_00")
+        media_file = add_flushed_mp4(db_session, normal_user, "suggest-only")
+        speaker = add_flushed_speaker(db_session, normal_user, media_file, "SPEAKER_00")
 
         with (
             patch.object(
@@ -227,10 +202,12 @@ class TestClusterPromotion:
         """A cluster spans files, and each file was indexed with its own label."""
         from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
-        first = _media_file(db_session, normal_user, "promo-a")
-        second = _media_file(db_session, normal_user, "promo-b")
-        alpha = _speaker(db_session, normal_user, first, "SPEAKER_00")
-        beta = _speaker(db_session, normal_user, second, "SPEAKER_03", display_name="Unknown 3")
+        first = add_flushed_mp4(db_session, normal_user, "promo-a")
+        second = add_flushed_mp4(db_session, normal_user, "promo-b")
+        alpha = add_flushed_speaker(db_session, normal_user, first, "SPEAKER_00")
+        beta = add_flushed_speaker(
+            db_session, normal_user, second, "SPEAKER_03", display_name="Unknown 3"
+        )
         cluster = _cluster(db_session, normal_user, [alpha, beta])
 
         with patch(_DELAY) as delay_mock:
@@ -251,9 +228,9 @@ class TestClusterPromotion:
         """Two tasks would each rewrite the same ``speakers`` array and race."""
         from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
-        media_file = _media_file(db_session, normal_user, "promo-same-file")
-        alpha = _speaker(db_session, normal_user, media_file, "SPEAKER_00")
-        beta = _speaker(db_session, normal_user, media_file, "SPEAKER_01")
+        media_file = add_flushed_mp4(db_session, normal_user, "promo-same-file")
+        alpha = add_flushed_speaker(db_session, normal_user, media_file, "SPEAKER_00")
+        beta = add_flushed_speaker(db_session, normal_user, media_file, "SPEAKER_01")
         cluster = _cluster(db_session, normal_user, [alpha, beta])
 
         with patch(_DELAY) as delay_mock:
@@ -268,10 +245,12 @@ class TestClusterPromotion:
         """Its chunks already say "Dana" — rewriting them bumps the cache for nothing."""
         from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
-        first = _media_file(db_session, normal_user, "promo-noop")
-        second = _media_file(db_session, normal_user, "promo-real")
-        already = _speaker(db_session, normal_user, first, "SPEAKER_00", display_name="Dana")
-        stale = _speaker(db_session, normal_user, second, "SPEAKER_01")
+        first = add_flushed_mp4(db_session, normal_user, "promo-noop")
+        second = add_flushed_mp4(db_session, normal_user, "promo-real")
+        already = add_flushed_speaker(
+            db_session, normal_user, first, "SPEAKER_00", display_name="Dana"
+        )
+        stale = add_flushed_speaker(db_session, normal_user, second, "SPEAKER_01")
         cluster = _cluster(db_session, normal_user, [already, stale])
 
         with patch(_DELAY) as delay_mock:
@@ -289,9 +268,13 @@ class TestBatchVerifySpeakers:
         """Two people in one file: the rename must not collapse them onto one name."""
         from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
-        media_file = _media_file(db_session, normal_user, "batch-accept")
-        alpha = _speaker(db_session, normal_user, media_file, "SPEAKER_00", suggested_name="Dana")
-        beta = _speaker(db_session, normal_user, media_file, "SPEAKER_01", suggested_name="Ravi")
+        media_file = add_flushed_mp4(db_session, normal_user, "batch-accept")
+        alpha = add_flushed_speaker(
+            db_session, normal_user, media_file, "SPEAKER_00", suggested_name="Dana"
+        )
+        beta = add_flushed_speaker(
+            db_session, normal_user, media_file, "SPEAKER_01", suggested_name="Ravi"
+        )
 
         with patch(_DELAY) as delay_mock:
             result = SpeakerClusteringService(db_session).batch_verify_speakers(
@@ -310,8 +293,8 @@ class TestBatchVerifySpeakers:
     def test_assign_to_a_profile_queues_the_pre_assignment_names(self, db_session, normal_user):
         from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
-        media_file = _media_file(db_session, normal_user, "batch-assign")
-        speaker = _speaker(db_session, normal_user, media_file, "SPEAKER_02")
+        media_file = add_flushed_mp4(db_session, normal_user, "batch-assign")
+        speaker = add_flushed_speaker(db_session, normal_user, media_file, "SPEAKER_02")
         profile = _profile(db_session, normal_user, "Dana")
 
         with patch(_DELAY) as delay_mock:
@@ -330,8 +313,10 @@ class TestBatchVerifySpeakers:
     def test_naming_queues_the_previous_display_name(self, db_session, normal_user):
         from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
-        media_file = _media_file(db_session, normal_user, "batch-name")
-        speaker = _speaker(db_session, normal_user, media_file, "SPEAKER_00", display_name="Dana")
+        media_file = add_flushed_mp4(db_session, normal_user, "batch-name")
+        speaker = add_flushed_speaker(
+            db_session, normal_user, media_file, "SPEAKER_00", display_name="Dana"
+        )
 
         with patch(_DELAY) as delay_mock:
             SpeakerClusteringService(db_session).batch_verify_speakers(
@@ -349,8 +334,10 @@ class TestBatchVerifySpeakers:
         """ "Reviewed, leave it alone" must not touch the index."""
         from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
-        media_file = _media_file(db_session, normal_user, "batch-skip")
-        speaker = _speaker(db_session, normal_user, media_file, "SPEAKER_00", suggested_name="Dana")
+        media_file = add_flushed_mp4(db_session, normal_user, "batch-skip")
+        speaker = add_flushed_speaker(
+            db_session, normal_user, media_file, "SPEAKER_00", suggested_name="Dana"
+        )
 
         with patch(_DELAY) as delay_mock:
             result = SpeakerClusteringService(db_session).batch_verify_speakers(
@@ -371,8 +358,8 @@ class TestJoiningAPromotedCluster:
     ):
         from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 
-        media_file = _media_file(db_session, normal_user, "join-promoted")
-        speaker = _speaker(db_session, normal_user, media_file, "SPEAKER_04")
+        media_file = add_flushed_mp4(db_session, normal_user, "join-promoted")
+        speaker = add_flushed_speaker(db_session, normal_user, media_file, "SPEAKER_04")
         profile = _profile(db_session, normal_user, "Dana")
         cluster = _cluster(db_session, normal_user, [], promoted_to_profile_id=profile.id)
 
@@ -410,9 +397,9 @@ class TestAssignSpeakerToProfile:
     ):
         from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
-        media_file = _media_file(db_session, normal_user, "assign-confidence")
+        media_file = add_flushed_mp4(db_session, normal_user, "assign-confidence")
         # Below the 0.75 threshold — the chunk plane still holds the raw label.
-        speaker = _speaker(
+        speaker = add_flushed_speaker(
             db_session,
             normal_user,
             media_file,
@@ -441,8 +428,8 @@ class TestAssignSpeakerToProfile:
         canonical label, so raising its confidence moves nothing."""
         from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
-        media_file = _media_file(db_session, normal_user, "assign-confidence-llm")
-        speaker = _speaker(
+        media_file = add_flushed_mp4(db_session, normal_user, "assign-confidence-llm")
+        speaker = add_flushed_speaker(
             db_session,
             normal_user,
             media_file,
@@ -469,8 +456,8 @@ class TestAssignSpeakerToProfile:
         nothing indexed."""
         from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
-        media_file = _media_file(db_session, normal_user, "assign-noop")
-        speaker = _speaker(
+        media_file = add_flushed_mp4(db_session, normal_user, "assign-noop")
+        speaker = add_flushed_speaker(
             db_session,
             normal_user,
             media_file,
@@ -523,16 +510,16 @@ class TestBatchSpeakerMatchingScript:
         from app.scripts import batch_speaker_matching
         from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 
-        media_file = _media_file(db_session, normal_user, "batch-script")
-        speaker = _speaker(db_session, normal_user, media_file, "SPEAKER_00")
+        media_file = add_flushed_mp4(db_session, normal_user, "batch-script")
+        speaker = add_flushed_speaker(db_session, normal_user, media_file, "SPEAKER_00")
         # A second, unrelated speaker already sitting in the table —
         # reproduces at unit-test scale what a real (dev-stack) Postgres
         # produces on its own: `batch_process_speaker_matches` loops over
         # EVERY speaker row visible to this transaction, not just the one
         # this test creates, so an unscoped mock would "match" this one too
         # and queue a rename that has nothing to do with this test.
-        other_file = _media_file(db_session, normal_user, "batch-script-other")
-        other_speaker = _speaker(db_session, normal_user, other_file, "SPEAKER_09")
+        other_file = add_flushed_mp4(db_session, normal_user, "batch-script-other")
+        other_speaker = add_flushed_speaker(db_session, normal_user, other_file, "SPEAKER_09")
 
         wrapped = self._NonClosingSession(db_session)
         # The embedding-service construction is real pyannote model loading,

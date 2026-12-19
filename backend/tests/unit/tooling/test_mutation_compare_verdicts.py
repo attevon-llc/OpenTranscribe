@@ -58,8 +58,11 @@ def test_the_shell_flag_reaches_the_same_comparison(tmp_path):
     )
     r = subprocess.run(
         [str(_ROOT / "scripts" / "test" / "run-mutation-tests.sh"), "--compare-verdicts", a, b],
-        capture_output=True, text=True, timeout=60, env={"PATH": "/usr/bin:/bin", "OT_MUTATION_OUT_DIR": str(tmp_path)},
-    )  # fmt: skip
+        capture_output=True,
+        text=True,
+        timeout=60,
+        env={"PATH": "/usr/bin:/bin", "OT_MUTATION_OUT_DIR": str(tmp_path)},
+    )
     assert r.returncode == 1, r.stderr
 
 

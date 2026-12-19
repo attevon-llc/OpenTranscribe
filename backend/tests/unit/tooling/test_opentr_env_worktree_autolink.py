@@ -28,6 +28,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._opentr_source import function_body
 from tests.unit.tooling._opentr_source import opentr_text
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -36,13 +37,6 @@ OPENTR = REPO_ROOT / "opentr.sh"
 pytestmark = pytest.mark.skipif(
     not OPENTR.exists(), reason="opentr.sh not present in this checkout"
 )
-
-
-def _function_body(text: str, name: str) -> str:
-    """Source of one top-level ``name() { ... }`` block, closing brace included."""
-    start = text.index(f"\n{name}() {{")
-    end = text.index("\n}\n", start)
-    return text[start : end + len("\n}\n")]
 
 
 def _autolink_prologue(text: str) -> str:
@@ -124,7 +118,7 @@ def test_autolink_does_nothing_in_an_ordinary_non_worktree_checkout(tmp_path: Pa
 
 def test_require_env_file_or_die_exits_nonzero_and_names_the_main_checkout(tmp_path: Path):
     main, wt = _make_worktree(tmp_path, main_has_env=False)
-    body = _function_body(opentr_text(), "require_env_file_or_die")
+    body = function_body(opentr_text(), "require_env_file_or_die")
     script = f"{body}\nrequire_env_file_or_die\n"
     result = _run_bash(script, cwd=wt)
     assert result.returncode == 1
@@ -134,7 +128,7 @@ def test_require_env_file_or_die_exits_nonzero_and_names_the_main_checkout(tmp_p
 
 def test_require_env_file_or_die_is_a_noop_when_env_exists(tmp_path: Path):
     (tmp_path / ".env").write_text("X=1\n")
-    body = _function_body(opentr_text(), "require_env_file_or_die")
+    body = function_body(opentr_text(), "require_env_file_or_die")
     script = f"{body}\nrequire_env_file_or_die && echo SURVIVED\n"
     result = _run_bash(script, cwd=tmp_path)
     assert result.returncode == 0, result.stderr

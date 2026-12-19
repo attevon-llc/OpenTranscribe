@@ -47,7 +47,7 @@ def _duration(path: Path) -> float:
             check=True,
             timeout=60,
             env=PINNED.env,
-        ).stdout  # fmt: skip
+        ).stdout
     )
 
 
@@ -86,10 +86,23 @@ class TestRows:
 
     def test_every_issue_1055_format_is_present(self) -> None:
         wanted = {
-            "v.avi", "v.wmv", "v.mpg", "v.ts", "v.flv", "v.3gp", "mpeg4.mp4", "mpeg4.mkv",
-            "theora.ogv", "prores.mov", "hevc.mp4", "ac3.mkv", "flac.mkv", "mp3.mkv",
-            "pcm.mov", "alac.mov",
-        }  # fmt: skip
+            "v.avi",
+            "v.wmv",
+            "v.mpg",
+            "v.ts",
+            "v.flv",
+            "v.3gp",
+            "mpeg4.mp4",
+            "mpeg4.mkv",
+            "theora.ogv",
+            "prores.mov",
+            "hevc.mp4",
+            "ac3.mkv",
+            "flac.mkv",
+            "mp3.mkv",
+            "pcm.mov",
+            "alac.mov",
+        }
         assert wanted <= set(matrix.BY_NAME)
 
 
@@ -193,6 +206,6 @@ class TestGeneration:
                 check=True,
                 timeout=60,
                 env=PINNED.env,
-            ).stdout  # fmt: skip
+            ).stdout
         )
         assert 59 <= duration <= 62

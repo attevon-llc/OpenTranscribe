@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import contextlib
-import importlib.util
 import socket
 import subprocess
 import sys
@@ -13,28 +12,19 @@ from collections.abc import Callable
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler
 from http.server import HTTPServer
-from pathlib import Path
-from types import ModuleType
 from typing import Protocol
 
 import pytest
 
+from tests.unit.tooling._public_headers import SCRIPT
+from tests.unit.tooling._public_headers import load_check_public_headers
+
 pytestmark = pytest.mark.unit
 
-SCRIPT = Path(__file__).resolve().parents[4] / "scripts" / "security" / "check-public-headers.py"
 NOW = 1_800_000_000.0
 
 
-def _load() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("check_public_headers", SCRIPT)
-    assert spec is not None and spec.loader is not None
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = mod
-    spec.loader.exec_module(mod)
-    return mod
-
-
-chk = _load()
+chk = load_check_public_headers()
 
 
 class ResponseLike(Protocol):

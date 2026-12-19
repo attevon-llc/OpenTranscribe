@@ -48,7 +48,7 @@ def _reconcile(tmp_path: Path, needed: str, stored: str) -> tuple[list[str], str
         for k in "${{!AUTH_KEYS_TOUCHED[@]}}"; do echo "restore $k=${{AUTH_PRIOR_VALUE[$k]}}"; done
         """
     )
-    result = subprocess.run(  # fixed argv, stub CLI  # nosec B603 B607
+    result = subprocess.run(  # fixed argv, stub CLI
         ["bash", "-c", script],
         env={"PATH": "/usr/bin:/bin"},
         capture_output=True,

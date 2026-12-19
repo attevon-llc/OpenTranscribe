@@ -15,7 +15,6 @@ Two tests here are not in any other per-revision suite:
 
 from __future__ import annotations
 
-import contextlib
 import uuid as uuid_pkg
 from pathlib import Path
 
@@ -24,6 +23,7 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from tests.fixtures.alembic_ops import alembic_operations
 from tests.unit.support._migration_scratch import load_revision
 
 #: The tests that execute ALTER/DROP/CREATE run on `ddl_session`, this module's clone of the
@@ -41,25 +41,6 @@ _INDEXES = (
     "_tag_share_user_uc",
     "_tag_share_group_uc",
 )
-
-
-@contextlib.contextmanager
-def _alembic_operations(conn):
-    """Bind alembic's ``op`` proxy to this test's connection, so ``upgrade()`` really runs.
-
-    ``Operations.context()`` has no ``try``/``finally`` around its yield: a migration that
-    raised would leave the proxy installed, pointing at a connection this test is about to
-    close, for every later test on this xdist worker.
-    """
-    from alembic.migration import MigrationContext
-    from alembic.operations import Operations
-
-    cm = Operations.context(MigrationContext.configure(connection=conn))
-    cm.__enter__()
-    try:
-        yield
-    finally:
-        cm.__exit__(None, None, None)
 
 
 def _insert_user(conn) -> int:
@@ -389,7 +370,7 @@ def test_the_downgrade_really_runs_and_the_upgrade_restores_it(ddl_session):
     module = load_revision(REVISION)
     conn = ddl_session.connection()
 
-    with _alembic_operations(conn):
+    with alembic_operations(conn):
         module.downgrade()
         module.downgrade()
 
@@ -401,7 +382,7 @@ def test_the_downgrade_really_runs_and_the_upgrade_restores_it(ddl_session):
     ]
     assert leftover == [], f"downgrade left indexes behind: {leftover}"
 
-    with _alembic_operations(conn):
+    with alembic_operations(conn):
         module.upgrade()
 
     assert inspect(conn).has_table("tag_share"), "the pair does not round-trip"

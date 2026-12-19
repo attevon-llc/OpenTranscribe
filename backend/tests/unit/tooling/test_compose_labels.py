@@ -86,8 +86,12 @@ def test_python_helper_refuses_an_image_it_cannot_inspect(
 def _shell(script: str, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["bash", "-c", f"set -euo pipefail; source {shlex.quote(str(_SH))}; {script}"],
-        env=env, capture_output=True, text=True, check=False, timeout=30,
-    )  # fmt: skip
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
+    )
 
 
 def test_shell_helper_builds_the_same_flags(tmp_path: Path) -> None:
@@ -133,8 +137,11 @@ def test_the_run_sites_are_all_named_deterministically() -> None:
     assert spec and spec.loader
     sweep = util.module_from_spec(spec)
     spec.loader.exec_module(sweep)
-    for name in ("ot-restore600-gpgprobe-0123456789ab", "ot-restore600-pgdump-0123456789ab",
-                 "ot-chown-idprobe-0123456789ab"):  # fmt: skip
+    for name in (
+        "ot-restore600-gpgprobe-0123456789ab",
+        "ot-restore600-pgdump-0123456789ab",
+        "ot-chown-idprobe-0123456789ab",
+    ):
         assert sweep.match_spec(name, sweep.TEST_CONTAINER_SPECS) is not None, name
     for path in (
         "backend/tests/integration/test_scheduled_backup_restore_roundtrip.py",

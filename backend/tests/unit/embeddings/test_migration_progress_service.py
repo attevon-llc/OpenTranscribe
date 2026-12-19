@@ -32,8 +32,6 @@ through.
 
 from __future__ import annotations
 
-import shutil
-import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
@@ -41,12 +39,9 @@ import pytest
 import redis
 
 from app.services.embeddings.migration_progress_service import MigrationProgressService
-from tests.fixtures.docker_ops import remove_container
-from tests.fixtures.docker_ops import run_container
-from tests.fixtures.net import free_port
 
-# All tests in this file share ONE module-scoped throwaway Redis container
-# (see redis_container below). Without xdist_group, pytest-xdist's default
+# All tests in this file share ONE worker-session throwaway Redis container
+# (see local_model_redis below). Without xdist_group, pytest-xdist's default
 # "load" scheduling can spread individual test items across many worker
 # processes, each paying its own ~1-3s `docker run` + readiness-poll cost —
 # observed inflating this file's wall time from ~6s to ~55s. Grouping keeps
@@ -57,57 +52,8 @@ pytestmark = [pytest.mark.unit, pytest.mark.xdist_group("migration_progress_serv
 # =============================================================================
 # Throwaway Redis container — isolated from the dev stack, never touches it.
 # =============================================================================
-@pytest.fixture(scope="module")
-def redis_container():
-    """A throwaway, unauthenticated Redis on a private port for this module only."""
-    if shutil.which("docker") is None:
-        pytest.skip("docker is not on PATH — cannot start a throwaway Redis for this suite")
-
-    port = free_port()
-    name = f"ot-test-redis-mps-{uuid.uuid4().hex[:10]}"
-    # No `except` here: the precondition check above is the intended skip path
-    # (docker missing entirely). If the docker CLI IS present but this invocation
-    # fails for some other reason, that is a real environment problem worth
-    # failing loudly on, not masking as a skip.
-    # The try opens BEFORE run_container: a client-side timeout followed by the retry can
-    # leave a running container even though run_container raised, so teardown must
-    # remove it by name regardless of how far setup got.
-    client: redis.Redis | None = None
-    try:
-        run_container(
-            [
-                "run",
-                "-d",
-                "--rm",
-                "--name",
-                name,
-                "-p",
-                f"127.0.0.1:{port}:6379",
-                "redis:7-alpine",
-            ],
-        )
-
-        client = redis.Redis(host="127.0.0.1", port=port, db=0)
-        deadline = time.time() + 15
-        ready = False
-        while time.time() < deadline:
-            try:
-                if client.ping():
-                    ready = True
-                    break
-            except redis.exceptions.ConnectionError:
-                time.sleep(0.1)
-        if not ready:
-            pytest.fail("throwaway redis container did not become ready in time")
-        yield client
-    finally:
-        if client is not None:
-            client.close()
-        remove_container(name)
-
-
 @pytest.fixture
-def svc(redis_container):
+def svc(local_model_redis):
     """A fresh MigrationProgressService, wired directly to the throwaway Redis.
 
     Setting ``_redis_client`` bypasses the module's lazy ``get_redis()`` (the
@@ -117,9 +63,9 @@ def svc(redis_container):
     test's keys from colliding with any other test sharing the container.
     """
     instance = MigrationProgressService(key_prefix=f"test_mps_{uuid.uuid4().hex[:10]}")
-    instance._redis_client = redis_container
+    instance._redis_client = local_model_redis
     yield instance
-    redis_container.delete(instance._get_key("status"), instance._get_key("completed"))
+    local_model_redis.delete(instance._get_key("status"), instance._get_key("completed"))
 
 
 # =============================================================================
@@ -140,8 +86,8 @@ def test_get_status_with_nothing_started_returns_defaults(svc):
     assert svc.is_running() is False
 
 
-def test_get_status_handles_corrupt_json_without_raising(svc, redis_container):
-    redis_container.set(svc._get_key("status"), b"not valid json{{{")
+def test_get_status_handles_corrupt_json_without_raising(svc, local_model_redis):
+    local_model_redis.set(svc._get_key("status"), b"not valid json{{{")
     status = svc.get_status()
     assert status["running"] is False
     assert status["failed_files"] == []
@@ -150,8 +96,8 @@ def test_get_status_handles_corrupt_json_without_raising(svc, redis_container):
 # =============================================================================
 # start_migration()
 # =============================================================================
-def test_start_migration_writes_full_status_and_clears_completion_flag(svc, redis_container):
-    redis_container.set(svc._get_key("completed"), "1")  # stale flag from a prior run
+def test_start_migration_writes_full_status_and_clears_completion_flag(svc, local_model_redis):
+    local_model_redis.set(svc._get_key("completed"), "1")  # stale flag from a prior run
 
     ok = svc.start_migration(total_files=7, task_id="task-abc")
 
@@ -165,12 +111,12 @@ def test_start_migration_writes_full_status_and_clears_completion_flag(svc, redi
     assert status["started_at"] is not None
     assert status["completed_at"] is None
     # The stale completion flag from an earlier run must not leak forward.
-    assert redis_container.get(svc._get_key("completed")) is None
+    assert local_model_redis.get(svc._get_key("completed")) is None
     # Safety-net TTL is actually set on the status key (issue #657, defect 6:
     # raised from 24h to MIGRATION_STATUS_TTL_SECONDS, currently 72h).
     from app.services.embeddings.migration_progress_service import MIGRATION_STATUS_TTL_SECONDS
 
-    ttl = redis_container.ttl(svc._get_key("status"))
+    ttl = local_model_redis.ttl(svc._get_key("status"))
     assert 0 < ttl <= MIGRATION_STATUS_TTL_SECONDS
 
 
@@ -308,11 +254,11 @@ def test_complete_migration_only_the_first_caller_wins(svc):
     assert second is False, "a second concurrent batch task must not redo completion work"
 
 
-def test_complete_migration_shortens_the_status_ttl(svc, redis_container):
+def test_complete_migration_shortens_the_status_ttl(svc, local_model_redis):
     svc.start_migration(total_files=2)
     svc.complete_migration(success=True)
 
-    ttl = redis_container.ttl(svc._get_key("status"))
+    ttl = local_model_redis.ttl(svc._get_key("status"))
     assert 0 < ttl <= 3600, "completed status is kept only 1h, not the running 24h TTL"
 
 
@@ -369,11 +315,11 @@ def test_get_status_returns_defaults_when_redis_is_unreachable(unreachable_svc):
 # =============================================================================
 # key_prefix — the property that makes 4 orchestrators share one Redis safely
 # =============================================================================
-def test_two_instances_with_different_prefixes_do_not_see_each_others_status(redis_container):
+def test_two_instances_with_different_prefixes_do_not_see_each_others_status(local_model_redis):
     a = MigrationProgressService(key_prefix="test_mps_a")
     b = MigrationProgressService(key_prefix="test_mps_b")
-    a._redis_client = redis_container
-    b._redis_client = redis_container
+    a._redis_client = local_model_redis
+    b._redis_client = local_model_redis
     try:
         a.start_migration(total_files=1, task_id="a-task")
 
@@ -381,5 +327,5 @@ def test_two_instances_with_different_prefixes_do_not_see_each_others_status(red
         assert b.is_running() is False
         assert b.get_status()["orchestrator_task_id"] is None
     finally:
-        redis_container.delete(a._get_key("status"), a._get_key("completed"))
-        redis_container.delete(b._get_key("status"), b._get_key("completed"))
+        local_model_redis.delete(a._get_key("status"), a._get_key("completed"))
+        local_model_redis.delete(b._get_key("status"), b._get_key("completed"))

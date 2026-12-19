@@ -156,9 +156,14 @@ def test_the_access_log_never_names_the_token_header(relative: str, index: int):
     fields = set(re.findall(r"\$\w+", fmt.group(1)))
     assert "$http_sec_websocket_protocol" not in fields
     assert fields <= {
-        "$remote_addr", "$time_local", "$request", "$status", "$body_bytes_sent",
-        "$http_origin", "$http_user_agent",
-    }  # fmt: skip
+        "$remote_addr",
+        "$time_local",
+        "$request",
+        "$status",
+        "$body_bytes_sent",
+        "$http_origin",
+        "$http_user_agent",
+    }
     assert re.search(r"access_log\s+\S+\s+ot_live_ws\s*;", _location(relative, index)), (
         "the socket is logged only with the token-free format"
     )

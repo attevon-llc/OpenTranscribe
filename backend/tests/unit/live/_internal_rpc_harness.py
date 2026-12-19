@@ -85,10 +85,22 @@ def claims(**override: Any) -> LiveTokenClaims:
     """Claims of a valid token for ``ENGINE`` and ``SID``; ``override`` replaces fields."""
     now = int(time.time())
     base = LiveTokenClaims(
-        sub="u-1", sid=SID, fid="f-1", eng=ENGINE, jti="j-1", iat=now, nbf=now, exp=now + 60,
-        lang="en", engs=("parakeet",), max_s=7200, vp=True, idp="name_unconfirmed",
-        txt="live", fk="ab" * 16,
-    )  # fmt: skip
+        sub="u-1",
+        sid=SID,
+        fid="f-1",
+        eng=ENGINE,
+        jti="j-1",
+        iat=now,
+        nbf=now,
+        exp=now + 60,
+        lang="en",
+        engs=("parakeet",),
+        max_s=7200,
+        vp=True,
+        idp="name_unconfirmed",
+        txt="live",
+        fk="ab" * 16,
+    )
     return replace(base, **override)
 
 

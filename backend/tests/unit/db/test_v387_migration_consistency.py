@@ -21,7 +21,6 @@ and the backend then does not start.
 
 from __future__ import annotations
 
-import contextlib
 import uuid as uuid_pkg
 from pathlib import Path
 
@@ -30,6 +29,7 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from tests.fixtures.alembic_ops import alembic_operations
 from tests.fixtures.value_set_checks import value_set_check_names
 from tests.unit.support._migration_scratch import load_revision
 
@@ -54,25 +54,6 @@ _ACTOR_FKS = (
 
 SET_NULL = "n"
 NO_ACTION = "a"
-
-
-@contextlib.contextmanager
-def _alembic_operations(conn):
-    """Bind alembic's ``op`` proxy to this test's connection so ``upgrade()`` really runs.
-
-    ``Operations.context()`` has no ``try``/``finally`` around its yield: a migration that
-    raised would leave the proxy installed, pointing at a connection this test is about to
-    close, for every later test on this xdist worker.
-    """
-    from alembic.migration import MigrationContext
-    from alembic.operations import Operations
-
-    cm = Operations.context(MigrationContext.configure(connection=conn))
-    cm.__enter__()
-    try:
-        yield
-    finally:
-        cm.__exit__(None, None, None)
 
 
 def _delete_rules(conn) -> dict[str, str]:
@@ -470,7 +451,7 @@ def test_the_upgrade_repairs_a_reverted_schema(ddl_session):
     module = load_revision(REVISION)
     conn = ddl_session.connection()
 
-    with _alembic_operations(conn):
+    with alembic_operations(conn):
         module.downgrade()
         module.downgrade()
 
@@ -483,7 +464,7 @@ def test_the_upgrade_repairs_a_reverted_schema(ddl_session):
         == 1
     ), "downgrade must restore the legacy CHECK it removed"
 
-    with _alembic_operations(conn):
+    with alembic_operations(conn):
         module.upgrade()
 
     assert set(_delete_rules(conn).values()) == {SET_NULL}, "the pair does not round-trip"

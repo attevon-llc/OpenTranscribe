@@ -282,6 +282,25 @@ def promoted_trio(db, user, seams, name: str = "Dana") -> tuple[Any, Any, list[A
     return profile, cluster, speakers
 
 
+def promoted_cluster_with_a_joiner_and_a_loose_merge(
+    db, user, seams
+) -> tuple[Any, Any, Any, Any, Any, Any]:
+    """A profile with a promoted cluster, one speaker to join it and one loose cluster to merge in.
+
+    Returns ``(profile, member, joiner, merged, promoted, loose)``; every speaker carries voice A.
+    """
+    profile = make_profile(db, user, "Alice")
+    member = make_speaker(db, user, make_file(db, user))
+    joiner = make_speaker(db, user, make_file(db, user))
+    merged = make_speaker(db, user, make_file(db, user))
+    for speaker in (member, joiner, merged):
+        seams["voiceprints"][str(speaker.uuid)] = VOICE_A
+    promoted = make_cluster(db, user, member, promoted_to=profile.id, label="Alice")
+    loose = make_cluster(db, user, merged, label="loose")
+    seams["clusters"][str(promoted.uuid)] = VOICE_A
+    return profile, member, joiner, merged, promoted, loose
+
+
 def is_blacklisted(db, speaker_id: int, profile_id: int) -> bool:
     """Whether exactly one blacklist row bars ``speaker_id`` from ``profile_id``."""
     from app.models.speaker import SpeakerProfileBlacklist

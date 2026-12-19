@@ -57,9 +57,17 @@ def test_the_windows_doc_carries_what_transcribe_reads() -> None:
 def test_meta_and_ranges_must_pair_up() -> None:
     with pytest.raises(ValueError):
         files.file_windows_doc(
-            recording_id="r", audio_sha256=None, samples=1, prompt=[1], suppress_tokens=[],
-            vad={}, meta=_meta(0.0, 1.0), ranges=[[(0, 1)]], model="m", language="en",
-        )  # fmt: skip
+            recording_id="r",
+            audio_sha256=None,
+            samples=1,
+            prompt=[1],
+            suppress_tokens=[],
+            vad={},
+            meta=_meta(0.0, 1.0),
+            ranges=[[(0, 1)]],
+            model="m",
+            language="en",
+        )
 
 
 def test_pcm_is_the_exact_s16_of_decode_audio_floats() -> None:
@@ -160,10 +168,20 @@ def _hyp_out(tmp_path: Path) -> Path:
     (out / "sys").mkdir(parents=True)
     (out / "windows" / "REC1").mkdir(parents=True)
     words = [{"w": "hello", "start": 1.0, "end": 1.4, "speaker": None}]
-    (out / "sys" / "REC1.json").write_text(json.dumps({
-        "schema": "ot-parity-hyp/v1", "recording_id": "REC1", "system": "sys", "system_meta": {},
-        "audio_sha256": None, "duration_s": 10.0, "words": words, "turns": [],
-    }))  # fmt: skip
+    (out / "sys" / "REC1.json").write_text(
+        json.dumps(
+            {
+                "schema": "ot-parity-hyp/v1",
+                "recording_id": "REC1",
+                "system": "sys",
+                "system_meta": {},
+                "audio_sha256": None,
+                "duration_s": 10.0,
+                "words": words,
+                "turns": [],
+            }
+        )
+    )
     files.merge_timing(out, "sys", [{"recording_id": "REC1", "audio_s": 10.0, "wall_s": 1.0}])
     files.merge_tokens(out, "sys", {"REC1": [[1]]})
     return out
@@ -173,18 +191,35 @@ def test_the_leg_scores_the_system_directory_not_the_run_directory(tmp_path: Pat
     out = _hyp_out(tmp_path)
     refs = tmp_path / "refs"
     refs.mkdir()
-    (refs / "REC1.json").write_text(json.dumps({
-        "schema": "ot-parity-ref/v1", "recording_id": "REC1", "corpus": "ami",
-        "words": [{"w": "hello", "start": 1.0, "end": 1.4, "speaker": "A"}],
-        "turns_rttm": "REC1.rttm", "scored_region": [0.0, 10.0],
-    }))  # fmt: skip
+    (refs / "REC1.json").write_text(
+        json.dumps(
+            {
+                "schema": "ot-parity-ref/v1",
+                "recording_id": "REC1",
+                "corpus": "ami",
+                "words": [{"w": "hello", "start": 1.0, "end": 1.4, "speaker": "A"}],
+                "turns_rttm": "REC1.rttm",
+                "scored_region": [0.0, 10.0],
+            }
+        )
+    )
 
     def score(hyp: Path) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
-            [sys.executable, str(_SCORER), "--hyp", str(hyp), "--ref", str(refs),
-             "--out", str(tmp_path / "scores.json")],
-            capture_output=True, text=True, timeout=60,
-        )  # fmt: skip
+            [
+                sys.executable,
+                str(_SCORER),
+                "--hyp",
+                str(hyp),
+                "--ref",
+                str(refs),
+                "--out",
+                str(tmp_path / "scores.json"),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
 
     whole = score(out)
     assert whole.returncode == 2, "the run directory holds side files, not hypotheses"

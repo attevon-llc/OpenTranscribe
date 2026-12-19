@@ -70,12 +70,17 @@ def _select(segments):
 
 def _items_tree(tmp_path: Path, slug: str = "room_A+B") -> Path:
     timeline = Timeline(
-        "R1", "ami", 100.0, "room:A+B", 1, "0" * 64,
+        "R1",
+        "ami",
+        100.0,
+        "room:A+B",
+        1,
+        "0" * 64,
         (
             Participant("ami:A", ("ami:A", "ami:B"), ((0.0, 30.0),)),
             Participant("ami:C", ("ami:C",), ((40.0, 60.0),)),
         ),
-    )  # fmt: skip
+    )
     root = tmp_path / "items"
     (root / slug).mkdir(parents=True)
     (root / slug / "R1.items.json").write_text(
@@ -89,9 +94,14 @@ def _producer(tmp_path: Path, engine: _Engine, slug: str = "room_A+B") -> Vendor
     models.mkdir(exist_ok=True)
     (models / "wespeaker-multimask-tail.safetensors").write_bytes(b"placeholder weights")
     return VendorSimEmbedProducer(
-        store.Layout(tmp_path / "bank"), segmentation=f"vendor-sim:{slug}", items_dir=_items_tree(tmp_path, slug),
-        models_dir=models, model_revision=_REVISION, bucket="media", embed=engine,
-    )  # fmt: skip
+        store.Layout(tmp_path / "bank"),
+        segmentation=f"vendor-sim:{slug}",
+        items_dir=_items_tree(tmp_path, slug),
+        models_dir=models,
+        model_revision=_REVISION,
+        bucket="media",
+        embed=engine,
+    )
 
 
 def test_the_recipe_is_part_of_the_key(tmp_path: Path) -> None:
@@ -99,9 +109,12 @@ def test_the_recipe_is_part_of_the_key(tmp_path: Path) -> None:
     other = _producer(tmp_path, _Engine(), "shift_+0.5").key_document("speaker")
     models = tmp_path / "models"
     plain = RustEmbedProducer(
-        store.Layout(tmp_path / "bank"), segmentation="reference-rttm", models_dir=models,
-        model_revision=_REVISION, bucket="media",
-    ).key_document("speaker")  # fmt: skip
+        store.Layout(tmp_path / "bank"),
+        segmentation="reference-rttm",
+        models_dir=models,
+        model_revision=_REVISION,
+        bucket="media",
+    ).key_document("speaker")
     assert len({one["key_id"], other["key_id"], plain["key_id"]}) == 3
     assert keys.validate_key_document(one)["identity"]["segmentation"]["kind"] == "vendor-sim"
 
@@ -109,9 +122,13 @@ def test_the_recipe_is_part_of_the_key(tmp_path: Path) -> None:
 def test_only_a_named_recipe_is_a_vendor_sim_segmentation(tmp_path: Path) -> None:
     with pytest.raises(BankError, match="vendor-sim:<recipe slug>"):
         VendorSimEmbedProducer(
-            store.Layout(tmp_path / "bank"), segmentation="vendor-sim:", items_dir=tmp_path,
-            models_dir=None, model_revision=_REVISION, bucket="media",
-        )  # fmt: skip
+            store.Layout(tmp_path / "bank"),
+            segmentation="vendor-sim:",
+            items_dir=tmp_path,
+            models_dir=None,
+            model_revision=_REVISION,
+            bucket="media",
+        )
 
 
 def test_every_planned_item_goes_to_the_engine_in_one_call(tmp_path: Path) -> None:

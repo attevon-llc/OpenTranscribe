@@ -99,7 +99,7 @@ def _documents() -> Docs:
             voiceprint_consent="granted",
             upload_time=NOW,
             transcript_member=schema.file_transcript_member(FILE_UUID),
-        ),  # fmt: skip
+        ),
         profile=schema.ProfileEntry(
             uuid="p1",
             name="Sarah Chen",
@@ -114,7 +114,7 @@ def _documents() -> Docs:
                     verified=True,
                 )
             ],
-        ),  # fmt: skip
+        ),
         chat=schema.ChatConversationEntry(
             uuid="cv1",
             title="Q",
@@ -132,7 +132,7 @@ def _documents() -> Docs:
             notice_version="1",
             notice_sha256="a" * 64,
             recorded_at=NOW,
-        ),  # fmt: skip
+        ),
         dsr=schema.DsrEntry(
             uuid="d1",
             kind="export",
@@ -140,7 +140,7 @@ def _documents() -> Docs:
             channel="self_service",
             received_at=NOW,
             due_at=NOW,
-        ),  # fmt: skip
+        ),
         manifest=schema.Manifest(
             schema_id=schema.EXPORT_SCHEMA,
             schema_version=schema.EXPORT_SCHEMA_VERSION,
@@ -150,7 +150,7 @@ def _documents() -> Docs:
             counts={"files": 1},
             exclusions=[schema.Exclusion(kind="file", uuid="x", reason="unavailable")],
             redaction_applied=False,
-        ),  # fmt: skip
+        ),
     )
 
 
@@ -235,9 +235,14 @@ FORBIDDEN = (
 
 def test_no_archive_model_has_a_field_that_could_carry_a_secret_or_a_vector():
     for model in (
-        schema.AccountOut, schema.FileEntry, schema.ProfileEntry, schema.ChatConversationEntry,
-        schema.ConsentRecordEntry, schema.DsrEntry, schema.Manifest,
-    ):  # fmt: skip
+        schema.AccountOut,
+        schema.FileEntry,
+        schema.ProfileEntry,
+        schema.ChatConversationEntry,
+        schema.ConsentRecordEntry,
+        schema.DsrEntry,
+        schema.Manifest,
+    ):
         names = " ".join(model.model_fields).lower()
         assert not any(word in names for word in FORBIDDEN), model.__name__
 
@@ -259,9 +264,13 @@ def test_the_account_document_copies_only_the_allowlisted_fields():
 
 def test_a_profile_is_described_never_exported_as_a_vector(monkeypatch):
     profile = SpeakerProfile(
-        id=1, uuid="0192f3a1-0000-7000-8000-0000000000bb", name="Sarah", embedding_count=4,
-        consent_state="granted", restricted_at=None,
-    )  # fmt: skip
+        id=1,
+        uuid="0192f3a1-0000-7000-8000-0000000000bb",
+        name="Sarah",
+        embedding_count=4,
+        consent_state="granted",
+        restricted_at=None,
+    )
     monkeypatch.setattr(collect.q, "occurrences_by_profile", lambda db, ids, user_id: {})
     target = collect.ExportTarget(user_id=1, user_uuid="u", scope="account")
 

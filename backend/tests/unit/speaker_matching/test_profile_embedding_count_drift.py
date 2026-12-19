@@ -27,34 +27,16 @@ admin happens to run a full recalculation.
 
 from __future__ import annotations
 
-import datetime as dt
 import uuid as uuid_pkg
 
 import numpy as np
 import pytest
 
+from tests.fixtures.media_rows import add_titled_video
+
 pytestmark = pytest.mark.unit
 
 EMBEDDING_DIMENSION = 8
-
-
-def _make_file(db, user, *, title="Recording"):
-    from app.models.media import MediaFile
-
-    media = MediaFile(
-        uuid=uuid_pkg.uuid4(),
-        user_id=user.id,
-        filename=f"{title}.mp4",
-        title=title,
-        storage_path=f"media/test/{uuid_pkg.uuid4()}.mp4",
-        content_type="video/mp4",
-        file_size=1000,
-        status="completed",
-        upload_time=dt.datetime.now(dt.UTC),
-    )
-    db.add(media)
-    db.flush()
-    return media
 
 
 def _make_profile(db, user, *, embedding_count: int):
@@ -139,7 +121,7 @@ def test_rematching_an_existing_member_does_not_inflate_the_count(
     The speaker is ALREADY linked to the profile, so re-matching it adds no member
     and the count must not move.
     """
-    media = _make_file(db_session, normal_user)
+    media = add_titled_video(db_session, normal_user)
     profile = _make_profile(db_session, normal_user, embedding_count=1)
     speaker = _make_speaker(db_session, normal_user, media, profile)
     db_session.flush()
@@ -154,7 +136,7 @@ def test_rematching_an_existing_member_does_not_inflate_the_count(
 
 def test_repeated_rematches_do_not_accumulate(db_session, normal_user, matching_service):
     """Every reprocess of the same file used to add one. Three reprocesses, +3."""
-    media = _make_file(db_session, normal_user)
+    media = add_titled_video(db_session, normal_user)
     profile = _make_profile(db_session, normal_user, embedding_count=1)
     speaker = _make_speaker(db_session, normal_user, media, profile)
     db_session.flush()
@@ -170,8 +152,8 @@ def test_repeated_rematches_do_not_accumulate(db_session, normal_user, matching_
 
 def test_a_genuinely_new_member_raises_the_count_by_one(db_session, normal_user, matching_service):
     """The control. Without it, "always return the same number" would pass above."""
-    media_one = _make_file(db_session, normal_user, title="One")
-    media_two = _make_file(db_session, normal_user, title="Two")
+    media_one = add_titled_video(db_session, normal_user, title="One")
+    media_two = add_titled_video(db_session, normal_user, title="Two")
     profile = _make_profile(db_session, normal_user, embedding_count=1)
     _make_speaker(db_session, normal_user, media_one, profile)
     newcomer = _make_speaker(db_session, normal_user, media_two, None)
@@ -191,10 +173,10 @@ def test_the_count_is_repaired_from_a_drifted_value(db_session, normal_user, mat
     Deriving rather than incrementing means existing damage heals on the next match
     instead of persisting until an admin runs a full recalculation.
     """
-    media = _make_file(db_session, normal_user)
+    media = add_titled_video(db_session, normal_user)
     profile = _make_profile(db_session, normal_user, embedding_count=7)
     speaker = _make_speaker(db_session, normal_user, media, profile)
-    _make_speaker(db_session, normal_user, _make_file(db_session, normal_user), profile)
+    _make_speaker(db_session, normal_user, add_titled_video(db_session, normal_user), profile)
     db_session.flush()
 
     matching_service._handle_speaker_match(
@@ -213,8 +195,8 @@ def test_the_stored_centroid_is_weighted_by_the_members_it_represents(
     With one existing member and one newcomer the result must sit halfway between
     the two vectors, not be dominated by a phantom population.
     """
-    media_one = _make_file(db_session, normal_user, title="One")
-    media_two = _make_file(db_session, normal_user, title="Two")
+    media_one = add_titled_video(db_session, normal_user, title="One")
+    media_two = add_titled_video(db_session, normal_user, title="Two")
     profile = _make_profile(db_session, normal_user, embedding_count=1)
     _make_speaker(db_session, normal_user, media_one, profile)
     newcomer = _make_speaker(db_session, normal_user, media_two, None)
@@ -236,7 +218,7 @@ def test_linked_speaker_count_reports_the_real_membership(
     db_session, normal_user, matching_service
 ):
     """The helper the derivation rests on, asserted directly."""
-    media = _make_file(db_session, normal_user)
+    media = add_titled_video(db_session, normal_user)
     profile = _make_profile(db_session, normal_user, embedding_count=99)
 
     assert matching_service._linked_speaker_count(profile.id) == 0

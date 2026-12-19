@@ -29,6 +29,7 @@ import pytest
 
 from tests.fixtures.env_documented import reference_rows
 from tests.unit.support._shell_extract import extract_release_verify_block
+from tests.unit.tooling._release_manifest import manifest_entries
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 MANIFEST = REPO_ROOT / "release-manifest.txt"
@@ -41,29 +42,13 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def _entries() -> list[tuple[str, set[str]]]:
-    """Parse the manifest the same way the shell consumers do."""
-    entries: list[tuple[str, set[str]]] = []
-    for raw in MANIFEST.read_text(encoding="utf-8").splitlines():
-        line = raw.rstrip("\n")
-        if not line.strip() or line.lstrip().startswith("#"):
-            continue
-        parts = line.split("\t")
-        path = parts[0].strip()
-        flags = set()
-        if len(parts) > 1 and parts[1].strip():
-            flags = {f.strip() for f in parts[1].split(",") if f.strip()}
-        entries.append((path, flags))
-    return entries
-
-
 def test_manifest_is_not_empty():
-    assert _entries(), "release-manifest.txt parsed to zero entries"
+    assert manifest_entries(MANIFEST), "release-manifest.txt parsed to zero entries"
 
 
 def test_every_listed_path_exists():
     """A path that does not exist 404s for every user installing that tag."""
-    missing = [path for path, _ in _entries() if not (REPO_ROOT / path).exists()]
+    missing = [path for path, _ in manifest_entries(MANIFEST) if not (REPO_ROOT / path).exists()]
     assert not missing, f"release-manifest.txt lists paths that do not exist: {missing}"
 
 
@@ -74,7 +59,7 @@ def test_every_model_download_package_file_is_listed():
     NLTK downloader dies with ModuleNotFoundError for every user on that tag. The check globs
     the directory (never a hand-copied list), so a new module fails here until it is listed.
     """
-    listed = {path for path, _ in _entries()}
+    listed = {path for path, _ in manifest_entries(MANIFEST)}
     package = sorted(
         p.relative_to(REPO_ROOT).as_posix()
         for p in (REPO_ROOT / "scripts" / "ops" / "model_download").rglob("*.py")
@@ -88,7 +73,11 @@ def test_every_model_download_package_file_is_listed():
 
 def test_flags_are_known():
     known = {"optional", "exec", "preserve"}
-    bad = {path: sorted(flags - known) for path, flags in _entries() if not flags <= known}
+    bad = {
+        path: sorted(flags - known)
+        for path, flags in manifest_entries(MANIFEST)
+        if not flags <= known
+    }
     assert not bad, f"unknown manifest flags (consumers ignore these silently): {bad}"
 
 
@@ -98,7 +87,7 @@ def test_base_compose_is_listed_and_required():
     Omitting it from the upgrade path is what made celery-redaction start with the
     image's default CMD instead of the redaction worker.
     """
-    entries = dict(_entries())
+    entries = dict(manifest_entries(MANIFEST))
     assert "docker-compose.yml" in entries, "base compose file missing from the manifest"
     assert "optional" not in entries["docker-compose.yml"], (
         "docker-compose.yml must never be optional — overlays merge onto it"
@@ -111,7 +100,7 @@ def test_every_selectable_compose_overlay_is_listed():
     The `[ -f overlay ]` guards mean a missing overlay degrades silently rather
     than erroring, so this test is the only thing that catches the omission.
     """
-    listed = {path for path, _ in _entries()}
+    listed = {path for path, _ in manifest_entries(MANIFEST)}
 
     # Comments are prose, not selection logic. opentranscribe.sh explains in a
     # comment that deploy/compose/docker-compose.offline.yml sets HF_HUB_OFFLINE=1 — that file is
@@ -246,7 +235,7 @@ def test_a_fresh_install_downloads_every_compose_overlay_the_manifest_lists(tmp_
     assert proc.returncode == 0, f"replay loop failed:\n{proc.stdout}\n{proc.stderr}"
 
     asked_for = requested.read_text().splitlines()
-    listed = [path for path, _ in _entries()]
+    listed = [path for path, _ in manifest_entries(MANIFEST)]
 
     missing = [p for p in listed if not any(u.endswith("/" + p) for u in asked_for)]
     assert not missing, (
@@ -379,7 +368,7 @@ def test_opentr_sh_is_not_shipped_and_the_shipped_script_covers_it():
     defensible while opentranscribe.sh carries the commands itself, so assert BOTH halves.
     If someone ships opentr.sh, this test should make them say why.
     """
-    entries = {path for path, _ in _entries()}
+    entries = {path for path, _ in manifest_entries(MANIFEST)}
     assert "opentr.sh" not in entries, (
         "opentr.sh is now in release-manifest.txt, but its backup/restore path uses bare "
         "`docker compose` with no -f chain — shipping it as-is gives production operators a "
@@ -401,7 +390,7 @@ def test_env_example_is_listed_for_new_key_reporting():
     Settings uses extra="ignore", so a newly required var is silently defaulted
     rather than erroring — reporting it at upgrade time is the only signal.
     """
-    assert ".env.example" in {path for path, _ in _entries()}
+    assert ".env.example" in {path for path, _ in manifest_entries(MANIFEST)}
 
 
 def test_backup_overlay_is_opt_in_not_default():
@@ -457,7 +446,7 @@ def test_no_shipped_script_references_scripts_lib():
     never scripts/lib/env_reader.py.
     """
     offenders = []
-    for path, _flags in _entries():
+    for path, _flags in manifest_entries(MANIFEST):
         full = REPO_ROOT / path
         if full.suffix != ".sh":
             continue
@@ -485,7 +474,7 @@ def test_every_file_opentranscribe_sh_sources_is_in_the_manifest():
         re.MULTILINE,
     )
     assert sourced, "found no sourced files in opentranscribe.sh; the pattern is broken"
-    listed = {path for path, _flags in _entries()}
+    listed = {path for path, _flags in manifest_entries(MANIFEST)}
     missing = sorted({s[2:] for s in sourced} - listed)
     assert not missing, (
         f"opentranscribe.sh sources files release-manifest.txt does not ship: {missing}"

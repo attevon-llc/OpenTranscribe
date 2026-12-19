@@ -148,7 +148,8 @@ def test_websocket_auth_returns_none_for_inactive_user(monkeypatch):
     assert handshake_websockets._try_authenticate_token("tok", db, fake_websocket()) is None
 
 
-def test_websocket_auth_returns_none_for_revoked_token(monkeypatch):
+def _authenticate_a_valid_token(monkeypatch, *, revoked: bool):
+    """Run the websocket handshake for an active user whose token is (not) revoked."""
     from types import SimpleNamespace
 
     import app.api.websockets.handshake as handshake_websockets
@@ -173,43 +174,25 @@ def test_websocket_auth_returns_none_for_revoked_token(monkeypatch):
 
     monkeypatch.setattr(_registry, "has_verifiers", lambda: False)
     monkeypatch.setattr(
-        handshake_websockets.token_service, "is_token_revoked", lambda jti, **_kw: True
+        handshake_websockets.token_service, "is_token_revoked", lambda jti, **_kw: revoked
     )
 
-    assert handshake_websockets._try_authenticate_token("tok", db, fake_websocket()) is None
+    return (
+        handshake_websockets._try_authenticate_token("tok", db, fake_websocket()),
+        cast("User", active),
+    )
+
+
+def test_websocket_auth_returns_none_for_revoked_token(monkeypatch):
+    result, _active = _authenticate_a_valid_token(monkeypatch, revoked=True)
+
+    assert result is None
 
 
 def test_websocket_auth_accepts_active_user_with_valid_token(monkeypatch):
-    from types import SimpleNamespace
+    result, active = _authenticate_a_valid_token(monkeypatch, revoked=False)
 
-    import app.api.websockets.handshake as handshake_websockets
-    from app.core.config import settings
-
-    active = SimpleNamespace(is_active=True, uuid="u-1", auth_type="local")
-
-    class _Query:
-        def filter(self, *a, **k):
-            return self
-
-        def first(self):
-            return active
-
-    db = cast("Session", SimpleNamespace(query=lambda *a, **k: _Query()))
-
-    monkeypatch.setattr(settings, "TOKEN_REVOCATION_ENABLED", True)
-    monkeypatch.setattr(
-        handshake_websockets, "verify_token", lambda t: {"sub": "u-1", "jti": "abcd1234"}
-    )
-    import app.auth.provider_registry as _registry
-
-    monkeypatch.setattr(_registry, "has_verifiers", lambda: False)
-    monkeypatch.setattr(
-        handshake_websockets.token_service, "is_token_revoked", lambda jti, **_kw: False
-    )
-
-    assert handshake_websockets._try_authenticate_token("tok", db, fake_websocket()) is cast(
-        "User", active
-    )
+    assert result is active
 
 
 @pytest.mark.asyncio

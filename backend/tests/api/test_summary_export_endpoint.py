@@ -28,8 +28,9 @@ from fixtures.media_rows import add_collection_share
 
 from app.api.endpoints.summaries.summary_access import export_summary
 from app.models.media import MediaFile
-from app.models.prompt import UserSetting
 from app.services.system.system_settings_service import set_setting
+from tests.fixtures.media_rows import add_media_file
+from tests.fixtures.user_owned_rows import enable_redaction
 
 # The admin floor lives in SystemSettings, whose key namespace is shared state — same group
 # test_summary_redaction.py uses, since these tests flip the same keys.
@@ -49,25 +50,14 @@ _NAME_SENTENCES = (
 
 
 def _make_file(db_session, owner, summary: dict | None = None) -> MediaFile:
-    media_file = MediaFile(
-        user_id=owner.id,
+    return add_media_file(
+        db_session,
+        owner.id,
         filename="summary-export.wav",
         storage_path="test/summary-export.wav",
-        content_type="audio/wav",
         file_size=1234,
-        status="completed",
         summary_data=summary,
     )
-    db_session.add(media_file)
-    db_session.commit()
-    db_session.refresh(media_file)
-    return media_file
-
-
-def _enable_redaction(db_session, user, categories: str = '["pii"]') -> None:
-    for key, value in (("redaction_enabled", "true"), ("redaction_categories", categories)):
-        db_session.add(UserSetting(user_id=user.id, setting_key=key, setting_value=value))
-    db_session.commit()
 
 
 def _export(client, headers, media_file, **params):
@@ -194,7 +184,7 @@ def test_every_section_is_masked_not_only_the_first(
             "major_topics": [{"topic": "Pricing", "key_points": [_NAME_SENTENCES[2]]}],
         },
     )
-    _enable_redaction(db_session, normal_user)
+    enable_redaction(db_session, normal_user)
 
     response = _export(client, user_token_headers, media_file)
 

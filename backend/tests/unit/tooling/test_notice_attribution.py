@@ -26,6 +26,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._release_manifest import manifest_entries
+
 REPO_ROOT = Path(__file__).resolve().parents[4]
 NOTICE = REPO_ROOT / "NOTICE"
 MANIFEST = REPO_ROOT / "release-manifest.txt"
@@ -50,22 +52,6 @@ REQUIRED_CREDITS = {
     # The Parakeet weights are CC-BY-4.0 (model catalog licence_id): attribution is the condition.
     "NVIDIA Parakeet TDT (CC-BY-4.0)": r"parakeet-tdt-0\.6b",
 }
-
-
-def _manifest_entries() -> list[tuple[str, set[str]]]:
-    """Parse release-manifest.txt the same way its own test suite does."""
-    entries: list[tuple[str, set[str]]] = []
-    for raw in MANIFEST.read_text(encoding="utf-8").splitlines():
-        line = raw.rstrip("\n")
-        if not line.strip() or line.lstrip().startswith("#"):
-            continue
-        parts = line.split("\t")
-        path = parts[0].strip()
-        flags = set()
-        if len(parts) > 1 and parts[1].strip():
-            flags = {f.strip() for f in parts[1].split(",") if f.strip()}
-        entries.append((path, flags))
-    return entries
 
 
 def test_notice_exists_and_is_not_empty():
@@ -99,7 +85,7 @@ def test_notice_is_listed_in_release_manifest_and_required():
     Dockerfile can COPY a repo-root file (their build context is ./backend), so this is
     not one mechanism among several -- it is the only one available to those consumers.
     """
-    entries = dict(_manifest_entries())
+    entries = dict(manifest_entries(MANIFEST))
     assert "NOTICE" in entries, (
         "NOTICE is not in release-manifest.txt -- a self-hosted install downloaded via "
         "setup-opentranscribe.sh or `opentranscribe.sh update-full` never receives the "

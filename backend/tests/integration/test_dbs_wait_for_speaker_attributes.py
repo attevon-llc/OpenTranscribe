@@ -26,13 +26,13 @@ tests/integration/test_dbs_wait_for_speaker_attributes.py -v``
 from __future__ import annotations
 
 import shutil
-import subprocess
 import uuid
 from pathlib import Path
 
 import pytest
 
 from tests.integration import throwaway_pg
+from tests.integration.throwaway_pg import run
 
 pytestmark = [
     pytest.mark.integration,
@@ -70,12 +70,6 @@ CREATE TABLE task (
 """
 
 
-def _run(cmd: list[str], *, stdin_text: str | None = None) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(  # fixed argv, no shell
-        cmd, capture_output=True, text=True, input=stdin_text
-    )
-
-
 @pytest.fixture
 def pg_container(isolated_pg: str) -> str:
     """The session's throwaway, network-isolated Postgres container, with this module's
@@ -105,7 +99,7 @@ def pg_container(isolated_pg: str) -> str:
 
 
 def _exec_sql(container: str, sql: str) -> None:
-    result = _run(
+    result = run(
         [
             "docker",
             "exec",
@@ -127,7 +121,7 @@ def _call_dbs_wait(container: str, timeout: int, file_uuid: str) -> int:
     """Run the REAL dbs_wait_for_speaker_attributes, sourced from the real db-snapshot.sh,
     and return its exit code.
     """
-    proc = _run(
+    proc = run(
         [
             "bash",
             "-c",

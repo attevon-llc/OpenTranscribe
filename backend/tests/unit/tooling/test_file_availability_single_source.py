@@ -22,6 +22,9 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+from tests.unit.tooling._app_scan import all_sites
+from tests.unit.tooling._app_scan import is_allowed
+
 _APP_ROOT = Path(__file__).resolve().parents[3] / "app"
 
 #: The two columns the availability rule is made of.
@@ -134,19 +137,8 @@ def scan(source: str, relpath: str) -> list[str]:
     return found
 
 
-def _allowed(site: str) -> bool:
-    return site in ALLOWED or site.split("::", 1)[0] in ALLOWED
-
-
-def _all_sites() -> set[str]:
-    sites: set[str] = set()
-    for path in sorted(_APP_ROOT.rglob("*.py")):
-        sites.update(scan(path.read_text(), path.relative_to(_APP_ROOT).as_posix()))
-    return sites
-
-
 def test_nothing_outside_the_rule_and_the_allowlist_reads_an_availability_flag():
-    offenders = sorted(s for s in _all_sites() if not _allowed(s))
+    offenders = sorted(s for s in all_sites(scan) if not is_allowed(s, ALLOWED))
     assert not offenders, (
         "These sites read `is_quarantined` / `deleted_at` directly, so they apply one half of "
         "the availability rule and miss the other. Use services/file_availability "
@@ -157,7 +149,7 @@ def test_nothing_outside_the_rule_and_the_allowlist_reads_an_availability_flag()
 
 
 def test_every_allowlist_entry_still_matches_a_site():
-    sites = _all_sites()
+    sites = all_sites(scan)
     stale = sorted(
         key for key in ALLOWED if not any(s == key or s.split("::", 1)[0] == key for s in sites)
     )
@@ -166,7 +158,7 @@ def test_every_allowlist_entry_still_matches_a_site():
 
 def test_the_models_and_migrations_are_not_scanned_as_reads():
     """A column declaration is an assignment, not a read; the scan must not need them listed."""
-    assert not any(s.startswith("models/") for s in _all_sites())
+    assert not any(s.startswith("models/") for s in all_sites(scan))
 
 
 # --- self-test: the scanner fires, and stays quiet where it should ---------------------------
@@ -175,7 +167,7 @@ def test_the_models_and_migrations_are_not_scanned_as_reads():
 def test_scanner_fires_on_a_hand_written_quarantine_predicate():
     src = "def owners(q):\n    return q.filter(MediaFile.is_quarantined.is_(False))\n"
     assert scan(src, "api/endpoints/files/x.py") == ["api/endpoints/files/x.py::owners"]
-    assert not _allowed("api/endpoints/files/x.py::owners")
+    assert not is_allowed("api/endpoints/files/x.py::owners", ALLOWED)
 
 
 def test_scanner_fires_on_a_hand_written_trash_predicate():
@@ -204,6 +196,6 @@ def test_scanner_stays_clean_on_the_helper_calls_and_lookalike_names():
 
 
 def test_an_allowlisted_site_and_a_whole_module_entry_both_count_as_allowed():
-    assert _allowed("services/takedown/takedown_service.py::release_file")
-    assert _allowed("services/files/file_availability.py::anything_at_all")
-    assert not _allowed("services/takedown/takedown_service.py::some_new_function")
+    assert is_allowed("services/takedown/takedown_service.py::release_file", ALLOWED)
+    assert is_allowed("services/files/file_availability.py::anything_at_all", ALLOWED)
+    assert not is_allowed("services/takedown/takedown_service.py::some_new_function", ALLOWED)

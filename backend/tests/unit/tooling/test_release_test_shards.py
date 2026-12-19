@@ -1,0 +1,151 @@
+"""The release ``test`` stage on several stacks (``OT_TEST_SHARDS``), and unchanged on one.
+
+``OT_TEST_SHARDS=1`` (the default) must run exactly what it ran before sharding existed: the golden
+below is the call log of ``60-test.sh`` at 7ec0f80482, taken with the same stubs. ``2`` and ``4``
+split the work so that every test runs on exactly one shard, each shard on its own port block and
+GPU slot, and the stage fails when the shards' manifests overlap or leave a gap.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from tests.unit.tooling._test_stage_scratch import run_stage
+
+pytestmark = pytest.mark.unit
+
+_ENV = (
+    "FRESH_STACK_DEFER_FIRST_RUN=1 ENGINE_GPU_DEVICE_ID= GATE_PHASES= GATE_LIVE_SPLIT= "
+    "E2E_PHASES= E2E_SPLIT="
+)
+_ON = "COMPOSE_PROJECT_NAME=otfresh-rel-9-9-9 E2E_FRONTEND_URL=http://localhost:5573 "
+_FLAGS = "OT_GATE_START_FLAGS=--local-images v9.9.9 "
+GOLDEN = [
+    f"opentr.sh fresh-destroy rel-9-9-9 --yes --keep-images | COMPOSE_PROJECT_NAME= E2E_FRONTEND_URL= {_FLAGS}{_ENV}",
+    "opentr.sh start dev --fresh rel-9-9-9 --port-offset 400 --with-mock-llm --with-mock-asr "
+    f"--local-images v9.9.9 | {_ON}{_FLAGS}{_ENV}",
+    f"run-e2e-first-run.sh  | {_ON}{_FLAGS}{_ENV}",
+    "run-dev-tests.sh --backend-only --e2e-only --frontend-only --all-overlays --search-quality "
+    f"| {_ON}{_FLAGS}{_ENV}",
+    f"run-auth-e2e.sh --fresh rel-9-9-9 --cleanup --skip-pki | {_ON}{_FLAGS}{_ENV}",
+    f"opentr.sh fresh-destroy rel-9-9-9 --yes --keep-images | {_ON}{_FLAGS}{_ENV}",
+]
+
+
+def _norm(line: str) -> str:
+    return " ".join(line.split())
+
+
+@pytest.mark.parametrize("shards", [None, "1"])
+def test_one_shard_runs_exactly_what_the_stage_ran_before_sharding(
+    tmp_path: Path, shards: str | None
+) -> None:
+    proc, calls, _ = run_stage(tmp_path, {"OT_TEST_SHARDS": shards} if shards else {})
+    assert proc.returncode == 0, proc.stderr
+    assert [_norm(c) for c in calls] == [_norm(g) for g in GOLDEN]
+
+
+def _field(line: str, name: str) -> str:
+    env = line.split(" | ", 1)[1]
+    after = env.split(f" {name}=", 1)[1] if f" {name}=" in f" {env}" else ""
+    return after.split(" ")[0] if after else ""
+
+
+def _starts(calls: list[str]) -> list[str]:
+    return [c for c in calls if c.startswith("opentr.sh start dev")]
+
+
+def test_four_shards_start_four_stacks_on_distinct_blocks_and_slots(tmp_path: Path) -> None:
+    proc, calls, root = run_stage(tmp_path, {"OT_TEST_SHARDS": "4", "OT_GPU_BOOKED": "1,2"})
+    assert proc.returncode == 0, proc.stderr
+    starts = _starts(calls)
+    assert len(starts) == 4
+    offsets = [s.split("--port-offset ")[1].split()[0] for s in starts]
+    assert sorted(offsets) == ["400", "500", "600", "700"], "one port block per shard"
+    projects = {f" {s} ".split(" COMPOSE_PROJECT_NAME=")[1].split()[0] for s in starts}
+    assert len(projects) == 4
+    # GPU 1 (12 GB) holds one slot, the 48 GB GPU 2 the other three: never two on GPU 1.
+    cards = sorted(s.split("ENGINE_GPU_DEVICE_ID=")[1].split()[0] for s in starts)
+    assert cards == ["1", "2", "2", "2"]
+    slices = sorted(
+        (
+            c.split(" | ")[0].split()[0],
+            *(
+                f"{v}={c.split(f' {v}=')[1].split(' E2E_')[0].split(' GATE_')[0].strip()}"
+                for v in ("GATE_PHASES", "GATE_LIVE_SPLIT", "E2E_PHASES", "E2E_SPLIT")
+            ),
+        )
+        for c in calls
+        if c.startswith(("run-dev-tests.sh", "run-auth-e2e.sh", "run-e2e-first-run.sh"))
+    )
+    assert len(slices) == len(set(slices)) == 7, slices
+    joined = "\n".join(calls)
+    for one in (
+        "GATE_LIVE_SPLIT=1/2",
+        "GATE_LIVE_SPLIT=2/2",
+        "E2E_SPLIT=1/2",
+        "E2E_SPLIT=2/2",
+        "E2E_PHASES=chat",
+        "run-auth-e2e.sh",
+        "run-e2e-first-run.sh",
+    ):
+        assert joined.count(one) == 1, one
+    assert "PASS" in proc.stderr and "integration-gate" in proc.stderr
+    assert (root / ".release/v9.9.9/tested-images.tsv").is_file(), "tag reads the stage's record"
+
+
+def test_two_shards_carry_the_same_work(tmp_path: Path) -> None:
+    proc, calls, _ = run_stage(tmp_path, {"OT_TEST_SHARDS": "2", "OT_GPU_BOOKED": "1,2"})
+    assert proc.returncode == 0, proc.stderr
+    assert len(_starts(calls)) == 2
+    joined = "\n".join(calls)
+    for one in (
+        "GATE_LIVE_SPLIT=1/2",
+        "GATE_LIVE_SPLIT=2/2",
+        "E2E_SPLIT=1/2",
+        "E2E_SPLIT=2/2",
+        "run-auth-e2e.sh",
+        "run-e2e-first-run.sh",
+    ):
+        assert joined.count(one) == 1, one
+
+
+def test_a_test_run_on_two_shards_fails_the_gate(tmp_path: Path) -> None:
+    """A planted overlap in the shard manifests is caught by check_shard_coverage.py."""
+    env = {"OT_TEST_SHARDS": "2", "OT_GPU_BOOKED": "1,2", "STUB_OVERLAP": "1"}
+    proc, _, _ = run_stage(tmp_path, env)
+    assert proc.returncode == 1
+    assert "integration-gate" in proc.stderr and "more than one shard" in proc.stderr
+
+
+def test_the_phase_one_skip_ceiling_holds_over_the_shards_together(tmp_path: Path) -> None:
+    """Each shard skipped 1 (within the scratch ceiling of 1 alone); together 2 is over it."""
+    env = {"OT_TEST_SHARDS": "2", "OT_GPU_BOOKED": "1,2", "STUB_SKIPPED": "1"}
+    proc, _, _ = run_stage(tmp_path, env)
+    assert proc.returncode == 1
+    assert "NOT MEASURED" in proc.stderr and "2 skipped" in proc.stderr
+
+
+def test_a_failing_shard_fails_the_stage_and_every_shard_still_runs(tmp_path: Path) -> None:
+    env = {"OT_TEST_SHARDS": "4", "OT_GPU_BOOKED": "1,2", "STUB_RC": "1"}
+    proc, calls, _ = run_stage(tmp_path, env)
+    assert proc.returncode == 1
+    assert len(_starts(calls)) == 4
+    assert sum(c.startswith("run-dev-tests.sh") for c in calls) == 5
+
+
+@pytest.mark.parametrize(
+    ("env", "why"),
+    [
+        ({"OT_TEST_SHARDS": "4", "OT_GPU_BOOKED": "1"}, "only 1 GPU slot(s) for 4 shards"),
+        ({"OT_TEST_SHARDS": "3", "OT_GPU_BOOKED": "1,2"}, "must be 1, 2 or 4"),
+    ],
+)
+def test_shards_without_slots_or_with_an_odd_count_are_a_precondition(
+    tmp_path: Path, env: dict[str, str], why: str
+) -> None:
+    proc, calls, _ = run_stage(tmp_path, env)
+    assert proc.returncode == 3 and why in proc.stderr
+    assert not _starts(calls)

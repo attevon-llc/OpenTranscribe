@@ -277,6 +277,7 @@ fails when it is stale.
 | `scripts/release/sign-artifacts.sh` | Sign the release file list for a tag: writes release-artifacts.sums and its signature(s), the assets the installer and `update-full` verify (docs/design/update_signing_plan.md). |
 | `scripts/release/signing-keys.sh` | THE one tool for the release signing keyring (docs/design/update_signing_plan.md, developer-guide/releasing.md, "Release signing key"). |
 | `scripts/release/signing-lib.sh` | Release-side signing helpers, sourced by sign-artifacts.sh and signing-keys.sh. |
+| `scripts/release/test-shards.sh` | Sourced by 60-test.sh when OT_TEST_SHARDS is 2 or 4: leg 2a on several isolated --fresh stacks at once instead of one, each on its own port block (scripts/lib/port-blocks.sh, test-1..test-4) and its own GPU slot (scripts/lib/gpu-slots.sh). |
 | `scripts/release/tested-legs-lib.sh` | Sourced by scripts/release/60-test.sh and 70-tag.sh: are the backend and engine images the gate ran the host-arch legs `build` recorded? |
 | `scripts/release/warm_frontend.py` | Pre-compile every frontend route in a freshly started dev stack, before the browser tests. |
 

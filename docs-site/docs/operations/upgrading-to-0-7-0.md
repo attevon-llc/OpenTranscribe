@@ -12,7 +12,7 @@ database up to date), with these things to know first:
    ([Voiceprint upgrade](./voiceprint-upgrade.md#voiceprint-upgrade)).
 2. **Upgrade with the 0.7.0 manager, not your 0.6.x script** ([below](#upgrade-from-06x-with-the-070-manager)).
 3. **The engine needs its models provisioned**; files stay in processing until they are.
-4. **Some settings are gone** ([Removed settings](#removed-settings-and-flags)).
+4. **Some settings are gone** ([Removed settings](./upgrading-to-0-7-0-removed-settings.md)).
 5. **A GPU install needs NVIDIA driver 570 or newer**, and the database migrates v457 to v497 in one step.
 
 Everything else is in the [changelog](https://github.com/davidamacey/OpenTranscribe/blob/master/CHANGELOG.md).
@@ -133,30 +133,6 @@ place with no reindex, but cannot be downgraded afterwards, and the speaker and 
 are not rebuildable from the database: back up first. If search looks wrong, run **Settings > Data &
 Storage > Search & Indexing > Reindex**. On your own cluster, 3.4.0 or newer still works.
 
-## Removed settings and flags
-
-An existing `.env` keeps loading; these names are read by nothing now. The engine chooses device,
-precision and batching from the card it opens ([Performance tuning](./performance-tuning.md)).
-
-- **Device, precision, batching and VRAM admission:** `TORCH_DEVICE`, `COMPUTE_TYPE`,
-  `WHISPER_COMPUTE_TYPE`, `*BATCH_SIZE`, `DIARIZATION_MODEL`, `DIAR_DEVICES`, `DIAR_OVERLAP`,
-  `PRELOAD_CPU_WHISPER`, `WHISPER_HYBRID_*`, and the `GPU_VRAM_*`, `GPU_STAGE_VRAM_MB_*`,
-  `GPU_HOST_*`, `GPU_PER_TASK_HOST_MB`, `GPU_OOM_MAX_HALVINGS`, `GPU_POISONED_MAX_REQUEUES` family. The
-  engine's governor admits work against one VRAM budget (`gpu.vram_budget_mb`, `OT_ENGINE__*`).
-- **GPU split and backend selectors:** `GPU_TRANSCRIBE_DEVICE_ID`, `GPU_DIARIZE_DEVICE_ID`,
-  `ENGINE_GPU_SPLIT`, `ENGINE_TRANSCRIBER_BACKEND`, `ENGINE_DIARIZER_*`, `DIAR_NATIVE_*`, the
-  `gpu-split` and `diar-native` overlays, and the `gpu-transcribe`, `gpu-diarize` and
-  `cpu-transcribe` workers and queues. One engine on one card (`ENGINE_GPU_DEVICE_ID`) does it all;
-  `--with-engine` and `--no-engine` are gone.
-- **Speaker counts:** `MIN_SPEAKERS`, `MAX_SPEAKERS`, `NUM_SPEAKERS` and the API and UI inputs;
-  diarization finds any number of speakers.
-- **Python media and ML tuning:** `NLTK_OFFLINE`, `PYANNOTE_METRICS_ENABLED`, `FFMPEG_THREADS`,
-  `REDACTION_DEVICE`, `REDACTION_GPU_DEVICE_ID`, `REDACTION_MIN_FREE_VRAM_GB`, `REDACTION_PII_WORKERS`,
-  `REDACTION_TORCH_THREADS`, `CHAT_RERANKER_TORCH_THREADS`, `OT_WORKER_SHUTDOWN_BUDGET_S`,
-  `TEMP_DIR_HOST`, `DOWNLOAD_ALL_OPENSEARCH_MODELS`, `OPENSEARCH_MODELS`.
-
-New variables are listed in [Environment variables](../configuration/environment-variables.md).
-
 ## Changes that come with the engine
 
 - **Remote LLM providers receive masked text by default**, even with content redaction off (system
@@ -190,7 +166,8 @@ in `.env` is read as `large-v3-turbo`; remove it or set a served model. See
 ## Other upgrade pages
 
 [Voiceprint upgrade](./voiceprint-upgrade.md), [sign-in, network and stored secrets](./upgrading-to-0-7-0-sign-in.md),
-[compose files and busy servers](./upgrading-to-0-7-0-compose.md) and
+[compose files and busy servers](./upgrading-to-0-7-0-compose.md),
+[removed settings and flags](./upgrading-to-0-7-0-removed-settings.md) and
 [API, erasure and legal-hold changes](./upgrading-to-0-7-0-api.md).
 
 ## Migrations in this release

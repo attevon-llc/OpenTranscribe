@@ -117,7 +117,7 @@ them from your `.env`.
   Settings > Transcription, with deployment defaults in the same panel.
 - `SOURCE_LANGUAGE` (chosen per user and per file) and `MODELS_DIRECTORY` (the cache is `MODEL_CACHE_DIR`).
 - The `engine.gpu_split`, `engine.precompute_vad` and `engine.shared_volume_path` database keys are no
-  longer read (see [Removed settings](./upgrading-to-0-7-0.md#removed-settings-and-flags)).
+  longer read (see [Removed settings](./upgrading-to-0-7-0-removed-settings.md)).
   `FLOWER_USER` and `REDACTION_CONCURRENCY` still work: the compose file reads them.
 
 #### Boolean variables now accept one set of spellings

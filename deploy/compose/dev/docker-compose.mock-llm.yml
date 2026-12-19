@@ -44,6 +44,7 @@ services:
     working_dir: /app
     volumes:
       - ./scripts/test/mock-llm-server.py:/app/mock-llm-server.py:ro
+      - ./scripts/test/mock_http.py:/app/mock_http.py:ro
     ports:
       # Loopback only: it answers every prompt without authentication, so it
       # must never be reachable off-host. Published at all only so host-side

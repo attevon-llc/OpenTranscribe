@@ -158,13 +158,6 @@ engine/crates/ot-whisper/src/align/dtw.rs	2	Rust clone present when the guard st
 engine/crates/ot-whisper/src/cuda/bias_form.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-whisper/src/lane/observe_tests.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-whisper/src/lane/tests.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-whisper/tests/cpu_lane.rs	5	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-whisper/tests/cuda_lane_gpu.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-whisper/tests/export_variants.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-whisper/tests/kernel_entries.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-whisper/tests/kernels_gpu.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-whisper/tests/lane_align.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-whisper/tests/lane_capture.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-whisper/tests/lane_capture_gpu.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-whisper/tests/lane_synth.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-whisper/tests/sm75_tier_gpu.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4

@@ -171,6 +171,56 @@ else
     bad "trivy_private_cache contract broken (case rc=$rc)"
 fi
 
+# MUST-FIRE (R-1): the layer cache of a (component, trivy version) key survives a scan and is
+# reused by the next, a new trivy version or component gets its own dir, a re-pinned DB replaces
+# the linked one, and a key whose lock is held falls back to a throwaway dir (never a shared one).
+keyed_cache_case() (
+    # shellcheck source=scripts/lib/scan-db.sh
+    source "$REPO_ROOT/scripts/lib/scan-db.sh"
+    # shellcheck source=scripts/lib/scan-trivy.sh
+    source "$REPO_ROOT/scripts/lib/scan-trivy.sh"
+    export TRIVY_CACHE_DIR="$TMP_ROOT/trivy-keyed"
+    mkdir -p "$TRIVY_CACHE_DIR/db" && echo db1 >"$TRIVY_CACHE_DIR/db/trivy.db"
+    TRIVY_VER="0.60.0"
+    trivy() {
+        [ "$1" = --version ] && echo "Version: $TRIVY_VER"; return 0
+    }
+    local k1 k2 k3 a b
+    k1="$(trivy_cache_key backend)"
+    [ "$k1" = "backend-0.60.0" ] || return 1
+    a="$(trivy_keyed_cache "$k1")" || return 2
+    mkdir -p "$a/fanal" && echo layer >"$a/fanal/fanal.db"
+    echo db2 >"$TRIVY_CACHE_DIR/db/trivy.db.new" && mv "$TRIVY_CACHE_DIR/db/trivy.db.new" "$TRIVY_CACHE_DIR/db/trivy.db"
+    b="$(trivy_keyed_cache "$k1")" || return 3
+    [ "$a" = "$b" ] && [ -f "$b/fanal/fanal.db" ] || return 4 # same dir, layers kept
+    [ "$(cat "$b/db/trivy.db")" = db2 ] || return 5           # the re-pinned DB is the one linked
+    k2="$(trivy_cache_key frontend)"
+    TRIVY_VER="0.61.0"
+    k3="$(trivy_cache_key backend)"
+    [ "$k1" != "$k2" ] && [ "$k1" != "$k3" ] || return 6
+    # Held lock: scan_trivy must not scan on the held dir.
+    exec 8>"$a.lock"
+    flock -n 8 || return 7
+    TRIVY_VER="0.60.0"
+    local seen=""
+    scan_trivy_in_cache() {
+        seen="$TRIVY_CACHE_DIR"; return 0
+    }
+    scan_trivy img backend
+    [ -n "$seen" ] && [ "$seen" != "$a" ] || return 8
+    [ ! -d "$seen" ] || return 9 # the throwaway dir is removed
+    exec 8>&-
+    scan_trivy img backend
+    [ "$seen" = "$a" ] && [ -f "$a/fanal/fanal.db" ] || return 10 # kept after the scan
+)
+rc=0
+keyed_cache_case || rc=$?
+if [ "$rc" -eq 0 ]; then
+    ok "a keyed trivy cache keeps its layers between scans; held lock falls back to a throwaway dir"
+else
+    bad "trivy_keyed_cache contract broken (case rc=$rc)"
+fi
+
 echo "== run_security_scan: the policy flag tolerates findings, never the absence of a scan =="
 
 # MUST-FIRE. This is the defect itself: FAIL_ON_SECURITY_ISSUES=false (the

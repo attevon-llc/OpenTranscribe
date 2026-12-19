@@ -18,7 +18,7 @@
 //! the plain `llc` path whatever happens here.
 //!
 //! The kernel leg checks it over all 65,536 FP16 inputs against PyTorch's table
-//! (`scripts/wn_oracle/oracle_gelu_table.py`). If it fails there, the plan's fallbacks are, in
+//! (`scripts/bench/wn_oracle/oracle_gelu_table.py`). If it fails there, the plan's fallbacks are, in
 //! order, (b) a device port of `libm`'s `erff` and (c) a 65,536-entry table built on the host.
 //!
 //! Ported from mimizuku `kernels/whisper.cu:105-113` (`gelu`, `gelu_inplace`) at `0a0aced`.

@@ -22,7 +22,7 @@
 #
 # Usage:
 #   scripts/test/test-matrix.sh <1|2|3|4|all|pre-release> [--only <leg>] [--expect-head <sha>]
-#                          [--json] [--dry-run] [--yes]
+#                          [--reuse] [--json] [--dry-run] [--yes]
 #   scripts/test/test-matrix.sh --list
 #
 # THE GATED ROUND (one pinned commit, one verdict file): --expect-head <sha> refuses to start
@@ -31,6 +31,11 @@
 # `leg<TAB>verdict<TAB>commit<TAB>seconds`, verdict one of PASS FAIL SKIP BLOCKED ABORT. A red
 # leg is never retried into green: a fix round reruns only the legs the fix touched
 # (`--only <leg>`), on the new pinned commit, and gets its own directory and status.tsv.
+#
+# --reuse: a leg listed in REUSABLE_LEGS that passed on the same content key (scripts/pipeline/cache.py:
+# the tree, the command, the declared environment and the tool versions) is not run again; its row
+# is `PASS` with a fifth column `reused_from=<run dir>`. A PASS (and only a PASS) of a clean tree is
+# recorded for the next run.
 #
 # Exit codes: 0 pass · 1 gate failed · 2 misuse · 3 precondition unmet · 4 operator abort.
 # Identical meaning to scripts/release/release.sh's contract.
@@ -91,6 +96,7 @@ STACK_WAS_STOPPED_BY_US=false
 ONLY=""
 STAGE_ARG=""
 EXPECT_HEAD=""
+REUSE=false
 
 # ------------------------------------------------------------- the leg table
 #
@@ -189,6 +195,21 @@ LEGS=(
     "4|4|image/release gates confirmation|scripts/release/50-scan.sh \"\$(tr -d '[:space:]' < VERSION)\"|standard"
 )
 
+# --reuse: the legs whose verdict follows from the tree, the declared environment and the tools of
+# the named fingerprint classes (scripts/pipeline/cache.py). Never here: 1.9 asks advisory
+# databases that change daily, and stages 2-4 read a running stack, registries and images.
+# id|fingerprint classes
+REUSABLE_LEGS=(
+    "1.1|hooks python node rust"
+    "1.1b|hooks python node"
+    "1.1e|hooks rust"
+    "1.2|python stack"
+    "1.6|python stack"
+    "1.8|python"
+    "1.10|python stack"
+    "1.11|python stack"
+)
+
 # Leg ids that used to exist: `--only <id>` says where the check runs now instead of "unknown leg".
 # id|covering leg and hook
 REMOVED_LEGS=(
@@ -215,6 +236,9 @@ Usage: scripts/test/test-matrix.sh <1|2|3|4|all|pre-release> [options]
                 Refuse (exit 3, no leg runs) unless the tree is clean and HEAD is <sha>
                 (a full or abbreviated commit id). Every run also writes status.tsv
                 (leg, verdict, commit, seconds) beside REPORT.md.
+  --reuse       Report a leg in REUSABLE_LEGS that passed on the same content key as REUSED
+                (status.tsv: PASS plus `reused_from=<run dir>`) instead of running it, and
+                record each new PASS of a clean tree (scripts/pipeline/cache.py)
   --list        Print every leg parsed from the doc, run nothing
   --json        Machine-readable {stage, leg, status, criteria[], next[]} lines
   --dry-run     Print every command that would run, execute nothing
@@ -253,6 +277,9 @@ while [[ $# -gt 0 ]]; do
             ;;
         --auto-stop-stack)
             AUTO_STOP_STACK=true; shift
+            ;;
+        --reuse)
+            REUSE=true; shift
             ;;
         --only)
             ONLY="$2"; shift 2
@@ -569,6 +596,17 @@ run_leg_inner() {
         return 0
     fi
 
+    local reuse_key="" reuse_tree="" reused_from
+    if [[ "$REUSE" == "true" ]] && reuse_key_for "$id" "$cmd"; then
+        if reused_from="$(result_cache lookup "$reuse_key" --field run_dir)"; then
+            LEG_VERDICT=PASS
+            LEG_REUSED_FROM="${reused_from:-unknown}"
+            echo "PASS  $id  $desc  (REUSED from $LEG_REUSED_FROM: same content key, not run again)" >>"$REPORT_FILE"
+            log_note "  ${GREEN}REUSED${NC}: PASS on the same content key in $LEG_REUSED_FROM"
+            return 0
+        fi
+    fi
+
     case "$stage" in
         1) ;;
         2)
@@ -604,6 +642,11 @@ run_leg_inner() {
         LEG_VERDICT=PASS
         echo "PASS  $id  $desc  (${elapsed}s)" >>"$REPORT_FILE"
         log_note "  ${GREEN}PASS${NC} (${elapsed}s)"
+        # Only here: no other verdict is ever recorded. cache.py refuses if the tree moved.
+        if [[ -n "$reuse_key" ]] && ! result_cache record --key "$reuse_key" --tree "$reuse_tree" \
+            --leg "$id" --verdict PASS --run-dir "$LEDGER_DIR" --log "$log_file" --wall "$elapsed" >/dev/null; then
+            log_note "  ${YELLOW}warn${NC}: the PASS was not recorded for reuse (see above); the verdict stands"
+        fi
         return 0
     fi
 
@@ -655,6 +698,30 @@ run_leg_inner() {
     return $EXIT_GATE
 }
 
+# result_cache ARGS...: scripts/pipeline/cache.py on this checkout, isolated from the caller's Python.
+result_cache() {
+    "${OT_PIPELINE_PYTHON:-python3}" -I "$REPO_ROOT/scripts/pipeline/cache.py" --repo "$REPO_ROOT" "$@"
+}
+
+# reuse_key_for ID CMD: set reuse_key and reuse_tree (the caller's locals) for a REUSABLE_LEGS leg.
+# Returns 1, with a note, when the leg is not reusable or the tree is dirty (no key, no record).
+reuse_key_for() {
+    local entry classes=() class args=() line
+    for entry in "${REUSABLE_LEGS[@]}"; do
+        [[ "${entry%%|*}" == "$1" ]] && read -r -a classes <<<"${entry#*|}"
+    done
+    if [[ ${#classes[@]} -eq 0 ]]; then
+        log_note "  --reuse: leg $1 reads state outside the tree; it always runs"
+        return 1
+    fi
+    for class in "${classes[@]}"; do args+=(--env-class "$class"); done
+    if ! line="$(result_cache key --leg "$1" --command "$2" --entry scripts/test/test-matrix.sh "${args[@]}")"; then
+        log_note "  --reuse: no content key for leg $1 (a dirty tree is never keyed); it runs and is not recorded"
+        return 1
+    fi
+    read -r reuse_key reuse_tree <<<"$line"
+}
+
 # frontend_proof_file: the newest status.tsv of this checkout's runs with leg 1.1b PASS on the pinned
 # commit, or nothing. A run on a dirty tree records "<sha>-dirty", so it never matches; neither does
 # this run when its own tree is dirty.
@@ -675,6 +742,7 @@ frontend_proof_file() {
 run_leg() {
     LEG_VERDICT=""
     LEG_SECONDS=0
+    LEG_REUSED_FROM=""
     local rc=0
     run_leg_inner "$1" || rc=$?
     if [[ "$MODE_DRY_RUN" == "true" || $rc -eq $EXIT_MISUSE ]]; then
@@ -687,7 +755,10 @@ run_leg() {
             *) LEG_VERDICT=FAIL ;;
         esac
     fi
-    printf '%s\t%s\t%s\t%s\n' "$1" "$LEG_VERDICT" "$PINNED_COMMIT" "$LEG_SECONDS" >>"$STATUS_FILE"
+    # A reused leg is a PASS row with a fifth column; readers of the first three columns
+    # (frontend_proof_file, 60-test.sh frontend_proven_by) treat it as the PASS it is.
+    printf '%s\t%s\t%s\t%s%s\n' "$1" "$LEG_VERDICT" "$PINNED_COMMIT" "$LEG_SECONDS" \
+        "${LEG_REUSED_FROM:+$'\t'reused_from=$LEG_REUSED_FROM}" >>"$STATUS_FILE"
     return $rc
 }
 

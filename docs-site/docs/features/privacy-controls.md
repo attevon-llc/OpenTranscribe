@@ -12,7 +12,7 @@ inventory and enforcement details are in the
 
 ## What the two switches control
 
-{/*shot: settings-speaker-recognition-card*/}
+![/settings > Privacy & data rights > Policy: Speaker recognition and inferred attributes switches](/img/screenshots/settings/settings-speaker-recognition-card.png)
 ![/settings > Speaker Identification > Voice Attributes: Both switches](/img/screenshots/settings/settings-speaker-voice-attributes.png)
 ![Add Media dialog, Speakers step: Unchecked voice-identification consent box](/img/screenshots/upload/upload-speakers-consent-step.png)
 ![/settings > Privacy & Redaction > Redaction Policy: Floor and remote-LLM masking](/img/screenshots/settings/settings-redaction-policy.png)

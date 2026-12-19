@@ -11,8 +11,8 @@ not enough, and how to set up a sender that actually delivers.
 ## What stops working without a mail transport
 
 ![/settings > Authentication > Auth Email: Configuration designated](/img/screenshots/auth/auth-email-designated.png)
-{/*shot: auth-email-warning*/}
-{/*shot: admin-invite-user*/}
+![/settings > Authentication > Auth Email: Warning that authentication email is not set up](/img/screenshots/auth/auth-email-warning.png)
+![/settings > User Management > Invite User: Form with the no-mail-transport warning](/img/screenshots/settings/admin-invite-user.png)
 
 OpenTranscribe sends authentication mail through one of two transports:
 

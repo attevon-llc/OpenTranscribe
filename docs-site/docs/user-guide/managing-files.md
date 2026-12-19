@@ -41,6 +41,8 @@ the last 24 hours of uploads); **Open full screen** there opens the full **My Fi
 (`/file-status`) with the task list, filters and per-file details. There is no File Status button in
 the main navigation.
 
+![/file-status > File Details: Processing stages and one block per task](/img/screenshots/info/file-status-task-details.png)
+
 You can view detailed status information -- including active task ID, last error message, and retry count -- via the **status detail** panel on the file page. **My Files Status** → **Details** also shows how the file was processed; see [What happened to a particular file](./uploading-files.md#what-happened-to-a-particular-file).
 
 A file whose processing could not work with your settings (for example a choice this deployment
@@ -51,6 +53,8 @@ retry.
 ### Bulk Operations
 
 Click **Select Files** in the gallery toolbar, tick files (or **Select all**), then use the selection toolbar. It groups actions into a **Process** menu, an **Organize** menu and a **Delete** button:
+
+![Gallery > Select Files: Two files ticked with the Process, Organize and Delete actions enabled](/img/screenshots/gallery/gallery-bulk-actions.png)
 
 | Menu | Action | Description |
 |------|--------|-------------|

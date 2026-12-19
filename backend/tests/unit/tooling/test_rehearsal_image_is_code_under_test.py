@@ -170,8 +170,6 @@ def test_the_explicit_override_exists_and_is_loud(tmp_path: Path):
 
 def test_the_local_image_branch_actually_calls_the_check():
     """A guardrail nothing calls is decoration — that is how this got missed for 315 commits."""
-    if not FRESH_INSTALL.is_file():
-        pytest.skip("test-fresh-install.sh is not in this checkout")
     source = FRESH_INSTALL.read_text(encoding="utf-8")
     # directly, or through the per-image helper that loops over every image the scenario runs
     assert re.search(r"gr_assert_(image|release_images)_(is|are)_the_code_under_test", source), (
@@ -186,8 +184,6 @@ def test_the_check_is_not_applied_to_hub_mode():
     Asserting a revision match there would refuse every legitimate hub-mode run, so the
     call must sit in the local-image branch only.
     """
-    if not FRESH_INSTALL.is_file():
-        pytest.skip("test-fresh-install.sh is not in this checkout")
     source = FRESH_INSTALL.read_text(encoding="utf-8")
     hub_branch = re.search(
         r'if \[\[ "\$USE_HUB_IMAGES" == "true" \]\]; then(?P<hub>.*?)\n    else',

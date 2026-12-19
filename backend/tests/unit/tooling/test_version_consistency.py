@@ -22,10 +22,6 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[4]
 CHECKER = REPO_ROOT / "scripts" / "release" / "check-version-consistency.py"
 
-pytestmark = pytest.mark.skipif(
-    not CHECKER.exists(), reason="release tooling not present in this checkout"
-)
-
 
 def _run(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(

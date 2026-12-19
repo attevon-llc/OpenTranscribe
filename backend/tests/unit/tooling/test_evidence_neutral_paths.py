@@ -29,7 +29,6 @@ GIT = shutil.which("git") or "git"
 VERSION = "v9.9.9"
 STAGES = ("test", "build", "scan", "rehearse")
 
-pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
 
 _spec = importlib.util.spec_from_file_location("evidence_neutral", TOOL)
 assert _spec is not None and _spec.loader is not None

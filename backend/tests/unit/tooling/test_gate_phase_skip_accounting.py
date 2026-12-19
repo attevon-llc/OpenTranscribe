@@ -34,14 +34,9 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-import pytest
-
 REPO_ROOT = Path(__file__).resolve().parents[4]
 GATE = REPO_ROOT / "scripts" / "test" / "run-integration-tests.sh"
 
-pytestmark = pytest.mark.skipif(
-    not GATE.is_file(), reason="scripts/test/run-integration-tests.sh not in this checkout"
-)
 
 #: A phase dispatch, with any `VAR=value` command prefixes in front of it.
 #:

@@ -187,8 +187,6 @@ def test_as_assert_ge_reports_an_empty_operand_instead_of_an_arithmetic_error():
     abort without this would merely relocate the confusion.
     """
     assertions = REPO_ROOT / "scripts" / "release-tests" / "lib" / "assertions.sh"
-    if not assertions.is_file():
-        pytest.skip("lib/assertions.sh is not in this checkout")
 
     result = _run(f"""
         source "{assertions}" 2>/dev/null || true

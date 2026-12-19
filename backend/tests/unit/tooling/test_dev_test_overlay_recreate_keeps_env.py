@@ -54,17 +54,10 @@ import shutil
 import subprocess
 from pathlib import Path
 
-import pytest
-
-from tests.fixtures.overlay_lib_harness import OVERLAY_LIB
 from tests.fixtures.overlay_lib_harness import SEALED_PROJECT
 from tests.fixtures.overlay_lib_harness import docker_calls
 from tests.fixtures.overlay_lib_harness import mutating_docker_calls
 from tests.fixtures.overlay_lib_harness import sealed_script
-
-pytestmark = pytest.mark.skipif(
-    not OVERLAY_LIB.exists(), reason="scripts/lib/dev-test-overlays.sh not in this checkout"
-)
 
 
 def _overlay_script(tmp_path: Path, fake_root: Path, body: str) -> str:

@@ -29,17 +29,12 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-import pytest
-
 from tests.unit.tooling._opentr_source import opentr_text
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 OPENTR = REPO_ROOT / "opentr.sh"
 SETUP_SCRIPT = REPO_ROOT / "setup-opentranscribe.sh"
 
-pytestmark = pytest.mark.skipif(
-    not OPENTR.exists(), reason="opentr.sh not present in this checkout"
-)
 
 #: Every `*.yml`/`*.yaml` compose file directly under the repo root (base + all overlays).
 #: Matches the "all 29 compose files" sweep this issue's body performed.
@@ -87,9 +82,6 @@ def test_opentr_no_longer_exports_or_displays_torch_device() -> None:
     )
 
 
-@pytest.mark.skipif(
-    not SETUP_SCRIPT.exists(), reason="setup-opentranscribe.sh not present in this checkout"
-)
 def test_the_installer_no_longer_writes_torch_device_or_compute_type() -> None:
     """The only readers of `TORCH_DEVICE` / `COMPUTE_TYPE` were the in-process Python ML paths
     (`hardware_detection.py`, `diarizer.py`) that v0.8.0 deleted; the engine picks its device

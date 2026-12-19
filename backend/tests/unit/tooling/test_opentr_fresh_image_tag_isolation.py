@@ -45,10 +45,6 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 OPENTR = REPO_ROOT / "opentr.sh"
 OVERRIDE = REPO_ROOT / "deploy/compose/dev/docker-compose.dev.yml"
 
-pytestmark = pytest.mark.skipif(
-    not OPENTR.exists(), reason="opentr.sh not present in this checkout"
-)
-
 
 @pytest.fixture(scope="module")
 def opentr_source() -> str:

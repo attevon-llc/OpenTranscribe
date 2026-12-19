@@ -43,7 +43,6 @@ pytestmark = [
         not TAG_SH.exists() or not CRITERIA_LIB_SH.exists(),
         reason="scripts/release/{70-tag,criteria-lib}.sh missing",
     ),
-    pytest.mark.skipif(shutil.which("git") is None, reason="needs git"),
 ]
 
 GIT = shutil.which("git") or "git"

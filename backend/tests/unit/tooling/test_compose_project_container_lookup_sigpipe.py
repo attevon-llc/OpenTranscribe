@@ -46,12 +46,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
-import pytest
-
 REPO_ROOT = Path(__file__).resolve().parents[4]
 COMPOSE_PROJECT_LIB = REPO_ROOT / "scripts" / "lib" / "compose-project.sh"
-
-pytestmark = pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
 
 
 def _write_docker_stub(stubs: Path, *, service_body: str) -> None:

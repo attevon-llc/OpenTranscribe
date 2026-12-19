@@ -21,8 +21,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
-
 BACKEND_DIR = Path(__file__).resolve().parents[3]
 REPO_ROOT = BACKEND_DIR.parent
 VERSIONS_DIR = BACKEND_DIR / "alembic" / "versions"
@@ -90,7 +88,6 @@ def test_no_duplicate_revision_ids():
     assert not duplicates, f"duplicate revision ids: {sorted(duplicates)}"
 
 
-@pytest.mark.skipif(not HEAD_HELPER.exists(), reason="release-test helper not present")
 def test_shell_head_helper_agrees_with_alembic():
     """The regex helper and alembic must derive the same head.
 

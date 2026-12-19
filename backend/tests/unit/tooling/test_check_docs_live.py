@@ -24,7 +24,6 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 SCRIPT = REPO_ROOT / "scripts" / "guards" / "check-docs-live.py"
 WORKFLOW = REPO_ROOT / ".github" / "workflows" / "docs-live-check.yml"
 
-pytestmark = pytest.mark.skipif(not SCRIPT.is_file(), reason="check-docs-live.py not present")
 
 KEY_IDS = [
     "getting-started/quick-start",

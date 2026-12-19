@@ -698,7 +698,6 @@ def test_diar_cli_is_deterministic_and_rejects_missing_rttm(tmp_path: Path) -> N
     assert score_diar_parity.main([*missing, "--rttm-root", str(tmp_path / "nowhere")]) == 2
 
 
-@pytest.mark.skipif(not _KARPATHY.is_dir(), reason="Karpathy reference clip not on this machine")
 def test_karpathy_clip_scores_perfect_when_cropped_and_catastrophic_when_not(
     tmp_path: Path,
 ) -> None:

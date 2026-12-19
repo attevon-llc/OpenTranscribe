@@ -39,7 +39,6 @@ import ast
 import json
 import os
 import re
-import shutil
 import subprocess
 import textwrap
 from pathlib import Path
@@ -149,7 +148,6 @@ def test_the_script_exists_and_is_executable() -> None:
     assert os.access(SCRIPT, os.X_OK), f"{SCRIPT_REL} is not executable"
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
 def test_the_script_parses() -> None:
     proc = subprocess.run(["bash", "-n", str(SCRIPT)], capture_output=True, text=True, timeout=60)
     assert proc.returncode == 0, f"bash -n failed:\n{proc.stderr}"

@@ -124,8 +124,6 @@ def test_an_unresolvable_expression_is_refused_not_mangled(tmp_path: Path):
 
 def test_the_real_prod_compose_still_uses_the_form_this_handles():
     """Prove the premise: if prod.yml stops interpolating, this guard is about nothing."""
-    if not PROD_COMPOSE.is_file():
-        pytest.skip("deploy/compose/docker-compose.prod.yml is not in this checkout")
     text = PROD_COMPOSE.read_text(encoding="utf-8")
     assert "${BACKEND_IMAGE:-" in text, (
         "deploy/compose/docker-compose.prod.yml no longer declares images as ${BACKEND_IMAGE:-...}; this "
@@ -154,8 +152,6 @@ def test_a_literal_repo_with_an_interpolated_tag_is_pinned_not_refused(tmp_path:
 
 def test_the_real_prod_compose_still_uses_the_literal_repo_form_too():
     """Prove the second premise as well, so neither branch of repo_of goes untested."""
-    if not PROD_COMPOSE.is_file():
-        pytest.skip("deploy/compose/docker-compose.prod.yml is not in this checkout")
     text = PROD_COMPOSE.read_text(encoding="utf-8")
     assert "opentranscribe-frontend:${OT_IMAGE_TAG" in text, (
         "deploy/compose/docker-compose.prod.yml no longer has a literal-repo/interpolated-tag image; the "
@@ -196,8 +192,6 @@ def test_the_real_lite_compose_now_uses_the_same_interpolated_form():
     carries the fix — a regression here means the bug is back regardless of whether
     cp_pin_image_tag itself still parses the old OR new form correctly.
     """
-    if not LITE_COMPOSE.is_file():
-        pytest.skip("deploy/compose/docker-compose.lite.yml is not in this checkout")
     text = LITE_COMPOSE.read_text(encoding="utf-8")
     image_lines = [line for line in text.splitlines() if "image:" in line]
     assert image_lines, "deploy/compose/docker-compose.lite.yml has no image: lines to check"

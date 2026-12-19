@@ -11,16 +11,10 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-import pytest
-
 from tests.unit.tooling._opentr_source import function_body
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 SCRIPT = REPO_ROOT / "scripts" / "ops" / "opentr-offline.sh"
-
-pytestmark = pytest.mark.skipif(
-    not SCRIPT.exists(), reason="scripts/ops/opentr-offline.sh not present in this checkout"
-)
 
 
 def _build(

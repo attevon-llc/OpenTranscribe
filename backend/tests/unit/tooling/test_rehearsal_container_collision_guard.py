@@ -35,7 +35,6 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import subprocess
 import textwrap
 from dataclasses import dataclass
@@ -281,7 +280,6 @@ def test_an_empty_compose_file_returns_instead_of_aborting(tmp_path: Path):
     )
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="bash is required")
 def test_the_helper_does_not_pipe_docker_into_a_short_circuiting_reader():
     """Repo-wide hazard: `docker ps | grep -q` under pipefail turns a match into a non-match.
 

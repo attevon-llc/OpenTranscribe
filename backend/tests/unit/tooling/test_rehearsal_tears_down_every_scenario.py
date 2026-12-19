@@ -34,10 +34,6 @@ SCENARIO_SCRIPTS = {
     "C": "test-lite-mode.sh",
 }
 
-pytestmark = pytest.mark.skipif(
-    not REHEARSE.is_file(), reason="scripts/release/65-rehearse.sh is not present"
-)
-
 
 def _text() -> str:
     return REHEARSE.read_text(encoding="utf-8")

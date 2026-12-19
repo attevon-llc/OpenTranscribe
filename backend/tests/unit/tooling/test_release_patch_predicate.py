@@ -31,11 +31,6 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[4]
 PATCH_LIB_SH = REPO_ROOT / "scripts" / "release" / "patch-lib.sh"
 
-pytestmark = [
-    pytest.mark.skipif(not PATCH_LIB_SH.exists(), reason="scripts/release/patch-lib.sh missing"),
-    pytest.mark.skipif(shutil.which("git") is None, reason="needs git"),
-]
-
 GIT = shutil.which("git") or "git"
 
 

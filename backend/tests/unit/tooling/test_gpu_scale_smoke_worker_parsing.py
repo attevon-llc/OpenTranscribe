@@ -36,10 +36,6 @@ import pytest
 _REPO_ROOT = Path(__file__).resolve().parents[4]
 _SCRIPT = _REPO_ROOT / "scripts" / "test" / "gpu-scale-smoke.sh"
 
-pytestmark = pytest.mark.skipif(
-    not _SCRIPT.exists(), reason="scripts/test/gpu-scale-smoke.sh not present in this checkout"
-)
-
 
 def _extract_gpu_scaled_parser(source: str) -> str:
     """Pull the `gpu-scaled@` python3 -c '...' snippet's BODY out of the shell script.

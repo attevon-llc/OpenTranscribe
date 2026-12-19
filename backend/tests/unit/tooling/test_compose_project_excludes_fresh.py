@@ -25,12 +25,8 @@ import os
 import subprocess
 from pathlib import Path
 
-import pytest
-
 REPO_ROOT = Path(__file__).resolve().parents[4]
 LIB = REPO_ROOT / "scripts" / "lib" / "compose-project.sh"
-
-pytestmark = pytest.mark.skipif(not LIB.exists(), reason="scripts/lib/compose-project.sh absent")
 
 
 def _run(tmp_path: Path, ps_output: str, *, env: dict[str, str] | None = None) -> str:

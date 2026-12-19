@@ -34,9 +34,6 @@ MANAGER = REPO_ROOT / "opentranscribe.sh"
 MANIFEST = REPO_ROOT / "release-manifest.txt"
 RELEASE_TESTS = REPO_ROOT / "scripts" / "release-tests"
 
-pytestmark = pytest.mark.skipif(
-    not MANAGER.exists(), reason="opentranscribe.sh not present in this checkout"
-)
 
 # Every overlay get_compose_files() can put in front of `docker compose`.
 #

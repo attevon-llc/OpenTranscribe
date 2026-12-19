@@ -25,10 +25,6 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[4]
 DOCKERIGNORE = REPO_ROOT / "backend" / ".dockerignore"
 
-pytestmark = pytest.mark.skipif(
-    not DOCKERIGNORE.exists(), reason="backend/.dockerignore not in this checkout"
-)
-
 
 def _patterns() -> list[str]:
     return [

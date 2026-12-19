@@ -27,8 +27,6 @@ GIT = shutil.which("git") or "git"
 VERSION = "v9.9.9"
 STAGES = ("test", "build", "scan", "rehearse")
 
-pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
-
 
 def _extract_marked_block(script: Path, name: str) -> str:
     text = script.read_text(encoding="utf-8")

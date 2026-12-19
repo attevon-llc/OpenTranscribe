@@ -39,10 +39,6 @@ SMOKE_CONTRACT_SCRIPTS = {
 
 KNOWN_CONTRACTS = {"standard", "smoke"}
 
-pytestmark = pytest.mark.skipif(
-    not MATRIX.exists(), reason="scripts/test/test-matrix.sh not present in this checkout"
-)
-
 
 def _matrix_source() -> str:
     return MATRIX.read_text(encoding="utf-8")

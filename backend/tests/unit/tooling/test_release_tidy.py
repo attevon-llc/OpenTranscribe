@@ -7,6 +7,7 @@ only logs its argv, so no Docker, stack or remote is ever touched.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
 import subprocess
@@ -265,6 +266,67 @@ def test_yes_cleans_old_runs_keeps_newest_per_kind_and_the_copy(repo: Path, tmp_
     assert not (t["cache"] / ".seeded-from-live").exists()
     assert _models_digest(t["models"]) == before
     assert (repo / "venv/lib").exists() and (repo / "node_modules").exists()
+
+
+def _key(path: Path | str) -> str:
+    """The checkout key of ot_cargo_target_dir: 12 hex of the sha256 of the physical path."""
+    return hashlib.sha256(str(path).encode()).hexdigest()[:12]
+
+
+def _keyed_dirs(repo: Path) -> dict[str, Path]:
+    """Per-checkout target dirs of one live worktree and of one that no longer exists."""
+    live = repo / ".claude/worktrees/live"
+    _git(repo, "worktree", "add", "-q", "--detach", str(live))
+    gone = "/nonexistent/removed-worktree"
+    crate = "tools/engine-spikes/whisper-native"
+    base = repo / ".claude/tmp/cargo-target"
+    dirs = {
+        "live_hooks": base / f"hooks-{_key(live.resolve())}",
+        "live_spikes": base / f"engine-spikes-{_key(live.resolve())}",
+        "live_whisper": base / f"whisper-native-{_key((live / crate).resolve())}",
+        "main_whisper": base / f"whisper-native-{_key((repo / crate).resolve())}",
+        "stale_hooks": base / f"hooks-{_key(gone)}",
+        "stale_spikes": base / f"engine-spikes-{_key(gone)}",
+        "stale_whisper": base / f"whisper-native-{_key(gone + '/' + crate)}",
+        "other": base / "parakeet-b3",
+        "not_a_key": base / "hooks-notahash",
+    }
+    for d in dirs.values():
+        d.mkdir(parents=True)
+        (d / "junk").write_bytes(b"0" * 2048)
+    return dirs
+
+
+@pytest.mark.unit
+def test_a_dry_run_lists_stale_per_checkout_dirs_and_the_ones_it_keeps(
+    repo: Path, tmp_path: Path
+) -> None:
+    d = _keyed_dirs(repo)
+    proc, log = _run(repo, tmp_path)
+
+    assert proc.returncode == 0, proc.stderr
+    for name in ("stale_hooks", "stale_spikes", "stale_whisper"):
+        assert f"would cargo clean: {d[name]} (" in proc.stdout, name
+    for name in ("live_hooks", "live_spikes", "live_whisper", "main_whisper"):
+        assert f"kept (its checkout exists): {d[name]}" in proc.stdout, name
+    assert "parakeet-b3" not in proc.stdout and "hooks-notahash" not in proc.stdout
+    assert not any(c.startswith("CARGO") for c in log.read_text().splitlines())
+
+
+@pytest.mark.unit
+def test_yes_removes_only_the_dirs_of_checkouts_that_are_gone(repo: Path, tmp_path: Path) -> None:
+    d = _keyed_dirs(repo)
+    proc, log = _run(repo, tmp_path, "--yes")
+
+    assert proc.returncode == 0, proc.stderr
+    cleaned = [
+        c.rsplit("--target-dir ", 1)[1]
+        for c in log.read_text().splitlines()
+        if c.startswith("CARGO clean")
+    ]
+    assert sorted(cleaned) == sorted(
+        str(d[n]) for n in ("stale_hooks", "stale_spikes", "stale_whisper")
+    )
 
 
 @pytest.mark.unit

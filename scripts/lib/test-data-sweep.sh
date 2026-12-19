@@ -28,7 +28,7 @@
 #     failed precondition does not sweep.
 
 # shellcheck source=scripts/test/testrun-registry.sh
-source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/testrun-registry.sh"
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../test" && pwd)/testrun-registry.sh"
 
 TDS_PYTHON=""
 TDS_ROOT=""

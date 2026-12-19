@@ -19,7 +19,10 @@
 #                   scripts/dev/cleanup-test-data.py --planes tmp (owner, shape and age guards;
 #                   --execute-unambiguous only with --yes). Needs no running stack.
 #   build-output   cargo target dirs: `<main>/.claude/tmp/cargo-target/hooks` (the engine hooks'
-#                  dir every checkout shares, engine-cargo-hook.sh; and `.../cargo-target/engine-spikes`, the spike gates'), `<main>/.claude/worktrees/*/.claude/tmp/cargo-target/*`,
+#                  dir of the main checkout, engine-cargo-hook.sh; and `.../cargo-target/engine-spikes`, the spike gates'),
+#                  the per-worktree dirs `<main>/.claude/tmp/cargo-target/{hooks,engine-spikes,whisper-native}-<key>`
+#                  whose worktree `git worktree list` no longer shows (a live worktree's is listed as
+#                  kept), `<main>/.claude/worktrees/*/.claude/tmp/cargo-target/*`,
 #                  `<main>/.claude/worktrees/*/engine/target` and the main checkout's own
 #                  `engine/target`, each removed by `cargo clean --target-dir <dir>`; sizes listed.
 #                  Never models/, a venv or node_modules.
@@ -181,6 +184,24 @@ for d in "$MAIN_ROOT/.claude/tmp/cargo-target/hooks" "$MAIN_ROOT/.claude/tmp/car
     "$MAIN_ROOT"/.claude/worktrees/*/.claude/tmp/cargo-target/* \
     "$MAIN_ROOT"/.claude/worktrees/*/engine/target "$MAIN_ROOT/engine/target"; do
     [ -d "$d" ] && [ ! -L "$d" ] && targets+=("$d")
+done
+# Per-checkout target dirs (`hooks-<key>`, `engine-spikes-<key>`, `whisper-native-<key>`, key =
+# ot_checkout_key of the worktree root; of the crate dir for whisper-native): the dir of a worktree
+# that `git worktree list` no longer shows is stale and goes with the rest; a live one is kept.
+live_target_names=" "
+while read -r _ wt_path; do
+    [ -n "$wt_path" ] || continue
+    live_target_names+="hooks-$(ot_checkout_key "$wt_path") engine-spikes-$(ot_checkout_key "$wt_path") "
+    live_target_names+="whisper-native-$(ot_checkout_key "$wt_path/tools/engine-spikes/whisper-native") "
+done < <(git worktree list --porcelain | grep '^worktree ')
+for d in "$MAIN_ROOT"/.claude/tmp/cargo-target/{hooks,engine-spikes,whisper-native}-*; do
+    [ -d "$d" ] && [ ! -L "$d" ] || continue
+    [[ "${d##*/}" =~ ^(hooks|engine-spikes|whisper-native)-[0-9a-f]{12}$ ]] || continue
+    if [[ "$live_target_names" == *" ${d##*/} "* ]]; then
+        echo "  kept (its checkout exists): $d ($(du -sh "$d" 2>/dev/null | cut -f1))"
+    else
+        targets+=("$d")
+    fi
 done
 for d in "${targets[@]}"; do
     size="$(du -sh "$d" 2>/dev/null | cut -f1)"

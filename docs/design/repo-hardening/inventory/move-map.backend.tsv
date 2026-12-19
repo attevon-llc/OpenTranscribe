@@ -2007,3 +2007,4 @@ backend/app/schemas/speaker_list.py	keep	keep	-	-	-	keep	-	wavefix-14: checked a
 backend/app/tasks/embeddings/embedding_migration_v4_scope.py	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
 backend/app/tasks/embeddings/speaker_embedding_migration.py	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
 backend/app/tasks/files/imohash_recompute.py	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
+backend/app/scripts/__init__.py	keep	keep	-	-	-	keep	-	g0fix: new file, stays where it is

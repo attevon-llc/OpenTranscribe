@@ -52,7 +52,7 @@ _STRIP_MAIN = (
 
 #: The npm scripts that carry the frontend's actual test evidence, and what each is for.
 _REQUIRED_STEPS = {
-    "npm run test:coverage": "the vitest suite itself, with the coverage floors evaluated",
+    "test:coverage": "the vitest suite itself, with the coverage floors evaluated",
     "npm run test:audit:selftest": (
         "the auditor's own 27 cases. It runs FIRST because a detector that stops matching "
         "reports zero findings, which is indistinguishable from a clean suite"
@@ -290,7 +290,7 @@ def test_the_related_branch_still_falls_back_to_the_full_coverage_run():
     assert closing, "the RELATED_ONLY branch has no else (the full-suite fallback)"
     related, full = branch[: closing.start()], branch[closing.end() :]
     assert "vitest related --run" in related
-    assert "npm run test:coverage" not in related
-    assert "npm run test:coverage" in full.split(f"\n{indent}fi", 1)[0], (
+    assert "test:coverage" not in related
+    assert "npm run --ignore-scripts test:coverage" in full.split(f"\n{indent}fi", 1)[0], (
         "without --related-only the script must still run the full suite with coverage floors"
     )

@@ -167,7 +167,6 @@ def run_knip(frontend: Path, *, production: bool = False, sync: bool = True) -> 
         if production
         else []
     )
-    cache = '../.cache/knip-production' if production else '../.cache/knip'
     proc = _run(
         [
             'npx',
@@ -176,9 +175,6 @@ def run_knip(frontend: Path, *, production: bool = False, sync: bool = True) -> 
             *mode,
             '--reporter',
             'json',
-            '--cache',
-            '--cache-location',
-            cache,
         ],
         frontend,
     )

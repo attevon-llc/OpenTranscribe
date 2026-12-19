@@ -36,7 +36,7 @@ pub use backend::{DiarBackend, DiarCapabilities, Finisher, HostPcm};
 pub use error::DiarError;
 pub use gender::{GenderClassifier, GenderError, GenderPolicy, SpeakerGender};
 pub use live::{LocalActivity, MaskedItem};
-pub use runner::{DiarRequest, Runner, RunnerConfig, RunnerHandle};
+pub use runner::{DEFAULT_LIVE_FOLLOW_UP, DiarRequest, Runner, RunnerConfig, RunnerHandle};
 pub use stage::{
     DiarDone, DiarJob, DiarizationStage, EmbedDone, EmbedItemResult, EmbedItemSpec, EmbedJob,
     EmbedStage, Skip,

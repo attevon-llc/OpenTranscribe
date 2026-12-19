@@ -33,7 +33,7 @@ from typing import TYPE_CHECKING
 from PIL import Image
 
 if TYPE_CHECKING:
-    from playwright.sync_api import FloatRect
+    from playwright.sync_api import FloatRect, Page
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 DEFAULT_OUT = REPO_ROOT / 'docs-site' / 'static' / 'img' / 'screenshots'
@@ -107,7 +107,7 @@ def padded_clip(box: FloatRect, pad: int) -> FloatRect:
     }
 
 
-def run_steps(page, steps: list[tuple[str, list[str]]]) -> None:
+def run_steps(page: Page, steps: list[tuple[str, list[str]]]) -> None:
     for kind, args in steps:
         if kind == 'goto':
             page.goto(os.environ['APP_URL'].rstrip('/') + args[0])

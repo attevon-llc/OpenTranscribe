@@ -118,7 +118,16 @@ def test_local_frontend_gate_runs_coverage() -> None:
         for line in FRONTEND_CHECK.read_text(encoding="utf-8").splitlines()
         if not line.lstrip().startswith("#")
     )
-    assert re.search(r'run_step\s+"[^"]*"\s+"[^"]*"\s+npm run test:coverage\b', live), (
+    assert re.search(
+        r'start_step\s+"[^"]*"\s+"[^"]*"\s+npm run (?:--ignore-scripts )?test:coverage\b', live
+    ), (
         "scripts/dev/frontend-check.sh must run `npm run test:coverage` (not plain `npm run test`), "
         "or the coverage floors are never checked before a push"
     )
+    # `--ignore-scripts` skips `pretest:coverage` (svelte-kit sync); that is only safe while the
+    # sync runs once beforehand, or vitest dies on the missing generated tsconfig.
+    invocation = live.index("test:coverage")
+    if "--ignore-scripts test:coverage" in live:
+        assert "npx svelte-kit sync" in live[:invocation], (
+            "`npm run --ignore-scripts test:coverage` needs `svelte-kit sync` to run before it"
+        )

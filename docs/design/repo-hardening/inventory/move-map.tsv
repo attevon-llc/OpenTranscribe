@@ -1192,3 +1192,4 @@ scripts/guards/allowlists/query_bounds.txt	keep	keep	-	-	-	keep	-	wavefix-14: ch
 scripts/guards/allowlists/sql_layer.txt	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
 scripts/guards/allowlists/style_literals.txt	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
 scripts/test/mock_http.py	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
+scripts/dev/frontend-check-selftest.sh	keep	keep	-	-	-	keep	-	g0fix: new file, stays where it is

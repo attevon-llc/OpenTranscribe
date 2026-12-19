@@ -210,7 +210,14 @@ def _redis_reachable() -> bool:
         return False
 
 
-@pytest.mark.skipif(not _redis_reachable(), reason="Redis cache (db=1) not reachable")
+@pytest.fixture(scope="session")
+def _redis_cache_required() -> None:
+    """Skip at setup, not at collection: the probe would run in every xdist worker."""
+    if not _redis_reachable():
+        pytest.skip("Redis cache (db=1) not reachable")
+
+
+@pytest.mark.usefixtures("_redis_cache_required")
 def test_redis_get_set_records_metrics():
     """redis_cache.get/set record cache_operations_total{cache=redis}."""
     from app.services.system.redis_cache_service import redis_cache
@@ -231,7 +238,7 @@ def test_redis_get_set_records_metrics():
     redis_cache.redis.delete(key)
 
 
-@pytest.mark.skipif(not _redis_reachable(), reason="Redis cache (db=1) not reachable")
+@pytest.mark.usefixtures("_redis_cache_required")
 def test_invalidate_tags_busts_key():
     """invalidate_tags drops the per-user tag cache key (write->fresh read)."""
     from app.services.system.redis_cache_service import redis_cache

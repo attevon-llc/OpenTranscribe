@@ -283,7 +283,7 @@ def _intro_lines() -> list[str]:
         'compiled with, or modified as part of the application source. This is the same base every major',
         'commercial SaaS product running in a Linux container relies on. It is legally distinct from a GPL',
         "**library directly imported into the application's own source code**, which is the higher-risk",
-        'pattern and is called out separately per language ecosystem below (see `mutagen` in the Python table).',
+        'pattern and is called out separately per language ecosystem below (see the application-level table).',
         'Attorneys should confirm this distinction applies as expected, not treat every GPL row as blocking.',
         '',
         '**One named exception worth flagging specifically**: FFmpeg (GPL-3.0-or-later as built) is not',
@@ -334,14 +334,6 @@ def _app_blocker_lines(datasets: dict[str, list[dict]]) -> list[str]:
         lines.extend(
             f'| {r["Area"]} | {r["Package"]} | {r["License"]} | {r.get("Reason", "")} |'
             for r in app_blockers
-        )
-        lines.append('')
-        lines.append(
-            '`mutagen` provenance: not a direct dependency — pulled in transitively as the '
-            '`mutagen (metadata)` extra of `yt-dlp[default]` (`backend/requirements.txt:238`), used '
-            'for reading audio tag metadata during video/audio ingestion. Confirm whether `yt-dlp` '
-            'can be installed with that extra disabled, or whether GPL-2.0-or-later is acceptable '
-            'for this specific usage (metadata *reading*, not modification/redistribution of `mutagen` itself).'
         )
     return lines
 

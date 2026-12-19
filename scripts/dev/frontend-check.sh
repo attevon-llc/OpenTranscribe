@@ -212,35 +212,73 @@ CHECK_OUTPUT=""
 # $1 = human label, $2 = grep -E pattern for a one-line failure summary ("" for none),
 # $3.. = the command.
 run_step() {
+    start_step "$@"
+    finish_steps
+}
+
+# Parallel steps (issue: speed plan H-5). start_step launches one check as a background job
+# whose combined output goes to its own file; finish_steps `wait`s each job BY PID, in launch
+# order, and replays its log and verdict in that order. `wait <pid>` returns that job's exit
+# status (GNU Bash manual, "Job Control Builtins"), so a failure in any step is never lost
+# behind a later success. A step started and finished immediately is the old sequential run.
+STEP_DIR=""
+STEP_PIDS=()
+STEP_LABELS=()
+STEP_PATTERNS=()
+STEP_OUTS=()
+
+start_step() {
     local label="$1"; shift
     local summary_pattern="$1"; shift
 
+    [ -n "$STEP_DIR" ] || STEP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/frontend-check.XXXXXX")"
+    local out="$STEP_DIR/step-${#STEP_PIDS[@]}.log"
     print_info "Running $label..."
-    local output
-    local exit_code=0
-    output=$(cd "$FRONTEND_DIR" && "$@" 2>&1) || exit_code=$?
+    (cd "$FRONTEND_DIR" && exec "$@") >"$out" 2>&1 &
+    STEP_PIDS+=("$!")
+    STEP_LABELS+=("$label")
+    STEP_PATTERNS+=("$summary_pattern")
+    STEP_OUTS+=("$out")
+}
 
-    if [ $exit_code -ne 0 ]; then
-        CHECK_FAILED=true
-        CHECK_OUTPUT="${CHECK_OUTPUT}
+finish_steps() {
+    local i exit_code output label summary_pattern summary
+    for i in "${!STEP_PIDS[@]}"; do
+        exit_code=0
+        wait "${STEP_PIDS[$i]}" || exit_code=$?
+        label="${STEP_LABELS[$i]}"
+        summary_pattern="${STEP_PATTERNS[$i]}"
+        output="$(cat "${STEP_OUTS[$i]}")"
+
+        if [ $exit_code -ne 0 ]; then
+            CHECK_FAILED=true
+            CHECK_OUTPUT="${CHECK_OUTPUT}
 --- ${label} failures ---
 ${output}"
-        print_error "$label failed"
-        if [ -n "$summary_pattern" ]; then
-            local summary
-            summary=$(echo "$output" | grep -E "$summary_pattern" | head -5 || true)
-            if [ -n "$summary" ]; then
-                echo "$summary"
+            print_error "$label failed"
+            if [ -n "$summary_pattern" ]; then
+                summary=$(echo "$output" | grep -E "$summary_pattern" | head -5 || true)
+                if [ -n "$summary" ]; then
+                    echo "$summary"
+                fi
+            fi
+            if [ "$VERBOSE" = true ]; then
+                echo "$output"
+            fi
+        else
+            print_success "$label passed"
+            if [ "$VERBOSE" = true ]; then
+                echo "$output"
             fi
         fi
-        if [ "$VERBOSE" = true ]; then
-            echo "$output"
-        fi
-    else
-        print_success "$label passed"
-        if [ "$VERBOSE" = true ]; then
-            echo "$output"
-        fi
+    done
+    STEP_PIDS=()
+    STEP_LABELS=()
+    STEP_PATTERNS=()
+    STEP_OUTS=()
+    if [ -n "$STEP_DIR" ]; then
+        rm -rf "$STEP_DIR"
+        STEP_DIR=""
     fi
 }
 
@@ -267,7 +305,14 @@ run_all_checks() {
     # English text passes here and ships untranslated. Parity is the floor, not the goal.
     run_step "i18n parity check" "" npm run check:i18n
 
-    run_step "svelte-check" "svelte-check found|Error:" \
+    # svelte-check, vitest (+ the auditors) and vite build are independent: each reads the
+    # sources and writes its own output (`coverage/`, `dist/`, nothing). They run as background
+    # jobs and are collected in this order after the fast fail-early steps above. `.svelte-kit`
+    # is synced ONCE here so none of the three regenerates it while another reads it
+    # (`pretest:coverage` would otherwise run `svelte-kit sync` beside svelte-check).
+    (cd "$FRONTEND_DIR" && npx svelte-kit sync >/dev/null 2>&1) || print_warning "svelte-kit sync failed, continuing anyway..."
+
+    start_step "svelte-check" "svelte-check found|Error:" \
         npx svelte-check --tsconfig ./tsconfig.json --threshold warning
 
     # The vitest suite — 189 files, ~1,750 tests — plus the frontend test auditor.
@@ -304,13 +349,15 @@ run_all_checks() {
         if [ "${#staged[@]}" -eq 0 ]; then
             print_info "vitest: no staged frontend files; the full suite runs at push stage"
         else
-            run_step "vitest related (${#staged[@]} staged files, ${vitest_workers} workers)" "Tests +[0-9]+ failed|Test Files +[0-9]+ failed" npx vitest related --run --passWithNoTests "--maxWorkers=${vitest_workers}" "${staged[@]}"
+            start_step "vitest related (${#staged[@]} staged files, ${vitest_workers} workers)" "Tests +[0-9]+ failed|Test Files +[0-9]+ failed" npx vitest related --run --passWithNoTests "--maxWorkers=${vitest_workers}" "${staged[@]}"
         fi
     else
-        run_step "vitest (with coverage floors, ${vitest_workers} workers)" "Tests +[0-9]+ failed|Test Files +[0-9]+ failed|Coverage for [a-z]+ .* does not meet" npm run test:coverage -- "--maxWorkers=${vitest_workers}"
+        # --ignore-scripts: skip `pretest:coverage` (a second svelte-kit sync, done above).
+        # npm still runs the named script itself (npm docs, "ignore-scripts").
+        start_step "vitest (with coverage floors, ${vitest_workers} workers)" "Tests +[0-9]+ failed|Test Files +[0-9]+ failed|Coverage for [a-z]+ .* does not meet" npm run --ignore-scripts test:coverage -- "--maxWorkers=${vitest_workers}"
     fi
-    run_step "frontend test-auditor self-test" "" npm run test:audit:selftest
-    run_step "frontend test-quality audit" "" npm run test:audit
+    start_step "frontend test-auditor self-test" "" npm run test:audit:selftest
+    start_step "frontend test-quality audit" "" npm run test:audit
 
     # vite build — the ONE step --check-only skips. Its `prebuild` downloads fonts and shells
     # out to `docker buildx`; measured at 91.8 s of a 328 s whole-tree run (issue #688), which
@@ -318,7 +365,7 @@ run_all_checks() {
     if [ "$BUILD_ENABLED" = true ]; then
         local writable_out=""
         if writable_out=$(cd "$FRONTEND_DIR" && check_build_output_writable 2>&1); then
-            run_step "vite build" "" npm run build
+            start_step "vite build" "" npm run build
         else
             print_error "$writable_out"
             CHECK_FAILED=true
@@ -327,6 +374,8 @@ run_all_checks() {
 ${writable_out}"
         fi
     fi
+
+    finish_steps
 }
 
 # Main execution

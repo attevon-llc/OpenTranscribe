@@ -33,7 +33,7 @@ paths = [
     "backend/tests/eval/**",
     "backend/tests/fixtures/**",
 ]
-markers = ["unit", "slow", "models", "host_venv_only", "opt_in_gate"]
+markers = ["unit", "slow", "models", "host_venv_only", "v070_image", "opt_in_gate"]
 
 [tier.api]
 description = "Backend endpoint, service and auth suites over a real Postgres, in the loose files of backend/tests."

@@ -1,6 +1,6 @@
 r"""Oracle for ot-pii: v0.7.0's whole Presidio analyzer, spaCy NER included (CPU).
 
-    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python -I \\
+    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 scripts/bench/run-in-v070.sh -I \\
         scripts/bench/pii_oracle/dump_patterns.py [--sets pii300,adv,gliner,b3,b3v070,e21,nemo500]
 
 Builds the analyzer exactly as the app did (v0.7.0's ``_build_analyzer(use_gliner=False)``,

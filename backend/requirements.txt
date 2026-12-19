@@ -142,9 +142,13 @@ multidict==6.9.1
 # Supporting libraries
 global-gender-predictor==0.0.5
 psutil==7.2.2
-# [default] extras: mutagen (metadata), pycryptodomex (stream decryption),
-# websockets (WS-based extractors), brotli (compressed responses), certifi (SSL)
-yt-dlp[default]==2026.10.26
+# Installed WITHOUT the [default] extra on purpose: that extra adds mutagen (GPL-2.0-or-later),
+# which only yt-dlp's EmbedThumbnail postprocessor uses and the app never runs (it uses
+# FFmpegVideoRemuxer, FFmpegMetadata and FFmpegExtractAudio, which call ffmpeg). The rest of
+# the extra is pinned below: pycryptodomex, brotli, websockets, certifi, requests, urllib3,
+# yt-dlp-ejs (the JS challenge solver the Deno runtime runs).
+yt-dlp==2026.10.26
+yt-dlp-ejs==0.8.0
 
 # Cloud ASR provider SDKs (lazily imported — only needed for configured provider)
 # deepgram-sdk<7.6.0 breaks under websockets>=15: DeepgramClient.listen.v1 eagerly imports
@@ -259,7 +263,7 @@ pyyaml==6.0.4             # via huggingface_hub and others — drifted 6.0.3 (ve
 # the latest release. Pinned FORWARD to the version the image was built and tested with.
 # Same trade as the block above: a security update to one of these is now an edit here.
 billiard==4.3.2            # via celery
-brotli==1.2.1              # via yt-dlp[default]
+brotli==1.2.1              # via yt-dlp
 charset-normalizer==3.5.2  # via requests
 click-repl==0.4.1          # via celery
 deprecated==3.0.1          # via limits, opentelemetry-api
@@ -289,7 +293,7 @@ opentelemetry-instrumentation-httpx==0.66b2
 pyasn1==0.6.5              # via ldap3, pyasn1-modules
 pycparser==3.12            # via cffi
 pycryptodome==4.5.0        # via minio
-pycryptodomex==3.24.2      # via yt-dlp[default]
+pycryptodomex==3.24.2      # via yt-dlp
 pyjwt==2.15.1              # via msal
 pytz==2026.6               # via flower
 s3transfer==0.19.3         # via boto3

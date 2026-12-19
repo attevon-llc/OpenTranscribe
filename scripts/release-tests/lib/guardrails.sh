@@ -384,8 +384,8 @@ gr_wait_for_stock_containers_gone() {
             echo "$names" >&2
             return 3
         fi
-        sleep 2
-        waited=$((waited + 2))
+        sleep 1
+        waited=$((waited + 1))
     done
 }
 

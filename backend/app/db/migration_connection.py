@@ -1,5 +1,6 @@
 """How the migration runner and Alembic connect: owner URL, SSL mode, maintenance switch."""
 
+import weakref
 from typing import Any
 
 from sqlalchemy import create_engine
@@ -52,6 +53,10 @@ class SessionSet:
             dbapi_connection.autocommit = previous
 
 
+_STATEMENT_TIMEOUT_LISTENERS: weakref.WeakKeyDictionary[Engine, SessionSet] = (
+    weakref.WeakKeyDictionary()
+)
+
 set_audit_maintenance_on_connect = SessionSet(f"SET {AUDIT_MAINTENANCE_GUC} = 'on'")
 """``PoolEvents.connect`` listener: session-level ``SET`` of the maintenance switch."""
 
@@ -83,17 +88,30 @@ def install_statement_timeout(engine: Engine, timeout_ms: int) -> Engine:
     reason (proxies reject libpq ``options``). A statement past it is cancelled with
     SQLSTATE 57014 ``query_canceled``, which the API answers 503
     (``app.core.db_overload``). ``timeout_ms`` is coerced to ``int``; 0 or less installs
-    nothing, which is the coded default, so Celery workers, the migrate step and scripts
-    keep the server default (off). A route that legitimately needs longer uses
-    ``SET LOCAL statement_timeout`` inside its own transaction and says why.
+    nothing. A process that legitimately runs long statements calls
+    :func:`release_statement_timeout`; a single route uses ``SET LOCAL statement_timeout``
+    inside its own transaction and says why.
     """
     if int(timeout_ms) > 0:
-        event.listen(
-            engine,
-            "connect",
-            SessionSet(f"SET statement_timeout = {int(timeout_ms)}"),
-        )
+        listener = SessionSet(f"SET statement_timeout = {int(timeout_ms)}")
+        event.listen(engine, "connect", listener)
+        _STATEMENT_TIMEOUT_LISTENERS[engine] = listener
     return engine
+
+
+def release_statement_timeout(engine: Engine) -> bool:
+    """Stop applying ``statement_timeout`` to ``engine``'s connections; True when one was set.
+
+    For processes whose work is legitimately long (Celery workers, maintenance CLIs). The
+    listener is removed and the pool is disposed so connections that already ran the ``SET``
+    are not reused (``close=False``: after a fork they share sockets with the parent).
+    """
+    listener = _STATEMENT_TIMEOUT_LISTENERS.pop(engine, None)
+    if listener is None:
+        return False
+    event.remove(engine, "connect", listener)
+    engine.dispose(close=False)
+    return True
 
 
 def install_audit_maintenance_switch(engine: Engine) -> Engine:

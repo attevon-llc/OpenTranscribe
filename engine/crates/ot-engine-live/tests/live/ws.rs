@@ -16,17 +16,15 @@ use ot_engine_live::ring::PcmRing;
 use ot_engine_live::sink::EventSink;
 use ot_engine_live::slots::SlotLease;
 use serde_json::Value;
-use tokio::net::TcpStream;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::http::{HeaderValue, StatusCode};
 use tokio_tungstenite::tungstenite::{Error as WsError, Message};
-use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
 
 use ot_engine_live::service::SessionAdmission;
 
 use crate::common::{Harness, ORIGIN, claims, serve, serve_with, settings};
 
-pub(crate) type Ws = WebSocketStream<MaybeTlsStream<TcpStream>>;
+pub(crate) type Ws = ot_test_support::ws::Ws;
 
 const START: &str = r#"{"type":"start","v":1,"language":"en","engine":"auto","lookahead_ms":160,"sample_rate":16000,"format":"pcm_s16le","frame_ms":40}"#;
 
@@ -107,28 +105,12 @@ pub(crate) async fn until_suggestion(
 
 /// The next server event, skipping Pings; `Err(code)` when the socket closed.
 pub(crate) async fn next(ws: &mut Ws) -> Result<Value, Option<u16>> {
-    loop {
-        let msg = tokio::time::timeout(Duration::from_secs(5), ws.next())
-            .await
-            .expect("no frame within 5 s");
-        match msg {
-            Some(Ok(Message::Text(t))) => return Ok(serde_json::from_str(t.as_str()).unwrap()),
-            Some(Ok(Message::Close(f))) => return Err(f.map(|f| u16::from(f.code))),
-            Some(Ok(_)) => {}
-            Some(Err(_)) | None => return Err(None),
-        }
-    }
+    ot_test_support::ws::next_event(ws, Duration::from_secs(5)).await
 }
 
 /// Reads until the close; returns its code and the events seen.
 pub(crate) async fn close_code(ws: &mut Ws) -> (Option<u16>, Vec<Value>) {
-    let mut seen = Vec::new();
-    loop {
-        match next(ws).await {
-            Ok(v) => seen.push(v),
-            Err(code) => return (code, seen),
-        }
-    }
+    ot_test_support::ws::until_close(ws, Duration::from_secs(5)).await
 }
 
 pub(crate) fn audio(first: u64, payload_bytes: usize) -> Message {

@@ -3090,8 +3090,8 @@ dependencies = [
  "ot-engine-core",
  "ot-engine-gpu",
  "ot-engine-vad",
+ "ot-test-support",
  "ot-whisper",
- "safetensors",
  "scriptrs",
  "serde",
  "serde_json",
@@ -3279,6 +3279,7 @@ dependencies = [
  "ot-engine-gpu",
  "ot-engine-live",
  "ot-engine-vad",
+ "ot-test-support",
  "proptest",
  "redis",
  "schemars",
@@ -3360,6 +3361,7 @@ dependencies = [
  "ot-engine-proto",
  "ot-engine-text",
  "ot-engine-vad",
+ "ot-test-support",
  "ot-whisper",
  "prost",
  "redis",
@@ -3451,6 +3453,7 @@ dependencies = [
  "libm",
  "ot-nn-ptx-sm75",
  "ot-nn-ptx-sm80",
+ "ot-test-support",
  "ot-whisper",
  "safetensors",
  "serde_json",
@@ -3525,6 +3528,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "ot-test-support"
+version = "0.8.0"
+dependencies = [
+ "futures-util",
+ "safetensors",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite",
+ "toml 1.2.3+spec-1.1.0",
+]
+
+[[package]]
 name = "ot-whisper"
 version = "0.8.0"
 dependencies = [
@@ -3538,6 +3553,7 @@ dependencies = [
  "ot-cpu",
  "ot-engine-core",
  "ot-engine-gpu",
+ "ot-test-support",
  "ot-whisper-ptx-sm75",
  "ot-whisper-ptx-sm80",
  "proptest",

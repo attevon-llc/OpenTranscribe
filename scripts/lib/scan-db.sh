@@ -54,26 +54,54 @@ trivy_base_cache_dir() {
     printf '%s\n' "${TRIVY_CACHE_DIR:-${XDG_CACHE_HOME:-${HOME}/.cache}/trivy}"
 }
 
+# trivy_link_pinned_db <base> <dir>: hard-link the pinned DB(s) from the base cache into <dir>
+# (replacing any earlier link, so a re-pinned DB is picked up). Fails without a pinned trivy.db.
+trivy_link_pinned_db() {
+    local base="$1" dir="$2" sub
+    for sub in db java-db; do
+        rm -rf "${dir:?}/${sub}"
+        [ -d "${base}/${sub}" ] || continue
+        cp -al "${base}/${sub}" "${dir}/${sub}" 2>/dev/null ||
+            cp -a "${base}/${sub}" "${dir}/${sub}" || return 1
+    done
+    [ -f "${dir}/db/trivy.db" ]
+}
+
 # trivy_private_cache: print a fresh cache dir holding the pinned DB(s). The caller removes it.
 # Created beside the base cache so the hard links stay on one filesystem.
 trivy_private_cache() {
-    local base private sub
+    local base private
     base="$(trivy_base_cache_dir)"
     mkdir -p "${base}" || return 1
     private="$(mktemp -d "${base}/scan.XXXXXX")" || return 1
-    for sub in db java-db; do
-        [ -d "${base}/${sub}" ] || continue
-        cp -al "${base}/${sub}" "${private}/${sub}" 2>/dev/null ||
-            cp -a "${base}/${sub}" "${private}/${sub}" || {
-                rm -rf "${private}"
-                return 1
-            }
-    done
-    [ -f "${private}/db/trivy.db" ] || {
+    trivy_link_pinned_db "${base}" "${private}" || {
         rm -rf "${private}"
         return 1
     }
     printf '%s\n' "${private}"
+}
+
+# trivy_keyed_cache <key>: print the long-lived private cache dir for one (component, trivy
+# version) key, creating it with the pinned DB(s) linked in. Unlike trivy_private_cache it is
+# kept between scans, so a rescan reuses the analysed layers (trivy's fanal cache,
+# https://trivy.dev/latest/docs/configuration/cache/) instead of re-reading a 13.8 GB image.
+# One dir per key keeps the no-shared-lock rule: only one scan of a key runs at a time (the
+# caller holds an flock on <dir>.lock). Removed by scripts/release/release-tidy.sh --yes.
+trivy_keyed_cache() {
+    local key="$1" base dir
+    base="$(trivy_base_cache_dir)"
+    dir="${base}/scan-cache/${key}"
+    mkdir -p "${dir}" || return 1
+    trivy_link_pinned_db "${base}" "${dir}" || return 1
+    printf '%s\n' "${dir}"
+}
+
+# trivy_cache_key <component>: component plus the installed trivy version, filesystem-safe,
+# because a cache written by another trivy version is not reused.
+trivy_cache_key() {
+    local ver
+    ver="$(trivy --version 2>/dev/null | sed -n '1s/^Version: *//p' | tr -c 'A-Za-z0-9.\n_-' '_')"
+    printf '%s\n' "$(printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '_')-${ver:-unknown}"
 }
 
 # Vulnerability DB versions, as JSON fields for the verdict. Empty string when unreadable

@@ -1,6 +1,6 @@
 r"""CPU oracle for the native spaCy model layers (RF-S2, v0.8.0 plan sections 4.3 and 11.5).
 
-    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python -I \
+    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 scripts/bench/run-in-v070.sh -I \
         scripts/bench/spacy_oracle/dump_nn.py --docs DOCS.jsonl --out DIR [--detail full|final]
     ... dump_nn.py --in-house --params --out DIR   (the committed in-house goldens)
     ... dump_nn.py --earnings21 DIR --goldens 17 --out DIR   (Earnings-21 goldens, not committed)

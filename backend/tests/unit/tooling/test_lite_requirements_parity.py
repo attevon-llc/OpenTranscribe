@@ -49,7 +49,7 @@ def _pins(name: str) -> dict[str, tuple[str, str]]:
 def test_the_pin_parser_reads_extras_and_versions() -> None:
     """Guard on the guard: a parser that returns nothing makes every comparison vacuous."""
     prod = _pins("requirements.txt")
-    assert prod["fastapi"][1] and prod["yt-dlp"][0] == "[default]", prod.get("yt-dlp")
+    assert prod["fastapi"][1] and prod["uvicorn"][0] == "[standard]", prod.get("uvicorn")
     assert len(prod) > 100
 
 

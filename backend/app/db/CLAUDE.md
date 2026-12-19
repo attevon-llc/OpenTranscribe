@@ -61,7 +61,7 @@ file (the legacy one was removed in v0.7.0; pre-Alembic v0.3.3 databases are sti
   then verify by mutation (delete the name, the self-test must break).
 - **`DB_IDLE_IN_TRANSACTION_TIMEOUT_MS`** (default 5 min, 0 disables) is the server-side backstop (#1381):
   `ALTER ROLE ... SET` at startup plus a pool `connect` event. It cannot interrupt a slow query, only an idle one.
-- **Overload is a 503**: pool timeout, `DB_STATEMENT_TIMEOUT_MS` and `REQUEST_DEADLINE_SECONDS` answer 503 +
+- **Overload is a 503**: pool timeout, `DB_STATEMENT_TIMEOUT_MS` (30 s coded default; long-running processes call `release_statement_timeout`, see notes/roles-and-idle-timeout.md) and `REQUEST_DEADLINE_SECONDS` answer 503 +
   `Retry-After`; a broad `except` around session use calls `core.db_overload.reraise_db_overload(exc)` first.
   Auth ends its read transaction (`end_read_transaction`) so a handler starts with no connection checked out.
   Detail for roles, backstop and lifecycle: `backend/app/db/notes/roles-and-idle-timeout.md`.

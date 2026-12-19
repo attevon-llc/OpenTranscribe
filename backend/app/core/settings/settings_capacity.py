@@ -17,8 +17,8 @@ class CapacitySettings(BaseSettings):
 
     # SQLAlchemy connection pool for the FastAPI backend. Celery workers build
     # their own engines, so these sizes mainly control API concurrency.
-    DB_POOL_SIZE: int = 20
-    DB_MAX_OVERFLOW: int = 40
+    DB_POOL_SIZE: int = 15
+    DB_MAX_OVERFLOW: int = 15
     # Worker threads for the API's sync handlers, sync dependencies and
     # run_in_threadpool calls (Starlette's default is 40). 0 = size it to the DB
     # pool capacity (DB_POOL_SIZE + DB_MAX_OVERFLOW, never below 40). A handler
@@ -40,10 +40,12 @@ class CapacitySettings(BaseSettings):
     # quickly instead of piling up requests.
     DB_POOL_TIMEOUT_SECONDS: float = 5.0
     # Postgres statement_timeout for every connection of THIS process's pool, in ms
-    # (app/db/migration_connection.install_statement_timeout). 0 = off, the coded default,
-    # so Celery workers, the migrate step and scripts are unaffected; the backend service's
-    # compose environment sets 30000. A statement past it is answered 503.
-    DB_STATEMENT_TIMEOUT_MS: int = 0
+    # (app/db/migration_connection.install_statement_timeout). The coded default is ON
+    # (30000), the one place the number lives; compose does not restate it. Long-running
+    # processes release it: Celery workers and beat (core/celery_worker_lifecycle.py),
+    # the app.scripts CLIs (app/scripts/__init__.py) and the migration engine, which never
+    # installs it. A statement past it is answered 503. 0 = off.
+    DB_STATEMENT_TIMEOUT_MS: int = 30000
     # Seconds of database work one HTTP request may do: past it, its next statement is
     # refused and the request answered 503 (app/db/request_deadline.py). Below the 60 s
     # most clients give up at; uploads, SSE streams and /metrics are exempt

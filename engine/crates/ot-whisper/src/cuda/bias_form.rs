@@ -60,9 +60,18 @@ pub(crate) fn probe_rows(rows: &RowSets, site: Site) -> Option<usize> {
         .or_else(|| check.iter().copied().min())
 }
 
-/// `n` FP16 inputs in [-0.5, 0.5), the same on every run (SplitMix64).
+/// The seed of the probe's inputs.
+const PROBE_SEED: u64 = 0x9E37_79B9_7F4A_7C15;
+
+/// `n` FP16 inputs in [-0.5, 0.5), the same on every run.
 fn probe_inputs(n: usize) -> Vec<u16> {
-    let mut state = 0x9E37_79B9_7F4A_7C15_u64;
+    seeded_f16(n, PROBE_SEED, 0.5)
+}
+
+/// `n` FP16 values in `[-scale, scale)`, the same for the same `seed` (SplitMix64).
+#[must_use]
+pub fn seeded_f16(n: usize, seed: u64, scale: f32) -> Vec<u16> {
+    let mut state = seed;
     (0..n)
         .map(|_| {
             state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
@@ -71,7 +80,7 @@ fn probe_inputs(n: usize) -> Vec<u16> {
             z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
             z ^= z >> 31;
             let unit = (z >> 40) as f32 / (1u64 << 24) as f32;
-            f16::from_f32(unit - 0.5).to_bits()
+            f16::from_f32((unit * 2.0 - 1.0) * scale).to_bits()
         })
         .collect()
 }

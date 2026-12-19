@@ -104,6 +104,15 @@ jobs:
       - name: Build the pinned test ffmpeg
         run: scripts/engine/engine-test-ffmpeg.sh
 
+      # The test arm runs `cargo nextest run` (parallel test binaries) and then `cargo test --doc`
+      # (nextest does not run doctests). The version is the one pinned in the header of
+      # scripts/engine/engine-cargo-hook.sh; the action downloads the pre-built binary
+      # (nexte.st, "Pre-built binaries"), pinned by commit SHA.
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+        with:
+          tool: nextest@0.9.152
+
       - name: test (workspace incl. the layering test, then the kernels feature)
         run: scripts/engine/engine-cargo-hook.sh test
 

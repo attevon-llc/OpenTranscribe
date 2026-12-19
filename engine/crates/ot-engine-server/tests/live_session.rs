@@ -14,7 +14,6 @@
 
 #![expect(
     clippy::unwrap_used,
-    clippy::expect_used,
     reason = "test helpers; a failed unwrap is a failed test"
 )]
 
@@ -24,7 +23,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use futures_util::{SinkExt, StreamExt};
+use futures_util::SinkExt;
 use ot_engine_asr::testing::{FakeBackend, word_per_second};
 use ot_engine_asr::{AsrError, LanguageIdentifier, LanguageScore, PcmSource, WindowSpec};
 use ot_engine_config::LiveCommitPolicy;
@@ -38,13 +37,11 @@ use ot_engine_server::routes::Components;
 use ot_engine_vad::testing::ScriptedVad;
 use ot_engine_vad::{VadError, VadModel};
 use serde_json::Value;
-use tokio::net::TcpStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::http::HeaderValue;
-use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
 
-type Ws = WebSocketStream<MaybeTlsStream<TcpStream>>;
+type Ws = ot_test_support::ws::Ws;
 
 const ORIGIN: &str = "http://localhost:5173";
 const START: &str = r#"{"type":"start","v":1,"language":"en","engine":"auto","lookahead_ms":160,"sample_rate":16000,"format":"pcm_s16le","frame_ms":40}"#;
@@ -190,28 +187,12 @@ async fn open(live: &Live) -> Ws {
 
 /// The next event, or the close code.
 async fn next(ws: &mut Ws) -> Result<Value, Option<u16>> {
-    loop {
-        let msg = tokio::time::timeout(Duration::from_secs(10), ws.next())
-            .await
-            .expect("no frame within 10 s");
-        match msg {
-            Some(Ok(Message::Text(t))) => return Ok(serde_json::from_str(t.as_str()).unwrap()),
-            Some(Ok(Message::Close(f))) => return Err(f.map(|f| u16::from(f.code))),
-            Some(Ok(_)) => {}
-            Some(Err(_)) | None => return Err(None),
-        }
-    }
+    ot_test_support::ws::next_event(ws, Duration::from_secs(10)).await
 }
 
 /// Every event until the close, and its code.
 async fn until_close(ws: &mut Ws) -> (Option<u16>, Vec<Value>) {
-    let mut seen = Vec::new();
-    loop {
-        match next(ws).await {
-            Ok(v) => seen.push(v),
-            Err(code) => return (code, seen),
-        }
-    }
+    ot_test_support::ws::until_close(ws, Duration::from_secs(10)).await
 }
 
 /// Streams `frames` 40 ms frames of audio at real time.

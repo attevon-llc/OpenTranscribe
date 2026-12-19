@@ -1,0 +1,26 @@
+[package]
+name = "ot-test-support"
+description = "Test helpers shared by the engine crates' tests: checkpoint rewriting, kernel-parity reporting, the kernel manifest reader and the live WebSocket client. A dev-dependency only."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+# Apache-2.0: the Apache-2.0 model crates (ot-whisper, ot-nn, ot-encoder) use it in their tests.
+license = "Apache-2.0"
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+# A leaf: it names no engine or model crate, so any crate may list it under `[dev-dependencies]`
+# without a cycle. Docs: https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#development-dependencies
+[dependencies]
+# The checkpoint writer (src/checkpoint.rs).
+safetensors.workspace = true
+# The kernel manifest reader (src/manifest.rs).
+toml.workspace = true
+# The WebSocket event reader (src/ws.rs).
+futures-util.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["net", "time"] }
+tokio-tungstenite.workspace = true

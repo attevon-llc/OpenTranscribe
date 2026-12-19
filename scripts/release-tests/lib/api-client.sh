@@ -41,7 +41,7 @@ ac_wait_for_health() {
             ac_log "backend healthy"
             return 0
         fi
-        sleep 5
+        sleep 1
     done
     ac_die "backend never reached healthy state within ${timeout}s"
 }
@@ -70,7 +70,7 @@ ac_wait_for_frontend() {
             ac_log "frontend reachable"
             return 0
         fi
-        sleep 5
+        sleep 1
     done
     ac_warn "frontend never answered within ${timeout}s"
     return 1
@@ -404,7 +404,7 @@ ac_wait_for_file_status() {
                 ;;
         esac
         ac_log "  file $file_uuid status=${status:-<unknown>} (waiting)"
-        sleep 10
+        sleep 2
     done
     ac_dump_failure_diagnostics "$file_uuid"
     ac_die "file $file_uuid never reached completed status within ${timeout}s"

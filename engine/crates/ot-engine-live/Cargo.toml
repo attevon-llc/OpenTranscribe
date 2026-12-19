@@ -48,6 +48,8 @@ ed25519-dalek = { workspace = true, optional = true }
 test-support = ["dep:base64", "dep:ed25519-dalek"]
 
 [dev-dependencies]
+# Shared test helpers: live WebSocket event reader (tests/live/ws.rs).
+ot-test-support.workspace = true
 # Turns on `test-support` for this crate's own tests (Cargo unifies a package's dev-dependency
 # features into its test builds), as ot-engine-gpu does.
 ot-engine-live = { path = ".", features = ["test-support"] }

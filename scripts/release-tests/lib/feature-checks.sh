@@ -417,13 +417,13 @@ fc_check_voiceprints_toggle() {
 fc_wait_labels() {
     local label="$1" f="$2" mode="$3" rc=1 deadline _try
     deadline=$((SECONDS + FC_RESYNC_TIMEOUT_S))
-    for _try in $(seq 1 $((FC_RESYNC_TIMEOUT_S / 5 + 1))); do
+    for _try in $(seq 1 $((FC_RESYNC_TIMEOUT_S / 2 + 1))); do
         FC_BODY="$(fc_probe "$FC_BACKEND_CONTAINER" labels "$f")"
         rc=0
         fc_eval os-labels "$FC_VOICE_NAME" "$mode" || rc=$?
         [[ "$rc" == "0" ]] && break
         ((SECONDS < deadline)) || break
-        sleep 5
+        sleep 2
     done
     fc_record "$label" "$rc"
 }
@@ -513,13 +513,13 @@ fc_check_audited_purge() {
     if fc_need "purge: POST /admin/privacy-policy/purge (personal scope) is accepted" 202; then
         task="$(fc_field task_id)"
         deadline=$((SECONDS + FC_PURGE_TIMEOUT_S))
-        for _try in $(seq 1 $((FC_PURGE_TIMEOUT_S / 10))); do
+        for _try in $(seq 1 $((FC_PURGE_TIMEOUT_S / 2))); do
             fc_call GET "/privacy/purge/$task"
             rc=0
             fc_eval purge-terminal || rc=$?
             [[ "$rc" == "0" ]] && break
             ((SECONDS < deadline)) || break
-            sleep 10
+            sleep 2
         done
         if fc_need "purge: GET /privacy/purge/{task} answers 200" 200; then
             fc_judge "purge: completed with per-store counts, residual_ok and an audit reference" \
@@ -534,13 +534,13 @@ fc_check_audited_purge() {
         # Only PASS or the documented "audit off" SKIP end the poll; a FAIL (no event yet, or the
         # store answering with an internal error) is retried until the deadline.
         deadline=$((SECONDS + 60))
-        for _try in $(seq 1 12); do
+        for _try in $(seq 1 30); do
             fc_call GET "/admin/audit-logs?event_type=privacy.voiceprints.purge&limit=5"
             rc=0
             fc_eval audit-search || rc=$?
             [[ "$rc" == "0" || "$rc" == "2" ]] && break
             ((SECONDS < deadline)) || break
-            sleep 5
+            sleep 2
         done
         if [[ "$FC_CODE" == "200" ]]; then
             fc_record "purge: an audit event for it is searchable in the audit store" "$rc"
@@ -564,10 +564,10 @@ fc_check_exports() {
     dir="$(mktemp -d)"
     for fmt in txt json csv srt vtt md; do
         # 409 means redaction detection has not produced spans yet; it clears on its own.
-        for _try in 1 2 3 4 5 6 7 8 9 10 11 12; do
+        for _try in $(seq 1 30); do
             fc_request "$dir/export.$fmt" GET "/files/$f/export?format=$fmt"
             [[ "$FC_CODE" != "409" ]] && break
-            sleep 5
+            sleep 2
         done
         if [[ "$FC_CODE" != "200" ]]; then
             as_record FAIL "export: GET /files/{uuid}/export?format=$fmt" "HTTP $FC_CODE"
@@ -577,10 +577,10 @@ fc_check_exports() {
         fc_judge "export: $fmt is a real $fmt file" export-file "$fmt" "$dir/export.$fmt"
     done
     for fmt in docx pdf; do
-        for _try in 1 2 3 4 5 6; do
+        for _try in $(seq 1 15); do
             fc_call POST "/files/$f/export/document" "{\"format\": \"$fmt\"}"
             [[ "$FC_CODE" != "409" ]] && break
-            sleep 5
+            sleep 2
         done
         if [[ "$FC_CODE" != "202" ]]; then
             as_record FAIL "export: POST /files/{uuid}/export/document ($fmt)" "HTTP $FC_CODE"
@@ -614,13 +614,13 @@ fc_check_post_processing() {
         return 0
     fi
     deadline=$((SECONDS + FC_PP_TIMEOUT_S))
-    for _try in $(seq 1 $((FC_PP_TIMEOUT_S / 5))); do
+    for _try in $(seq 1 $((FC_PP_TIMEOUT_S / 2))); do
         fc_call GET "/files/$f/post-processing"
         rc=0
         fc_eval pp-settled || rc=$?
         [[ "$rc" == "0" ]] && break
         ((SECONDS < deadline)) || break
-        sleep 5
+        sleep 2
     done
     if ! fc_need "notifications: GET /files/{uuid}/post-processing answers 200" 200; then
         return 0
@@ -651,13 +651,13 @@ fc_pick_video() {
 fc_poll_probe() {
     local label="$1" timeout="$2" f="$3" cmd="$4" pred="$5" rc=1 deadline _try
     deadline=$((SECONDS + timeout))
-    for _try in $(seq 1 $((timeout / 5 + 1))); do
+    for _try in $(seq 1 $((timeout / 2 + 1))); do
         FC_BODY="$(fc_probe "$FC_BACKEND_CONTAINER" "$cmd" "$f")"
         rc=0
         fc_eval "$pred" || rc=$?
         [[ "$rc" != "1" ]] && break
         ((SECONDS < deadline)) || break
-        sleep 5
+        sleep 2
     done
     fc_record "$label" "$rc"
 }

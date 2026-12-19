@@ -12,13 +12,13 @@
 # ///
 r"""O-relpos-enc: MPNet and DeBERTa-v2 references, FP32 CPU (RF-E3).
 
-    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python -I \\
+    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 scripts/bench/run-in-v070.sh -I \\
         scripts/bench/encoder_oracle/relpos_refs.py tiny \\
         --out engine/crates/ot-encoder/tests/fixtures/tiny-relpos
 
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 \\
     HF_HOME=<main checkout>/.claude/work/model-parity/hf-home \\
-        backend/venv/bin/python -I scripts/bench/encoder_oracle/relpos_refs.py real \\
+        scripts/bench/run-in-v070.sh -I scripts/bench/encoder_oracle/relpos_refs.py real \\
         --out <main checkout>/.claude/work/model-parity/encoder-relpos \\
         --manifest engine/crates/ot-encoder/tests/fixtures/real-relpos/MANIFEST.sha256
 

@@ -3,8 +3,8 @@
 Embeddings, reference labels and v0.7.0's diarization outputs for the labelled voice sets,
 **computed once**, stored durably and pinned by a committed sha256 manifest. Nothing here
 recomputes, relabels or overwrites. The speaker clustering design notes
-section A.4. Run everything with `backend/venv/bin/python` (numpy and safetensors 0.8.0 live
-there); the stdlib `python3` lacks them.
+section A.4. Pure bank commands run with `backend/venv/bin/python` (numpy, safetensors 0.8.0); anything importing pyannote
+(`reference`, `swap.py`, `cluster_cells.py`) runs in the pinned v0.7.0 image: `scripts/bench/run-in-v070.sh` (`--rw` outputs).
 
 ## Layout (main checkout, git-ignored `benchmark/speaker_bank/`)
 

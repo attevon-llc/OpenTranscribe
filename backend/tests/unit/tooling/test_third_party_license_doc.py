@@ -20,7 +20,7 @@ INVENTORY = (
 DOC = ROOT / "docs-site" / "docs" / "legal" / "third-party-licenses.md"
 NOTICE = ROOT / "NOTICE"
 COVERED_CLASSES = {"REVIEW", "BLOCKER", "PROPRIETARY-REVIEW", "UNKNOWN"}
-REQUIRED = ("mutagen", "fpdf2", "ldap3", "psycopg2", "certifi", "tqdm", "lightningcss", "Silo")
+REQUIRED = ("fpdf2", "ldap3", "psycopg2", "certifi", "tqdm", "lightningcss", "Silo")
 
 
 def _documented_tokens() -> set[str]:

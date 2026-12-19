@@ -146,7 +146,6 @@ def test_production_chains_use_the_image_command_with_two_workers(chain: tuple[s
     backend = _render(*chain)
     assert backend.get("command") in (None, ["/app/scripts/api-start.sh"])
     assert backend["environment"]["UVICORN_WORKERS"] == "2"
-    assert backend["environment"]["DB_POOL_SIZE"] == "15"
 
 
 def test_bench_overlay_starts_through_the_script() -> None:

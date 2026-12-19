@@ -388,8 +388,8 @@ except Exception:
 print(d.get("total_results") or len(d.get("results") or d.get("hits") or []))
 ' 2>/dev/null)" || hits=""
             [[ "$hits" =~ ^[0-9]+$ ]] && [ "$hits" -ge 1 ] && break
-            sleep 10
-            waited=$((waited + 10))
+            sleep 2
+            waited=$((waited + 2))
         done
         if [[ "$hits" =~ ^[0-9]+$ ]]; then
             as_assert_ge "F-5: hybrid search returns hits after recovery" "$hits" 1

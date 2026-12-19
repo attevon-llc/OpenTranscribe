@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """RF-AL measurement helpers: segments out of an engine result, the reference aligner, hypotheses.
 
-Run with the backend venv's interpreter (torch, torchaudio, transformers and whisperx 3.8.6 are
-installed there; nothing is installed for this).
+Run with scripts/bench/run-in-v070.sh, the pinned v0.7.0 image (torch, torchaudio, transformers and
+whisperx 3.8.6 are installed there; nothing is installed for this).
 
     segments    one engine ``JobResult`` (.pb) to ``{"segments": [{start, end, words}]}``
     reference   WhisperX 3.8.6 ``align`` (torchaudio ``forced_align`` over ``transformers``

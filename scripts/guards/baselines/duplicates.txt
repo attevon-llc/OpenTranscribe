@@ -8,11 +8,9 @@ backend/tests/api/test_metrics_scrape_cost.py	1	pre-existing duplicated blocks o
 backend/tests/api/test_org_redaction_floor_threading.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/api/test_per_file_options.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/api/test_retry_replays_request.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/api/test_speaker_clusters_quarantine.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/api/test_speaker_rename_service_sites.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/api/test_speaker_update.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/api/test_summary_export_endpoint.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/api/test_transcript_segments_quarantine.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/e2e/test_auth_flow.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/e2e/test_collection_management.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/e2e/test_file_detail_transcript.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced

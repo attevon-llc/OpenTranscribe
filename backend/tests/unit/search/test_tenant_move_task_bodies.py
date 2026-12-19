@@ -23,6 +23,7 @@ from app.tasks.search import tenant_move_task as task_module
 from tests.unit.support._tenant_move_world import ORG
 from tests.unit.support._tenant_move_world import a_run
 from tests.unit.support._tenant_move_world import build_world
+from tests.unit.support._tenant_move_world import patch_structure_lock
 
 pytestmark = pytest.mark.unit
 
@@ -34,14 +35,7 @@ def world(monkeypatch: pytest.MonkeyPatch):
 
 @pytest.fixture
 def lock(monkeypatch: pytest.MonkeyPatch):
-    state = {"acquired": True}
-
-    @contextmanager
-    def fake(timeout: int, wait: int):
-        yield state["acquired"]
-
-    monkeypatch.setattr(task_module, "_structure_lock", fake)
-    return state
+    return patch_structure_lock(monkeypatch, task_module)
 
 
 @pytest.fixture

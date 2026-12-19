@@ -8,7 +8,6 @@ no longer holds the slot, the failed-verification answer, and the rollback-windo
 from __future__ import annotations
 
 import time
-from contextlib import contextmanager
 
 import pytest
 
@@ -19,6 +18,7 @@ from app.services.search.chunk_rebuild_run import RebuildState
 from app.tasks.search import chunk_rebuild_task as task_module
 from tests.unit.support._tenant_move_world import a_run
 from tests.unit.support._tenant_move_world import build_world
+from tests.unit.support._tenant_move_world import patch_structure_lock
 
 pytestmark = pytest.mark.unit
 
@@ -30,14 +30,7 @@ def world(monkeypatch: pytest.MonkeyPatch):
 
 @pytest.fixture
 def lock(monkeypatch: pytest.MonkeyPatch):
-    state = {"acquired": True}
-
-    @contextmanager
-    def fake(timeout: int, wait: int):
-        yield state["acquired"]
-
-    monkeypatch.setattr(task_module, "_structure_lock", fake)
-    return state
+    return patch_structure_lock(monkeypatch, task_module)
 
 
 @pytest.fixture

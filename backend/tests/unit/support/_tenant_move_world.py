@@ -10,6 +10,8 @@ what the move changed. The real SQL is exercised by ``test_tenant_move_query_pla
 from __future__ import annotations
 
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
@@ -309,6 +311,18 @@ def build_world(monkeypatch: pytest.MonkeyPatch, *, fake_cluster: bool = True):
     return SimpleNamespace(
         db=db, cluster=cluster, redis=redis, bumps=bumps, audits=audits, target=target
     )
+
+
+def patch_structure_lock(monkeypatch: pytest.MonkeyPatch, task_module: Any) -> dict[str, bool]:
+    """Replace a task module's structure lock; the returned dict's ``acquired`` says who wins."""
+    state = {"acquired": True}
+
+    @contextmanager
+    def fake(timeout: int, wait: int) -> Iterator[bool]:
+        yield state["acquired"]
+
+    monkeypatch.setattr(task_module, "_structure_lock", fake)
+    return state
 
 
 def a_run(world, **overrides: Any) -> runs.RebuildRun:

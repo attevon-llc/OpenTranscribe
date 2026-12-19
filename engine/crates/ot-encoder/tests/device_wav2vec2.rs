@@ -44,6 +44,35 @@ struct RealInputs {
     clips: Vec<serde_json::Value>,
 }
 
+/// The recorded inputs and PyTorch activations the env var `var` points at.
+fn real_set(var: &str) -> TestResult<(RealInputs, MappedSafetensors)> {
+    let dir = PathBuf::from(std::env::var_os(var).ok_or_else(|| format!("set {var}"))?);
+    let inputs: RealInputs =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("inputs.json"))?)?;
+    let oracle = MappedSafetensors::open(&dir.join("activations.safetensors"))?;
+    Ok((inputs, oracle))
+}
+
+/// The production export (FP16) of the gender model, no Hub provenance.
+fn gender_options() -> ExportOptions {
+    ExportOptions {
+        dtype: WeightDtype::F16,
+        repository: None,
+        revision: None,
+        license: "Apache-2.0".into(),
+    }
+}
+
+/// The set as `ot-engine models pull --set align-en` lays it out, not a Hub cache.
+fn ctc_options() -> ExportOptions {
+    ExportOptions {
+        dtype: WeightDtype::F16,
+        repository: Some("facebook/wav2vec2-base-960h".into()),
+        revision: Some("22aad52d435eb6dbaf354bdad9b0da84ce7d6156".into()),
+        license: "Apache-2.0".into(),
+    }
+}
+
 fn scores(output: &Output) -> TestResult<(&[f32], &[f32])> {
     match output {
         Output::Scores { logits, scores, .. } => Ok((logits, scores)),
@@ -56,11 +85,7 @@ fn scores(output: &Output) -> TestResult<(&[f32], &[f32])> {
 #[test]
 #[ignore = "needs a GPU, --features kernels and OT_ENCODER_W2V_DIR (wav2vec2_refs.py real)"]
 fn device_gender_model_matches_the_host_reference_and_pytorch() -> TestResult {
-    let dir =
-        PathBuf::from(std::env::var_os("OT_ENCODER_W2V_DIR").ok_or("set OT_ENCODER_W2V_DIR")?);
-    let inputs: RealInputs =
-        serde_json::from_str(&std::fs::read_to_string(dir.join("inputs.json"))?)?;
-    let oracle = MappedSafetensors::open(&dir.join("activations.safetensors"))?;
+    let (inputs, oracle) = real_set("OT_ENCODER_W2V_DIR")?;
     let clips = (0..inputs.clips.len())
         .map(|i| Ok(oracle.f32(&format!("c{i}.samples"))?.1))
         .collect::<TestResult<Vec<_>>>()?;
@@ -68,12 +93,7 @@ fn device_gender_model_matches_the_host_reference_and_pytorch() -> TestResult {
     let batch = AudioBatch::new(&refs);
 
     // The production export (FP16), and the reference on the same rounded weights.
-    let options = ExportOptions {
-        dtype: WeightDtype::F16,
-        repository: None,
-        revision: None,
-        license: "Apache-2.0".into(),
-    };
+    let options = gender_options();
     let exported = export_encoder(&inputs.snapshot, &options)?;
     let runtime = NnRuntime::open(0, cudakit::Options::default())?;
     let started = std::time::Instant::now();
@@ -152,24 +172,13 @@ fn argmax_rows(logits: &[f32], width: usize) -> Vec<usize> {
 #[test]
 #[ignore = "needs a GPU, --features kernels and OT_ENCODER_W2V_CTC_DIR (wav2vec2_refs.py real-ctc)"]
 fn device_ctc_model_matches_the_host_reference_and_pytorch() -> TestResult {
-    let dir = PathBuf::from(
-        std::env::var_os("OT_ENCODER_W2V_CTC_DIR").ok_or("set OT_ENCODER_W2V_CTC_DIR")?,
-    );
-    let inputs: RealInputs =
-        serde_json::from_str(&std::fs::read_to_string(dir.join("inputs.json"))?)?;
-    let oracle = MappedSafetensors::open(&dir.join("activations.safetensors"))?;
+    let (inputs, oracle) = real_set("OT_ENCODER_W2V_CTC_DIR")?;
     let clips = (0..inputs.clips.len())
         .map(|i| Ok(oracle.f32(&format!("c{i}.samples"))?.1))
         .collect::<TestResult<Vec<_>>>()?;
     let refs: Vec<&[f32]> = clips.iter().map(Vec::as_slice).collect();
     let batch = AudioBatch::new(&refs);
-    let options = ExportOptions {
-        dtype: WeightDtype::F16,
-        // The set as `ot-engine models pull --set align-en` lays it out, not a Hub cache.
-        repository: Some("facebook/wav2vec2-base-960h".into()),
-        revision: Some("22aad52d435eb6dbaf354bdad9b0da84ce7d6156".into()),
-        license: "Apache-2.0".into(),
-    };
+    let options = ctc_options();
     let exported = export_encoder(&inputs.snapshot, &options)?;
     let device = DeviceWav2vec2::new(NnRuntime::open(0, cudakit::Options::default())?, &exported)?;
     device.run(&batch)?;
@@ -242,19 +251,10 @@ fn bits(values: &[f32]) -> Vec<u32> {
 #[test]
 #[ignore = "needs a GPU, --features kernels and OT_ENCODER_W2V_DIR (wav2vec2_refs.py real)"]
 fn a_batched_gender_clip_has_the_bytes_of_the_clip_alone() -> TestResult {
-    let dir =
-        PathBuf::from(std::env::var_os("OT_ENCODER_W2V_DIR").ok_or("set OT_ENCODER_W2V_DIR")?);
-    let inputs: RealInputs =
-        serde_json::from_str(&std::fs::read_to_string(dir.join("inputs.json"))?)?;
-    let oracle = MappedSafetensors::open(&dir.join("activations.safetensors"))?;
+    let (inputs, oracle) = real_set("OT_ENCODER_W2V_DIR")?;
     let clips = crops(&oracle.f32("c0.samples")?.1, &BATCH_LENGTHS);
     let refs: Vec<&[f32]> = clips.iter().map(Vec::as_slice).collect();
-    let options = ExportOptions {
-        dtype: WeightDtype::F16,
-        repository: None,
-        revision: None,
-        license: "Apache-2.0".into(),
-    };
+    let options = gender_options();
     let exported = export_encoder(&inputs.snapshot, &options)?;
     let device = DeviceWav2vec2::new(NnRuntime::open(0, cudakit::Options::default())?, &exported)?;
     let together = device.run(&AudioBatch::new(&refs))?;
@@ -292,20 +292,10 @@ fn a_batched_gender_clip_has_the_bytes_of_the_clip_alone() -> TestResult {
 #[test]
 #[ignore = "needs a GPU, --features kernels and OT_ENCODER_W2V_CTC_DIR (wav2vec2_refs.py real-ctc)"]
 fn a_batched_ctc_clip_has_the_bytes_of_the_clip_alone() -> TestResult {
-    let dir = PathBuf::from(
-        std::env::var_os("OT_ENCODER_W2V_CTC_DIR").ok_or("set OT_ENCODER_W2V_CTC_DIR")?,
-    );
-    let inputs: RealInputs =
-        serde_json::from_str(&std::fs::read_to_string(dir.join("inputs.json"))?)?;
-    let oracle = MappedSafetensors::open(&dir.join("activations.safetensors"))?;
+    let (inputs, oracle) = real_set("OT_ENCODER_W2V_CTC_DIR")?;
     let clips = crops(&oracle.f32("c0.samples")?.1, &BATCH_LENGTHS);
     let refs: Vec<&[f32]> = clips.iter().map(Vec::as_slice).collect();
-    let options = ExportOptions {
-        dtype: WeightDtype::F16,
-        repository: Some("facebook/wav2vec2-base-960h".into()),
-        revision: Some("22aad52d435eb6dbaf354bdad9b0da84ce7d6156".into()),
-        license: "Apache-2.0".into(),
-    };
+    let options = ctc_options();
     let exported = export_encoder(&inputs.snapshot, &options)?;
     let audio = exported
         .manifest()

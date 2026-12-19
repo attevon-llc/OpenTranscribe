@@ -307,6 +307,7 @@ const sidebars: SidebarsConfig = {
         'developer-guide/rag-query-trace',
         'developer-guide/rag-traps',
         'developer-guide/release-rehearsals',
+        'developer-guide/release-rehearsal-parallel',
         'developer-guide/release-rehearsal-cleanup',
         'developer-guide/release-signing',
         'developer-guide/test-quality',

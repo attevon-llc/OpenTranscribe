@@ -2340,22 +2340,112 @@ validate_setup() {
     echo "✓ Setup validation complete"
 }
 
-pull_docker_images() {
+# Image pull, in two parts (pipeline plan I-1). The model download runs one-shot containers of the
+# engine and backend images, so those two come down first, in the foreground. Every other image is
+# pulled in the background while the models download, then collected before the summary. No image
+# is pulled twice: the second part is the image list minus the first part's.
+# Docs: `docker compose config --images [SERVICE...]` and `docker compose pull`
+# (docs.docker.com/reference/cli/docker/compose/config/, .../compose/pull/), `docker pull`
+# (docs.docker.com/reference/cli/docker/image/pull/), Bash `wait` (Job Control Builtins).
+INSTALL_COMPOSE=(docker compose -f docker-compose.yml -f deploy/compose/docker-compose.prod.yml)
+DOWNLOADER_SERVICES=(backend ot-engine)
+BACKGROUND_PULL_PID=""
+BACKGROUND_PULL_LOG=""
+BACKGROUND_PULL_FAILED=""
+
+pull_downloader_images() {
     print_header "Pulling Latest Docker Images"
 
     print_info "Pulling latest OpenTranscribe container images..."
     print_info "This ensures you have the newest features and fixes"
+    print_info "The images the model download runs come first; the rest follow while the models download"
     echo ""
 
-    # Pull images explicitly to ensure latest versions (use production overlay)
-    if docker compose -f docker-compose.yml -f deploy/compose/docker-compose.prod.yml pull; then
-        print_success "Docker images pulled successfully"
+    if "${INSTALL_COMPOSE[@]}" pull "${DOWNLOADER_SERVICES[@]}"; then
+        print_success "Model download images pulled successfully (${DOWNLOADER_SERVICES[*]})"
         return 0
-    else
-        print_warning "Failed to pull some images - will use cached versions"
-        print_info "You can manually pull images later with: docker compose -f docker-compose.yml -f deploy/compose/docker-compose.prod.yml pull"
-        return 1
     fi
+    print_warning "Failed to pull the ${DOWNLOADER_SERVICES[*]} images - the model download will pull them itself or use cached versions"
+    return 1
+}
+
+# Pulls each image of "$@" with at most OT_PULL_JOBS at once (default 6); appends the name of every
+# image that failed to $PULL_FAILED_FILE. Returns 1 when any failed. No `wait -n`: macOS ships bash 3.2.
+pull_images_bounded() {
+    local limit="${OT_PULL_JOBS:-6}" image i
+    local -a pids=() names=()
+    for image in "$@"; do
+        if [ "${#pids[@]}" -ge "$limit" ]; then
+            wait "${pids[0]}" || echo "${names[0]}" >>"$PULL_FAILED_FILE"
+            pids=("${pids[@]:1}")
+            names=("${names[@]:1}")
+        fi
+        docker pull "$image" &
+        pids+=("$!")
+        names+=("$image")
+    done
+    i=0
+    while [ "$i" -lt "${#pids[@]}" ]; do
+        wait "${pids[$i]}" || echo "${names[$i]}" >>"$PULL_FAILED_FILE"
+        i=$((i + 1))
+    done
+    [ ! -s "$PULL_FAILED_FILE" ]
+}
+
+start_background_image_pull() {
+    local all first rest image
+    BACKGROUND_PULL_LOG="$(mktemp "${TMPDIR:-/tmp}/ot-image-pull.XXXXXX")"
+    BACKGROUND_PULL_FAILED="$BACKGROUND_PULL_LOG.failed"
+    : >"$BACKGROUND_PULL_FAILED"
+    all="$("${INSTALL_COMPOSE[@]}" config --images 2>/dev/null | sort -u || true)"
+    first="$("${INSTALL_COMPOSE[@]}" config --images "${DOWNLOADER_SERVICES[@]}" 2>/dev/null | sort -u || true)"
+    if [ -z "$all" ]; then
+        # The image list could not be read: fall back to the whole pull, in the background.
+        print_info "Pulling the remaining images in the background (docker compose pull)"
+        (
+            if ! "${INSTALL_COMPOSE[@]}" pull; then
+                echo "docker compose pull" >>"$BACKGROUND_PULL_FAILED"
+                exit 1
+            fi
+        ) >"$BACKGROUND_PULL_LOG" 2>&1 &
+        BACKGROUND_PULL_PID=$!
+        return 0
+    fi
+    rest="$(printf '%s\n' "$all" | grep -vxF -f <(printf '%s\n' "$first") || true)"
+    if [ -z "$rest" ]; then
+        BACKGROUND_PULL_PID=""
+        return 0
+    fi
+    local -a images=()
+    while IFS= read -r image; do
+        images+=("$image")
+    done <<<"$rest"
+    print_info "Pulling ${#images[@]} more images in the background while the models download"
+    (
+        PULL_FAILED_FILE="$BACKGROUND_PULL_FAILED"
+        pull_images_bounded "${images[@]}"
+    ) >"$BACKGROUND_PULL_LOG" 2>&1 &
+    BACKGROUND_PULL_PID=$!
+}
+
+# Waits for the background pull. A failure names every image that did not come down and returns 1;
+# main continues with the cached versions, as a failed pull always did (MinIO's quay.io repo, 2026-10-31).
+finish_background_image_pull() {
+    [ -n "$BACKGROUND_PULL_PID" ] || return 0
+    local rc=0 failed
+    print_info "Waiting for the remaining image downloads to finish..."
+    wait "$BACKGROUND_PULL_PID" || rc=$?
+    BACKGROUND_PULL_PID=""
+    failed="$(tr '\n' ' ' <"$BACKGROUND_PULL_FAILED")"
+    if [ "$rc" -eq 0 ] && [ -z "$failed" ]; then
+        print_success "Docker images pulled successfully"
+        rm -f "$BACKGROUND_PULL_LOG" "$BACKGROUND_PULL_FAILED"
+        return 0
+    fi
+    print_warning "Failed to pull: ${failed:-unknown image} - will use cached versions"
+    print_info "Pull log: $BACKGROUND_PULL_LOG"
+    print_info "You can manually pull images later with: docker compose -f docker-compose.yml -f deploy/compose/docker-compose.prod.yml pull"
+    return 1
 }
 
 # ===== summary =====
@@ -2821,12 +2911,15 @@ main() {
     create_configuration_files
     configure_environment
     configure_https_settings
-    download_ai_models
     validate_setup
-    # A failed pull is documented as "will use cached versions" (pull_docker_images returns 1 after
+    # A failed pull is documented as "will use cached versions" (the pull functions return 1 after
     # saying so), but under `set -e` the bare call aborted the whole install instead -- a registry
     # that denies one image (MinIO's quay.io repo, 2026-10-31) killed setup even with a warm cache.
-    pull_docker_images || true
+    # The images the model download runs come first; the others pull while the models download.
+    pull_downloader_images || true
+    start_background_image_pull || true
+    download_ai_models
+    finish_background_image_pull || true
     display_summary
     prompt_start
 }

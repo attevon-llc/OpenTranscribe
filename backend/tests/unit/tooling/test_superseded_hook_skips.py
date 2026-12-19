@@ -204,10 +204,16 @@ def test_naming_leaks_runs_once_in_ci_through_seam_guard() -> None:
 
 
 def test_chart_gate_runs_once_in_ci_through_helm_workflow() -> None:
+    """helm-static runs helm.yml's own script; helm-lint is one of the lints that script runs.
+
+    helm.yml fires on every change under deploy/helm/ (the files both hooks check), so the two
+    hooks are skipped in both legs here and the chart is linted once per PR, not twice.
+    """
     cfg, wf = _load()
-    assert wf["env"]["CHART_GATE_HOOKS"] == "helm-static"
+    assert set(wf["env"]["CHART_GATE_HOOKS"].split(",")) == {"helm-static", "helm-lint"}
     steps = {s["name"]: s for s in wf["jobs"]["pre-commit-stage"]["steps"] if "name" in s}
-    assert "CHART_GATE_HOOKS" in steps["Run pre-commit (pre-push stage)"]["env"]["SKIP"]
+    for leg in LEGS:
+        assert "CHART_GATE_HOOKS" in steps[leg]["env"]["SKIP"], leg
     hook = _find(_hooks(cfg), "helm-static", "pre-push")
     assert hook.get("pass_filenames") is False
     helm = yaml.safe_load((REPO_ROOT / ".github/workflows/helm.yml").read_text(encoding="utf-8"))
@@ -216,6 +222,15 @@ def test_chart_gate_runs_once_in_ci_through_helm_workflow() -> None:
         f"helm.yml no longer runs {hook['entry']!r}, so skipping helm-static in pre-commit.yml "
         "would leave the chart gate unrun in CI"
     )
+    lint = _find(_hooks(cfg), "helm-lint", "pre-commit")
+    static = (REPO_ROOT / hook["entry"]).read_text(encoding="utf-8")
+    pins = (REPO_ROOT / "deploy/helm/tests/tool-versions.env").read_text(encoding="utf-8")
+    assert "helm lint --strict" in lint["entry"] and "helm lint --strict" in static
+    assert f'CT_IMAGE="{lint["entry"].split()[0]}"' in pins, "static.sh lints with another image"
+    values = lint["entry"].split()[-1].removeprefix("deploy/helm/opentranscribe/")
+    assert f'"$CHART_REL/{values}"' in static, "static.sh no longer lints helm-lint's values file"
+    triggers = helm.get("on", helm.get(True))
+    assert all("deploy/helm/**" in triggers[e]["paths"] for e in ("push", "pull_request"))
 
 
 #: commit-stage hook -> the script its entry runs. Each already runs in the commit leg of this

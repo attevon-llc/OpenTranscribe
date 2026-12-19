@@ -26,6 +26,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from types import ModuleType
 
 import requests
 from requests.adapters import HTTPAdapter
@@ -50,7 +51,7 @@ RETRY = Retry(
 )
 
 
-def _load_relabel():
+def _load_relabel() -> ModuleType:
     """The seeder's relabel module (stdlib only), loaded by path: this script runs on the host."""
     path = Path(__file__).resolve().parents[3] / 'backend/app/scripts/demo_seed/relabel.py'
     spec = importlib.util.spec_from_file_location('demo_seed_relabel', path)

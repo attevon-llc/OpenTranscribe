@@ -208,7 +208,7 @@
     axiosInstance
       .get('/search/models/neural')
       .then((res) => {
-        neuralSearchActive = !!(res.data?.neural_enabled && res.data?.active_model_id);
+        neuralSearchActive = !!res.data?.semantic_available;
       })
       .catch(() => {
         neuralSearchActive = false;

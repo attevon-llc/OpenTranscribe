@@ -243,7 +243,12 @@ fails when it is stale.
 
 | Script | What it does |
 |---|---|
+| `scripts/pipeline/cache.py` | Content keys and the PASS-only result store of the test pipeline. |
+| `scripts/pipeline/cli.py` | The command line of ``scripts/pipeline/ot-pipeline`` (its usage text is in that file). |
 | `scripts/pipeline/hooks.py` | Shard the two pre-commit legs of test-matrix.sh into one pipeline leg per hook id. |
+| `scripts/pipeline/model.py` | The leg table of the pipeline: dataclasses, the ``legs.toml`` loader and its validator. |
+| `scripts/pipeline/runner.py` | Run one leg as a subprocess and record what happened: its log, its verdict, the timeline rows. |
+| `scripts/pipeline/scheduler.py` | Run the legs as a DAG under a resource pool: CPU tracks, GPU slots, singletons, a load gate. |
 
 ### `scripts/release/`
 
@@ -278,6 +283,7 @@ fails when it is stale.
 | `scripts/release/sign-artifacts.sh` | Sign the release file list for a tag: writes release-artifacts.sums and its signature(s), the assets the installer and `update-full` verify (docs/design/update_signing_plan.md). |
 | `scripts/release/signing-keys.sh` | THE one tool for the release signing keyring (docs/design/update_signing_plan.md, developer-guide/releasing.md, "Release signing key"). |
 | `scripts/release/signing-lib.sh` | Release-side signing helpers, sourced by sign-artifacts.sh and signing-keys.sh. |
+| `scripts/release/test-shards.sh` | Sourced by 60-test.sh when OT_TEST_SHARDS is 2 or 4: leg 2a on several isolated --fresh stacks at once instead of one, each on its own port block (scripts/lib/port-blocks.sh, test-1..test-4) and its own GPU slot (scripts/lib/gpu-slots.sh). |
 | `scripts/release/tested-legs-lib.sh` | Sourced by scripts/release/60-test.sh and 70-tag.sh: are the backend and engine images the gate ran the host-arch legs `build` recorded? |
 | `scripts/release/warm_frontend.py` | Pre-compile every frontend route in a freshly started dev stack, before the browser tests. |
 

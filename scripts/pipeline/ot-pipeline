@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""One entry point for the test and release pipeline: check, prep and round, run as one DAG.
+
+Every leg is an existing script (scripts/pipeline/legs.toml); this file only selects legs,
+checks the preconditions and hands them to the scheduler. Operator guide:
+docs-site/docs/developer-guide/test-pipeline.md.
+
+Usage:
+  scripts/pipeline/ot-pipeline check [--only LEG,...] [--dry-run] [--out DIR]
+  scripts/pipeline/ot-pipeline prep --expect-head SHA [--only LEG,...] [--no-reuse] [--dry-run]
+  scripts/pipeline/ot-pipeline round VERSION --expect-head SHA [--only ...] [--no-reuse] [--dry-run]
+  scripts/pipeline/ot-pipeline plan MODE      predicted timeline from each leg's expected_s
+  scripts/pipeline/ot-pipeline explain LEG    one leg's row, its deps and dependents
+
+prep and round own the checkout: they refuse to start while a git command or a safe-precommit
+run is writing it, hold its safe-precommit lock, and fail the run when HEAD moves or the tree
+changes under a leg (a plain `git commit` stashes the tree). Commit elsewhere while they run.
+
+Exit codes (the test-matrix contract): 0 pass, 1 a leg failed, 2 misuse, 3 precondition unmet,
+4 operator abort, 5 a leg was not measured or not run. `check` is advisory and never evidence.
+
+Environment: OT_PIPELINE_GPU_SLOTS (booked cards and slots, `card:slots,...`, default `1:1`),
+OT_HOST_COORD_DIR (default ~/host-coord), OT_PIPELINE_LOCK_WAIT_S (3600),
+RELEASE_TEST_MAX_LOAD (40), OT_PIPELINE_LOAD_INTERVAL_S (30).
+"""
+
+from __future__ import annotations
+
+import importlib
+import importlib.util
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+
+def _main() -> int:
+    """Import scripts/pipeline as package ``ot_pipeline`` by path, so ``python3 -I`` works."""
+    spec = importlib.util.spec_from_file_location(
+        'ot_pipeline', HERE / '__init__.py', submodule_search_locations=[str(HERE)]
+    )
+    if spec is None or spec.loader is None:
+        raise ImportError(f'cannot load {HERE}')
+    package = importlib.util.module_from_spec(spec)
+    sys.modules['ot_pipeline'] = package
+    spec.loader.exec_module(package)
+    return int(importlib.import_module('ot_pipeline.cli').main())
+
+
+if __name__ == '__main__':
+    sys.exit(_main())

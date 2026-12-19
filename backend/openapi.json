@@ -15985,6 +15985,60 @@
         "title": "MyConsentSummaryOut",
         "type": "object"
       },
+      "NeuralModelsResponse": {
+        "description": "Registry, ML Commons deployment state and whether the caller's search is semantic.",
+        "properties": {
+          "active_model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "OpenSearch ML Commons model id; null when the embeddings come from an app provider.",
+            "title": "Active Model Id"
+          },
+          "active_model_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Model Name"
+          },
+          "models": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "neural_enabled": {
+            "title": "Neural Enabled",
+            "type": "boolean"
+          },
+          "semantic_available": {
+            "description": "True when a search by this caller runs a semantic leg (the search path's own check).",
+            "title": "Semantic Available",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "neural_enabled",
+          "models",
+          "active_model_id",
+          "active_model_name",
+          "semantic_available"
+        ],
+        "title": "NeuralModelsResponse",
+        "type": "object"
+      },
       "NoticeOut": {
         "description": "One consent notice as served.",
         "properties": {
@@ -60045,16 +60099,14 @@
     },
     "/api/search/models/neural": {
       "get": {
-        "description": "Get available OpenSearch neural search models with deployment status.\n\nReturns both the model registry and current deployment state.\n\nReturns:\n    Dict with models list, neural_enabled flag, and active model info.",
+        "description": "Get available OpenSearch neural search models with deployment status.\n\nReturns both the model registry and current deployment state. ``semantic_available``\nis the search path's own decision for the caller's embedding space, so the search page\nbadge agrees with what ``GET /search`` does; ``active_model_id`` only describes the\nML Commons model, which an app-side embedding provider never registers.\n\nReturns:\n    The models list, neural_enabled flag, active model info and semantic_available.",
         "operationId": "get_neural_models_api_search_models_neural_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Neural Models Api Search Models Neural Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/NeuralModelsResponse"
                 }
               }
             },

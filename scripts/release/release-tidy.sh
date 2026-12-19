@@ -38,6 +38,10 @@
 #                  scans (scripts/lib/scan-db.sh trivy_keyed_cache) under `<trivy cache>/scan-cache`.
 #                  A dir whose `.lock` a running scan holds is skipped. Only that folder is touched,
 #                  never the pinned DB beside it.
+#   result-cache   PASS records of the test pipeline's result store (scripts/pipeline/cache.py,
+#                  default `<main>/.test-matrix/cache/v1`, OT_RESULT_CACHE_DIR overrides) older than
+#                  OT_RESULT_CACHE_DAYS (default 30) days whose run directory is gone, through
+#                  `cache.py expire` (it lists without --yes).
 # A rehearsal "runs" when a container carries compose project `opentranscribe` (exact) or
 # `ot-reltest-*`, or the label com.opentranscribe.release-test, or a `.stack-owners/*.lock` is
 # held. Never a name prefix: the always-running `opentranscribe-homepage` container is not one.
@@ -292,6 +296,18 @@ for d in "$scan_cache_root"/*/; do
     fi
 done
 $found_cache || echo "  none"
+
+echo "== result-cache (records older than ${OT_RESULT_CACHE_DAYS:-30} days whose run is gone) =="
+if [[ -f "$REPO_ROOT/scripts/pipeline/cache.py" ]]; then
+    expire_args=(expire --days "${OT_RESULT_CACHE_DAYS:-30}")
+    $YES && expire_args+=(--yes)
+    python3 -I "$REPO_ROOT/scripts/pipeline/cache.py" --repo "$REPO_ROOT" "${expire_args[@]}" || {
+        echo "release-tidy: the result-cache expiry failed" >&2
+        rc=1
+    }
+else
+    echo "  no scripts/pipeline/cache.py; skipped"
+fi
 
 echo "== listed only (remove by hand) =="
 git worktree list | sed 's/^/  worktree: /'

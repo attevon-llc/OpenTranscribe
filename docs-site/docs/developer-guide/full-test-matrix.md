@@ -91,15 +91,13 @@ Leg ids are `1.<row>`: row `1b` is leg `1.1b`, row `1e` is leg `1.1e`. Rows 3, 4
 
 ### The gated round: one pinned commit, one verdict file
 
-`--expect-head <sha>` makes the run refuse to start (exit 3, no leg runs, no ledger written) when the working tree is not clean or `HEAD` is not `<sha>` (a full or abbreviated commit id). Every run
-that executes legs writes, beside `REPORT.md` in `.test-matrix/<timestamp>/`, a `status.tsv`: one
-line per leg, tab-separated `leg`, `verdict`, `commit`, `seconds`. The verdict is one of the
-words `REPORT.md` uses: `PASS`, `FAIL`, `SKIP` (not measured), `BLOCKED` (a precondition was not
-met) or `ABORT` (the operator declined). A red leg is never retried into green. A fix round reruns
-only the legs the fix touched, `scripts/test/test-matrix.sh --only <leg> --expect-head <new sha>`, and
-writes its own `status.tsv` for the new commit. A run on a dirty tree records `<sha>-dirty`. Leg
-`2a` reads the files: with a `1.1b PASS` row for its own clean commit it runs the gate without the
-frontend phase, which that hook already ran (`60-test.sh` re-checks the row).
+`--expect-head <sha>` makes the run refuse to start (exit 3, no leg runs, no ledger written) when the working tree is not clean or `HEAD` is not `<sha>` (a full or abbreviated commit id). Every run that executes legs writes, beside `REPORT.md` in `.test-matrix/<timestamp>/`, a `status.tsv`: one line per leg, tab-separated `leg`, `verdict`, `commit`, `seconds`. The verdict is one of the words `REPORT.md` uses: `PASS`, `FAIL`, `SKIP` (not measured), `BLOCKED` (a precondition was not met) or `ABORT` (the operator declined). A red leg is never retried into green. A fix round reruns only the legs the fix touched, `scripts/test/test-matrix.sh --only <leg> --expect-head <new sha>`, and writes its own `status.tsv` for the new commit. A run on a dirty tree records `<sha>-dirty`. Leg `2a` reads the files: with a `1.1b PASS` row for its own clean commit it runs the gate without the frontend phase, which that hook already ran (`60-test.sh` re-checks the row).
+
+### Reusing a pass on the same content (`--reuse`)
+
+With `--reuse`, a stage-1 leg that already passed on the same content is not run again. The key (`scripts/pipeline/cache.py`) covers the tree (`git rev-parse HEAD^{tree}`: an amended message keeps it, any content change moves it), the leg's command and the scripts that run it, the declared environment (`SKIP`, the `OT_*` and `RELEASE_*` families) and the tool versions of the leg's fingerprint classes (`REUSABLE_LEGS` in the script). Such a leg's `status.tsv` row is `PASS` with a fifth column `reused_from=<run directory>`, and `REPORT.md` says `REUSED from <run directory>`; readers of the first three columns, such as leg `2a`'s frontend check, treat it as the pass it is.
+
+Only a `PASS` of a clean tree is recorded: `FAIL`, `SKIP`, `BLOCKED`, `ABORT` and a harness failure run again every time, a dirty tree (untracked files included) gets no key, and a leg that changes the tree while it runs is not recorded. Leg `1.9` and every stage 2, 3 and 4 leg read state outside the tree (advisory databases, a running stack, registries, images) and always run. Records live in the main checkout's `.test-matrix/cache/v1/` (`OT_RESULT_CACHE_DIR` overrides it); `scripts/release/release-tidy.sh --yes` removes those older than 30 days whose run directory is gone.
 
 This overlaps with, but is not identical to, what `./scripts/release/release.sh preflight <v>` and
 `verify <v>` run (version consistency, the deployment matrix and the docs build are in both).
@@ -189,7 +187,7 @@ engine gates; `30-verify.sh` runs none), `1.2` (backend summary), `1.8` (route c
 the union is every leg, and that the command of each covered leg is written in the stage script
 that claims it. The old `2a-overlays` and `2a-auth` legs are gone: `release.sh test` runs the whole
 gate with every overlay up (so every overlay-dependent test) and the auth e2e. `--only 2a-overlays`
-and `--only 2a-auth` exit 2 and say so.
+and `--only 2a-auth` exit 2 and say so. `OT_TEST_SHARDS=2|4` runs `2a` on several stacks, each test once ([details](release-test-shards.md)).
 
 ## Anti-staleness
 

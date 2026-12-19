@@ -506,7 +506,11 @@ stages:
           Leg 2a's gate on the fresh stack, through run-dev-tests.sh --backend-only --e2e-only
           --frontend-only --all-overlays --search-quality (that is --full): the integration gate
           with every overlay and the search harness, the full e2e suite (the v0.6.0 browser
-          journeys included) and the frontend check, exits 0
+          journeys included) and the frontend check, exits 0. With OT_TEST_SHARDS=2|4 the same work
+          runs across that many fresh stacks (scripts/release/test-shards.sh): every shard's runs
+          exit 0, scripts/guards/check_shard_coverage.py finds each test of the split live
+          integration lane and e2e phase 1 in exactly one shard, and phase 1's skips over all its
+          shards stay within its ceiling
         # Deliberately ONE criterion, not one per phase. run-integration-tests.sh
         # emits no machine-readable phase list, so per-phase ids here would be a
         # wish list rather than anything this stage can record — the exact drift
@@ -518,8 +522,10 @@ stages:
           The stack ran on the built legs (started with --local-images <version>): the image ID
           of every running service is written to .release/<version>/tested-images.tsv
           (scripts/test/stack-images.py), and the backend and ot-engine IDs equal the host-arch
-          backend and engine legs in legs.tsv (scripts/release/tested-legs-lib.sh). Could not
-          record is not-measured; a different image is a failure.
+          backend and engine legs in legs.tsv (scripts/release/tested-legs-lib.sh). With
+          OT_TEST_SHARDS=2|4 every shard records its own (.release/<version>/shards/s<i>/) and
+          every one must equal legs.tsv; shard 1's record is the stage's tested-images.tsv. Could
+          not record is not-measured; a different image is a failure.
         severity: blocking
 
       - id: auth-e2e

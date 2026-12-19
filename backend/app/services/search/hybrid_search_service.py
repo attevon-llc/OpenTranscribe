@@ -403,7 +403,7 @@ class HybridSearchService:
                 _neural_search_check_time = time.time()
                 return False
 
-    def _neural_available_for(self, space: SpaceHandle) -> bool:
+    def semantic_available_for(self, space: SpaceHandle) -> bool:
         """Whether ``space`` can answer a semantic leg at all.
 
         An app-side provider (#1232) needs no ML Commons model: whether it can embed is decided

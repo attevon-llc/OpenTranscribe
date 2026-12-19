@@ -9473,10 +9473,13 @@ export interface paths {
          * Get Neural Models
          * @description Get available OpenSearch neural search models with deployment status.
          *
-         *     Returns both the model registry and current deployment state.
+         *     Returns both the model registry and current deployment state. ``semantic_available``
+         *     is the search path's own decision for the caller's embedding space, so the search page
+         *     badge agrees with what ``GET /search`` does; ``active_model_id`` only describes the
+         *     ML Commons model, which an app-side embedding provider never registers.
          *
          *     Returns:
-         *         Dict with models list, neural_enabled flag, and active model info.
+         *         The models list, neural_enabled flag, active model info and semantic_available.
          */
         get: operations["get_neural_models_api_search_models_neural_get"];
         put?: never;
@@ -20172,6 +20175,30 @@ export interface components {
              * @description The notice to show (and send back) with a per-recording consent.
              */
             upload_notice_key: string;
+        };
+        /**
+         * NeuralModelsResponse
+         * @description Registry, ML Commons deployment state and whether the caller's search is semantic.
+         */
+        NeuralModelsResponse: {
+            /**
+             * Active Model Id
+             * @description OpenSearch ML Commons model id; null when the embeddings come from an app provider.
+             */
+            active_model_id: string | null;
+            /** Active Model Name */
+            active_model_name: string | null;
+            /** Models */
+            models: {
+                [key: string]: unknown;
+            }[];
+            /** Neural Enabled */
+            neural_enabled: boolean;
+            /**
+             * Semantic Available
+             * @description True when a search by this caller runs a semantic leg (the search path's own check).
+             */
+            semantic_available: boolean;
         };
         /**
          * NoticeOut
@@ -42768,9 +42795,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["NeuralModelsResponse"];
                 };
             };
         };

@@ -1,0 +1,499 @@
+"""Run the legs as a DAG under a resource pool: CPU tracks, GPU slots, singletons, a load gate.
+
+The order comes from ``graphlib.TopologicalSorter`` used the documented parallel way
+(``prepare``, ``get_ready``, ``done``; docs.python.org/3/library/graphlib.html). Ready legs start
+longest-expected-first (LPT) as soon as their resources are free; each runs as a task of one
+``asyncio.TaskGroup`` (docs.python.org/3/library/asyncio-task.html#task-groups), so an
+interrupt or a harness error stops every running leg. A leg runs once: a red is never retried.
+
+Host sharing follows the host-coordination protocol: a browser leg waits until the 1-minute
+load is under ``max_load`` and writes a ``NO-OVERLAP`` line while it runs; legs heavier than 8
+cores are held while a browser leg runs; heavy legs wait while another project's ``NO-OVERLAP``
+line is present. Every wait is bounded and ends in a BLOCKED verdict, never a hang.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import dataclasses
+import datetime as dt
+import fcntl
+import graphlib
+import heapq
+import os
+import time
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Protocol, override
+
+from . import runner
+from .model import GREEN, Leg, Table, Track, Verdict
+
+#: A leg above this many cores is held while a browser phase runs.
+BROWSER_CPU_CAP = 8
+#: A leg above this many cores (or holding a GPU) waits while another project posts NO-OVERLAP.
+LIGHT_CPU = 4
+#: The protocol's longest NO-OVERLAP window.
+NO_OVERLAP_MAX = dt.timedelta(minutes=90)
+
+
+@dataclass(frozen=True)
+class Grant:
+    """The resources one running leg holds."""
+
+    track: Track | None
+    cores: tuple[int, ...]
+    cards: tuple[str, ...]
+    singletons: tuple[str, ...]
+
+    def describe(self) -> str:
+        """``cpu:C/4 gpu:1 stock`` style text for the timeline."""
+        parts = [f'cpu:{self.track.name}/{len(self.cores)}'] if self.track else []
+        parts += [f'gpu:{c}' for c in self.cards]
+        return ' '.join([*parts, *self.singletons])
+
+    @property
+    def pinned_cores(self) -> tuple[int, ...] | None:
+        """The cores to pass to ``taskset``, or None on an unpinned track."""
+        return self.cores if self.track and self.track.pin else None
+
+
+class ResourcePool:
+    """Counts what is free: cores per track, GPU slots per card, held singletons."""
+
+    def __init__(self, tracks: dict[str, Track], gpu_slots: dict[str, int]) -> None:
+        """Start with every core free and ``gpu_slots`` (card -> slots) available."""
+        self._tracks = tracks
+        self._free_cores = {name: list(t.cores) for name, t in tracks.items()}
+        self._gpu_free = dict(gpu_slots)
+        self._gpu_total = dict(gpu_slots)
+        self._held: set[str] = set()
+
+    def never_fits(self, leg: Leg) -> str | None:
+        """Why the leg could not start even on an idle pool, or None."""
+        cards = sum(1 for slots in self._gpu_total.values() if slots > 0)
+        if leg.gpu_cards > cards:
+            return f'needs a GPU slot on {leg.gpu_cards} card(s); {cards} card(s) booked'
+        return None
+
+    def try_acquire(self, leg: Leg) -> Grant | None:
+        """Take the leg's resources if all are free now; otherwise take nothing."""
+        if any(s in self._held for s in leg.singletons):
+            return None
+        cards = sorted(
+            (c for c, n in self._gpu_free.items() if n > 0), key=lambda c: self._gpu_free[c]
+        )
+        if len(cards) < leg.gpu_cards:
+            return None
+        candidates = [leg.track] if leg.track else list(self._tracks)
+        fitting = [t for t in candidates if t and len(self._free_cores[t]) >= leg.cpu]
+        if not fitting:
+            return None
+        # Best fit: the track with the fewest free cores that still holds the leg.
+        name = min(fitting, key=lambda t: len(self._free_cores[t]))
+        cores = tuple(self._free_cores[name][: leg.cpu])
+        del self._free_cores[name][: leg.cpu]
+        taken = tuple(cards[-leg.gpu_cards :]) if leg.gpu_cards else ()
+        for card in taken:
+            self._gpu_free[card] -= 1
+        self._held.update(leg.singletons)
+        return Grant(self._tracks[name], cores, taken, leg.singletons)
+
+    def release(self, grant: Grant) -> None:
+        """Give a finished leg's resources back."""
+        if grant.track:
+            self._free_cores[grant.track.name].extend(grant.cores)
+            self._free_cores[grant.track.name].sort()
+        for card in grant.cards:
+            self._gpu_free[card] += 1
+        self._held.difference_update(grant.singletons)
+
+
+class ResultStore(Protocol):
+    """Where verdicts of identical inputs are looked up and recorded (the result cache)."""
+
+    def key(self, leg: Leg, command: str) -> str | None:
+        """The leg's content key, or None when it has none (dirty tree, uncached leg)."""
+
+    def lookup(self, key: str) -> str | None:
+        """The run dir of an earlier PASS with this key, or None."""
+
+    def record(self, key: str, result: runner.LegResult) -> None:
+        """Store a PASS under ``key``."""
+
+
+class NoStore(ResultStore):
+    """No result reuse: every leg runs."""
+
+    @override
+    def key(self, leg: Leg, command: str) -> str | None:
+        """Never a key."""
+        return None
+
+    @override
+    def lookup(self, key: str) -> str | None:
+        """Never a hit."""
+        return None
+
+    @override
+    def record(self, key: str, result: runner.LegResult) -> None:
+        """Nothing is stored."""
+
+
+class HostCoord:
+    """The host-coordination files: the shared heavy lock and the ``overlap.owner`` lines."""
+
+    def __init__(self, root: Path | None, project: str = 'OT') -> None:
+        """Use ``root`` when it is a directory; otherwise every method is a no-op."""
+        self.root = root if root and root.is_dir() else None
+        self.project = project
+
+    def _owner(self) -> Path | None:
+        return self.root / 'overlap.owner' if self.root else None
+
+    def lines(self) -> list[str]:
+        """Every line of ``overlap.owner``."""
+        owner = self._owner()
+        if owner is None or not owner.exists():
+            return []
+        return owner.read_text(encoding='utf-8').splitlines()
+
+    def foreign_no_overlap(self) -> list[str]:
+        """Other projects' ``NO-OVERLAP`` lines."""
+        mine = f'NO-OVERLAP {self.project} '
+        return [
+            ln for ln in self.lines() if ln.startswith('NO-OVERLAP') and not ln.startswith(mine)
+        ]
+
+    def add(self, line: str) -> None:
+        """Append a line to ``overlap.owner``."""
+        owner = self._owner()
+        if owner is not None:
+            runner.append_line(owner, line)
+
+    def remove(self, line: str) -> None:
+        """Remove exactly this line (atomic rewrite)."""
+        owner = self._owner()
+        if owner is None:
+            return
+        kept = [ln for ln in self.lines() if ln != line]
+        tmp = owner.with_name(f'.{owner.name}.{os.getpid()}')
+        tmp.write_text(''.join(f'{ln}\n' for ln in kept), encoding='utf-8')
+        tmp.replace(owner)
+
+    @contextlib.contextmanager
+    def shared_lock(self, wait_s: float, poll_s: float = 5.0) -> Iterator[None]:
+        """Hold ``heavy.lock`` shared (``flock -s``), waiting at most ``wait_s`` for it."""
+        if self.root is None:
+            yield
+            return
+        with (self.root / 'heavy.lock').open('a') as fh:
+            deadline = time.monotonic() + wait_s
+            while True:
+                try:
+                    fcntl.flock(fh, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError(
+                            f'heavy.lock held exclusively for {wait_s:.0f} s'
+                        ) from None
+                    time.sleep(poll_s)
+            try:
+                yield
+            finally:
+                fcntl.flock(fh, fcntl.LOCK_UN)
+
+
+@dataclass
+class RunContext:
+    """Where a run writes and what it expands commands with."""
+
+    out: Path
+    values: dict[str, str]
+    env: dict[str, str]
+    commit: str
+    clean: bool
+    grace_s: float = 120.0
+    max_load: float = 40.0
+    gate_poll_s: float = 15.0
+    gate_max_wait_s: float = 1800.0
+    load1: Callable[[], float] = field(default=lambda: os.getloadavg()[0])
+    #: Why the checkout no longer is the pinned clean commit, or None (prep and round only).
+    checkout: Callable[[], str | None] | None = None
+
+
+def lpt(legs: list[Leg]) -> list[Leg]:
+    """Longest expected time first (stable, so file order breaks ties)."""
+    return sorted(legs, key=lambda leg: -leg.expected_s)
+
+
+def _blocked_by_deps(leg: Leg, verdicts: dict[str, Verdict]) -> str | None:
+    bad = [f'{d} {verdicts[d]}' for d in leg.deps if verdicts.get(d) not in GREEN]
+    return f'dependency not green: {", ".join(bad)}' if bad else None
+
+
+class Scheduler:
+    """Runs a set of legs to their verdicts and writes the timeline as each one ends."""
+
+    def __init__(
+        self,
+        table: Table,
+        leg_ids: list[str],
+        pool: ResourcePool,
+        ctx: RunContext,
+        *,
+        coord: HostCoord | None = None,
+        store: ResultStore | None = None,
+    ) -> None:
+        """Prepare to run ``leg_ids`` of ``table``; nothing starts before :meth:`run`."""
+        self.table = table
+        self.ids = leg_ids
+        self.pool = pool
+        self.ctx = ctx
+        self.coord = coord or HostCoord(None)
+        self.store: ResultStore = store or NoStore()
+        self.results: dict[str, runner.LegResult] = {}
+        self._running: dict[asyncio.Task[runner.LegResult], tuple[Leg, Grant, str]] = {}
+        self._waiting_since: dict[str, float] = {}
+        self._keys: dict[str, str] = {}
+        self._changed = ''
+        self._sorter: graphlib.TopologicalSorter[str] = graphlib.TopologicalSorter(
+            {i: [d for d in table.legs[i].deps if d in leg_ids] for i in leg_ids}
+        )
+
+    # -- recording ---------------------------------------------------------------------------
+    def _finish(self, result: runner.LegResult) -> None:
+        self.results[result.leg] = result
+        runner.append_line(self.ctx.out / 'timeline.tsv', runner.timeline_row(result))
+        runner.append_line(self.ctx.out / 'status.tsv', runner.status_row(result, self.ctx.commit))
+        if result.verdict is Verdict.PASS and result.key:
+            self.store.record(result.key, result)
+
+    def _settle(self, leg: Leg, reason: str, verdict: Verdict = Verdict.NOT_RUN) -> None:
+        now = runner.utcnow()
+        self._finish(runner.LegResult(leg.id, verdict, now, now, None, reason))
+
+    # -- admission ---------------------------------------------------------------------------
+    def _finish_group(self, leg: Leg) -> None:
+        """A group passes when every shard did; its row spans the shards' first start to last end."""
+        shards = [self.results[d] for d in leg.deps if d in self.results]
+        bad = [f'{r.leg} {r.verdict}' for r in shards if r.verdict not in GREEN]
+        now = runner.utcnow()
+        start = min((r.start for r in shards), default=now)
+        end = max((r.end for r in shards), default=now)
+        note = f'{len(bad)} of {len(shards)} shards not green: {", ".join(bad[:10])}' if bad else ''
+        verdict = Verdict.FAIL if bad else Verdict.PASS
+        self._finish(runner.LegResult(leg.id, verdict, start, end, None, note))
+
+    def _decided_without_running(self, leg: Leg, key: str | None) -> bool:
+        if leg.group and not self._changed:
+            self._finish_group(leg)
+            return True
+        verdicts = {k: r.verdict for k, r in self.results.items()}
+        reason = (
+            (self._changed and f'not started: the checkout changed ({self._changed})')
+            or _blocked_by_deps(leg, verdicts)
+            or leg.pending
+            or self.pool.never_fits(leg)
+        )
+        if reason:
+            self._settle(leg, reason)
+            return True
+        reused = self.store.lookup(key) if key else None
+        if key and reused:
+            now = runner.utcnow()
+            self._finish(
+                runner.LegResult(leg.id, Verdict.REUSED, now, now, None, '', '', key, reused)
+            )
+            return True
+        return False
+
+    def _gate(self, leg: Leg) -> str | None:
+        """Why a leg must wait although its resources may be free, or None."""
+        browser_running = any('browser' in lg.resources for lg, _, _ in self._running.values())
+        if leg.cpu > BROWSER_CPU_CAP and browser_running:
+            return f'held: a browser phase runs and the leg wants {leg.cpu} cores'
+        heavy = leg.cpu > LIGHT_CPU or leg.gpu_cards or 'browser' in leg.resources
+        foreign = self.coord.foreign_no_overlap() if heavy else []
+        if foreign:
+            return f'held: {foreign[0]}'
+        if 'browser' in leg.resources:
+            load = self.ctx.load1()
+            if load >= self.ctx.max_load:
+                return f'load gate: 1-min load {load:.1f} >= {self.ctx.max_load:.0f}'
+        return None
+
+    def _start(self, tg: asyncio.TaskGroup, leg: Leg, grant: Grant) -> None:
+        env = dict(self.ctx.env, OT_PIPELINE_LEG=leg.id, OT_PIPELINE_OUT=str(self.ctx.out))
+        for var, proof_leg in leg.proof_env.items():
+            done = self.results.get(proof_leg)
+            if self.ctx.clean and done and done.verdict is Verdict.PASS:
+                env[var] = str(self.ctx.out / 'status.tsv')
+        line = ''
+        if 'browser' in leg.resources:
+            until = runner.utcnow() + min(dt.timedelta(seconds=leg.timeout_s), NO_OVERLAP_MAX)
+            line = f'NO-OVERLAP {self.coord.project} {leg.id} until {until:%Y-%m-%dT%H:%M:%SZ}'
+            self.coord.add(line)
+        task = tg.create_task(
+            runner.run_leg(
+                leg,
+                leg.expand(self.ctx.values),
+                self.ctx.out / f'{leg.id}.log',
+                env=env,
+                cores=grant.pinned_cores,
+                grace_s=self.ctx.grace_s,
+                resources=grant.describe(),
+            )
+        )
+        self._running[task] = (leg, grant, line)
+
+    def _admit(self, tg: asyncio.TaskGroup, ready: list[Leg]) -> list[Leg]:
+        """Start every ready leg that may start; return the ones still waiting."""
+        waiting: list[Leg] = []
+        for leg in lpt(ready):
+            if self._changed:
+                self._settle(leg, f'not started: the checkout changed ({self._changed})')
+                self._sorter.done(leg.id)
+                continue
+            gate = self._gate(leg)
+            grant = None if gate else self.pool.try_acquire(leg)
+            if grant is None:
+                since = self._waiting_since.setdefault(leg.id, time.monotonic())
+                if gate and time.monotonic() - since > self.ctx.gate_max_wait_s:
+                    self._settle(
+                        leg, f'{gate} for over {self.ctx.gate_max_wait_s:.0f} s', Verdict.BLOCKED
+                    )
+                    self._sorter.done(leg.id)
+                    continue
+                waiting.append(leg)
+                continue
+            self._start(tg, leg, grant)
+        return waiting
+
+    # -- the loop ----------------------------------------------------------------------------
+    def _collect(self, task: asyncio.Task[runner.LegResult]) -> None:
+        leg, grant, line = self._running.pop(task)
+        self.pool.release(grant)
+        if line:
+            self.coord.remove(line)
+        result = task.result()
+        key = self._keys.get(leg.id, '')
+        if key:
+            result = dataclasses.replace(result, key=key)
+        changed = self.ctx.checkout() if self.ctx.checkout else None
+        if changed:
+            # Another writer committed or edited in this checkout: what the leg tested is
+            # unknown, so it is no evidence, and no further leg starts.
+            self._changed = changed
+            note = f'the checkout changed while it ran ({changed}): not evidence'
+            result = dataclasses.replace(result, verdict=Verdict.FAIL, note=note)
+        self._finish(result)
+        self._sorter.done(leg.id)
+
+    async def _loop(self, tg: asyncio.TaskGroup) -> None:
+        waiting: list[Leg] = []
+        while self._sorter.is_active():
+            for leg_id in self._sorter.get_ready():
+                leg = self.table.legs[leg_id]
+                key = self.store.key(leg, leg.expand(self.ctx.values)) if leg.cacheable else None
+                if self._decided_without_running(leg, key):
+                    self._sorter.done(leg_id)
+                    continue
+                if key:
+                    self._keys[leg_id] = key
+                waiting.append(leg)
+            waiting = self._admit(tg, waiting)
+            if not self._running:
+                if not waiting:
+                    continue
+                # Only gates hold the waiting legs: poll them on a bounded interval.
+                await asyncio.sleep(self.ctx.gate_poll_s)
+                continue
+            timeout = self.ctx.gate_poll_s if waiting else None
+            done, _ = await asyncio.wait(
+                self._running, timeout=timeout, return_when=asyncio.FIRST_COMPLETED
+            )
+            for task in done:
+                self._collect(task)
+
+    async def run(self) -> list[runner.LegResult]:
+        """Run every selected leg once; return the results in the order they ended."""
+        self.ctx.out.mkdir(parents=True, exist_ok=True)
+        runner.append_line(self.ctx.out / 'timeline.tsv', '\t'.join(runner.TIMELINE_COLUMNS))
+        (self.ctx.out / 'status.tsv').touch()
+        self._sorter.prepare()
+        try:
+            async with asyncio.TaskGroup() as tg:
+                await self._loop(tg)
+        finally:
+            self._close_out()
+        return list(self.results.values())
+
+    def _close_out(self) -> None:
+        """After an interrupt: running legs are ABORT, legs never started are NOT-RUN."""
+        now = runner.utcnow()
+        for leg, grant, line in self._running.values():
+            if line:
+                self.coord.remove(line)
+            self.pool.release(grant)
+            self._finish(
+                runner.LegResult(leg.id, Verdict.ABORT, now, now, None, 'interrupted; SIGTERM sent')
+            )
+        self._running.clear()
+        for leg_id in self.ids:
+            if leg_id not in self.results:
+                self._settle(self.table.legs[leg_id], 'not started: the run ended first')
+
+
+def simulate(table: Table, ids: list[str], pool: ResourcePool) -> list[tuple[str, int, int, str]]:
+    """The predicted schedule from each leg's ``expected_s``: (leg, start_s, end_s, resources).
+
+    Uses the same pool and the same LPT order as a real run, without gates or reuse. A leg that
+    cannot run (pending, never fits, or a dependency that cannot run) has ``start_s == -1`` and
+    its reason in the last field.
+    """
+    sorter = graphlib.TopologicalSorter(
+        {i: [d for d in table.legs[i].deps if d in ids] for i in ids}
+    )
+    sorter.prepare()
+    now, ready, rows = 0, [], []
+    running: list[tuple[int, str, Grant]] = []
+    dead: set[str] = set()
+    while sorter.is_active():
+        for leg_id in sorter.get_ready():
+            leg = table.legs[leg_id]
+            if leg.group:
+                rows.append((leg_id, now, now, f'group of {len(leg.deps)} hook shards'))
+                sorter.done(leg_id)
+                continue
+            reason = (
+                ('dependency cannot run' if dead.intersection(leg.deps) else None)
+                or leg.pending
+                or pool.never_fits(leg)
+            )
+            if reason:
+                dead.add(leg_id)
+                rows.append((leg_id, -1, -1, reason))
+                sorter.done(leg_id)
+            else:
+                ready.append(leg)
+        still = []
+        for leg in lpt(ready):
+            grant = pool.try_acquire(leg)
+            if grant is None:
+                still.append(leg)
+            else:
+                heapq.heappush(running, (now + leg.expected_s, leg.id, grant))
+                rows.append((leg.id, now, now + leg.expected_s, grant.describe()))
+        ready = still
+        if not running:
+            if ready:
+                raise RuntimeError(f'no leg can start: {", ".join(lg.id for lg in ready)}')
+            continue
+        now, leg_id, grant = heapq.heappop(running)
+        pool.release(grant)
+        sorter.done(leg_id)
+    return rows

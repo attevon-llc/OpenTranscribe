@@ -290,6 +290,7 @@ const sidebars: SidebarsConfig = {
           items: [
             'developer-guide/releasing',
             'developer-guide/release-run-details',
+            'developer-guide/release-test-shards',
             'developer-guide/release-images',
             'developer-guide/object-store-decision',
             'developer-guide/ffmpeg-wasm-build',

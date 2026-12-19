@@ -32,14 +32,17 @@ mockSearchPageModules({
 const { default: Page } = await import('./+page.svelte');
 import { mockAxios } from '$testMocks/serviceMocks';
 
+let neuralAvailable = false;
+
 beforeEach(() => {
   vi.clearAllMocks();
+  neuralAvailable = false;
   mockAxios.get.mockImplementation((url: string) => {
     if (url === '/search') {
       return Promise.resolve({
         data: {
           query: 'roadmap',
-          results: [],
+          results: [{ file_id: 'f1', file_uuid: 'f1', filename: 'a.mp3', title: 'a', matches: [] }],
           // Deliberately > one page's worth: the deleted prefetch guarded
           // itself on `totalPages > pageNum`, so a single-page result would
           // pass this test vacuously (the old code would never schedule its
@@ -56,7 +59,9 @@ beforeEach(() => {
       });
     }
     if (url === '/search/models/neural') {
-      return Promise.resolve({ data: { neural_enabled: false, active_model_id: null } });
+      return Promise.resolve({
+        data: { neural_enabled: true, active_model_id: null, semantic_available: neuralAvailable },
+      });
     }
     return Promise.resolve({ data: {} });
   });
@@ -84,5 +89,27 @@ describe('search/+page — exactly one request per search (issue #904 unit 6)', 
 
     const searchCalls = mockAxios.get.mock.calls.filter(([url]) => url === '/search');
     expect(searchCalls).toHaveLength(1);
+  });
+});
+
+describe('search/+page — semantic badge follows semantic_available', () => {
+  async function settle() {
+    for (let i = 0; i < 25; i++) {
+      await Promise.resolve();
+      await tick();
+    }
+  }
+
+  it('shows the active label when semantic_available is true although active_model_id is null', async () => {
+    neuralAvailable = true;
+    const { container } = render(Page);
+    await settle();
+    expect(container.textContent).toContain('search.neuralActive');
+  });
+
+  it('shows the inactive label when semantic_available is false', async () => {
+    const { container } = render(Page);
+    await settle();
+    expect(container.textContent).not.toContain('search.neuralActive');
   });
 });

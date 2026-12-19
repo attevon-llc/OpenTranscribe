@@ -118,6 +118,14 @@ GATE_ARTIFACT_DIR="${GATE_ARTIFACT_DIR:-$(artifacts_dir backend "${REPORT_DIR:-/
 mkdir -p "$GATE_ARTIFACT_DIR"
 artifacts_tee_log backend
 
+# A release `test` shard's slice (LIVE_ONLY, LIVE_SPLIT): scripts/lib/gate-shard.sh.
+# shellcheck source=scripts/lib/gate-shard.sh
+source "$PROJECT_ROOT/scripts/lib/gate-shard.sh"
+LIVE_ONLY="$(gate_shard_live_only)" || exit 2
+LIVE_SPLIT=() && _split="$(gate_shard_split)" || exit 2
+[ -z "$_split" ] || mapfile -t LIVE_SPLIT <<<"$_split"
+$LIVE_ONLY && RUN_GPU=false SEARCH_QUALITY=false E2E_SMOKE=false CLEANUP=false
+
 # shellcheck source=scripts/lib/port.sh
 source "$SCRIPT_DIR/../lib/port.sh"
 
@@ -615,9 +623,11 @@ fi
 # only attribution any of those skips has.
 # OT_TEST_PREBUILD_SEEDS=1: the controller builds the shared plan world while workers collect
 # (seed_cache.py pytest_sessionstart; 80.7 s to 25.2 s). Only here: FIPS builds no plan world.
-run_phase_watching_skips "Unit/API suite" "$UNIT_SKIP_CEILING" \
-    "${UNIT_ENV[@]}" OT_TEST_PREBUILD_SEEDS=1 "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/ "${UNIT_SELECTION[@]}" "${COV_ARGS[@]}" "${SKIP_REASONS[@]}" \
-    --junitxml="$GATE_ARTIFACT_DIR/unit.xml"
+if ! $LIVE_ONLY; then
+    run_phase_watching_skips "Unit/API suite" "$UNIT_SKIP_CEILING" \
+        "${UNIT_ENV[@]}" OT_TEST_PREBUILD_SEEDS=1 "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/ "${UNIT_SELECTION[@]}" "${COV_ARGS[@]}" "${SKIP_REASONS[@]}" \
+        --junitxml="$GATE_ARTIFACT_DIR/unit.xml"
+fi
 
 # 2. The security suites again, this time under FIPS_MODE=true.
 #
@@ -626,9 +636,11 @@ run_phase_watching_skips "Unit/API suite" "$UNIT_SKIP_CEILING" \
 # since these files carry no gate and are ordinary members of tests/. The separate FIPS-off phase
 # that used to sit here re-executed 394 tests phase 1 had already run (proved by node-id diff of
 # the two junit artifacts: 0 of 394 absent from unit.xml) under `env` variables no test reads.
-run_phase_watching_skips "Security suites (FIPS_MODE=true)" "$FIPS_SKIP_CEILING" \
-    "${UNIT_ENV[@]}" FIPS_MODE=true "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" "${FIPS_MODE_SUITES[@]}" -o addopts="" -n auto --dist loadgroup -q --tb=short \
-    "${SKIP_REASONS[@]}" --junitxml="$GATE_ARTIFACT_DIR/gated-fips-on.xml"
+if ! $LIVE_ONLY; then
+    run_phase_watching_skips "Security suites (FIPS_MODE=true)" "$FIPS_SKIP_CEILING" \
+        "${UNIT_ENV[@]}" FIPS_MODE=true "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" "${FIPS_MODE_SUITES[@]}" -o addopts="" -n auto --dist loadgroup -q --tb=short \
+        "${SKIP_REASONS[@]}" --junitxml="$GATE_ARTIFACT_DIR/gated-fips-on.xml"
+fi
 
 # 3. Integration-marked tests (need the live stack)
 #
@@ -743,36 +755,47 @@ else
     SC_DIR="$RUN_SCRATCH/self-contained"
     mkdir -p "$SC_DIR"
     SC_PID=""
-    (
-        FAILED_PHASES=()
-        SKIPPED_PHASES=()
-        HARNESS_PHASES=()
-        run_phase_watching_skips "Integration-marked tests (self-contained)" "$INTEGRATION_SKIP_CEILING" \
-            nice -n 10 "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" "${INTEGRATION_SELF_CONTAINED[@]}" \
-            -o addopts="" -n 4 --dist loadfile -m "$INTEGRATION_SELECTION" -q --tb=short --strict-markers \
-            --timeout="${INTEGRATION_TEST_TIMEOUT:-900}" \
-            "${SKIP_REASONS[@]}" "${DURATIONS[@]}" --junitxml="$GATE_ARTIFACT_DIR/integration-self-contained.xml"
-        lane_save "$SC_DIR"
-    ) >"$SC_DIR/out" 2>&1 &
-    SC_PID=$!
+    if ! $LIVE_ONLY; then
+        (
+            FAILED_PHASES=()
+            SKIPPED_PHASES=()
+            HARNESS_PHASES=()
+            run_phase_watching_skips "Integration-marked tests (self-contained)" "$INTEGRATION_SKIP_CEILING" \
+                nice -n 10 "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" "${INTEGRATION_SELF_CONTAINED[@]}" \
+                -o addopts="" -n 4 --dist loadfile -m "$INTEGRATION_SELECTION" -q --tb=short --strict-markers \
+                --timeout="${INTEGRATION_TEST_TIMEOUT:-900}" \
+                "${SKIP_REASONS[@]}" "${DURATIONS[@]}" --junitxml="$GATE_ARTIFACT_DIR/integration-self-contained.xml"
+            lane_save "$SC_DIR"
+        ) >"$SC_DIR/out" 2>&1 &
+        SC_PID=$!
+    fi
     # T4: stack-independent tail beside the live lane (bash `wait` joins it below).
     T4_DIR="$RUN_SCRATCH/t4"
     mkdir -p "$T4_DIR"
-    (
-        renice -n 10 -p "$BASHPID" >/dev/null 2>&1 || true
-        FAILED_PHASES=()
-        SKIPPED_PHASES=()
-        HARNESS_PHASES=()
-        t4_stack_independent_phases
-        lane_save "$T4_DIR"
-    ) >"$T4_DIR/out" 2>&1 &
-    T4_PID=$!
+    if ! $LIVE_ONLY; then
+        (
+            renice -n 10 -p "$BASHPID" >/dev/null 2>&1 || true
+            FAILED_PHASES=()
+            SKIPPED_PHASES=()
+            HARNESS_PHASES=()
+            t4_stack_independent_phases
+            lane_save "$T4_DIR"
+        ) >"$T4_DIR/out" 2>&1 &
+        T4_PID=$!
+    fi
+    if ((${#LIVE_SPLIT[@]})); then
+        gate_shard_reference "${REDIS_ENV[@]}" "${ENGINE_ENV[@]}" "${INTEGRATION_ENV[@]}" \
+            "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/integration/ tests/api/test_selective_reprocess.py tests/eval/ \
+            "${INTEGRATION_LIVE_IGNORES[@]}" -o addopts="" -m "$INTEGRATION_SELECTION" || exit 70
+        export OT_SHARD_MANIFEST="$GATE_ARTIFACT_DIR/integration.manifest"
+    fi
     run_phase_watching_skips "Integration-marked tests" "$INTEGRATION_SKIP_CEILING" \
         "${REDIS_ENV[@]}" "${ENGINE_ENV[@]}" "${INTEGRATION_ENV[@]}" "${GPU_ENV[@]}" "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/integration/ tests/api/test_selective_reprocess.py tests/eval/ \
         "${INTEGRATION_LIVE_IGNORES[@]}" \
         -o addopts="" -m "$INTEGRATION_SELECTION" -q --tb=short --strict-markers \
         --timeout="${INTEGRATION_TEST_TIMEOUT:-900}" \
-        "${SKIP_REASONS[@]}" "${DURATIONS[@]}" --junitxml="$GATE_ARTIFACT_DIR/integration.xml"
+        "${SKIP_REASONS[@]}" "${DURATIONS[@]}" --junitxml="$GATE_ARTIFACT_DIR/integration.xml" ${LIVE_SPLIT[@]+"${LIVE_SPLIT[@]}"}
+    unset OT_SHARD_MANIFEST
     if [ -n "$T4_PID" ]; then
         wait "$T4_PID" || true
         cat "$T4_DIR/out"
@@ -796,8 +819,10 @@ fi
 
 # T4 above runs the stack-independent tail beside the live lane; with an incomplete stack or no
 # live lane it runs here instead, so the phases always run.
-if [ -z "$T4_PID" ]; then
-    t4_stack_independent_phases
+if ! $LIVE_ONLY; then
+    if [ -z "$T4_PID" ]; then
+        t4_stack_independent_phases
+    fi
 fi
 
 # 3b. The venv this gate runs in must install what the image ships (#492).
@@ -859,9 +884,11 @@ fi
 # this phase exists to close has quietly stopped opening, which is exactly the state it was
 # already in for months. Without `-rs` the skip would also have had no recorded reason: the
 # `-o addopts=""` drops pyproject's flags, and this phase never restored them.
-run_phase_watching_skips "Model-vs-schema drift" "$SCHEMA_DRIFT_SKIP_CEILING" \
-    env RUN_SCHEMA_DRIFT_TESTS=true "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/unit/tooling/test_schema_drift.py \
-    -o addopts="" -q --tb=short "${SKIP_REASONS[@]}"
+if ! $LIVE_ONLY; then
+    run_phase_watching_skips "Model-vs-schema drift" "$SCHEMA_DRIFT_SKIP_CEILING" \
+        env RUN_SCHEMA_DRIFT_TESTS=true "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/unit/tooling/test_schema_drift.py \
+        -o addopts="" -q --tb=short "${SKIP_REASONS[@]}"
+fi
 
 # 5b. DB session lifetime. A session held across slow non-DB work keeps a transaction open,
 # and a plain SELECT holds ACCESS SHARE for its life — so it queues ALTER TABLE (an Alembic

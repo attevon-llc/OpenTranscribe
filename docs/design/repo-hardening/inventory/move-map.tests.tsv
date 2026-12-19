@@ -3887,8 +3887,10 @@ backend/tests/unit/tooling/_guard_harness.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_matrix_scratch.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_move_map_tree.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_opentr_source.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/_pipeline_pkg.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_public_headers.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_release_manifest.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/_test_stage_scratch.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_tests_move_rule.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/compose_config_golden.json	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/contract_snapshots/beat.txt	keep	keep	-	-	-	keep	-
@@ -3983,7 +3985,16 @@ backend/tests/unit/tooling/test_opentr_help_snapshot.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_opentr_overlay_chain_from_table.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_overlay_table.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_phased_restart_poll_interval.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_pipeline_cache.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_pipeline_cache_matrix.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_pipeline_cache_release.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_pipeline_cache_tidy.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_pipeline_dry_run.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_hooks.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_pipeline_legs_sync.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_pipeline_model.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_pipeline_runner.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_pipeline_scheduler.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_port_blocks.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_port_defaults_agree.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_redis_probes_run_at_setup.py	keep	keep	-	-	-	keep	-
@@ -3997,6 +4008,9 @@ backend/tests/unit/tooling/test_rehearse_stage_preflight.py	keep	keep	-	-	-	keep
 backend/tests/unit/tooling/test_rehearse_stock_install_criterion.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_from_tree_version_probe.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_raw_mirror.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_release_test_shard_guards.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_release_test_shard_runners.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_release_test_shards.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_wait_intervals.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_requirements_consumers.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_run_auth_e2e_start_flags.py	keep	keep	-	-	-	keep	-

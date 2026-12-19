@@ -238,7 +238,8 @@ preflight → bump → verify → build → test → scan → rehearse
   on the built backend and engine legs; `tested-legs-lib.sh` compares their image IDs with
   `legs.tsv` there and again at `tag` (`shipped-images-equal-tested`; image_parity.py is gone).
   `build` is reproducible (`lib/build-identity.sh`: BUILD_TIME and SOURCE_DATE_EPOCH from the
-  commit) and reuses the legs at an unchanged clean HEAD (`legs.meta`, block `build-reuse`;
+  commit) and reuses the legs when a clean HEAD has the content they were built from, at that commit
+  or a descendant (`legs.meta` records `tree=`, block `build-reuse`;
   `RELEASE_BUILD_FORCE=1` rebuilds). `run` builds first, then runs `test` beside `scan`.
   `test-upgrade.sh` now runs to completion across all 18 phases, including the
   backup/rollback tail — previously masked by a `set -e` harness bug that

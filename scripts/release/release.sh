@@ -33,6 +33,7 @@
 #   ./scripts/release/release.sh run 0.5.0 --skip scan,rehearse
 #   ./scripts/release/release.sh scan 0.5.0 --force-scan "reason recorded in the ledger"
 #   ./scripts/release/release.sh run 0.5.0 --from build --dry-run
+#   ./scripts/release/release.sh test 0.5.0 --no-reuse  # run even if it passed on this content
 #   ./scripts/release/release.sh run 0.5.1 --patch      # from release/0.5 — see releasing.md's
 #                                                # "Cutting a patch release"
 
@@ -67,7 +68,7 @@ STAGES=(preflight bump verify build test scan rehearse tag publish smoke promote
 # --yes, and each has an `ask` rule in .claude/settings.json.
 EXTERNAL_STAGES="tag publish promote finish"
 
-usage() { sed -n '2,32p' "$0" | sed 's/^# \?//'; }
+usage() { sed -n '2,/^set -euo/{/^set -euo/d;p}' "$0" | sed 's/^# \?//'; }
 
 # ───────────────────────────────────────────────────────────── ledger
 
@@ -87,6 +88,10 @@ ledger_record() {
         # measurable next time. Readers use `grep -m1 '^status='`, so extra lines are safe.
         if [[ -n "${LEDGER_STARTED:-}" ]]; then echo "started=$LEDGER_STARTED"; fi
         if [[ -n "${LEDGER_DURATION_S:-}" ]]; then echo "duration_s=$LEDGER_DURATION_S"; fi
+        # The content key a passing test/scan/rehearse ran on, and for a reused entry the run
+        # that proved it (stage_reuse_key below).
+        if [[ -n "${LEDGER_KEY:-}" ]]; then echo "key=$LEDGER_KEY"; fi
+        if [[ -n "${LEDGER_REUSED_FROM:-}" ]]; then echo "reused_from=$LEDGER_REUSED_FROM"; fi
         # `[[ -n "$detail" ]] && echo ...` would make this group return 1 when
         # detail is empty (the common case), and under `set -e` that aborted the
         # whole run immediately after a SUCCESSFUL stage — the success line never
@@ -219,6 +224,52 @@ stage_script() {
     esac
 }
 
+# ─── content-keyed reuse of test, scan and rehearse (fast-pipeline plan section 4.2) ───
+#
+# A stage whose ledger entry is `status=done` with the SAME content key is not run again: it is
+# recorded `status=done reused_from=<when it ran>` and skipped. The key (scripts/pipeline/cache.py)
+# is the stage's S inputs: the tree (`HEAD^{tree}`), every leg image ID in legs.tsv (so a reused
+# `test` still describes the images `tag` compares), the stage command and scripts, the declared
+# environment and the tool versions of the stage's classes. `scan` adds the scanner versions and
+# the UTC day: advisories change daily. A dirty tree, a missing legs.tsv, a patch-waived rehearsal
+# (no key recorded) or RELEASE_NO_REUSE=1 (--no-reuse) runs the stage.
+REUSABLE_STAGES="test scan rehearse"
+stage_env_classes() {
+    case "$1" in
+        test) echo "stack python node" ;;
+        scan) echo "scan stack" ;;
+        rehearse) echo "stack python" ;;
+    esac
+}
+
+# stage_reuse_key VERSION STAGE: print the stage's content key, or return 1 when it has none.
+stage_reuse_key() {
+    local version="$1" stage="$2" legs class line
+    local -a args=()
+    [[ " $REUSABLE_STAGES " == *" $stage "* && "${RELEASE_NO_REUSE:-0}" != "1" ]] || return 1
+    legs="$(ledger_dir "$version")/legs.tsv"
+    [[ -s "$legs" ]] || return 1
+    for class in $(stage_env_classes "$stage"); do args+=(--env-class "$class"); done
+    line="$("${OT_PIPELINE_PYTHON:-python3}" -I "$REPO_ROOT/scripts/pipeline/cache.py" --repo "$REPO_ROOT" \
+        key --leg "release:$stage" --command "scripts/release/$(stage_script "$stage") $version" \
+        --entry scripts/release/release.sh --images-from "$legs" "${args[@]}")" || return 1
+    echo "${line%%$'\t'*}"
+}
+
+# stage_reused_from VERSION STAGE KEY: print the run a `status=done key=KEY` entry stands for.
+stage_reused_from() {
+    local f
+    f="$(ledger_dir "$1")/steps/$2"
+    [[ -n "$3" && -f "$f" ]] || return 1
+    [[ "$(grep -m1 '^status=' "$f")" == "status=done" ]] || return 1
+    [[ "$(grep -m1 '^key=' "$f" || true)" == "key=$3" ]] || return 1
+    if grep -q '^reused_from=' "$f"; then
+        sed -n 's/^reused_from=//p' "$f" | head -n 1
+    else
+        sed -n 's/^when=//p' "$f" | head -n 1
+    fi
+}
+
 run_stage() {
     local version="$1" stage="$2"
     local script_name
@@ -251,7 +302,20 @@ run_stage() {
     tag_log "── $stage ──"
     local rc=0
     # Read by ledger_record below (dynamic scope); local so parallel stages never share them.
-    local LEDGER_STARTED LEDGER_DURATION_S
+    local LEDGER_STARTED LEDGER_DURATION_S LEDGER_KEY="" LEDGER_REUSED_FROM=""
+    local stage_key="" reused_from=""
+    if stage_key="$(stage_reuse_key "$version" "$stage")" &&
+        reused_from="$(stage_reused_from "$version" "$stage" "$stage_key")"; then
+        LEDGER_KEY="$stage_key"
+        LEDGER_REUSED_FROM="$reused_from"
+        ledger_record "$version" "$stage" "done"
+        tag_ok "$stage: REUSED (passed on the same content key at $reused_from; --no-reuse runs it)"
+        if [[ "${JSON_OUT:-false}" == "true" ]]; then
+            printf '{"stage":"%s","version":"%s","status":"pass","reused_from":"%s","next":[]}\n' \
+                "$stage" "$version" "$reused_from"
+        fi
+        return 0
+    fi
     LEDGER_STARTED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     local started_epoch
     started_epoch="$(date +%s)"
@@ -269,6 +333,11 @@ run_stage() {
             local done_detail=""
             if [[ "$stage" == "rehearse" && -n "${OT_PATCH_SKIP_REASON:-}" ]]; then
                 done_detail="patch-rehearsal-waived: ${OT_PATCH_SKIP_REASON}"
+            fi
+            # Only a full pass is keyed: a waived rehearsal is never reused as a run one. The key
+            # was taken before the stage ran; a tree that moved since makes it unusable.
+            if [[ -z "$done_detail" && -n "$stage_key" && "$(stage_reuse_key "$version" "$stage" || true)" == "$stage_key" ]]; then
+                LEDGER_KEY="$stage_key"
             fi
             ledger_record "$version" "$stage" "done" "$done_detail"
             tag_ok "$stage"
@@ -495,6 +564,11 @@ start_cold_cache_early() {
     local version="$1" logdir="$2"
     [[ -z "${OT_PATCH_SKIP_REASON:-}" ]] || return 0
     [[ " ${to_run[*]} " == *" rehearse "* ]] || return 0
+    local rehearse_key
+    if rehearse_key="$(stage_reuse_key "$version" rehearse)" &&
+        stage_reused_from "$version" rehearse "$rehearse_key" >/dev/null; then
+        return 0
+    fi
     tag_log "scenario D starts now, beside scan (log: $logdir/cold-cache.log)"
     RELEASE_VERSION="$version" "$SCRIPT_DIR/65-rehearse.sh" --cold-cache-only "$version" \
         >"$logdir/cold-cache.log" 2>&1 &
@@ -549,6 +623,10 @@ while (($# > 0)); do
         # refuse a build made this way. Same switch as RELEASE_HOST_ARCH_ONLY=1.
         --host-arch-only)
             export RELEASE_HOST_ARCH_ONLY=1; shift
+            ;;
+        # Run test, scan and rehearse even when their ledger entry passed on the same content key.
+        --no-reuse)
+            export RELEASE_NO_REUSE=1; shift
             ;;
         # --force-<stage> "reason". The reason is REQUIRED: an override with no
         # recorded justification is the thing this whole mechanism exists to

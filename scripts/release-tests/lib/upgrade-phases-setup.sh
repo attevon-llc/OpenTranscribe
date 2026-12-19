@@ -40,7 +40,7 @@ Stop them with: ./opentr.sh stop  (preserves all data)"
     stopped="$(printf '%s\n%s' "$stopped" "$stopped_diar" | sed '/^$/d' | sort -u)"
     if [[ -n "$stopped" ]]; then
         gr_log "removing stopped opentranscribe-* containers from previous runs"
-        docker rm $stopped >/dev/null 2>&1 || true
+        printf '%s\n' "$stopped" | xargs -r docker rm >/dev/null 2>&1 || true
     fi
     # Leftover volumes of the stock `opentranscribe` compose project from previous test runs,
     # by project LABEL, never a `^opentranscribe_` prefix (the homepage project's volumes match it).

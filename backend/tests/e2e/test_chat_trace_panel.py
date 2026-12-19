@@ -28,7 +28,7 @@ import requests
 from playwright.sync_api import Page
 from playwright.sync_api import expect
 
-pytestmark = pytest.mark.chat
+pytestmark = [pytest.mark.chat, pytest.mark.xdist_group("chat-turns")]
 
 STREAM_TIMEOUT_MS = 90_000
 #: HOST-side probe port. ``--port-offset N`` moves the published port (the

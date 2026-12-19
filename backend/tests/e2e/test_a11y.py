@@ -382,6 +382,7 @@ class TestAccessibility:
         )
 
     @pytest.mark.chat
+    @pytest.mark.xdist_group("chat-turns")
     def test_chat_page_a11y(
         self,
         authed_page: Page,

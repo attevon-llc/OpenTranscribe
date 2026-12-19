@@ -1,0 +1,276 @@
+"""The command line of ``scripts/pipeline/ot-pipeline`` (its usage text is in that file).
+
+It selects the legs of a mode, checks the preconditions of a pinned run, owns the checkout and the
+host-coordination lines for the run, and hands the legs to the scheduler. No test logic.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import contextlib
+import fcntl
+import logging
+import os
+import signal
+import subprocess
+import sys
+from collections.abc import Iterator
+from pathlib import Path
+
+from . import model, runner, scheduler
+from .model import Table
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+LOG = logging.getLogger('ot-pipeline')
+EXIT_MISUSE, EXIT_PRECONDITION = 2, 3
+
+
+def _out(text: str) -> None:
+    sys.stdout.write(text + '\n')
+
+
+def _git(*args: str) -> str:
+    done = subprocess.run(['git', *args], cwd=REPO, capture_output=True, text=True, check=False)
+    return done.stdout.strip() if done.returncode == 0 else ''
+
+
+def _checkout_change(head: str) -> str | None:
+    """Why the checkout is no longer the pinned clean commit, or None."""
+    now = _git('rev-parse', 'HEAD')
+    if now != head:
+        return f'HEAD moved from {head[:12]} to {now[:12]}'
+    dirty = _git('status', '--porcelain').splitlines()
+    return f'{len(dirty)} path(s) changed, first {dirty[0].strip()}' if dirty else None
+
+
+@contextlib.contextmanager
+def _own_checkout() -> Iterator[None]:
+    """Hold this checkout's safe-precommit lock for the run, so no other wrapped run starts.
+
+    A plain `git commit` does not take that lock; it is refused at the start (its index.lock)
+    and caught by the checkout check after every leg, which fails the run. Hook shards run on
+    their own locks (scripts/pipeline/hooks.py), so they never meet this one.
+    """
+    git_dir = Path(_git('rev-parse', '--absolute-git-dir'))
+    if (git_dir / 'index.lock').exists():
+        raise TimeoutError(f'{git_dir}/index.lock exists: a git command is writing this checkout')
+    with (git_dir / 'safe-precommit.lock').open('a') as fh:
+        try:
+            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise TimeoutError('a safe-precommit run holds this checkout') from None
+        yield
+
+
+def _gpu_slots() -> dict[str, int]:
+    spec = os.environ.get('OT_PIPELINE_GPU_SLOTS', '1:1')
+    slots: dict[str, int] = {}
+    for item in filter(None, spec.split(',')):
+        card, _, count = item.partition(':')
+        slots[card.strip()] = int(count or 1)
+    return slots
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog='ot-pipeline',
+        description='Run the test and release pipeline legs as one DAG (usage: scripts/pipeline/ot-pipeline).',
+    )
+    sub = parser.add_subparsers(dest='cmd', required=True)
+    for name in ('check', 'prep', 'round'):
+        run = sub.add_parser(name, help=f'run the {name} legs')
+        if name == 'round':
+            run.add_argument('version')
+        run.add_argument('--only', default='', help='comma-separated legs (their deps are added)')
+        run.add_argument('--expect-head', default='', help='refuse unless HEAD is this commit')
+        run.add_argument('--no-reuse', action='store_true', help='run every leg')
+        run.add_argument('--dry-run', action='store_true', help='print the legs, run nothing')
+        run.add_argument('--out', type=Path, help='run dir (default .test-matrix/pipeline/...)')
+        run.add_argument('--legs', type=Path, default=HERE / 'legs.toml', help=argparse.SUPPRESS)
+    plan = sub.add_parser('plan', help='print the predicted timeline of a mode')
+    plan.add_argument('mode', choices=model.MODES)
+    plan.add_argument('--legs', type=Path, default=HERE / 'legs.toml', help=argparse.SUPPRESS)
+    explain = sub.add_parser('explain', help='print one leg')
+    explain.add_argument('leg')
+    explain.add_argument('--legs', type=Path, default=HERE / 'legs.toml', help=argparse.SUPPRESS)
+    return parser
+
+
+def _version_file() -> str:
+    path = REPO / 'VERSION'
+    return path.read_text(encoding='utf-8').strip() if path.exists() else ''
+
+
+def _version(args: argparse.Namespace) -> str:
+    return str(args.version) if getattr(args, 'version', None) else _version_file()
+
+
+def _select(table: Table, mode: str, only: str) -> list[str]:
+    in_mode = [leg.id for leg in table.in_mode(mode)]
+    if not only:
+        return in_mode
+    wanted = [x.strip() for x in only.split(',') if x.strip()]
+    stray = [x for x in wanted if x not in in_mode]
+    if stray:
+        raise model.TableError(f'not legs of mode {mode}: {", ".join(stray)}')
+    return table.closure(wanted)
+
+
+def _preconditions(args: argparse.Namespace, head: str, version: str) -> str | None:
+    """Why a prep or round run may not start, or None (check runs on any tree)."""
+    if args.cmd == 'check':
+        return None
+    if not args.expect_head:
+        return f'{args.cmd} needs --expect-head <sha>: the run pins one commit'
+    expected = _git('rev-parse', '--verify', '--quiet', f'{args.expect_head}^{{commit}}')
+    if expected != head:
+        return f'--expect-head {args.expect_head} is not HEAD ({head}); nothing was run'
+    if _git('status', '--porcelain'):
+        return 'the working tree is dirty, so the legs would not test the pinned commit'
+    if args.cmd == 'round' and _version_file() != version:
+        return f'VERSION is not {version}: bump it before the round'
+    return None
+
+
+def _plan(args: argparse.Namespace) -> int:
+    table = model.load(args.legs)
+    ids = [leg.id for leg in table.in_mode(args.mode)]
+    pool = scheduler.ResourcePool(table.tracks, _gpu_slots())
+    rows = scheduler.simulate(table, ids, pool)
+    width = max((len(r[0]) for r in rows), default=3)
+    _out(f'{"leg":<{width}} {"start_s":>8} {"end_s":>8}  resources / reason')
+    for leg_id, start, end, what in sorted(rows, key=lambda r: (r[1], r[0])):
+        _out(f'{leg_id:<{width}} {start:>8} {end:>8}  {what}')
+    wall = max((end for _, _, end, _ in rows), default=0)
+    _out(f'predicted wall: {wall} s ({wall / 60:.0f} min), GPU slots {_gpu_slots()}')
+    return 0
+
+
+def _explain(args: argparse.Namespace) -> int:
+    table = model.load(args.legs)
+    leg = table.legs.get(args.leg)
+    if leg is None:
+        LOG.error('unknown leg %s', args.leg)
+        return EXIT_MISUSE
+    for name, value in vars(leg).items():
+        _out(f'{name:<12} {value}')
+    _out(f'{"dependents":<12} {[x.id for x in table.legs.values() if leg.id in x.deps]}')
+    return 0
+
+
+def _dry_run(table: Table, ids: list[str], values: dict[str, str]) -> int:
+    legs = [table.legs[i] for i in ids]
+    for leg in legs:
+        state = f'PENDING ({leg.pending})' if leg.pending else ''
+        _out(f'{leg.id:<10} cpu:{leg.cpu} {" ".join(leg.resources)} {state}')
+        _out(f'           {leg.expand(values)}')
+    return 0
+
+
+def _verdict_text(mode: str, results: list[runner.LegResult], code: int) -> str:
+    counts: dict[str, int] = {}
+    for r in results:
+        counts[str(r.verdict)] = counts.get(str(r.verdict), 0) + 1
+    head = {0: 'PASS', 1: 'FAIL', 3: 'BLOCKED', 4: 'ABORT', 5: 'NOT MEASURED'}[code]
+    lines = [f'{head} ({mode}): ' + ', '.join(f'{v} {n}' for v, n in sorted(counts.items()))]
+    if mode == 'check':
+        lines.append('ADVISORY: check mode is never evidence and writes no result record.')
+    lines += [f'  {r.leg}: {r.verdict} {r.note}' for r in results if r.note]
+    return '\n'.join(lines) + '\n'
+
+
+async def _execute(sched: scheduler.Scheduler, out: Path) -> list[runner.LegResult]:
+    loop = asyncio.get_running_loop()
+    main = asyncio.current_task()
+    if main is not None:
+        loop.add_signal_handler(signal.SIGTERM, main.cancel)
+    interval = float(os.environ.get('OT_PIPELINE_LOAD_INTERVAL_S', '30'))
+    sampler = asyncio.create_task(runner.sample_load(out / 'load.tsv', interval))
+    try:
+        return await sched.run()
+    finally:
+        sampler.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await sampler
+
+
+def _run(args: argparse.Namespace) -> int:
+    table = model.load(args.legs)
+    ids = _select(table, args.cmd, args.only)
+    head = _git('rev-parse', 'HEAD') or 'unknown'
+    clean = not _git('status', '--porcelain')
+    version = _version(args)
+    values = {'version': version, 'head': head}
+    dupes = model.duplicate_commands([table.legs[i] for i in ids], values)
+    if dupes:
+        for line in dupes:
+            LOG.error('a command line appears twice: %s', line)
+        return EXIT_MISUSE
+    if args.dry_run:
+        return _dry_run(table, ids, values)
+    why = _preconditions(args, head, version)
+    if why:
+        LOG.error('%s', why)
+        return EXIT_PRECONDITION
+    stamp = runner.utcnow().strftime('%Y%m%dT%H%M%SZ')
+    out = args.out or REPO / '.test-matrix' / 'pipeline' / f'{stamp}-{args.cmd}'
+    env = dict(os.environ)
+    ctx = scheduler.RunContext(
+        out=out,
+        values=values,
+        env=env,
+        commit=head if clean else f'{head}-dirty',
+        clean=clean,
+        max_load=float(os.environ.get('RELEASE_TEST_MAX_LOAD', '40')),
+        checkout=None if args.cmd == 'check' else lambda: _checkout_change(head),
+    )
+    coord_dir = os.environ.get('OT_HOST_COORD_DIR', str(Path.home() / 'host-coord'))
+    coord = scheduler.HostCoord(Path(coord_dir) if coord_dir else None)
+    pool = scheduler.ResourcePool(table.tracks, _gpu_slots())
+    # The content-keyed result store is not wired yet; until it is, every leg runs,
+    # which --no-reuse also asks for.
+    sched = scheduler.Scheduler(table, ids, pool, ctx, coord=coord, store=scheduler.NoStore())
+    heavy = args.cmd != 'check'
+    cores = sum(len(t.cores) for t in table.tracks.values())
+    owner = f'OT ot-pipeline {args.cmd} cores={cores} since {stamp} pid={os.getpid()}'
+    wait_s = float(os.environ.get('OT_PIPELINE_LOCK_WAIT_S', '3600'))
+    try:
+        with (
+            coord.shared_lock(wait_s) if heavy else contextlib.nullcontext(),
+            _own_checkout() if heavy else contextlib.nullcontext(),
+        ):
+            if heavy:
+                os.nice(19)
+                coord.add(owner)
+            try:
+                results = asyncio.run(_execute(sched, out))
+            except (KeyboardInterrupt, asyncio.CancelledError):
+                results = list(sched.results.values())
+            finally:
+                if heavy:
+                    coord.remove(owner)
+    except TimeoutError as exc:
+        LOG.error('refusing to start: %s', exc)
+        return EXIT_PRECONDITION
+    code = runner.exit_code(results)
+    text = _verdict_text(args.cmd, results, code)
+    (out / 'verdict.txt').write_text(text, encoding='utf-8')
+    sys.stderr.write(text + f'Run dir: {out}\n')
+    return code
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Parse the command line and run it."""
+    logging.basicConfig(level=logging.INFO, format='ot-pipeline: %(message)s')
+    args = _parser().parse_args(argv)
+    try:
+        if args.cmd == 'plan':
+            return _plan(args)
+        if args.cmd == 'explain':
+            return _explain(args)
+        return _run(args)
+    except model.TableError as exc:
+        LOG.error('%s', exc)
+        return EXIT_MISUSE

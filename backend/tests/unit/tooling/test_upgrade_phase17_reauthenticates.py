@@ -23,20 +23,12 @@ run must say so, not return a value that looks like a measurement.
 from __future__ import annotations
 
 import re
-import shutil
 from pathlib import Path
-
-import pytest
 
 from tests.unit.support._shell_extract import script_text
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 UPGRADE = REPO_ROOT / "scripts" / "release-tests" / "test-upgrade.sh"
-
-pytestmark = pytest.mark.skipif(
-    not UPGRADE.is_file() or shutil.which("bash") is None,
-    reason="scripts/release-tests/test-upgrade.sh is not present in this checkout",
-)
 
 
 def _phase_17_body() -> str:

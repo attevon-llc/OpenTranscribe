@@ -52,10 +52,6 @@ from tests.unit.support._shell_extract import script_text
 REPO_ROOT = Path(__file__).resolve().parents[4]
 API_CLIENT = REPO_ROOT / "scripts" / "release-tests" / "lib" / "api-client.sh"
 
-pytestmark = pytest.mark.skipif(
-    not API_CLIENT.exists(), reason="scripts/release-tests/lib/api-client.sh not present"
-)
-
 
 def _extract_function(script: Path, name: str) -> str:
     fn = subprocess.run(

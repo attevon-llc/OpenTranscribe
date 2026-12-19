@@ -53,7 +53,8 @@ class TestForkInitializerDoesNoNetworkIo:
         binds the alias, so patching the class method intercepts nothing. An earlier draft
         of this test did exactly that and passed against the unfixed code.
         """
-        hf_api = pytest.importorskip("huggingface_hub.hf_api")
+        from huggingface_hub import hf_api as hf_api
+
         stall_seconds = PROC_ALIVE_TIMEOUT + 2.0
         monkeypatch.setattr(hf_api, "whoami", lambda *a, **k: time.sleep(stall_seconds))
 

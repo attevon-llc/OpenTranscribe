@@ -34,9 +34,6 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 SCAN_SH = REPO_ROOT / "scripts" / "security" / "security-scan.sh"
 REUSE_SH = REPO_ROOT / "scripts" / "lib" / "scan-reuse.sh"
 
-pytestmark = pytest.mark.skipif(
-    not SCAN_SH.exists(), reason="scripts/security/security-scan.sh not present in this checkout"
-)
 
 FAKE_DIGEST = "sha256:" + "a" * 64
 OTHER_DIGEST = "sha256:" + "b" * 64

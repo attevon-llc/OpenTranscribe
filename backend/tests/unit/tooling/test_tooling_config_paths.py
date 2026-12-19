@@ -14,9 +14,13 @@ Scope (decisions, so the next reader does not re-litigate them):
   `backend/`). A pattern with no `/` matches a basename or directory name at any depth, as in
   ruff; an exclude may also match through an ancestor directory.
 * Mypy: every `[[tool.mypy.overrides]]` module must resolve. A first-party module (its top
-  segment is a directory or `.py` under a `mypy_path` root) must exist down to the full path.
+  segment is a directory or `.py` under a `mypy_path` root, or beside a script or test that
+  imports it by bare name: Python puts the importing script's directory and pytest's rootdir on
+  `sys.path`, which mypy does not know) must exist down to the full path.
   Anything else must be a registered third-party prefix whose distribution is listed in
-  `backend/requirements*.txt`. Whether a third-party override is *used* in a given mypy run
+  `backend/requirements*.txt`, or a library some tracked `.py` imports (the scripts and the
+  benchmarks use libraries the backend does not install; the override is what lets the lint
+  environment type-check them). Whether a third-party override is *used* in a given mypy run
   (`whisperx.*` is reported "unused" when nothing imports it) depends on the files mypy is
   handed, not on the tree, so that is deliberately out of scope here.
 * pre-commit: every literal path prefix of every `files:` / `exclude:` regex must be a prefix of
@@ -57,6 +61,8 @@ THIRD_PARTY_DISTS = {
     "pyannote": "pyannote.audio",
     "minio": "minio",
     "opensearchpy": "opensearch-py",
+    # Imported by botocore, so mypy reads it while following boto3 (no file imports it by name).
+    "jmespath": "boto3",
 }
 
 
@@ -158,8 +164,22 @@ def _requirement_names(requirements: Sequence[str]) -> set[str]:
     return names
 
 
+def _imported_top_levels(tracked: Sequence[str], repo_root: Path) -> set[str]:
+    """Top-level names that some tracked `.py` imports (`import x`, `from x import ...`)."""
+    names: set[str] = set()
+    for rel in tracked:
+        if rel.endswith(".py"):
+            text = (repo_root / rel).read_text(encoding="utf-8", errors="replace")
+            names.update(re.findall(r"^\s*(?:from|import)\s+([A-Za-z_]\w*)", text, re.MULTILINE))
+    return names
+
+
 def stale_mypy_entries(
-    pyproject: Path, tracked: Sequence[str], repo_root: Path, requirements: Sequence[str]
+    pyproject: Path,
+    tracked: Sequence[str],
+    repo_root: Path,
+    requirements: Sequence[str],
+    imported: frozenset[str] = frozenset(),
 ) -> list[str]:
     mypy = _load_toml(pyproject).get("tool", {}).get("mypy", {})
     base = pyproject.parent.resolve().relative_to(repo_root.resolve()).as_posix()
@@ -175,6 +195,12 @@ def stale_mypy_entries(
     if mypy.get("explicit_package_bases"):
         roots.append(base)
     roots = [r if r != "." else "" for r in roots]
+    search = {
+        *roots,
+        *(t.rsplit("/", 1)[0] if "/" in t else "" for t in tracked if t.endswith(".py")),
+    }
+    files = set(tracked)
+    dirs = {"/".join(t.split("/")[:n]) for t in tracked for n in range(1, t.count("/") + 1)}
     declared = _requirement_names(requirements)
     stale = []
     for override in mypy.get("overrides", []):
@@ -188,14 +214,18 @@ def stale_mypy_entries(
 
             def exists(root: str, rel: str = rel) -> bool:
                 stem = f"{root}/{rel}" if root else rel
-                return any(t == f"{stem}.py" or t.startswith(f"{stem}/") for t in tracked)
+                return f"{stem}.py" in files or stem in dirs
 
-            top_is_first_party = any(exists(r, segments[0]) for r in roots)
+            # A bare-name import is resolved from the importing script's directory, so a module
+            # sitting in any directory (not only under a mypy root) is first-party.
+            top_is_first_party = any(exists(r, segments[0]) for r in search)
             if top_is_first_party:
-                ok = any(exists(r, rel) for r in roots)
+                ok = any(exists(r, rel) for r in search)
             else:
                 dist = THIRD_PARTY_DISTS.get(segments[0])
-                ok = dist is not None and re.sub(r"[-_.]+", "-", dist).lower() in declared
+                ok = segments[0] in imported or (
+                    dist is not None and re.sub(r"[-_.]+", "-", dist).lower() in declared
+                )
             if not ok:
                 stale.append(f"mypy::{cfg}::{module}")
     return stale
@@ -347,9 +377,10 @@ def _requirements() -> list[str]:
 def _all_findings() -> set[str]:
     tracked = tracked_files()
     found: set[str] = set()
+    imported = frozenset(_imported_top_levels(tracked, REPO_ROOT))
     for pyproject in PYPROJECTS:
         found.update(stale_ruff_entries(pyproject, tracked, REPO_ROOT))
-        found.update(stale_mypy_entries(pyproject, tracked, REPO_ROOT, _requirements()))
+        found.update(stale_mypy_entries(pyproject, tracked, REPO_ROOT, _requirements(), imported))
     found.update(stale_precommit_entries(PRECOMMIT_CONFIG, tracked))
     return found
 

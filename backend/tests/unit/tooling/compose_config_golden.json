@@ -2509,9 +2509,14 @@
   "services.mock-asr.volumes[0].type": "bind",
   "services.mock-asr.volumes[1].bind": {},
   "services.mock-asr.volumes[1].read_only": true,
-  "services.mock-asr.volumes[1].source": "<repo>/backend/tests/fixtures/media/sample_transcript.json",
-  "services.mock-asr.volumes[1].target": "/app/fixtures/sample_transcript.json",
+  "services.mock-asr.volumes[1].source": "<repo>/scripts/test/mock_http.py",
+  "services.mock-asr.volumes[1].target": "/app/mock_http.py",
   "services.mock-asr.volumes[1].type": "bind",
+  "services.mock-asr.volumes[2].bind": {},
+  "services.mock-asr.volumes[2].read_only": true,
+  "services.mock-asr.volumes[2].source": "<repo>/backend/tests/fixtures/media/sample_transcript.json",
+  "services.mock-asr.volumes[2].target": "/app/fixtures/sample_transcript.json",
+  "services.mock-asr.volumes[2].type": "bind",
   "services.mock-asr.working_dir": "/app"
  },
  "dev-mock-llm": {
@@ -2546,6 +2551,11 @@
   "services.mock-llm.volumes[0].source": "<repo>/scripts/test/mock-llm-server.py",
   "services.mock-llm.volumes[0].target": "/app/mock-llm-server.py",
   "services.mock-llm.volumes[0].type": "bind",
+  "services.mock-llm.volumes[1].bind": {},
+  "services.mock-llm.volumes[1].read_only": true,
+  "services.mock-llm.volumes[1].source": "<repo>/scripts/test/mock_http.py",
+  "services.mock-llm.volumes[1].target": "/app/mock_http.py",
+  "services.mock-llm.volumes[1].type": "bind",
   "services.mock-llm.working_dir": "/app"
  },
  "dev-monitoring": {

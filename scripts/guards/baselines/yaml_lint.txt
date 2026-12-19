@@ -1,1 +1,0 @@
-.pre-commit-config.yaml::document-start	1	YAML written before it was linted: missing document start markers, truthy values, comment spacing and similar; fixed when CMP-1 formats the YAML

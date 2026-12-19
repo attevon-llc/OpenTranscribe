@@ -330,7 +330,8 @@ def test_timing_percentiles_match_hand_computation() -> None:
     assert m["pct_start_within_200ms"]["value"] == pytest.approx(0.7)
     assert m["word_start_bias_s"]["value"] == pytest.approx(0.135)
     assert m["word_start_bias_corrected_median_abs_s"]["value"] == pytest.approx(0.075)
-    np = pytest.importorskip("numpy")
+    import numpy as np
+
     assert m["word_start_p90_abs_s"]["value"] == pytest.approx(
         float(np.percentile([0.03 * i for i in range(10)], 90))
     )
@@ -698,7 +699,6 @@ def test_diar_cli_is_deterministic_and_rejects_missing_rttm(tmp_path: Path) -> N
     assert score_diar_parity.main([*missing, "--rttm-root", str(tmp_path / "nowhere")]) == 2
 
 
-@pytest.mark.skipif(not _KARPATHY.is_dir(), reason="Karpathy reference clip not on this machine")
 def test_karpathy_clip_scores_perfect_when_cropped_and_catastrophic_when_not(
     tmp_path: Path,
 ) -> None:

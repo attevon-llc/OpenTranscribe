@@ -24,17 +24,11 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-import pytest
-
 REPO_ROOT = Path(__file__).resolve().parents[4]
 GATE = REPO_ROOT / "scripts" / "test" / "run-integration-tests.sh"
 WORKFLOW = REPO_ROOT / ".github" / "workflows" / "pre-commit.yml"
 BACKEND = REPO_ROOT / "backend"
 
-pytestmark = pytest.mark.skipif(
-    not GATE.is_file() or not WORKFLOW.is_file(),
-    reason="run-integration-tests.sh / pre-commit.yml not present in this checkout",
-)
 
 _TEST_FILE = re.compile(r"tests/[\w/]+\.py")
 

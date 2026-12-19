@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import re
 import shlex
-import shutil
 import subprocess
 import sys
 import textwrap
@@ -32,11 +31,6 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 E2E_RUNNER = REPO_ROOT / "scripts" / "test" / "e2e" / "run-e2e.sh"
 DEV_TESTS = REPO_ROOT / "scripts" / "test" / "run-dev-tests.sh"
 INTEGRATION_GATE = REPO_ROOT / "scripts" / "test" / "run-integration-tests.sh"
-
-pytestmark = pytest.mark.skipif(
-    not E2E_RUNNER.is_file() or not DEV_TESTS.is_file() or shutil.which("bash") is None,
-    reason="the runner scripts or bash are not present in this checkout",
-)
 
 
 def _logical_lines(script: Path) -> list[str]:

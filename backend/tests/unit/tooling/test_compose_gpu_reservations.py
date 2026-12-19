@@ -21,10 +21,9 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+import yaml
 
 from tests.fixtures.compose_tree import compose_files
-
-yaml = pytest.importorskip("yaml")
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 

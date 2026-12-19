@@ -12,12 +12,10 @@ a leg that passed against a 500, or a verdict never recorded, would read as gree
 
 from __future__ import annotations
 
-import shutil
 import subprocess
 import textwrap
 from pathlib import Path
 
-import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -27,7 +25,6 @@ REHEARSE = REPO_ROOT / "scripts" / "release" / "65-rehearse.sh"
 CRITERIA = REPO_ROOT / "scripts" / "release" / "release-criteria.yaml"
 
 # Only bash gates the module: a missing demo-leg.sh must be RED, not a skip.
-pytestmark = pytest.mark.skipif(shutil.which("bash") is None, reason="bash missing")
 
 
 def _drive(

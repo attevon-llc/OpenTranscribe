@@ -18,11 +18,6 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 TIDY_SH = REPO_ROOT / "scripts" / "release" / "release-tidy.sh"
 GIT = shutil.which("git") or "git"
 
-pytestmark = [
-    pytest.mark.skipif(not TIDY_SH.exists(), reason="scripts/release/release-tidy.sh missing"),
-    pytest.mark.skipif(shutil.which("git") is None, reason="needs git"),
-]
-
 _FAKE_OPENTR = """#!/bin/bash
 echo "$@" >> "$FAKE_LOG"
 if [ "$1" = fresh-list ]; then

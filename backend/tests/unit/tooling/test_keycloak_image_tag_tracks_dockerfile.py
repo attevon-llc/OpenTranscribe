@@ -30,8 +30,6 @@ import hashlib
 import re
 from pathlib import Path
 
-import pytest
-
 REPO_ROOT = Path(__file__).resolve().parents[4]
 COMPOSE = REPO_ROOT / "deploy/compose/dev/docker-compose.keycloak.yml"
 CONTEXT = REPO_ROOT / "deploy/compose/dev/keycloak"
@@ -39,11 +37,6 @@ CONTEXT = REPO_ROOT / "deploy/compose/dev/keycloak"
 #: How many hex characters of the digest the tag carries. 8 is 4 bytes: collisions are a
 #: birthday problem over the handful of revisions this file ever has, not over a keyspace.
 _DIGEST_CHARS = 8
-
-pytestmark = pytest.mark.skipif(
-    not COMPOSE.is_file() or not CONTEXT.is_dir(),
-    reason="deploy/compose/dev/docker-compose.keycloak.yml / deploy/compose/dev/keycloak not present in this checkout",
-)
 
 
 def _context_digest(context: Path, chars: int = _DIGEST_CHARS) -> str:

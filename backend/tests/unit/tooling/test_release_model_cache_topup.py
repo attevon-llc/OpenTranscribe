@@ -42,9 +42,6 @@ SCENARIOS = {
     "test-lite-mode.sh": REPO_ROOT / "scripts" / "release-tests" / "test-lite-mode.sh",
 }
 
-pytestmark = pytest.mark.skipif(
-    not MODEL_CACHE_LIB.exists(), reason="release-test model-cache lib not in this checkout"
-)
 
 _GR_STUBS = (
     'gr_log(){ echo "LOG: $*" >&2; }; gr_ok(){ echo "OK: $*" >&2; }; '
@@ -195,8 +192,6 @@ def test_every_scenario_repairs_the_shared_cache(name: str) -> None:
     shared cache per-run — so the two that do consumed a cache nothing they ran could fix.
     """
     path = SCENARIOS[name]
-    if not path.exists():
-        pytest.skip(f"{name} not present in this checkout")
     text = script_text(path)
 
     # test-upgrade.sh repairs it through mc_prepare_shared_cache (its persistent cache's whole

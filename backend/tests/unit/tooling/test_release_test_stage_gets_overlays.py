@@ -39,16 +39,9 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-import pytest
-
 REPO_ROOT = Path(__file__).resolve().parents[4]
 STAGE = REPO_ROOT / "scripts" / "release" / "60-test.sh"
 DEV_TESTS = REPO_ROOT / "scripts" / "test" / "run-dev-tests.sh"
-
-pytestmark = pytest.mark.skipif(
-    not STAGE.is_file() or not DEV_TESTS.is_file(),
-    reason="the release/gate scripts are not present in this checkout",
-)
 
 
 def _stage() -> str:

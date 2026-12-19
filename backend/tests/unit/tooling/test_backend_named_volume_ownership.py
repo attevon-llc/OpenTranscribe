@@ -59,13 +59,15 @@ _PIPELINE_SCRATCH_PREFIXES = ("/scratch/", "/tmp/")  # noqa: S108 - path prefixe
 
 
 def _compose_services(path: Path) -> dict[str, dict]:
-    yaml = pytest.importorskip("yaml", reason="PyYAML parses the compose file")
+    import yaml
+
     document = yaml.safe_load(path.read_text(encoding="utf-8"))
     return dict(document.get("services") or {})
 
 
 def _compose_named_volumes(path: Path) -> set[str]:
-    yaml = pytest.importorskip("yaml", reason="PyYAML parses the compose file")
+    import yaml
+
     document = yaml.safe_load(path.read_text(encoding="utf-8"))
     return set((document.get("volumes") or {}).keys())
 

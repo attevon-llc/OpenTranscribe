@@ -108,9 +108,6 @@ fi
 exit 0
 """
 
-pytestmark = pytest.mark.skipif(
-    not OPENTR.exists(), reason="opentr.sh not present in this checkout"
-)
 
 requires_docker = pytest.mark.skipif(shutil.which("docker") is None, reason="docker not available")
 

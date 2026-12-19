@@ -136,8 +136,6 @@ def test_no_dockerfile_installs_packages_outside_a_requirements_file(dockerfile:
 
     """
     path = BACKEND / dockerfile
-    if not path.is_file():
-        pytest.skip(f"{dockerfile} is not present in this checkout")
 
     offenders = []
     for line in path.read_text(encoding="utf-8").splitlines():

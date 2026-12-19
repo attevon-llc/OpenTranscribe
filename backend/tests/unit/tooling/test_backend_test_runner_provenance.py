@@ -32,9 +32,6 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[4]
 RUNNER = REPO_ROOT / "scripts" / "test" / "run-backend-tests.sh"
 
-pytestmark = pytest.mark.skipif(
-    not RUNNER.is_file(), reason="scripts/test/run-backend-tests.sh not present in this checkout"
-)
 
 #: A JUnit document the script's own summary reader accepts. Deliberately not empty: a
 #: zero-test XML is reported as `EMPTY` and would confuse a pass with a refusal.

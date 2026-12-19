@@ -23,7 +23,6 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 LIB = REPO_ROOT / "scripts" / "lib" / "model-cache-dir.sh"
 LIBS = ("model-cache-dir.sh", "env_reader.py")
 
-pytestmark = pytest.mark.skipif(not LIB.exists(), reason="library not present")
 
 _PROBE = (
     "source scripts/lib/model-cache-dir.sh; "

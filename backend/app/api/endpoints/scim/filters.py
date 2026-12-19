@@ -94,3 +94,16 @@ def parse_pagination(start_index: int, count: int | None) -> tuple[int, int]:
     start = max(1, start_index)
     limit = DEFAULT_PAGE_SIZE if count is None else min(count, MAX_PAGE_SIZE)
     return start - 1, limit
+
+
+def parse_list_query(
+    start_index: int, count: int | None, raw_filter: str | None, *, allowed: tuple[str, ...]
+) -> tuple[int, int, tuple[str, str] | None]:
+    """Parse the paging and ``filter`` parameters every SCIM list endpoint takes.
+
+    Returns:
+        ``(offset, limit, parsed_filter)``; see :func:`parse_pagination` and
+        :func:`parse_eq_filter`.
+    """
+    offset, limit = parse_pagination(start_index, count)
+    return offset, limit, parse_eq_filter(raw_filter, allowed=allowed)

@@ -98,10 +98,6 @@ def test_notice_is_listed_in_release_manifest_and_required():
     )
 
 
-@pytest.mark.skipif(
-    not DOCKERFILE_PROD.exists(),
-    reason="backend Dockerfiles not present in this checkout",
-)
 def test_backend_dockerfiles_build_context_cannot_reach_root_notice():
     """Documents WHY the manifest entry above is required, not merely sufficient.
 
@@ -120,7 +116,6 @@ def test_backend_dockerfiles_build_context_cannot_reach_root_notice():
         )
 
 
-@pytest.mark.skipif(not NOTICE.exists(), reason="NOTICE not present in this checkout")
 @pytest.mark.parametrize("component,pattern", sorted(REQUIRED_CREDITS.items()))
 def test_notice_credits_every_shipped_component(component: str, pattern: str):
     text = NOTICE.read_text(encoding="utf-8")

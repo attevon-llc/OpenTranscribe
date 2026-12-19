@@ -33,7 +33,6 @@ preflight-checked at all.
 from __future__ import annotations
 
 import re
-import shutil
 import subprocess
 import textwrap
 from pathlib import Path
@@ -53,12 +52,6 @@ def _no_inherited_compose_project(monkeypatch):
     exported in the developer's shell (a --fresh stack session) would override the very
     derivation under test and fail them for a reason unrelated to the code."""
     monkeypatch.delenv("COMPOSE_PROJECT_NAME", raising=False)
-
-
-pytestmark = pytest.mark.skipif(
-    not OPENTR.is_file() or shutil.which("bash") is None,
-    reason="opentr.sh or bash is not present in this checkout",
-)
 
 
 def _source() -> str:

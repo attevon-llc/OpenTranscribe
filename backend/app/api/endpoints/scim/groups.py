@@ -33,11 +33,9 @@ from app.api.endpoints.scim.errors import SCIMJSONResponse
 from app.api.endpoints.scim.errors import bad_request
 from app.api.endpoints.scim.errors import conflict
 from app.api.endpoints.scim.errors import not_found
-from app.api.endpoints.scim.filters import parse_eq_filter
-from app.api.endpoints.scim.filters import parse_pagination
+from app.api.endpoints.scim.errors import scim_json
+from app.api.endpoints.scim.filters import parse_list_query
 from app.api.endpoints.scim.patch_ops import parse_group_operation
-from app.api.endpoints.scim.users import _is_uuid
-from app.api.endpoints.scim.users import _scim_json
 from app.auth.service_accounts import is_service_account
 from app.db.base import get_db
 from app.models.group import UserGroup
@@ -55,6 +53,7 @@ from app.services.scim import scim_service
 from app.services.scim.scim_queries import get_group_by_uuid
 from app.services.scim.scim_queries import get_group_members
 from app.services.scim.scim_queries import list_groups_page
+from app.utils.uuid_parse import parse_uuid_or_none
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -79,7 +78,7 @@ def _owner_id(db: Session, token: SCIMToken) -> int:
 
 def _load_group(db: Session, group_id: str) -> UserGroup:
     """Resolve a SCIM group id (our ``user_group.uuid``) or raise 404."""
-    group = get_group_by_uuid(db, group_id) if _is_uuid(group_id) else None
+    group = get_group_by_uuid(db, group_id) if parse_uuid_or_none(group_id) is not None else None
     if group is None:
         raise not_found("Group", group_id)
     return group
@@ -97,7 +96,7 @@ def _resolve_member_ids(db: Session, scim_ids: set[str]) -> set[int]:
     An unknown id is a 400 rather than a silent skip: a connector that thinks it
     added ten people and added eight has no way to notice.
     """
-    valid = {i for i in scim_ids if _is_uuid(i)}
+    valid = {i for i in scim_ids if parse_uuid_or_none(i) is not None}
     rows = get_users_by_uuids(db, valid) if valid else []
     # Service accounts (issue #1393) are invisible to SCIM: as a member id they are unknown.
     rows = [u for u in rows if not is_service_account(u)]
@@ -117,11 +116,9 @@ def list_groups(
     _token: SCIMToken = Depends(require_scim_token),
 ) -> JSONResponse:
     """List or search groups. Supports ``displayName eq``."""
-    offset, limit = parse_pagination(startIndex, count)
-
-    parsed = parse_eq_filter(filter, allowed=GROUP_FILTER_ATTRS)
+    offset, limit, parsed = parse_list_query(startIndex, count, filter, allowed=GROUP_FILTER_ATTRS)
     rows, total = list_groups_page(db, parsed[1] if parsed else None, offset, limit)
-    return _scim_json(
+    return scim_json(
         list_response(
             [group_resource(g, members=_members(db, g)) for g in rows],
             total=total,
@@ -138,7 +135,7 @@ def get_group(
 ) -> JSONResponse:
     """Fetch one group by SCIM id."""
     group = _load_group(db, group_id)
-    return _scim_json(group_resource(group, members=_members(db, group)))
+    return scim_json(group_resource(group, members=_members(db, group)))
 
 
 @router.post(
@@ -168,7 +165,7 @@ def create_group(
     member_ids = _resolve_member_ids(db, {m.value for m in payload.members if m.value})
     if member_ids:
         scim_group_service.set_group_members(db, group, member_ids, actor=str(token.name))
-    return _scim_json(group_resource(group, members=_members(db, group)), status.HTTP_201_CREATED)
+    return scim_json(group_resource(group, members=_members(db, group)), status.HTTP_201_CREATED)
 
 
 @router.put("/Groups/{group_id}", response_model=SCIMGroupResource, response_class=SCIMJSONResponse)
@@ -211,7 +208,7 @@ def replace_group(
 
     scim_group_service.set_group_members(db, group, member_ids, actor=str(token.name))
     db.refresh(group)
-    return _scim_json(group_resource(group, members=_members(db, group)))
+    return scim_json(group_resource(group, members=_members(db, group)))
 
 
 @router.patch(
@@ -248,7 +245,7 @@ def patch_group(
             )
 
     db.refresh(group)
-    return _scim_json(group_resource(group, members=_members(db, group)))
+    return scim_json(group_resource(group, members=_members(db, group)))
 
 
 @router.delete("/Groups/{group_id}", status_code=status.HTTP_204_NO_CONTENT)

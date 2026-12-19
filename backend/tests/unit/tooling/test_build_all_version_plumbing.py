@@ -29,10 +29,6 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 BUILD_ALL = REPO_ROOT / "scripts" / "build" / "build-all.sh"
 OFFLINE = REPO_ROOT / "scripts" / "build" / "build-offline-package.sh"
 
-pytestmark = pytest.mark.skipif(
-    not BUILD_ALL.exists(), reason="scripts/build/build-all.sh not present"
-)
-
 
 def _exe(path: Path, body: str) -> None:
     path.write_text("#!/bin/bash\n" + body)

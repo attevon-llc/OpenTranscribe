@@ -33,8 +33,6 @@ import os
 import re
 from pathlib import Path
 
-import pytest
-
 from tests.unit.support._shell_extract import COMMON_MODULES
 from tests.unit.support._shell_extract import common_text
 from tests.unit.support._shell_extract import script_text
@@ -54,7 +52,6 @@ def _siblings_common_sh_needs() -> set[str]:
     return {os.path.normpath(here / found) for found in _SIBLING.findall(common_text())}
 
 
-@pytest.mark.skipif(not COMMON_SH.is_file(), reason="scripts/lib/common.sh not in this checkout")
 def test_the_sibling_helper_set_is_not_empty():
     """Non-vacuity: an empty set would make the real check below pass for free."""
     siblings = _siblings_common_sh_needs()
@@ -69,10 +66,6 @@ def test_the_sibling_helper_set_is_not_empty():
     )
 
 
-@pytest.mark.skipif(
-    not COMMON_SH.is_file() or not UPGRADE.is_file(),
-    reason="scripts/lib/common.sh or test-upgrade.sh not in this checkout",
-)
 def test_every_helper_common_sh_needs_is_staged_beside_it():
     # test-upgrade.sh stages through cp_copy_manager_helpers, which copies the list in the library.
     assert "cp_copy_manager_helpers" in script_text(UPGRADE)
@@ -93,7 +86,6 @@ def test_every_module_common_sh_sources_is_staged_beside_it():
     assert not missing, f"cp_copy_manager_helpers never stages: {missing}"
 
 
-@pytest.mark.skipif(not COMMON_SH.is_file(), reason="scripts/lib/common.sh not in this checkout")
 def test_the_helper_missing_message_goes_to_stderr_not_the_artifact():
     """In export mode stdout IS the backup artifact, and it is deleted on failure.
 

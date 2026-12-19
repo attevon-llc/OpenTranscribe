@@ -29,6 +29,10 @@ _ALLOWED = {
     ("ProviderDefaults", "credential_kind"): "catalog enum naming the KIND (api_key/aws/none)",
     ("ProviderPolicyEntry", "shared_credentials"): "list of has_api_key flags, never values",
     ("ProtectedMediaAuthConfig", "hosts_with_stored_credentials"): "host names only",
+    (
+        "SCIMServiceProviderConfig",
+        "changePassword",
+    ): "RFC 7643 capability object ({supported: bool})",
 }
 
 

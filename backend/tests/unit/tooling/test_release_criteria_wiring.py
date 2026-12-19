@@ -140,16 +140,19 @@ def test_every_recorded_id_is_declared(stage):
     )
 
 
-@pytest.mark.parametrize("stage", _stages_with_criteria())
+#: preflight and verify predate criteria-lib.sh and carry their own inline copies.
+_PREDATES_LIBRARY = {"preflight", "verify"}
+
+
+@pytest.mark.parametrize(
+    "stage", [s for s in _stages_with_criteria() if s not in _PREDATES_LIBRARY]
+)
 def test_every_criteria_consuming_stage_sources_the_shared_library(stage):
     """Four hand-rolled copies of the contract is four chances for them to disagree.
 
     preflight and verify predate criteria-lib.sh and still carry their own inline copies;
     they are exempt with that written reason. Anything NEW must use the library.
     """
-    predates_library = {"preflight", "verify"}
-    if stage in predates_library:
-        pytest.skip(f"{stage} predates criteria-lib.sh and carries its own inline copy")
     script = _require_script(stage)
     assert "criteria-lib.sh" in script.read_text(), (
         f"{script.name} declares criteria but does not source criteria-lib.sh — "

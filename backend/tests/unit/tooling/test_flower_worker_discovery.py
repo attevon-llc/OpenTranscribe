@@ -73,7 +73,8 @@ COMPOSE_FILES = compose_files(REPO_ROOT)
 
 def _flower_commands() -> dict[Path, str]:
     """Every compose file with a `flower:` service `command:` string, keyed by path."""
-    yaml = pytest.importorskip("yaml", reason="PyYAML parses the compose files")
+    import yaml
+
     found: dict[Path, str] = {}
     for path in COMPOSE_FILES:
         document = yaml.safe_load(path.read_text(encoding="utf-8")) or {}

@@ -26,21 +26,14 @@ a rule of "no ``$`` in an as_assert argument" would fire on all of them and be d
 from __future__ import annotations
 
 import re
-import shutil
 import subprocess
 import textwrap
 from pathlib import Path
-
-import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 RELEASE_TESTS = REPO_ROOT / "scripts" / "release-tests"
 ASSERTIONS = RELEASE_TESTS / "lib" / "assertions.sh"
 
-pytestmark = pytest.mark.skipif(
-    not ASSERTIONS.is_file() or shutil.which("bash") is None,
-    reason="scripts/release-tests/lib/assertions.sh or bash is not present in this checkout",
-)
 
 # as_assert "<label>" "<expr>"  where <expr> is DOUBLE-quoted and contains an expansion.
 # Single-quoted expressions are the safe form and are deliberately not matched.

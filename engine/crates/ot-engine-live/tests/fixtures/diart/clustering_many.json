@@ -17,7 +17,7 @@
  },
  "generator": {
   "path": "scripts/bench/live_goldens/gen_diart_many.py",
-  "sha256": "384772e698c9736cb3e37a27973e9a42a67e1c1231d888db775c15cb437f680e"
+  "sha256": "96deb97d4f8b11acc7df40d9516e6e7525098831cdd79b94c090e7776f3edb75"
  },
  "versions": {
   "python": "3.12",
@@ -32,7 +32,7 @@
  "inputs": [
   {
    "path": "scripts/bench/live_goldens/gen_diart.py",
-   "sha256": "c2fc82086c22416de9c2d3b7a080885b45185e8cda62deedd7682885daa75fcb"
+   "sha256": "349014f66568840fd295405d37c9f6eda3526ce157c3249f05c0857228a66038"
   }
  ],
  "command": "CUDA_VISIBLE_DEVICES= backend/venv/bin/python scripts/bench/live_goldens/gen_diart_many.py",

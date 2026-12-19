@@ -55,10 +55,6 @@ SCRIPTS_DIR = REPO_ROOT / "scripts"
 SECURITY_SCAN_SH = SCRIPTS_DIR / "security" / "security-scan.sh"
 RELEASE_ASSETS_SH = SCRIPTS_DIR / "release" / "release-assets.sh"
 
-pytestmark = pytest.mark.skipif(
-    not SECURITY_SCAN_SH.exists() or not RELEASE_ASSETS_SH.exists(),
-    reason="scripts/security/security-scan.sh or scripts/release/release-assets.sh not in this checkout",
-)
 
 REPO = "davidamacey/opentranscribe-backend"
 TAG = "v0.5.0"

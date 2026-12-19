@@ -26,9 +26,6 @@ RT_DIR = REPO_ROOT / "scripts" / "release-tests"
 API_CLIENT = RT_DIR / "lib" / "api-client.sh"
 SCENARIOS = ["test-upgrade.sh", "test-fresh-install.sh", "test-lite-mode.sh"]
 
-pytestmark = pytest.mark.skipif(
-    not API_CLIENT.exists(), reason="release-test api-client lib not in this checkout"
-)
 
 # Behaviour of the fake `docker`, one switch per knob, read from the environment.
 FAKE_DOCKER = """#!/bin/bash
@@ -104,8 +101,6 @@ def test_the_budget_is_derived_from_named_parts_not_a_bare_constant() -> None:
 @pytest.mark.parametrize("name", SCENARIOS)
 def test_every_scenario_uses_the_shared_helper(name: str) -> None:
     path = RT_DIR / name
-    if not path.exists():
-        pytest.skip(f"{name} not present in this checkout")
     text = script_text(path)
 
     assert "ac_wait_for_engine_ready" in text, (

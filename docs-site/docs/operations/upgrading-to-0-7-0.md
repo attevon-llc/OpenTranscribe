@@ -130,8 +130,8 @@ objects unencrypted on purpose, set `MINIO_KMS_AUTO_ENCRYPTION=off` and
 
 The bundled image is now `opensearchproject/opensearch:3.10.1`. It opens the existing volume in
 place with no reindex, but cannot be downgraded afterwards, and the speaker and voiceprint indexes
-are not rebuildable from the database: back up first. If search looks wrong, run **Settings > Data &
-Storage > Search & Indexing > Reindex**. On your own cluster, 3.4.0 or newer still works.
+are not rebuildable from the database: back up first. If search looks wrong, run
+**Settings > Data & Storage > Search & Indexing > Reindex**. On your own cluster, 3.4.0 or newer still works.
 
 ## Changes that come with the engine
 

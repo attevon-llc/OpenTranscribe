@@ -120,8 +120,8 @@ clear noise, not to delete media.
 Email delivery has not been verified against a live provider. Test before relying on it.
 :::
 
-Super admins create email configurations (SMTP, Microsoft 365, Exchange) under **Settings > Watch
-Sources > Email Notifications**; see [Email delivery](../authentication/email-delivery.md). Any source
+Super admins create email configurations (SMTP, Microsoft 365, Exchange) under
+**Settings > Watch Sources > Email Notifications**; see [Email delivery](../authentication/email-delivery.md). Any source
 owner can click **Notifications** on a card to attach one and set **Notify on a successful scan**,
 **Notify when a scan has errors** and **Additional recipients**. The panel warns when a link would
 send nothing.

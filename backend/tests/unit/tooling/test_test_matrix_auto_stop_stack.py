@@ -41,10 +41,6 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[4]
 TEST_MATRIX = REPO_ROOT / "scripts" / "test" / "test-matrix.sh"
 
-pytestmark = pytest.mark.skipif(
-    not TEST_MATRIX.exists(), reason="scripts/test/test-matrix.sh not present in this checkout"
-)
-
 
 def _extract_function(name: str) -> str:
     out = subprocess.run(

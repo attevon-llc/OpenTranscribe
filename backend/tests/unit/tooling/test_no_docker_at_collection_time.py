@@ -210,8 +210,6 @@ def test_the_detector_still_finds_docker_helpers_in_this_tree():
     *called* at import time.
     """
     known = TESTS_ROOT / "integration" / "test_scheduled_backup_restore_roundtrip.py"
-    if not known.is_file():
-        pytest.skip("test_scheduled_backup_restore_roundtrip.py is not in this checkout")
     names = _docker_touching_names(known)
     assert "_backend_image_has_gpg" in names, (
         f"the detector no longer recognises a known docker helper; it found {sorted(names)}. "

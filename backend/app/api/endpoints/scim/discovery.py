@@ -21,7 +21,7 @@ from fastapi.responses import JSONResponse
 from app.api.endpoints.scim.auth import require_scim_token
 from app.api.endpoints.scim.errors import SCIMJSONResponse
 from app.api.endpoints.scim.errors import not_found
-from app.api.endpoints.scim.users import _scim_json
+from app.api.endpoints.scim.errors import scim_json
 from app.models.scim_token import SCIMToken
 from app.schemas.scim import MAX_PAGE_SIZE
 from app.schemas.scim import SCHEMA_GROUP
@@ -154,13 +154,13 @@ _SCHEMAS = [
 )
 def service_provider_config(_token: SCIMToken = Depends(require_scim_token)) -> JSONResponse:
     """Report what this server supports — see the module docstring on honesty."""
-    return _scim_json(_SERVICE_PROVIDER_CONFIG)
+    return scim_json(_SERVICE_PROVIDER_CONFIG)
 
 
 @router.get("/ResourceTypes", response_model=SCIMResourceTypeList, response_class=SCIMJSONResponse)
 def resource_types(_token: SCIMToken = Depends(require_scim_token)) -> JSONResponse:
     """The two resource types this server exposes."""
-    return _scim_json(
+    return scim_json(
         {
             "schemas": [SCHEMA_LIST_RESPONSE],
             "totalResults": len(_RESOURCE_TYPES),
@@ -181,13 +181,13 @@ def resource_type(
     match = next((r for r in _RESOURCE_TYPES if r["id"] == resource_id), None)
     if match is None:
         raise not_found("ResourceType", resource_id)
-    return _scim_json(match)
+    return scim_json(match)
 
 
 @router.get("/Schemas", response_model=SCIMSchemaList, response_class=SCIMJSONResponse)
 def schemas(_token: SCIMToken = Depends(require_scim_token)) -> JSONResponse:
     """The core User and Group schemas, as this server implements them."""
-    return _scim_json(
+    return scim_json(
         {
             "schemas": [SCHEMA_LIST_RESPONSE],
             "totalResults": len(_SCHEMAS),
@@ -219,4 +219,4 @@ def schema_by_id(schema_id: str, _token: SCIMToken = Depends(require_scim_token)
     match = next((s for s in _SCHEMAS if s["id"] == schema_id), None)
     if match is None:
         raise not_found("Schema", schema_id)
-    return _scim_json(match)
+    return scim_json(match)

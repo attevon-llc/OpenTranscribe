@@ -62,10 +62,6 @@ GENERATE_TEST_ENV = REPO_ROOT / "scripts" / "ops" / "pki" / "generate-test-env.s
 #: carves the gateway out of the derived subnet (ipaddress `address_exclude`).
 _REQUIRED_TOOLS = ("dirname", "basename", "tr", "python3")
 
-pytestmark = pytest.mark.skipif(
-    not GENERATE_TEST_ENV.exists(), reason="scripts/ops/pki/generate-test-env.sh not present"
-)
-
 
 class _FakeRequest:
     """The two attributes the trust check and the DN extractor read."""

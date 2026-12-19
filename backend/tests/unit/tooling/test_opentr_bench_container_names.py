@@ -37,8 +37,6 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-import pytest
-
 from tests.unit.tooling._opentr_source import opentr_text
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -48,11 +46,6 @@ BENCH_COMPOSE = REPO_ROOT / "deploy/compose/dev/docker-compose.bench.yml"
 # Subcommands whose `case` pattern is a catch-all or is the usage text itself —
 # there is nothing for show_help() to document separately.
 NON_DOCUMENTED_ARMS = frozenset({"help", "*"})
-
-pytestmark = pytest.mark.skipif(
-    not OPENTR.exists() or not BENCH_COMPOSE.exists(),
-    reason="opentr.sh / deploy/compose/dev/docker-compose.bench.yml not present in this checkout",
-)
 
 
 def _script() -> str:

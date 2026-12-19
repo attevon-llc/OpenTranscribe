@@ -49,12 +49,9 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import subprocess
 import textwrap
 from pathlib import Path
-
-import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 SCRIPTS_DIR = REPO_ROOT / "scripts"
@@ -190,7 +187,6 @@ def test_the_scanner_discriminates() -> None:
     )
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash to run the control")
 def test_the_inversion_is_real_not_folklore() -> None:
     """Execute both idioms against a >64 KB producer and observe the flip.
 
@@ -218,7 +214,6 @@ def test_the_inversion_is_real_not_folklore() -> None:
     )
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash to run the control")
 def test_a_small_producer_inverts_when_its_writes_are_spaced_out(tmp_path: Path) -> None:
     """The measurement that REFUTES "small output is safe", pinned as an executable control.
 

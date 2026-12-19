@@ -29,6 +29,22 @@ python-json-logger = "pythonjsonlogger"
 fonttools = "fontTools"
 grpcio = "grpc"  # the generated engine stubs (app/engine_client/_gen/engine_pb2_grpc.py) import grpc
 grpcio-status = "grpc_status"  # app/engine_client/errors.py reads the engine's rich error details
+# every opentelemetry-* distribution installs into the one `opentelemetry` namespace
+opentelemetry-api = "opentelemetry"
+opentelemetry-sdk = "opentelemetry"
+opentelemetry-semantic-conventions = "opentelemetry"
+opentelemetry-exporter-otlp-proto-http = "opentelemetry"
+opentelemetry-exporter-otlp-proto-common = "opentelemetry"
+opentelemetry-proto = "opentelemetry"
+opentelemetry-exporter-otlp-common = "opentelemetry"
+opentelemetry-exporter-http-transport = "opentelemetry"
+opentelemetry-instrumentation = "opentelemetry"
+opentelemetry-util-http = "opentelemetry"
+opentelemetry-instrumentation-asgi = "opentelemetry"
+opentelemetry-instrumentation-fastapi = "opentelemetry"
+opentelemetry-instrumentation-celery = "opentelemetry"
+opentelemetry-instrumentation-sqlalchemy = "opentelemetry"
+opentelemetry-instrumentation-httpx = "opentelemetry"
 
 [tool.deptry.per_rule_ignores]
 # DEP002 (declared, never imported). requirements.txt doubles as a lock: it deliberately
@@ -86,7 +102,6 @@ DEP002 = [
   "jiter",  # via rb=[openai
   "mako",  # via rb=[alembic
   "markupsafe",  # via rb=[Jinja2, Mako
-  "opentelemetry-api",  # via rb=[google-api-core
   "pyasn1",  # via rb=[ldap3, pyasn1_modules
   "pycparser",  # via rb=[cffi
   "pycryptodome",  # via rb=[minio

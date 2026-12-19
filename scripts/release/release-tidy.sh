@@ -31,6 +31,10 @@
 #   rehearsal-engine-copy  the shared model cache's engine tree when it still holds full copies of
 #                  weights (a cache seeded before weights were hard-linked): removed with its
 #                  `.seeded-from-live` marker so the next rehearsal re-seeds by link. Never models/.
+#   scan-cache     the per-(component, trivy version) layer caches the release scan keeps between
+#                  scans (scripts/lib/scan-db.sh trivy_keyed_cache) under `<trivy cache>/scan-cache`.
+#                  A dir whose `.lock` a running scan holds is skipped. Only that folder is touched,
+#                  never the pinned DB beside it.
 # A rehearsal "runs" when a container carries compose project `opentranscribe` (exact) or
 # `ot-reltest-*`, or the label com.opentranscribe.release-test, or a `.stack-owners/*.lock` is
 # held. Never a name prefix: the always-running `opentranscribe-homepage` container is not one.
@@ -246,6 +250,27 @@ else
         echo "  would remove the real-copied engine tree: $engine ($copied bytes); the next rehearsal re-seeds by hard link"
     fi
 fi
+
+echo "== scan-cache =="
+scan_cache_root="${TRIVY_CACHE_DIR:-${XDG_CACHE_HOME:-${HOME:-/nonexistent}/.cache}/trivy}/scan-cache"
+found_cache=false
+for d in "$scan_cache_root"/*/; do
+    [ -d "$d" ] && [ ! -L "${d%/}" ] || continue
+    d="${d%/}"
+    found_cache=true
+    if ! flock -n "$d.lock" true 2>/dev/null && [ -e "$d.lock" ]; then
+        echo "  in use by a running scan: $d"
+        continue
+    fi
+    size="$(du -sh "$d" 2>/dev/null | cut -f1)"
+    if $YES; then
+        echo "  removing $d ($size)"
+        rm -rf -- "$d" "$d.lock" || rc=1
+    else
+        echo "  would remove scan cache: $d ($size)"
+    fi
+done
+$found_cache || echo "  none"
 
 echo "== listed only (remove by hand) =="
 git worktree list | sed 's/^/  worktree: /'

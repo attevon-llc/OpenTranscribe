@@ -345,3 +345,41 @@ def test_a_shared_cache_outside_the_runs_folder_is_refused(repo: Path, tmp_path:
 
     assert proc.returncode != 0
     assert (outside / "weights.bin").exists()
+
+
+@pytest.mark.unit
+def test_scan_cache_dirs_are_listed_then_removed_and_a_held_one_is_kept(
+    repo: Path, tmp_path: Path
+) -> None:
+    root = tmp_path / "trivy" / "scan-cache"
+    for key in ("backend-0.60.0", "frontend-0.60.0"):
+        (root / key / "fanal").mkdir(parents=True)
+        (root / key / "fanal" / "fanal.db").write_text("x")
+        (root / f"{key}.lock").write_text("")
+    pinned = tmp_path / "trivy" / "db"
+    pinned.mkdir()
+    env = {"TRIVY_CACHE_DIR": str(tmp_path / "trivy")}
+
+    dry, _ = _run(repo, tmp_path, extra_env=env)
+    assert dry.returncode == 0, dry.stderr
+    assert "would remove scan cache" in dry.stdout
+    assert (root / "backend-0.60.0").is_dir()
+
+    holder = subprocess.Popen(
+        ["flock", str(root / "backend-0.60.0.lock"), "sleep", "20"],
+    )
+    try:
+        for _ in range(100):
+            if subprocess.run(
+                ["flock", "-n", str(root / "backend-0.60.0.lock"), "true"]
+            ).returncode:
+                break
+        proc, _ = _run(repo, tmp_path, "--yes", extra_env=env)
+    finally:
+        holder.terminate()
+        holder.wait()
+    assert proc.returncode == 0, proc.stderr
+    assert "in use by a running scan" in proc.stdout
+    assert (root / "backend-0.60.0").is_dir()
+    assert not (root / "frontend-0.60.0").exists()
+    assert pinned.is_dir()

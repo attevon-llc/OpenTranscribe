@@ -127,24 +127,33 @@ def tracked(repo: Path, tree: str = '.') -> list[str]:
     return sorted(path for path in done.stdout.split('\0') if path)
 
 
-def coverage_problems(rows: list[Row], repo: Path, tree: str) -> list[str]:
-    """L5 rule 2 for one tree: every tracked path has a row, and every unapplied row a file.
+def coverage_gaps(rows: list[Row], repo: Path, tree: str) -> tuple[list[str], list[Row]]:
+    """Tracked paths of one tree with no row, and rows of the tree whose path is gone for no reason.
 
     A tracked path is covered by a row that names it as ``old`` (not applied yet) or as ``new``
-    (applied). ``load`` has already refused a path that two rows name.
+    (applied). ``load`` has already refused a path that two rows name. A row is gone on purpose
+    when it is a ``DELETE`` or a ``move`` whose target is tracked.
     """
     prefix = tree.rstrip('/') + '/'
     everything = set(tracked(repo))
     paths = {path for path in everything if path.startswith(prefix)}
     by_old = {row.old for row in rows}
     by_new = {row.new for row in rows if row.moves}
-    problems = [f'{path}: tracked, no ledger row' for path in sorted(paths - by_old - by_new)]
-    for row in rows:
-        if not row.old.startswith(prefix) or row.old in paths:
-            continue
-        gone_on_purpose = row.action == 'DELETE' or (row.moves and row.new in everything)
-        if not gone_on_purpose:
-            problems.append(
-                f'{row.old}: a {row.action} row ({row.source}) for a path that is not tracked'
-            )
-    return problems
+    missing = sorted(paths - by_old - by_new)
+    stale = [
+        row
+        for row in rows
+        if row.old.startswith(prefix)
+        and row.old not in paths
+        and not (row.action == 'DELETE' or (row.moves and row.new in everything))
+    ]
+    return missing, stale
+
+
+def coverage_problems(rows: list[Row], repo: Path, tree: str) -> list[str]:
+    """L5 rule 2 for one tree: every tracked path has a row, and every unapplied row a file."""
+    missing, stale = coverage_gaps(rows, repo, tree)
+    return [f'{path}: tracked, no ledger row' for path in missing] + [
+        f'{row.old}: a {row.action} row ({row.source}) for a path that is not tracked'
+        for row in stale
+    ]

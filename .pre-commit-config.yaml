@@ -840,6 +840,17 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
+      # A lane that adds or deletes a file under the four trees owes the hardening move ledgers a
+      # row; only the backend suite noticed, a wave later. --staged makes the hook a no-op (one
+      # `git diff --cached`) unless a path under them is added or deleted; it then checks the
+      # backend/tests rows and the other three trees and prints the --write command to run.
+      - id: guard-move-ledgers
+        name: move ledgers - a row for every tracked path of scripts, backend/app, frontend/src, backend/tests
+        entry: backend/venv/bin/python scripts/guards/check_move_ledgers.py --staged
+        language: system
+        files: ^(scripts|backend/app|frontend/src|backend/tests)/
+        pass_filenames: false
+        stages: [pre-commit]
       # yamllint (https://yamllint.readthedocs.io/en/stable/, the `default` preset less the three rules
       # Prettier owns: scripts/guards/config/yamllint.yaml) over every tracked YAML file, counted per
       # path::rule against baselines/yaml_lint.txt. The guard refuses any yamllint but the

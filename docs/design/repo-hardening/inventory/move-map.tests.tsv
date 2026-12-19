@@ -3906,6 +3906,7 @@ backend/tests/unit/tooling/test_bake_component_table.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_bandit_exclude_dirs.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_catalog_text_canonical.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_chart_version.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_check_move_ledgers.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_cli_reference.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_collection_gc.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_component_builds_bake_legs.py	keep	keep	-	-	-	keep	-

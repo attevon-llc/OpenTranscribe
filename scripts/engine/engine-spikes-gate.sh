@@ -13,16 +13,16 @@
 # and `test` also build every GPU feature set listed in GPU_FEATURE_SETS: the driver-only CUDA
 # builds need no toolkit, so they compile on any host. No GPU is touched by any gate.
 #
-# The target dir defaults to <main checkout>/.claude/tmp/cargo-target/engine-spikes, one kept dir
-# for the main checkout and every worktree (a fresh worktree reuses the built registry crates
-# instead of compiling the spike workspace from cold; cargo's lock on the build directory
-# serialises two writers); export CARGO_TARGET_DIR to put a lane's build elsewhere. None of the
-# spike crates in this workspace bakes env!("CARGO_MANIFEST_DIR") into a test, which is why sharing
-# is safe here and is not for whisper-native/scripts/gate.sh (keyed per checkout, see its header).
+# The target dir defaults to a kept dir under the main checkout's .claude/tmp/cargo-target/:
+# `engine-spikes` for the main checkout, `engine-spikes-<12 hex of the sha256 of the worktree's
+# root>` for a worktree (ot_cargo_target_dir, scripts/release-tests/lib/main-checkout.sh; cargo's
+# fingerprints include absolute paths, so one dir per checkout, see engine-cargo-hook.sh).
+# `release-tidy.sh --yes` removes the dirs of checkouts that no longer exist. Export
+# CARGO_TARGET_DIR to put a lane's build elsewhere.
 set -euo pipefail
 
 usage() {
-    sed -n '2,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'
 }
 
 case "${1:-}" in
@@ -39,7 +39,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 WORKSPACE="$REPO_ROOT/tools/engine-spikes"
 # shellcheck source=scripts/release-tests/lib/main-checkout.sh
 source "$REPO_ROOT/scripts/release-tests/lib/main-checkout.sh"
-export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$(ot_main_checkout_root "$REPO_ROOT")/.claude/tmp/cargo-target/engine-spikes}"
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$(ot_cargo_target_dir engine-spikes "$REPO_ROOT")}"
 cd "$WORKSPACE"
 
 # "<package>:<comma separated features>" pairs, one per GPU build the gates must compile.

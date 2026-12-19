@@ -68,11 +68,14 @@
 # without it exits 4, NOT MEASURED (the code engine-smoke.sh uses), and never falls back to the
 # slower serial `cargo test`, so a missing tool cannot read as a pass.
 #
-# Runs from engine/. CARGO_TARGET_DIR defaults to <main checkout>/.claude/tmp/cargo-target/hooks,
-# one kept dir for the main checkout and every worktree (never into the tree): a wave worktree
-# reuses the built registry crates instead of compiling the engine from cold, and cargo's lock on
-# the build directory serialises two writers. A lane exports its own; `release-tidy.sh --yes` at
-# the wave end cleans the shared one. Incremental builds are off (engine/.cargo/config.toml) so the
+# Runs from engine/. CARGO_TARGET_DIR defaults to a kept dir under the main checkout's
+# .claude/tmp/cargo-target/ (never into the tree): `hooks` for the main checkout and
+# `hooks-<12 hex of the sha256 of the worktree's root>` for a worktree (ot_cargo_target_dir in
+# scripts/release-tests/lib/main-checkout.sh). One dir per checkout, because cargo's fingerprints
+# include the workspace members' absolute paths (doc.rust-lang.org/cargo/guide/build-cache.html):
+# two checkouts on one dir evict each other and each switch rebuilt all 41 crates (884 s, the same
+# commit). A lane exports its own; `release-tidy.sh --yes` at the wave end removes the dirs of
+# checkouts that no longer exist. Incremental builds are off (engine/.cargo/config.toml) so the
 # target dir stays small. No gate needs a GPU, CUDA or a container.
 set -euo pipefail
 
@@ -93,7 +96,7 @@ esac
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=scripts/release-tests/lib/main-checkout.sh
 source "$REPO_ROOT/scripts/release-tests/lib/main-checkout.sh"
-export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$(ot_main_checkout_root "$REPO_ROOT")/.claude/tmp/cargo-target/hooks}"
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$(ot_cargo_target_dir hooks "$REPO_ROOT")}"
 cd "$REPO_ROOT/engine"
 
 # The version the header pins (the test file reads the header line, so the two cannot differ).

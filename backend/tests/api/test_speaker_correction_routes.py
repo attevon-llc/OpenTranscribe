@@ -15,48 +15,19 @@ import pytest
 
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCannotLink
-from app.models.speaker import SpeakerProfileBlacklist
 from tests.fixtures.speaker_cleanup_seams import VOICE_A
 from tests.fixtures.speaker_cleanup_seams import VOICE_B
 from tests.fixtures.speaker_cleanup_seams import VOICE_C
 from tests.fixtures.speaker_cleanup_seams import cosine
-from tests.fixtures.speaker_cleanup_seams import make_cluster
-from tests.fixtures.speaker_cleanup_seams import make_file
-from tests.fixtures.speaker_cleanup_seams import make_profile
+from tests.fixtures.speaker_cleanup_seams import is_blacklisted
 from tests.fixtures.speaker_cleanup_seams import make_speaker
+from tests.fixtures.speaker_cleanup_seams import plain_headers
+from tests.fixtures.speaker_cleanup_seams import promoted_trio
 
 pytestmark = pytest.mark.usefixtures("speaker_os_seams", "speaker_assignment_seams")
 
 MATCH = 0.99999
 NAME = "Dana"
-
-
-def _headers(user_token_headers: dict) -> dict:
-    return {k: v for k, v in user_token_headers.items() if not k.startswith("_")}
-
-
-def _promoted_trio(db, user, seams):
-    profile = make_profile(db, user, NAME)
-    speakers = []
-    for voice in (VOICE_A, VOICE_B, VOICE_C):
-        sp = make_speaker(db, user, make_file(db, user))
-        sp.profile_id, sp.display_name, sp.verified = profile.id, NAME, True
-        seams["voiceprints"][str(sp.uuid)] = voice
-        speakers.append(sp)
-    cluster = make_cluster(db, user, *speakers, promoted_to=profile.id, label=NAME)
-    return profile, cluster, speakers
-
-
-def _blacklisted(db, speaker_id: int, profile_id: int) -> bool:
-    count: int = (
-        db.query(SpeakerProfileBlacklist)
-        .filter(
-            SpeakerProfileBlacklist.speaker_id == speaker_id,
-            SpeakerProfileBlacklist.profile_id == profile_id,
-        )
-        .count()
-    )
-    return count == 1
 
 
 def _batch(client, headers, speakers, profile, **extra):
@@ -72,8 +43,8 @@ def _batch(client, headers, speakers, profile, **extra):
 def test_inbox_assign_with_an_explicit_override_undoes_a_wrong_unassignment(
     client, user_token_headers, db_session, normal_user, speaker_os_seams
 ):
-    headers = _headers(user_token_headers)
-    profile, cluster, (a, _b, c) = _promoted_trio(db_session, normal_user, speaker_os_seams)
+    headers = plain_headers(user_token_headers)
+    profile, cluster, (a, _b, c) = promoted_trio(db_session, normal_user, speaker_os_seams)
     resp = client.post(
         f"/api/speaker-clusters/{cluster.uuid}/unassign",
         json={"speaker_uuids": [str(c.uuid)], "blacklist": True},
@@ -97,7 +68,7 @@ def test_inbox_assign_with_an_explicit_override_undoes_a_wrong_unassignment(
     db_session.expire_all()
     c = db_session.get(Speaker, c.id)
     assert (c.profile_id, c.display_name) == (profile.id, NAME)
-    assert not _blacklisted(db_session, c.id, profile.id)
+    assert not is_blacklisted(db_session, c.id, profile.id)
     assert (
         db_session.query(SpeakerCannotLink)
         .filter(
@@ -115,8 +86,8 @@ def test_inbox_assign_with_an_explicit_override_undoes_a_wrong_unassignment(
 def test_an_override_for_a_batch_is_refused_and_lifts_nothing(
     client, user_token_headers, db_session, normal_user, speaker_os_seams
 ):
-    headers = _headers(user_token_headers)
-    profile, cluster, (a, _b, c) = _promoted_trio(db_session, normal_user, speaker_os_seams)
+    headers = plain_headers(user_token_headers)
+    profile, cluster, (a, _b, c) = promoted_trio(db_session, normal_user, speaker_os_seams)
     client.post(
         f"/api/speaker-clusters/{cluster.uuid}/unassign",
         json={"speaker_uuids": [str(c.uuid)], "blacklist": True},
@@ -127,7 +98,7 @@ def test_an_override_for_a_batch_is_refused_and_lifts_nothing(
 
     assert resp.status_code == 422, resp.text
     db_session.expire_all()
-    assert _blacklisted(db_session, c.id, profile.id)
+    assert is_blacklisted(db_session, c.id, profile.id)
     assert db_session.get(Speaker, c.id).profile_id is None
 
 
@@ -135,8 +106,8 @@ def test_the_speaker_list_never_suggests_an_identity_the_user_unassigned(
     client, user_token_headers, db_session, normal_user, speaker_os_seams, monkeypatch
 ):
     """The file view's speaker editor: Dana is offered to the look-alike, not to C."""
-    headers = _headers(user_token_headers)
-    profile, cluster, (_a, _b, c) = _promoted_trio(db_session, normal_user, speaker_os_seams)
+    headers = plain_headers(user_token_headers)
+    profile, cluster, (_a, _b, c) = promoted_trio(db_session, normal_user, speaker_os_seams)
     client.post(
         f"/api/speaker-clusters/{cluster.uuid}/unassign",
         json={"speaker_uuids": [str(c.uuid)], "blacklist": True},

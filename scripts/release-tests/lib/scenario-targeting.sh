@@ -17,6 +17,11 @@ else
     GR_SCENARIO_PROJECT="${GR_SCENARIO_PROJECT:-$SC_STOCK_PROJECT}"
 fi
 export GR_SCENARIO_PROJECT
+# The stock-volume and ownership guards (guardrails-stock-volumes.sh, stack-ownership.sh) read the
+# project the scenario installs under from GR_STOCK_PROJECT: under a namespace, that is the namespace.
+if sc_namespaced; then
+    export GR_STOCK_PROJECT="$OT_SCENARIO_NS"
+fi
 # shellcheck source=scripts/release-tests/lib/stack-evidence.sh
 source "$(dirname "${BASH_SOURCE[0]}")/stack-evidence.sh"
 

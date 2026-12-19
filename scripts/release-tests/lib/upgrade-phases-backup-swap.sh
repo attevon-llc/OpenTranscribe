@@ -211,6 +211,7 @@ phase_07_swap_to_new() {
     cp_stage_docs_context "$REPO_ROOT/docs-site" "$stage_after/docs-site"
 
     cp_inject_labels_all "$stage_after" "$TEST_LABEL"
+    sc_apply_namespace "$stage_after"
     cp_force_pull_policy "$stage_after/deploy/compose/docker-compose.prod.yml" never
 
     # NO per-service cp_pin_image_tag here, deliberately.

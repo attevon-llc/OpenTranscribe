@@ -92,7 +92,9 @@ TEST_SCENARIO="upgrade"
 # Label namespace (used for cleanup). The actual COMPOSE_PROJECT_NAME used by
 # docker compose stays at its default ('opentranscribe') so this scenario
 # exercises stock container, network, and volume names — same as a real user.
-TEST_PROJECT_NAME="${TEST_PROJECT_NAME:-ot-reltest-upgrade}"
+# A namespaced run (OT_SCENARIO_NS, lib/scenario-names.sh) is its own label namespace too, so its
+# `.last-<name>` record and its cleanup never reach a sibling run of the same scenario.
+TEST_PROJECT_NAME="${OT_SCENARIO_NS:-${TEST_PROJECT_NAME:-ot-reltest-upgrade}}"
 TEST_ROOT_DEFAULTED=0
 [[ -n "${TEST_ROOT:-}" ]] || TEST_ROOT_DEFAULTED=1
 # shellcheck source=lib/test-runs-dir.sh

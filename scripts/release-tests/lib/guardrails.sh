@@ -81,6 +81,12 @@ gr_colliding_container_names() {
         sed 's/\${[A-Za-z_][A-Za-z0-9_]*:-\([^}]*\)}/\1/g' |
         grep -v '\${' | sort -u || true)"
     [[ -n "$wanted" ]] || return 0
+    # A namespaced scenario (lib/scenario-names.sh) creates `<ns>-<svc>`: its installed compose
+    # files are name-patched and COMPOSE_PROJECT_NAME is the namespace, so both the literal and the
+    # project-interpolated names move. It never asks about the stock names.
+    if [[ -n "${OT_SCENARIO_NS:-}" ]]; then
+        wanted="$(printf '%s\n' "$wanted" | sed "s/^opentranscribe-/${OT_SCENARIO_NS}-/" | sort -u)"
+    fi
 
     # Captured, never piped into a short-circuiting reader — `grep -q`/`head` under
     # `set -o pipefail` can SIGPIPE `docker ps` and turn a match into a non-match.
@@ -272,6 +278,12 @@ gr_check_container_names() {
     # so it is exactly what this scenario will try to create — which is why an unrelated
     # `opentranscribe-homepage` still does not false-positive, the thing the label filter
     # was reaching for in the first place.
+    # A namespaced scenario checks only its own project and `<ns>-*` names: the stock project may
+    # be the stock chain running beside it on purpose (plan 7.1), and is never this scenario's.
+    if [[ -n "${OT_SCENARIO_NS:-}" ]]; then
+        gr_check_namespace_container_names
+        return
+    fi
     local running running_alt running_named running_all
     running=$(docker ps --filter "label=com.docker.compose.project=${OPENTR_STOP_PROJECT_LABEL:-opentranscribe}" --format '{{.Names}}' || true)
     running_alt=$(docker ps --filter "label=com.docker.compose.project=${OPENTR_STOP_PROJECT_LABEL_ALT:-transcribe-app}" --format '{{.Names}}' || true)
@@ -333,8 +345,13 @@ gr_check_volume_names() {
 
 gr_check_ports_free() {
     # Fail fast if any required host port is already bound.
-    local occupied=()
-    for port in ${TEST_PORTS:-}; do
+    local occupied=() ports="${TEST_PORTS:-}"
+    # A namespaced scenario publishes its whole block (lib/scenario-names.sh SC_PORT_VARS), which is
+    # more than the scenario's own TEST_PORTS list names: check every one of them.
+    if [[ -n "${OT_SCENARIO_NS:-}" ]]; then
+        ports="$(printf '%s\n' $ports "$(sc_ports)" | sed '/^$/d' | sort -un | tr '\n' ' ')"
+    fi
+    for port in $ports; do
         # `grep -cE ... -gt 0`, never `| grep -qE`. This file runs under `set -euo pipefail`;
         # `grep -q` exits at its first match, so `awk` (117 listening sockets on this host)
         # takes SIGPIPE and `pipefail` reports the pipeline as failed — i.e. a port that IS
@@ -348,7 +365,7 @@ gr_check_ports_free() {
     if ((${#occupied[@]} > 0)); then
         gr_die "required ports already in use: ${occupied[*]}"
     fi
-    gr_ok "ports free: ${TEST_PORTS:-<none>}"
+    gr_ok "ports free: ${ports:-<none>}"
 }
 
 # gr_wait_for_stock_containers_gone [TIMEOUT_S] [PROJECT]
@@ -477,7 +494,7 @@ gr_cleanup() {
         {
             docker ps -aq --filter "label=$TEST_LABEL"
             docker ps -aq --filter "label=com.docker.compose.project=$TEST_PROJECT_NAME"
-        } 2>/dev/null | sort -u || true
+        } 2>/dev/null | sort -u | gr_keep_own_project container || true
     )
     if [[ -n "$ids" ]]; then
         gr_log "stopping $(echo "$ids" | wc -l) containers"
@@ -493,7 +510,7 @@ gr_cleanup() {
         {
             docker volume ls -q --filter "label=$TEST_LABEL"
             docker volume ls -q --filter "label=com.docker.compose.project=$TEST_PROJECT_NAME"
-        } 2>/dev/null | sort -u || true
+        } 2>/dev/null | sort -u | gr_keep_own_project volume || true
     )
     if [[ -n "$vols" ]]; then
         for vol in $vols; do
@@ -611,7 +628,7 @@ These carry names this scenario creates, but no ownership record under $GR_OWNER
 names a dead release-test run as their owner (or that run is still alive), so removing them
 automatically is not safe. If they are a rehearsal's leftovers, remove them yourself with:
 
-    docker compose -p opentranscribe down --remove-orphans
+    docker compose -p ${GR_SCENARIO_PROJECT:-opentranscribe} down --remove-orphans
 
 then re-run this cleanup to drop the volumes they were holding."
     fi
@@ -624,6 +641,8 @@ then re-run this cleanup to drop the volumes they were holding."
 source "$(dirname "${BASH_SOURCE[0]}")/guardrails-stock-volumes.sh"
 # shellcheck source=guardrails-image-provenance.sh
 source "$(dirname "${BASH_SOURCE[0]}")/guardrails-image-provenance.sh"
+# shellcheck source=guardrails-namespace.sh
+source "$(dirname "${BASH_SOURCE[0]}")/guardrails-namespace.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/scenario-targeting.sh"
 # shellcheck source=stack-ownership.sh
 source "$(dirname "${BASH_SOURCE[0]}")/stack-ownership.sh"

@@ -3988,6 +3988,7 @@ backend/tests/unit/tooling/test_port_blocks.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_port_defaults_agree.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_redis_probes_run_at_setup.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_rehearsal_builds_through_build_entry.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_rehearsal_namespace_guards.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_rehearsal_scenario_names.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_rehearse_scenario_h_background.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_rehearse_stage_preflight.py	keep	keep	-	-	-	keep	-

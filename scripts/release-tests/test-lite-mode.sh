@@ -77,7 +77,9 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 # ─── Tunables (overridable via env) ─────────────────────────────────────────
 TEST_SCENARIO="lite-mode"
-TEST_PROJECT_NAME="${TEST_PROJECT_NAME:-ot-reltest-lite}"
+# A namespaced run (OT_SCENARIO_NS, lib/scenario-names.sh) is its own label namespace too, so its
+# `.last-<name>` record and its cleanup never reach a sibling run of the same scenario.
+TEST_PROJECT_NAME="${OT_SCENARIO_NS:-${TEST_PROJECT_NAME:-ot-reltest-lite}}"
 # Also the compose project (the scenario .env carries it as COMPOSE_PROJECT_NAME into the
 # generated .env) — export it here too so compose-project.sh's compose_project_name()
 # scopes every `docker ps` lookup below to THIS rehearsal's stack, never whatever
@@ -340,6 +342,8 @@ phase_03_pin_and_layer_overlays() {
         fi
     done
     gr_ok "bootstrap admin credential + mock ports set in .env"
+    # Last, so it sees every overlay the installer and this phase placed (no-op for a stock run).
+    sc_apply_namespace "$target"
 }
 
 phase_04_start_stack() {

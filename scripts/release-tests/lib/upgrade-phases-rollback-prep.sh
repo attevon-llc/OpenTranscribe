@@ -64,6 +64,7 @@ phase_13_stage_rollback_tree() {
     cp_stage_docs_context "$REPO_ROOT/docs-site" "$stage_rollback/docs-site"
 
     cp_inject_labels_all "$stage_rollback" "$TEST_LABEL"
+    sc_apply_namespace "$stage_rollback"
     cp_force_pull_policy "$stage_rollback/deploy/compose/docker-compose.prod.yml" never
     # The copy loop above is deliberately unconditional, so the GPU overlay must be
     # REMOVED here in CPU mode rather than merely not copied — otherwise a --cpu

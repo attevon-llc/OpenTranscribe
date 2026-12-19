@@ -39,7 +39,9 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 # ─── Tunables (overridable via env) ─────────────────────────────────────────
 TEST_SCENARIO="fresh-install"
-TEST_PROJECT_NAME="${TEST_PROJECT_NAME:-ot-reltest-fresh}"
+# A namespaced run (OT_SCENARIO_NS, lib/scenario-names.sh) is its own label namespace too, so its
+# `.last-<name>` record and its cleanup never reach a sibling run of the same scenario.
+TEST_PROJECT_NAME="${OT_SCENARIO_NS:-${TEST_PROJECT_NAME:-ot-reltest-fresh}}"
 # Defaulted = "this run picks a fresh timestamped root". `--cleanup` then means the LAST
 # run's root, which gr_check_test_root records (issue #1195); see gr_cleanup.
 TEST_ROOT_DEFAULTED=0
@@ -331,6 +333,9 @@ phase_03_pin_local_image() {
     # Also label the base file's services for cleanup symmetry
     cp "$target/docker-compose.yml" "$target/docker-compose.yml.bak"
     cp_inject_labels_all "$target" "$TEST_LABEL"
+    # A namespaced run (A-tiny, A-small) gets its own names, project and port block before anything
+    # starts; a stock run (A-standard) keeps the installer's, which is what it proves.
+    sc_apply_namespace "$target"
 
     # Pre-create the model cache directory. Ownership is DELIBERATELY left alone here —
     # repairing it is `opentranscribe.sh start`'s job (fix_model_cache_permissions),

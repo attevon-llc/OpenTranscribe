@@ -276,7 +276,9 @@ gr_reap_abandoned_stacks() {
 #
 # The stamp lives outside TEST_ROOT because gr_cleanup deletes TEST_ROOT, and a
 # standalone `--cleanup` invocation needs to read it after the fact.
-GR_OWNED_STAMP="${GR_OWNED_STAMP:-$OT_TEST_RUNS_DIR/.owned-stock-resources}"
+# One stamp per namespace: namespaced scenarios run in parallel (lib/scenario-names.sh), and a
+# shared file would let one run's stamp overwrite, or its cleanup remove, another's record.
+GR_OWNED_STAMP="${GR_OWNED_STAMP:-$OT_TEST_RUNS_DIR/.owned-stock-resources${OT_SCENARIO_NS:+-$OT_SCENARIO_NS}}"
 
 gr_stamp_owned_resources() {
     local proj="${GR_STOCK_PROJECT:-opentranscribe}"

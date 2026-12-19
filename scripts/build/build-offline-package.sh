@@ -9,6 +9,12 @@ set -e
 #   version    Package version, with or without a leading v (default: git short hash)
 #   --local    Use locally built Docker images instead of pulling from Docker Hub
 
+# Environment:
+#   OFFLINE_MODEL_CACHE_SOURCE  an earlier provisioned model cache (the directory that holds engine/).
+#                               Its files are hard-linked into the build's cache first, so only the
+#                               missing model sets download; every set is still verified. Default: none.
+#   MODEL_CACHE_DIR             the build machine's model cache (default ./models)
+#
 # Source shared functions (colors, print helpers, model selection)
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/lib/offline-common.sh
@@ -196,6 +202,45 @@ setup_directories() {
 # AI MODELS
 #######################
 
+# Seeds the build machine's model cache ($2) from an earlier, already provisioned one ($1), so a
+# package build does not download every set again (pipeline plan I-6). Files are HARD-LINKED (a copy
+# where the two directories are on different filesystems) and never overwritten; a linked half-written
+# `.partial` file is removed from the cache again. Not carried over: the licence acceptances (the builder's are not the
+# operator's), tune and CUDA caches (keyed to the source host), and the provisioning marker, which
+# only `models verify` may write. Nothing here is trusted: download-models.sh then pulls whatever is
+# missing or does not match its pinned sha256 (a pull replaces a file by renaming a `.partial` over it,
+# so the source's inode is never rewritten) and `models verify` re-hashes every set.
+seed_model_cache_from_source() {
+    local source="$1" cache="$2" entry name
+    if [ ! -d "$source/engine" ]; then
+        print_error "OFFLINE_MODEL_CACHE_SOURCE=$source has no engine/ directory (expected a model cache provisioned by scripts/ops/download-models.sh)"
+        exit 1
+    fi
+    mkdir -p "$cache/engine" "$cache/nltk_data"
+    if [ "$(cd "$source" && pwd -P)" = "$(cd "$cache" && pwd -P)" ]; then
+        print_info "OFFLINE_MODEL_CACHE_SOURCE is the model cache itself; nothing to seed"
+        return 0
+    fi
+    print_info "Seeding $cache from $source (hard links; only what is missing is downloaded)..."
+    # `cp -an` keeps what the cache already has; `-l` links instead of copying, with a plain copy as the
+    # fallback across filesystems. Seeding only saves downloads: a file that is missing afterwards is
+    # simply pulled, so a failed link is a warning, not an error.
+    for entry in "$source/engine"/* "$source/engine"/.[!.]*; do
+        [ -e "$entry" ] || continue
+        name="$(basename "$entry")"
+        case "$name" in
+            licences | tune | cuda-cache | engine-provision.json | *.partial) continue ;;
+        esac
+        cp -aln "$entry" "$cache/engine/" 2>/dev/null || cp -an "$entry" "$cache/engine/" 2>/dev/null ||
+            print_warning "Could not seed $name from $source; it will be downloaded"
+    done
+    if [ -d "$source/nltk_data" ]; then
+        cp -aln "$source/nltk_data"/. "$cache/nltk_data/" 2>/dev/null || cp -an "$source/nltk_data"/. "$cache/nltk_data/" 2>/dev/null ||
+            print_warning "Could not seed nltk_data from $source; it will be downloaded"
+    fi
+    find "$cache/engine" -name '*.partial' -links +1 -delete
+}
+
 download_models() {
     print_header "Provisioning AI Models"
 
@@ -205,6 +250,9 @@ download_models() {
     # idempotent, so a cache provisioned earlier is only re-verified. No Hugging Face token is
     # needed: every set is ungated.
     local model_cache="${MODEL_CACHE_DIR:-./models}"
+    if [ -n "${OFFLINE_MODEL_CACHE_SOURCE:-}" ]; then
+        seed_model_cache_from_source "$OFFLINE_MODEL_CACHE_SOURCE" "$model_cache"
+    fi
     print_info "Provisioning the engine's models into ${model_cache} (several GB on a first run)..."
     if ! bash "$(pwd)/scripts/ops/download-models.sh" "${model_cache}"; then
         print_error "Model provisioning failed; an offline package without verified engine models never becomes ready"

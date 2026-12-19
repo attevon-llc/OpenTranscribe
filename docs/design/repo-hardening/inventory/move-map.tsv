@@ -715,6 +715,7 @@ scripts/pii_oracle/gen_data.py	scripts/bench/pii_oracle/gen_data.py	move	ROOT-3	
 scripts/pii_oracle/gliner_fake.py	scripts/bench/pii_oracle/gliner_fake.py	move	ROOT-3	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/pii_oracle/gliner_real.py	scripts/bench/pii_oracle/gliner_real.py	move	ROOT-3	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/pii_oracle/v070_analyzer.py	scripts/bench/pii_oracle/v070_analyzer.py	move	ROOT-3	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/pipeline/hooks.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pki/CLAUDE.md	scripts/ops/pki/CLAUDE.md	move	ROOT-3	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/pki/generate-test-env.sh	scripts/ops/pki/generate-test-env.sh	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/pki/issue-test-server-cert.sh	scripts/ops/pki/issue-test-server-cert.sh	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)

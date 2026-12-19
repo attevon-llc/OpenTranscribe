@@ -33,14 +33,12 @@ name: Deploy Documentation
 permissions: {}
 
 concurrency:
-  # A PR build must never queue behind (or block) the shared "pages" deploy lane, and
-  # must never share it: a PR run and a push-triggered deploy racing for the same group
-  # is how a legitimate deploy gets stuck waiting on a PR's build. PR runs get their own
-  # per-PR group and may cancel-in-progress on a new push; the push/schedule/dispatch
-  # deploy lane keeps its original group and never cancels (a deploy is not something to
-  # interrupt mid-flight).
-  group: ${{ github.event_name == 'pull_request' && format('docs-pr-{0}', github.event.pull_request.number) || 'pages' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Every run of this workflow deploys (push to master, the daily refresh, a manual run), so
+  # they share GitHub Pages' "pages" lane and never cancel: a deploy is not something to
+  # interrupt mid-flight. (The per-PR group was removed with the pull_request trigger.)
+  # https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#concurrency
+  group: pages
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -105,11 +103,10 @@ jobs:
           path: docs-site/build
 
   deploy:
-    # Issue #793: this job must NEVER run for a pull_request — it is the only job that
-    # publishes anything (GitHub Pages), and a PR's job is `build` only. Gated on the
-    # event AND the ref rather than just excluding `pull_request`, so a push to a
-    # non-master branch (or a workflow_dispatch off one) also cannot deploy.
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
+    # The only job that publishes anything (GitHub Pages). Gated on the ref so a
+    # workflow_dispatch off another branch cannot deploy. The workflow has no pull_request
+    # trigger (see `on:`), so no event test is needed here (issue #793).
+    if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

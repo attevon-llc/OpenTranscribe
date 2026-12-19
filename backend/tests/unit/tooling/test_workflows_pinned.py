@@ -335,3 +335,45 @@ def test_timeout_detector_flags_a_job_without_one(tmp_path: Path) -> None:
     assert timeout_violations(_write(tmp_path, bounded)) == []
     call = "name: x\non: push\npermissions: {}\njobs:\n  c:\n    uses: ./.github/workflows/o.yml\n"
     assert timeout_violations(_write(tmp_path, call)) == []
+
+
+_PR_EXPRESSION_RE = re.compile(
+    r"github\.event_name\s*[!=]=\s*'pull_request'|github\.event\.pull_request\b"
+)
+
+
+def dead_event_branches(path: Path) -> list[str]:
+    """Expressions that test for ``pull_request`` in a workflow that does not listen to it.
+
+    Such a branch can never be taken (the event that would make it true never starts the
+    workflow), so it only misleads the reader about when the workflow runs.
+    """
+    text = path.read_text()
+    doc = yaml.safe_load(text)
+    triggers = doc.get("on", doc.get(True)) if isinstance(doc, dict) else None
+    listens = (
+        "pull_request" in triggers
+        if isinstance(triggers, dict | list)
+        else triggers == "pull_request"
+    )
+    if listens:
+        return []
+    return [
+        f"{path.name}:{n}: tests for pull_request, which this workflow does not listen to"
+        for n, line in enumerate(text.splitlines(), start=1)
+        if not line.lstrip().startswith("#") and _PR_EXPRESSION_RE.search(line)
+    ]
+
+
+def test_no_workflow_tests_for_an_event_it_does_not_listen_to() -> None:
+    assert [v for f in workflow_files(WORKFLOWS_DIR) for v in dead_event_branches(f)] == []
+
+
+def test_dead_event_detector_flags_a_pull_request_branch(tmp_path: Path) -> None:
+    dead = _GOOD.replace(
+        "    runs-on:", "    if: github.event_name != 'pull_request'\n    runs-on:"
+    )
+    assert dead_event_branches(_write(tmp_path, dead)) == [
+        "w.yml:7: tests for pull_request, which this workflow does not listen to"
+    ]
+    assert dead_event_branches(_write(tmp_path, dead.replace("  push:", "  pull_request:"))) == []

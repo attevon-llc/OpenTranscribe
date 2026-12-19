@@ -139,6 +139,7 @@ module = [
     "opensearchpy.*",
     "opentelemetry.instrumentation.celery.*",
     "opentelemetry.instrumentation.sqlalchemy.*",
+    "pre_commit.*",
     "psutil.*",
     "psycopg2.*",
     "qrcode.*",

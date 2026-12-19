@@ -186,6 +186,7 @@ fails when it is stale.
 | `scripts/guards/check_layout.py` | Pre-commit guard: a file belongs in the folder the layout standard names for it. |
 | `scripts/guards/check_markdown_lint.py` | Ratchet guard: markdownlint findings in the tracked Markdown may not grow. |
 | `scripts/guards/check_migration_safety.py` | Ratchet guard: lock-heavy, unnamed or unfrozen operations in new Alembic revisions. |
+| `scripts/guards/check_move_ledgers.py` | Keep the hardening move ledgers true to the tracked tree (layout standard L5 rule 2). |
 | `scripts/guards/check_naming_leaks.py` | Guard: no private identifier and no cloud-vendor name where they must not appear. |
 | `scripts/guards/check_nuia_ratchet.py` | Ratchet for ``noUncheckedIndexedAccess`` errors in the frontend. |
 | `scripts/guards/check_parity_ledger.py` | A deleted or renamed test needs a row in the parity ledger. |

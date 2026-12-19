@@ -712,22 +712,23 @@ start_background_leg() {
     log_note "→ $1 started in the background (pid $BG_PID); its notes follow when it ends"
 }
 
-# On INT or TERM: SIGTERM to every running background leg's process group (the jobs this script
-# started, nothing else), wait for each to end, and exit as an operator abort. Never SIGKILL: a
-# leg that needs time to stop gets it. A foreground leg has already received the terminal's
-# SIGINT itself; bash runs this trap once that leg has returned.
-stop_background_legs() {
+# term_background_legs: SIGTERM to every running background leg's process group (the jobs this
+# script started, nothing else), then wait for each to end. Never SIGKILL: a leg that needs time
+# to stop gets it. On INT or TERM the trap below calls it and exits as an operator abort; a
+# foreground leg has already received the terminal's SIGINT itself, and bash runs the trap once
+# that leg has returned. The end of the script calls it too, so no leg outlives a normal exit.
+term_background_legs() {
     local pid
     for pid in "${BG_RUNNING[@]}"; do
-        log_note "${YELLOW}interrupted: sending SIGTERM to background leg process group $pid and waiting for it${NC}"
+        log_note "${YELLOW}stopping background leg process group $pid with SIGTERM and waiting for it${NC}"
         kill -TERM -- "-$pid" 2>/dev/null || true
     done
     for pid in "${BG_RUNNING[@]}"; do
         wait "$pid" 2>/dev/null || true
     done
-    exit "$EXIT_ABORT"
+    BG_RUNNING=()
 }
-trap stop_background_legs INT TERM
+trap 'term_background_legs; exit "$EXIT_ABORT"' INT TERM
 
 # finish_background_leg ID PID: wait for it (GNU Bash `wait <pid>` returns that child's status),
 # replay its notes, and count a SKIP the subshell could not count for this shell.
@@ -883,4 +884,5 @@ if [[ "$MODE_DRY_RUN" != "true" ]]; then
     log_note "Report: $REPORT_FILE"
 fi
 
+term_background_legs
 exit "$RC"

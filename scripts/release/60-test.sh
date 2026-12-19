@@ -20,6 +20,9 @@
 # check, then the auth e2e (LDAP, Keycloak; PKI is leg 3-pki). One gate run per round, on the
 # images that ship, instead of one on dev images and a second one here.
 #
+# OT_TEST_SHARDS=2|4 runs the same work on that many isolated stacks at once, every test on exactly
+# one of them (scripts/release/test-shards.sh); 1, the default, is the single-stack path below.
+#
 # Exit: 0 pass · 1 failures · 3 precondition unmet
 
 set -uo pipefail
@@ -135,6 +138,17 @@ _flags="$(./scripts/test/run-dev-tests.sh --backend-only "${GATE_ARGS[@]}" --pri
         "./scripts/test/run-dev-tests.sh --backend-only ${GATE_ARGS[*]} --print-overlay-flags"
 read -r -a OVERLAY_FLAGS <<<"$_flags"
 echo -e "${BLUE}Overlays for the whole stage: ${OVERLAY_FLAGS[*]:-(none)}${NC}" >&2
+# OT_TEST_SHARDS=2|4: the same gate on several isolated stacks at once, each test on exactly one
+# (test-shards.sh, which records every criterion and exits). 1, the default, is the path below.
+if [[ "${OT_TEST_SHARDS:-1}" != 1 ]]; then
+    TESTED_FILE=".release/${VERSION}/tested-images.tsv"
+    # shellcheck source=scripts/release/tested-legs-lib.sh
+    source "$SCRIPT_DIR/tested-legs-lib.sh"
+    HOST_ARCH="$(docker version --format '{{.Server.Arch}}' 2>/dev/null || echo amd64)"
+    # shellcheck source=scripts/release/test-shards.sh
+    source "$SCRIPT_DIR/test-shards.sh"
+    test_shards_main "$OT_TEST_SHARDS"
+fi
 # shellcheck disable=SC2086  # OT_GATE_START_FLAGS is a fixed, space-separated flag set
 if ! fresh_stack_up "$FRESH_NAME" "$PORT_OFFSET" ${OVERLAY_FLAGS[@]+"${OVERLAY_FLAGS[@]}"} $OT_GATE_START_FLAGS; then
     fail_precondition "could not start the isolated fresh stack '${FRESH_NAME}'" \

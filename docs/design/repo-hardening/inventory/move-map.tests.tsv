@@ -3890,6 +3890,7 @@ backend/tests/unit/tooling/_opentr_source.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_pipeline_pkg.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_public_headers.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_release_manifest.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/_test_stage_scratch.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_tests_move_rule.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/compose_config_golden.json	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/contract_snapshots/beat.txt	keep	keep	-	-	-	keep	-
@@ -4002,6 +4003,9 @@ backend/tests/unit/tooling/test_rehearse_scenario_h_background.py	keep	keep	-	-	
 backend/tests/unit/tooling/test_rehearse_stage_preflight.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_from_tree_version_probe.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_raw_mirror.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_release_test_shard_guards.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_release_test_shard_runners.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_release_test_shards.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_wait_intervals.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_requirements_consumers.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_run_auth_e2e_start_flags.py	keep	keep	-	-	-	keep	-

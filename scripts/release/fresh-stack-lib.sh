@@ -90,6 +90,7 @@ fresh_stack_teardown() {
     for spec in $(fresh_stack_fast_volumes); do
         docker volume rm "otfresh-${name}_${spec%%:*}" >/dev/null 2>&1 || true
     done
+    fresh_stack_unclaim "$name"
 }
 
 # fresh_stack_up <name> <offset>
@@ -104,6 +105,7 @@ fresh_stack_up() {
     # app container, twice, ~3-4 min).
     local extra_flags=("$@")
     fresh_stack_step "teardown ${name}" fresh_stack_teardown "$name"
+    fresh_stack_claim "$name" || return 1
     while IFS= read -r kv; do
         [[ -n "$kv" ]] && declare -gx "$kv"
     done < <(fresh_stack_port_exports "$offset")
@@ -173,9 +175,44 @@ fresh_stack_complete_first_run() {
 #   RELEASE_TEST_OS_MAX_SECONDS  create+delete index ceiling     default 5
 #   RELEASE_TEST_LOADAVG_FILE    where to read load from         default /proc/loadavg
 
-# fresh_stack_check_no_competitors <name>: no other gate process, no other otfresh stack.
+# Sibling stacks of one pipeline run (OT_PIPELINE_RUN_ID, exported by the pipeline runner and by
+# 60-test.sh for its shards). A stack is a sibling only when its claim file holds this run's id:
+# identity, not a name pattern, so a stack of another run or a leftover is still a competitor.
+#   FRESH_STACK_CLAIMS_DIR  default <repo>/.release/.fresh-claims (git-ignored)
+fresh_stack_claims_dir() {
+    echo "${FRESH_STACK_CLAIMS_DIR:-${REPO_ROOT:-.}/.release/.fresh-claims}"
+}
+
+# fresh_stack_claim <name>: record that this run owns otfresh-<name> (no-op without a run id).
+fresh_stack_claim() {
+    [[ -n "${OT_PIPELINE_RUN_ID:-}" ]] || return 0
+    mkdir -p "$(fresh_stack_claims_dir)" &&
+        printf '%s\n' "$OT_PIPELINE_RUN_ID" >"$(fresh_stack_claims_dir)/otfresh-$1.run-id"
+}
+
+fresh_stack_unclaim() {
+    rm -f "$(fresh_stack_claims_dir)/otfresh-$1.run-id"
+}
+
+# fresh_stack_is_sibling <project>: 0 when <project>'s claim holds this run's OT_PIPELINE_RUN_ID.
+fresh_stack_is_sibling() {
+    local claim
+    [[ -n "${OT_PIPELINE_RUN_ID:-}" ]] || return 1
+    claim="$(fresh_stack_claims_dir)/$1.run-id"
+    [[ -f "$claim" && "$(head -n1 "$claim")" == "$OT_PIPELINE_RUN_ID" ]]
+}
+
+# fresh_stack_proc_in_run <pid>: 0 when the process carries this run's OT_PIPELINE_RUN_ID.
+fresh_stack_proc_in_run() {
+    [[ -n "${OT_PIPELINE_RUN_ID:-}" ]] || return 1
+    tr '\0' '\n' <"${FRESH_STACK_PROC_ROOT:-/proc}/$1/environ" 2>/dev/null |
+        grep -qxF "OT_PIPELINE_RUN_ID=${OT_PIPELINE_RUN_ID}"
+}
+
+# fresh_stack_check_no_competitors <name>: no other gate process, no other otfresh stack. Processes
+# and stacks of this same pipeline run (OT_PIPELINE_RUN_ID, above) are siblings, not rivals.
 fresh_stack_check_no_competitors() {
-    local name="$1" pid ppid args busy="" other cur hops snapshot
+    local name="$1" pid ppid args busy="" other cur hops snapshot project
     local -A parent=()
     local -a lines=()
     # ONE snapshot carrying each process's parent. Transient forks (the subshells behind $(...),
@@ -209,15 +246,20 @@ fresh_stack_check_no_competitors() {
             # rehearse, run, ...) is a rival for the host, and so is a direct gate script.
             *release.sh\ build\ * | *release.sh\ build | *release.sh\ scan\ * | *release.sh\ scan | \
                 *release.sh\ status* | *release.sh\ explain*) ;;
-            *release.sh* | *run-dev-tests.sh* | *run-integration-tests.sh* | *60-test.sh* | *65-rehearse.sh*) busy+="${pid}(${args:0:90}) " ;;
+            *release.sh* | *run-dev-tests.sh* | *run-integration-tests.sh* | *60-test.sh* | *65-rehearse.sh*)
+                fresh_stack_proc_in_run "$pid" || busy+="${pid}(${args:0:90}) "
+                ;;
         esac
     done
     if [[ -n "$busy" ]]; then
         echo "another gate process is running: $busy" >&2
         return 1
     fi
-    other="$(docker ps --format '{{.Label "com.docker.compose.project"}}' 2>/dev/null |
-        sort -u | grep "^otfresh-" | grep -vx "otfresh-${name}" | tr '\n' ' ' || true)"
+    other=""
+    while read -r project; do
+        [[ "$project" == otfresh-* && "$project" != "otfresh-${name}" ]] || continue
+        fresh_stack_is_sibling "$project" || other+="${project} "
+    done < <(docker ps --format '{{.Label "com.docker.compose.project"}}' 2>/dev/null | sort -u)
     if [[ -n "$other" ]]; then
         echo "another fresh stack is running: $other" >&2
         return 1
@@ -281,34 +323,47 @@ fresh_stack_check_load() {
     fi
 }
 
-# fresh_stack_check_gpu_exclusive <name>: no other OpenTranscribe stack reserves a GPU this one
-# uses. Two stacks' engines (Whisper and diarization models) on one 12 GB card ran out of VRAM,
-# so every upload of the 2026-12-02 run ended in `error` an hour in. Runs after the stack is up: that is when its device requests exist.
-# Only containers of an OpenTranscribe image count; other software sharing the card does not.
-# A `count: all` reservation is ignored on both sides: deploy/compose/docker-compose.gpu.yml gives it to
-# celery-cpu-worker for nvidia-smi stats only, and it loads no model.
-fresh_stack_check_gpu_exclusive() {
-    local name="$1" rows clash
+# fresh_stack_check_gpu_capacity <name>: no card this stack uses holds more OpenTranscribe stacks
+# than it has slots (scripts/lib/gpu-slots.sh: VRAM per engine slot, booked cards only, GPU 0 only
+# with a relay booking). Two stacks' engines on one 12 GB card ran out of VRAM, so every upload of
+# the 2026-12-02 run ended in `error` an hour in; that card has one slot, so a second stack on it
+# is still refused, while a 48 GB card takes several. Runs after the stack is up: that is when its
+# device requests exist. Only containers of an OpenTranscribe image count as holders; other
+# software on the card is the slot formula's foreign memory. A `count: all` reservation is ignored
+# on both sides: deploy/compose/docker-compose.gpu.yml gives it to celery-cpu-worker for nvidia-smi
+# stats only, and it loads no model. A card whose slots cannot be read, or that is not booked,
+# refuses too (never read as "free").
+fresh_stack_check_gpu_capacity() {
+    local name="$1" rows holders card count who rc why=""
+    # shellcheck source=scripts/lib/gpu-slots.sh
+    source "${REPO_ROOT:-.}/scripts/lib/gpu-slots.sh"
     rows="$(docker ps -q 2>/dev/null | xargs -r docker inspect --format \
         '{{index .Config.Labels "com.docker.compose.project"}}|{{.Config.Image}}|{{range .HostConfig.DeviceRequests}}{{if .DeviceIDs}}{{join .DeviceIDs ","}}{{else}}all{{end}}{{end}}' \
         2>/dev/null || true)"
-    clash="$(awk -F'|' -v ours="otfresh-${name}" '
+    # One line per card this stack uses: <card> <holder count> <holder projects, comma-joined>.
+    holders="$(awk -F'|' -v ours="otfresh-${name}" '
         $3 == "" || $3 == "all" { next }
-        $1 == ours { n = split($3, d, ","); for (i = 1; i <= n; i++) mine[d[i]] = 1; next }
-        $2 ~ /opentranscribe/ { theirs[$1 "|" $3] = 1 }
-        END {
-            for (k in theirs) {
-                split(k, p, "|"); n = split(p[2], d, ",")
-                for (i = 1; i <= n; i++) {
-                    if (d[i] in mine) {
-                        out = out p[1] " (GPU " d[i] ") "; break
-                    }
-                }
+        $1 == ours || $2 ~ /opentranscribe/ {
+            n = split($3, d, ",")
+            for (i = 1; i <= n; i++) {
+                if (!((d[i], $1) in seen)) { seen[d[i], $1] = 1; cnt[d[i]]++; who[d[i]] = who[d[i]] $1 "," }
+                if ($1 == ours) mine[d[i]] = 1
             }
-            printf "%s", out
-        }' <<<"$rows")"
-    if [[ -n "$clash" ]]; then
-        echo "another OpenTranscribe stack holds a GPU this stack uses: ${clash}- stop it first (./opentr.sh stop)" >&2
+        }
+        END { for (c in mine) printf "%s %d %s\n", c, cnt[c], who[c] }' <<<"$rows")"
+    while read -r card count who; do
+        [[ -n "$card" ]] || continue
+        rc=0
+        gpu_slots_check "$card" "$count" 2>/dev/null || rc=$?
+        case "$rc" in
+            0) ;;
+            1) why+="GPU ${card} holds ${count} OpenTranscribe stacks (${who%,}), more than its $(gpu_slots_count "$card" 2>/dev/null || echo '?') slot(s); " ;;
+            3) why+="GPU ${card} is not usable for this run (not booked in OT_GPU_BOOKED, or GPU 0 without OT_GPU0_RELAY_REF); " ;;
+            *) why+="GPU ${card}: its slots could not be read (nvidia-smi); " ;;
+        esac
+    done <<<"$holders"
+    if [[ -n "$why" ]]; then
+        echo "GPU capacity: ${why}- stop a stack first (./opentr.sh stop)" >&2
         return 1
     fi
 }
@@ -321,7 +376,7 @@ fresh_stack_preflight_before() {
 # fresh_stack_preflight_after <name>: runs once the stack is healthy, before the long phases.
 fresh_stack_preflight_after() {
     fresh_stack_check_no_competitors "$1" &&
-        fresh_stack_check_gpu_exclusive "$1" &&
+        fresh_stack_check_gpu_capacity "$1" &&
         fresh_stack_check_volumes "$1" &&
         fresh_stack_check_opensearch &&
         fresh_stack_check_load

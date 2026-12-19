@@ -96,6 +96,8 @@ records) is `scripts/release/release-tidy.sh`: it lists by default and acts only
 newest rehearsal run folder per kind. The runs folder is `<main checkout>/.test-runs` (`OT_TEST_RUNS_DIR`),
 on the same filesystem as `models/` so the model cache hard-links.
 
+`OT_TEST_SHARDS=2` or `4` runs the stage on that many fresh stacks at once: [Release test on several stacks](./release-test-shards.md).
+
 ## Cutting a patch release
 
 Entry condition: the release must be **revertible by pulling the previous

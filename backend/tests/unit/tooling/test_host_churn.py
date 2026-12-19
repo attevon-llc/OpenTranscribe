@@ -119,3 +119,88 @@ def test_every_browser_runner_refuses_on_churn_before_any_phase(
     assert "lib/host-churn-guard.sh" in script
     call = script.index("refuse_on_host_churn ")
     assert call < script.rindex(first_phase)
+
+
+_RULE = (
+    "# keep IPv6 off host veths\n"
+    'ACTION=="add", SUBSYSTEM=="net", KERNEL=="veth*", '
+    'RUN+="/usr/sbin/sysctl -q -w net.ipv6.conf.%k.disable_ipv6=1"\n'
+)
+
+
+def _host(tmp_path: Path, rule: str | None, veths: dict[str, tuple[int, str]]) -> dict[str, Path]:
+    """A fake /etc/udev/rules.d, /sys/class/net and /proc/sys/net/ipv6/conf."""
+    dirs = {k: tmp_path / k for k in ("rules_dir", "net_dir", "conf_dir")}
+    for d in dirs.values():
+        d.mkdir()
+    (dirs["rules_dir"] / "70-other.rules").write_text("# unrelated\n")
+    if rule is not None:
+        (dirs["rules_dir"] / "99-veth.rules").write_text(rule)
+    for name, (index, disabled) in veths.items():
+        (dirs["net_dir"] / name).mkdir()
+        (dirs["net_dir"] / name / "ifindex").write_text(f"{index}\n")
+        (dirs["conf_dir"] / name).mkdir()
+        (dirs["conf_dir"] / name / "disable_ipv6").write_text(f"{disabled}\n")
+    return dirs
+
+
+def test_the_cause_check_passes_only_when_the_rule_reaches_the_newest_veth(tmp_path: Path) -> None:
+    """Older veths predate the rule and keep IPv6; the newest one (the stack's own) decides."""
+    dirs = _host(tmp_path, _RULE, {"vethold": (8000, "0"), "vethnew": (10651, "1")})
+    absent, reason = host_churn.churn_cause_absent(**dirs)
+    assert absent and "vethnew" in reason
+
+
+@pytest.mark.parametrize(
+    ("rule", "veths", "why"),
+    [
+        (None, {"vethnew": (10651, "1")}, "no udev rule"),
+        ("# RUN+= disable_ipv6=1 veth, commented out\n", {"vethnew": (2, "1")}, "no udev rule"),
+        (_RULE, {"vethold": (9000, "1"), "vethnew": (10651, "0")}, "disable_ipv6=0"),
+        (_RULE, {}, "no host veth"),
+    ],
+)
+def test_the_cause_check_fails_without_the_rule_or_its_effect(
+    tmp_path: Path, rule: str | None, veths: dict[str, tuple[int, str]], why: str
+) -> None:
+    absent, reason = host_churn.churn_cause_absent(**_host(tmp_path, rule, veths))
+    assert not absent and why in reason
+
+
+def test_the_cause_check_falls_through_to_the_churn_check(tmp_path: Path, monkeypatch) -> None:
+    """A failed cause check is today's guard: churn still refuses (exit 1)."""
+    monkeypatch.setattr(
+        host_churn, "container_states", lambda: [_c("op-x", "2099-01-01T00:00:00Z")]
+    )
+    argv = ["--exclude-project", "otfresh-x", "--cause-check"]
+    for name, (rule, veths, expected) in {
+        "without": (None, {}, 1),
+        "with": (_RULE, {"vethnew": (5, "1")}, 0),
+    }.items():
+        (tmp_path / name).mkdir()
+        dirs = _host(tmp_path / name, rule, veths)
+        monkeypatch.setattr(host_churn, "RULES_DIR", dirs["rules_dir"])
+        monkeypatch.setattr(host_churn, "NET_DIR", dirs["net_dir"])
+        monkeypatch.setattr(host_churn, "IPV6_CONF_DIR", dirs["conf_dir"])
+        assert host_churn.main(argv) == expected, name
+    assert host_churn.main(argv[:2]) == 1, "without the flag only the symptom is checked"
+
+
+def test_the_guard_asks_for_the_cause_check_only_when_enabled(tmp_path: Path) -> None:
+    """The cause check is on by default (M-2 measured zero ERR_NETWORK_CHANGED); =0 turns it off."""
+    stub = tmp_path / "python3"
+    stub.write_text('#!/bin/sh\necho "args: $*" >&2\nexit 0\n')
+    stub.chmod(0o755)
+    base = {"PATH": f"{tmp_path}:/usr/bin:/bin", "PROJECT_ROOT": str(REPO_ROOT)}
+    script = f'source "{_GUARD}"; refuse_on_host_churn otfresh-x'
+    for extra, expected in (({}, True), ({"OT_HOST_CHURN_CAUSE_CHECK": "0"}, False)):
+        out = subprocess.run(
+            ["bash", "-c", script],
+            capture_output=True,
+            text=True,
+            env={**base, **extra},
+            timeout=30,
+            check=False,
+        )
+        assert out.returncode == 0
+        assert ("--cause-check" in out.stderr) is expected, out.stderr

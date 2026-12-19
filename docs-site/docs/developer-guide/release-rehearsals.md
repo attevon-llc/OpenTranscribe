@@ -7,10 +7,14 @@ Part of [Releasing](./releasing.md).
 
 ## The rehearsal scenarios
 
-Four scenarios run in order under `rehearse`: **D** the model downloader from a cold cache
-(`test-cold-model-download.sh`), then **A** fresh install, **B** upgrade from the previous
+Five scenarios run under `rehearse`: **D** the model downloader from a cold cache
+(`test-cold-model-download.sh`), then in order **A** fresh install, **B** upgrade from the previous
 published release(s), and **C** the lite (CPU-only, mocked cloud ASR and LLM) deployment
-(`test-lite-mode.sh`). A and B rehearse the same `./opentranscribe.sh` path a real operator
+(`test-lite-mode.sh`). **H**, the Helm chart on throwaway k3d clusters (`deploy/helm/tests/install-cpu.sh`,
+then `install-gpu.sh` on the GPU named by `OT_HELM_GPU_UUID`), runs beside A, B and C as one
+background job: it binds no stock port and names its own cluster. Its log is printed in one block
+after C, and an interrupt stops it with SIGTERM to its process group, so its own trap deletes the
+cluster. A and B rehearse the same `./opentranscribe.sh` path a real operator
 runs; see [Upgrading](../operations/upgrading.md) for the operator-facing failure-recovery
 guidance this rehearsal is meant to keep accurate.
 

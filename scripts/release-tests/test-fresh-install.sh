@@ -217,57 +217,13 @@ phase_01_build_local_images() {
         gr_ok "phase skipped (hub mode)"
         return 0
     fi
-    # Intentionally tag ONLY :${LOCAL_IMAGE_TAG}, never :latest.
-    if docker image inspect "davidamacey/opentranscribe-backend:${LOCAL_IMAGE_TAG}" >/dev/null 2>&1; then
-        gr_ok "backend image davidamacey/opentranscribe-backend:${LOCAL_IMAGE_TAG} already present"
-    else
-        gr_log "building backend (this can take ~5-10 min)"
-        docker build \
-            -t "davidamacey/opentranscribe-backend:${LOCAL_IMAGE_TAG}" \
-            -f "$REPO_ROOT/backend/Dockerfile.prod" \
-            "$REPO_ROOT/backend"
-    fi
-    if docker image inspect "davidamacey/opentranscribe-frontend:${LOCAL_IMAGE_TAG}" >/dev/null 2>&1; then
-        gr_ok "frontend image davidamacey/opentranscribe-frontend:${LOCAL_IMAGE_TAG} already present"
-    else
-        gr_log "building frontend"
-        docker build \
-            -t "davidamacey/opentranscribe-frontend:${LOCAL_IMAGE_TAG}" \
-            -f "$REPO_ROOT/frontend/Dockerfile.prod" \
-            "$REPO_ROOT/frontend"
-    fi
-    # The engine image is part of the release and a service of every stack (docker-compose.yml);
-    # deploy/compose/docker-compose.prod.yml names davidamacey/opentranscribe-engine:${OT_IMAGE_TAG}, which the
-    # .env pin in phase 03 resolves to this tag.
-    if docker image inspect "davidamacey/opentranscribe-engine:${LOCAL_IMAGE_TAG}" >/dev/null 2>&1; then
-        gr_ok "engine image davidamacey/opentranscribe-engine:${LOCAL_IMAGE_TAG} already present"
-    else
-        gr_log "building the engine image"
-        "$REPO_ROOT/scripts/engine/engine-image-build.sh" \
-            --tag "davidamacey/opentranscribe-engine:${LOCAL_IMAGE_TAG}"
-    fi
-    # The docs image is part of the release (scripts/build/docker-build-push.sh's `all`
-    # target builds backend, frontend AND docs), and deploy/compose/docker-compose.prod.yml runs it as
-    # a first-class service. It was missing here, which combined with the .env pin below
-    # to make the docs container silently run whatever `davidamacey/opentranscribe-docs:latest`
-    # happened to be on the host — four months stale on this one — or, on a host with no
-    # such image, fall back to `build: context: ./docs-site`, a directory the installer
-    # never downloads. Neither outcome was asserted on. See REHEARSAL_ALIGNMENT_PLAN.md
-    # finding D.
-    if docker image inspect "davidamacey/opentranscribe-docs:${LOCAL_IMAGE_TAG}" >/dev/null 2>&1; then
-        gr_ok "docs image davidamacey/opentranscribe-docs:${LOCAL_IMAGE_TAG} already present"
-    else
-        gr_log "building docs"
-        # OT_VERSION drives the homepage version badge; DOCS_BASE_URL keeps internal
-        # links correct when nginx proxies the site at /docs/. Same build args
-        # scripts/build/docker-build-push.sh:build_docs passes — omitting them produces an
-        # image that renders an empty badge and broken links.
-        docker build \
-            -t "davidamacey/opentranscribe-docs:${LOCAL_IMAGE_TAG}" \
-            --build-arg "OT_VERSION=${LOCAL_IMAGE_TAG}" \
-            --build-arg DOCS_BASE_URL=/docs/ \
-            "$REPO_ROOT/docs-site"
-    fi
+    # Only :${LOCAL_IMAGE_TAG}, never :latest. The build stage made these; a missing one is built
+    # through the release's one build entry, never a private `docker build` (RH-5). All four are
+    # released images this stack runs: deploy/compose/docker-compose.prod.yml names each
+    # davidamacey/opentranscribe-<name>:${OT_IMAGE_TAG}, which the .env pin in phase 03 resolves to
+    # this tag. Without the docs image the container silently ran a stale :latest, or fell back to
+    # a build context the installer never downloads (REHEARSAL_ALIGNMENT_PLAN.md finding D).
+    gr_build_missing_release_images "$LOCAL_IMAGE_TAG" backend frontend engine docs
     docker image inspect "davidamacey/opentranscribe-backend:${LOCAL_IMAGE_TAG}" \
         --format 'backend digest: {{.Id}}' | tee "$TEST_ROOT/image-digests.txt"
     docker image inspect "davidamacey/opentranscribe-frontend:${LOCAL_IMAGE_TAG}" \
@@ -369,7 +325,7 @@ phase_03_pin_local_image() {
         # was not, on 2026-09-07: a 315-commit-old v0.5.0 was rehearsed and its missing
         # features were reported as product bugs. Hub mode is exempt by design — there the
         # published artifact IS the subject.
-        gr_assert_release_images_are_the_code_under_test "$LOCAL_IMAGE_TAG" backend frontend docs
+        gr_assert_release_images_are_the_code_under_test "$LOCAL_IMAGE_TAG" backend frontend docs engine
     fi
 
     # Also label the base file's services for cleanup symmetry

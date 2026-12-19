@@ -244,6 +244,7 @@ fails when it is stale.
 | Script | What it does |
 |---|---|
 | `scripts/pipeline/cache.py` | Content keys and the PASS-only result store of the test pipeline. |
+| `scripts/pipeline/hooks.py` | Shard the two pre-commit legs of test-matrix.sh into one pipeline leg per hook id. |
 
 ### `scripts/release/`
 

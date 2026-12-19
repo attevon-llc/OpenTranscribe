@@ -20,6 +20,7 @@ from app.db.base import get_db
 from app.scripts.batch_speaker_matching_queries import count_speaker_matches
 from app.scripts.batch_speaker_matching_queries import speakers_to_match
 from app.scripts.batch_speaker_matching_queries import still_unprotected
+from app.scripts.cli_db import release_cli_statement_timeout
 from app.services.embeddings.embedding_mode_service import voiceprint_model_id
 from app.services.opensearch_service import get_speaker_embedding
 from app.services.privacy.redact_view import PrivacyView
@@ -37,6 +38,7 @@ logger = logging.getLogger(__name__)
 
 def batch_process_speaker_matches() -> None:
     """Process all speakers to find and store matches."""
+    release_cli_statement_timeout()
     db = next(get_db())
 
     # Accumulates chunk-plane label changes from the `suggested_name`/`confidence`

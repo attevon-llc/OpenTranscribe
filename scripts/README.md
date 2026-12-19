@@ -239,6 +239,12 @@ fails when it is stale.
 | `scripts/ops/uninstall-offline-package.sh` | OpenTranscribe Offline Uninstallation Script Removes OpenTranscribe from air-gapped systems Usage: sudo /opt/opentranscribe/uninstall.sh |
 | `scripts/ops/voiceprint-backup.py` | Export / import / verify the OpenSearch speaker-embedding (voiceprint) indices. |
 
+### `scripts/pipeline/`
+
+| Script | What it does |
+|---|---|
+| `scripts/pipeline/hooks.py` | Shard the two pre-commit legs of test-matrix.sh into one pipeline leg per hook id. |
+
 ### `scripts/release/`
 
 | Script | What it does |

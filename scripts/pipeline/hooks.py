@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""Shard the two pre-commit legs of test-matrix.sh into one pipeline leg per hook id.
+
+Leg 1.1 runs ``SKIP=$SUPERSEDED_COMMIT_HOOKS safe-precommit.sh run --all-files`` and leg 1.1b
+runs ``SKIP=$ENGINE_GATE_HOOKS safe-precommit.sh run --all-files --hook-stage pre-push``.
+``test-matrix.sh`` reads both skip lists from ``.github/workflows/pre-commit.yml``; this module
+reads the same lines, so the shards cannot drift from the legs they replace. The engine gate
+hooks are owned by leg 1.1e and never appear here.
+
+A shard is ``pre-commit run <hook-id> --all-files [--hook-stage pre-push]``
+(https://pre-commit.com/#pre-commit-run). A hook with no ``stages`` takes ``default_stages``,
+and a repeated id with different stages is two entries that run per stage
+(https://pre-commit.com/#confining-hooks-to-run-at-certain-stages).
+
+Each shard takes its own ``safe-precommit.sh`` lock file. The default lock is one exclusive,
+non-blocking lock per git dir, so shards sharing it would refuse each other. ``--all-files``
+runs do not stash the tree, which is the hazard that lock exists for.
+
+Usage: ``python3 -I scripts/pipeline/hooks.py list [--stage pre-commit|pre-push] [--json]``
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+import yaml
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+CONFIG = REPO_ROOT / '.pre-commit-config.yaml'
+WORKFLOW = REPO_ROOT / '.github' / 'workflows' / 'pre-commit.yml'
+LOCK_DIR = '.test-matrix/pipeline/locks'
+
+STAGES = ('pre-commit', 'pre-push')
+#: The workflow variable test-matrix.sh skips for each leg (1.1 and 1.1b).
+SKIP_VARIABLE = {'pre-commit': 'SUPERSEDED_COMMIT_HOOKS', 'pre-push': 'ENGINE_GATE_HOOKS'}
+LEG_PREFIX = {'pre-commit': 'hooks-commit', 'pre-push': 'hooks-push'}
+
+#: Measured walls (plan section 1) for the hooks that are not cheap; everything else is small.
+#: Value: (cpu cores, expected seconds).
+HEAVY: dict[tuple[str, str], tuple[int, int]] = {
+    ('pre-commit', 'mypy'): (8, 144),
+    ('pre-push', 'frontend-build'): (8, 230),
+}
+DEFAULT_COST = (2, 20)
+
+
+@dataclass(frozen=True)
+class HookLeg:
+    """One pre-commit hook id at one stage, runnable alone."""
+
+    stage: str
+    hook_id: str
+    cpu: int
+    expected_s: int
+
+    @property
+    def leg_id(self) -> str:
+        """Pipeline leg id, ``hooks-commit:<id>`` or ``hooks-push:<id>``."""
+        return f'{LEG_PREFIX[self.stage]}:{self.hook_id}'
+
+    @property
+    def argv(self) -> list[str]:
+        """Command line that runs this one hook alone on its own safe-precommit lock."""
+        lock = f'{LOCK_DIR}/{LEG_PREFIX[self.stage]}-{self.hook_id}.lock'
+        argv = [
+            'env',
+            f'OT_PRECOMMIT_LOCK={lock}',
+            'scripts/dev/safe-precommit.sh',
+            'run',
+            self.hook_id,
+            '--all-files',
+        ]
+        if self.stage == 'pre-push':
+            argv += ['--hook-stage', 'pre-push']
+        return argv
+
+
+def skip_hooks(stage: str, workflow_path: Path = WORKFLOW) -> set[str]:
+    """Hook ids the leg for ``stage`` skips, read as test-matrix.sh's sed does."""
+    name = SKIP_VARIABLE[stage]
+    match = re.search(rf'^  {name}: (.*)$', workflow_path.read_text(), re.MULTILINE)
+    if not match:
+        raise ValueError(f'{name} not found in {workflow_path}')
+    return {item for item in match.group(1).strip().split(',') if item}
+
+
+def stage_hook_ids(stage: str, config_path: Path = CONFIG) -> list[str]:
+    """Hook ids that run at ``stage``, in config order, each once."""
+    config = yaml.safe_load(config_path.read_text())
+    default = config.get('default_stages') or list(STAGES)
+    seen: dict[str, None] = {}
+    for repo in config['repos']:
+        for hook in repo['hooks']:
+            if stage in (hook.get('stages') or default):
+                seen.setdefault(hook['id'])
+    return list(seen)
+
+
+def hook_legs(
+    stage: str | None = None,
+    config_path: Path = CONFIG,
+    workflow_path: Path = WORKFLOW,
+) -> list[HookLeg]:
+    """One leg per hook id and stage that legs 1.1 and 1.1b would run, commit stage first."""
+    legs: list[HookLeg] = []
+    for current in (stage,) if stage else STAGES:
+        skipped = skip_hooks(current, workflow_path)
+        for hook_id in stage_hook_ids(current, config_path):
+            if hook_id in skipped:
+                continue
+            cpu, seconds = HEAVY.get((current, hook_id), DEFAULT_COST)
+            legs.append(HookLeg(current, hook_id, cpu, seconds))
+    return legs
+
+
+def main(argv: list[str]) -> int:
+    """Entry point: ``list`` prints the legs."""
+    parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    sub = parser.add_subparsers(dest='command', required=True)
+    listing = sub.add_parser('list', help='print the legs')
+    listing.add_argument('--stage', choices=STAGES)
+    listing.add_argument('--json', action='store_true')
+    args = parser.parse_args(argv)
+    legs = hook_legs(args.stage)
+    if args.json:
+        rows = [
+            {'id': x.leg_id, 'command': x.argv, 'cpu': x.cpu, 'expected_s': x.expected_s}
+            for x in legs
+        ]
+        print(json.dumps(rows, indent=1))
+    else:
+        for leg in legs:
+            print(f'{leg.leg_id}\tcpu:{leg.cpu}\t{leg.expected_s}s')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

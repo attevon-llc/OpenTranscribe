@@ -19,10 +19,8 @@ import contextlib
 import importlib.util
 import json
 import os
-import re
 import shutil
 import signal
-import socket
 import subprocess
 import sys
 import threading
@@ -42,8 +40,8 @@ from sqlalchemy import create_engine
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
-from tests.fixtures.docker_ops import TEST_ARTIFACT_LABEL
-from tests.integration.throwaway_pg import _READY_TIMEOUT
+from tests.integration.throwaway_pg import free_port
+from tests.integration.throwaway_pg import loopback_postgres
 
 pytestmark = [
     pytest.mark.integration,
@@ -127,81 +125,10 @@ def _run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
     return subprocess.run(cmd, capture_output=True, text=True, **kwargs)
 
 
-def _postgres_image_tag() -> str:
-    compose = _COMPOSE_FILE.read_text(encoding="utf-8")
-    match = re.search(r"image:\s*(postgres:\S+)", compose)
-    assert match, "could not find an `image: postgres:<tag>` line in docker-compose.yml"
-    return match.group(1)
-
-
-def _free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.bind(("127.0.0.1", 0))
-        return int(sock.getsockname()[1])
-
-
-def _wait_ready(port: int, password: str, timeout: float = _READY_TIMEOUT) -> None:
-    deadline = time.monotonic() + timeout
-    consecutive = 0
-    last_exc: Exception | None = None
-    while time.monotonic() < deadline:
-        try:
-            probe = create_engine(
-                f"postgresql+psycopg2://{_DB_USER}:{password}@127.0.0.1:{port}/postgres"
-            )
-            try:
-                with probe.connect() as conn:
-                    conn.execute(text("SELECT 1"))
-            finally:
-                probe.dispose()
-        except Exception as exc:
-            last_exc = exc
-            consecutive = 0
-        else:
-            consecutive += 1
-            if consecutive >= 2:
-                return
-        time.sleep(0.3)
-    raise RuntimeError(f"postgres on 127.0.0.1:{port} never became ready: {last_exc}")
-
-
 @pytest.fixture(scope="module")
 def throwaway_pg() -> Iterator[dict[str, Any]]:
-    name = f"ot-cleanup-data-test-{uuid.uuid4().hex[:12]}"
-    image = _postgres_image_tag()
-    password = uuid.uuid4().hex
-    port = _free_port()
-
-    live_port = int(os.environ.get("POSTGRES_PORT") or 5176)
-    assert port not in {5176, live_port}, (
-        f"allocated port {port} collides with the live dev stack's port ({live_port}) — "
-        "refusing to start a throwaway container that could be mistaken for it"
-    )
-
-    try:
-        started = _run(
-            [
-                "docker",
-                "run",
-                "-d",
-                "--name",
-                name,
-                "--label",
-                TEST_ARTIFACT_LABEL,
-                "-p",
-                f"127.0.0.1:{port}:5432",
-                "-e",
-                f"POSTGRES_PASSWORD={password}",
-                "--tmpfs",
-                "/var/lib/postgresql/data",
-                image,
-            ]
-        )
-        assert started.returncode == 0, f"failed to start throwaway postgres: {started.stderr}"
-        _wait_ready(port, password)
-        yield {"container": name, "port": port, "password": password}
-    finally:
-        _run(["docker", "rm", "-f", name])
+    """A throwaway, loopback-published Postgres container, removed after the module."""
+    yield from loopback_postgres("ot-cleanup-data-test-")
 
 
 class _StubApiHandler(BaseHTTPRequestHandler):
@@ -685,7 +612,7 @@ def test_dry_run_report_names_exactly_the_rows_execute_unambiguous_removes(
 def test_unreachable_api_degrades_to_db_only_and_reports_nonzero(
     seeded_db: dict[str, Any], tmp_path: Path
 ) -> None:
-    unreachable_port = _free_port()
+    unreachable_port = free_port()
     env = {
         **os.environ,
         "POSTGRES_USER": _DB_USER,

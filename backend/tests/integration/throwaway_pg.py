@@ -38,10 +38,15 @@ and pure daemon cost — hence the session-scoped container in ``conftest.py``.
 
 from __future__ import annotations
 
+import os
 import re
+import socket
 import subprocess
 import time
+import uuid
+from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 from tests.fixtures.docker_ops import TEST_ARTIFACT_LABEL
 
@@ -205,3 +210,93 @@ def drop_databases_outside(container: str, keep: frozenset[str]) -> None:
             f"could not drop leftover database {dbname!r} from the shared throwaway "
             f"container: {result.stderr}"
         )
+
+
+def free_port() -> int:
+    """Bind ``("127.0.0.1", 0)``, read the OS-assigned port, close it, then publish there.
+
+    A TOCTOU race is possible in principle (something else takes the port before ``docker run``
+    publishes it) but is what the equivalent fixtures in this repo accept in place of a fixed
+    port list.
+    """
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+def wait_ready_on_port(port: int, password: str, timeout: float = _READY_TIMEOUT) -> None:
+    """Poll ``SELECT 1`` in a bounded loop until TWO CONSECUTIVE successes.
+
+    The official postgres image starts the server once to run initdb, stops it, then starts it
+    again for real. A single successful connection can land in the brief window between those
+    two starts, right before shutdown, so one "ready" reading is not trustworthy. Never a bare
+    ``sleep``: the audit-tests ``sleep-sync`` detector rejects it.
+    """
+    from sqlalchemy import create_engine
+    from sqlalchemy import text
+
+    deadline = time.monotonic() + timeout
+    consecutive = 0
+    last_exc: Exception | None = None
+    while time.monotonic() < deadline:
+        try:
+            probe = create_engine(
+                f"postgresql+psycopg2://{DB_USER}:{password}@127.0.0.1:{port}/postgres"
+            )
+            try:
+                with probe.connect() as conn:
+                    conn.execute(text("SELECT 1"))
+            finally:
+                probe.dispose()
+        except Exception as exc:
+            last_exc = exc
+            consecutive = 0
+        else:
+            consecutive += 1
+            if consecutive >= 2:
+                return
+        time.sleep(0.3)
+    raise RuntimeError(f"postgres on 127.0.0.1:{port} never became ready: {last_exc}")
+
+
+def loopback_postgres(name_prefix: str) -> Iterator[dict[str, Any]]:
+    """Yield ``{container, port, password}`` for a loopback-published throwaway Postgres.
+
+    The container is removed on exit. Use as ``yield from loopback_postgres("ot-x-")`` inside a
+    fixture. Refuses a port that is the live dev stack's, before ``docker run`` executes.
+    """
+    name = f"{name_prefix}{uuid.uuid4().hex[:12]}"
+    image = postgres_image_tag()
+    password = uuid.uuid4().hex
+    port = free_port()
+
+    live_port = int(os.environ.get("POSTGRES_PORT") or 5176)
+    assert port not in {5176, live_port}, (
+        f"allocated port {port} collides with the live dev stack's port ({live_port}) - "
+        "refusing to start a throwaway container that could be mistaken for it"
+    )
+
+    try:
+        started = run(
+            [
+                "docker",
+                "run",
+                "-d",
+                "--name",
+                name,
+                "--label",
+                TEST_ARTIFACT_LABEL,
+                "-p",
+                f"127.0.0.1:{port}:5432",
+                "-e",
+                f"POSTGRES_PASSWORD={password}",
+                "--tmpfs",
+                "/var/lib/postgresql/data",
+                image,
+            ]
+        )
+        assert started.returncode == 0, f"failed to start throwaway postgres: {started.stderr}"
+        wait_ready_on_port(port, password)
+        yield {"container": name, "port": port, "password": password}
+    finally:
+        run(["docker", "rm", "-f", name])

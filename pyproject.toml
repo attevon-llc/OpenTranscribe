@@ -267,6 +267,38 @@ module = [
 ]
 ignore_missing_imports = true
 
+# Third-party libraries the scripts import that ship no types (or whose stubs the lint environment
+# does not carry). Named by library; first-party script modules are resolved by MYPYPATH in
+# scripts/guards/check_scripts_mypy.py instead.
+[[tool.mypy.overrides]]
+module = [
+    "ctranslate2.*",
+    "defusedxml.*",
+    "en_core_web_sm.*",
+    "faster_whisper.*",
+    "gevent.*",
+    "gliner.*",
+    "grpc_tools.*",
+    "locust.*",
+    "matplotlib.*",
+    "nltk.*",
+    "phonenumbers.*",
+    "presidio_analyzer.*",
+    "pyarrow.*",
+    "pynvml.*",
+    "regex.*",
+    "sentence_transformers.*",
+    "sklearn.*",
+    "spacy.*",
+    "srsly.*",
+    "threadpoolctl.*",
+    "tldextract.*",
+    "torchaudio.*",
+    "websocket.*",
+    "whisperx.*",
+]
+ignore_missing_imports = true
+
 # Shipped Alembic revisions are never edited once applied (allowlists/migration_safety.txt), so
 # the ones that predate the typed-defs rule stay exempt BY NAME; a new revision is checked.
 [[tool.mypy.overrides]]
@@ -397,6 +429,9 @@ ignore_errors = true
 module = [
     "scripts.bench.speaker_bank.producers.v070_native",
     "scripts.bench.speaker_bank.producers.v070_pyannote",
+    # The scripts mypy guard resolves them from MYPYPATH (scripts/bench), under this name.
+    "speaker_bank.producers.v070_native",
+    "speaker_bank.producers.v070_pyannote",
 ]
 ignore_errors = true
 

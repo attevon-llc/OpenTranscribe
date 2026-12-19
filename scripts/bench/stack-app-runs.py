@@ -54,7 +54,6 @@ import json
 import os
 import sys
 from pathlib import Path
-from typing import cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -179,7 +178,7 @@ def cmd_soak_report(a: argparse.Namespace) -> int:
         )
     code = soak_report.report(a.run_dir, data, a.explained)
     print(f'{a.run_dir / "report.md"}: exit {code}')
-    return cast(int, code)
+    return code
 
 
 def build_parser() -> argparse.ArgumentParser:

@@ -23,6 +23,10 @@ import sys
 import time
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.services.transcript_document.model import Block
 
 BACKEND = Path(__file__).resolve().parents[2] / 'backend'
 sys.path.insert(0, str(BACKEND))
@@ -62,14 +66,14 @@ WORDS = {
 LANGUAGE_CODE = {'en': 'en', 'ar': 'ar', 'th': 'th', 'ja': 'ja', 'zh': 'zh'}
 
 
-def build_blocks(language: str, hours: float):
+def build_blocks(language: str, hours: float) -> list[Block]:
     """Build synthetic transcript turns of about ``hours`` of speech in ``language``."""
     from app.services.transcript_document.model import TurnBlock
     from app.services.transcript_document.scripts import base_direction
 
     words = WORDS[language]
     separator = '' if language in ('ja', 'zh') else ' '
-    blocks = []
+    blocks: list[Block] = []
     for index in range(int(900 * hours)):
         text = separator.join(words[(index + step) % len(words)] for step in range(10))
         seconds = index * 4

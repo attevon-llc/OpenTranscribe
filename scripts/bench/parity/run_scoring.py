@@ -18,7 +18,7 @@ import json
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import score_asr_parity
 import score_diar_parity
@@ -82,9 +82,7 @@ def read_scores(scores_dir: Path, label: str) -> ScoreSet:
 
 def pooled(values: list[tuple[float, float]]) -> float | None:
     """Ratio of sums over (rate, denominator) cells, as ``paper_bench.collect`` pools them."""
-    return cast(
-        float | None, stats.pooled_ratio([v * n for v, n in values], [n for _v, n in values])
-    )
+    return stats.pooled_ratio([v * n for v, n in values], [n for _v, n in values])
 
 
 def _call(main: Any, argv: list[str]) -> str | None:

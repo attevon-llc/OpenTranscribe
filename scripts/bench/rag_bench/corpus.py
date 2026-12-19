@@ -4,10 +4,14 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from rag_bench.baselines import resolve_baseline_metrics_path
 from rag_bench.config import logger
+
+if TYPE_CHECKING:
+    from tests.eval.harness.corpora import EvalQuery, InjectedCorpus
+    from tests.eval.harness.qrels import TurnRow
 
 #: Passage-judged corpora: one language per manifest; the loader lives in the harness.
 PASSAGE_LOADERS = {
@@ -32,7 +36,9 @@ def resolve_user_id(email: str) -> int:
         return int(user.id)
 
 
-def load_corpus(key: str, manifest_root: Path, data_dir: Path):
+def load_corpus(
+    key: str, manifest_root: Path, data_dir: Path
+) -> tuple[InjectedCorpus, dict[str, list[TurnRow]], list[EvalQuery]]:
     """Manifest + queries + turns for one corpus key."""
     from tests.eval.harness import corpora as corpora_mod
 

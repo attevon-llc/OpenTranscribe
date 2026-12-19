@@ -7,6 +7,7 @@ import os
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 import redis
 import requests
@@ -106,7 +107,9 @@ Examples:
     return parser
 
 
-def _dispatch_upload(args, r, token: str, verify: bool) -> tuple[str, str, float] | None:
+def _dispatch_upload(
+    args: argparse.Namespace, r: Any, token: str, verify: bool
+) -> tuple[str, str, float] | None:
     """Upload the fixture; returns ``(file_uuid, task_id, dispatch_time)`` or None on failure."""
     print(f'  Uploading fixture: {args.fixture_file}')
     dispatch_time = time.time()
@@ -133,7 +136,7 @@ def _dispatch_upload(args, r, token: str, verify: bool) -> tuple[str, str, float
     return file_uuid, task_id, dispatch_time
 
 
-def _print_iteration_feedback(stages: dict, vram_data: dict) -> None:
+def _print_iteration_feedback(stages: dict, vram_data: dict | None) -> None:
     """Quick per-iteration summary of the stage timings and the VRAM profile."""
     gpu_dur = stages.get('gpu_duration', 0)
     pre_dur = stages.get('preprocess_duration', 0)
@@ -157,7 +160,9 @@ def _print_iteration_feedback(stages: dict, vram_data: dict) -> None:
         print('  VRAM profile: none captured')
 
 
-def _run_iteration(args, r, token: str, verify: bool, i: int) -> tuple[dict, dict] | None:
+def _run_iteration(
+    args: argparse.Namespace, r: Any, token: str, verify: bool, i: int
+) -> tuple[dict, dict | None] | None:
     """Run one iteration; returns ``(result, vram_data)`` or None when it must be skipped."""
     if args.mode == 'upload':
         dispatched = _dispatch_upload(args, r, token, verify)
@@ -237,7 +242,7 @@ def _write_csv(path: str, all_results: list[dict]) -> None:
             writer.writerow(row)
 
 
-def main():
+def main() -> None:
     """Parse arguments and run the end-to-end transcription benchmark."""
     parser = _build_parser()
     args = parser.parse_args()
@@ -275,7 +280,7 @@ def main():
     r = redis.from_url(args.redis_url or load_redis_url(), decode_responses=False)
 
     all_results: list[dict] = []
-    all_vram: list[dict] = []
+    all_vram: list[dict | None] = []
 
     for i in range(args.iterations):
         if i > 0:

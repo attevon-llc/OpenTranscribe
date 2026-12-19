@@ -148,7 +148,7 @@ def mpnet_tiny(out: Path) -> None:
     tb.finish(target, doc, stages)
 
 
-def deberta_config():
+def deberta_config() -> Any:
     """Return the tiny DeBERTa-v2 config shared by the oracle and the model."""
     from transformers import DebertaV2Config
 
@@ -243,7 +243,7 @@ SPAN_ROWS = [
 ]
 
 
-def span_model(config, backbone):
+def span_model(config: Any, backbone: Any) -> Any:
     """Build GLiNER's own ``UniEncoderSpanModel`` around ``backbone`` with its head seeded."""
     import torch
     from gliner.config import UniEncoderSpanConfig
@@ -263,7 +263,7 @@ def span_model(config, backbone):
     return model
 
 
-def span_oracle(model, oracle: Path) -> None:
+def span_oracle(model: Any, oracle: Path) -> None:
     """Run ``UniEncoderSpanModel.forward`` on ``SPAN_ROWS`` and write the span reference files.
 
     Each row is a separate call, as ``predict_entities`` runs it. Writes ``span.json`` (ids,
@@ -314,7 +314,7 @@ def span_oracle(model, oracle: Path) -> None:
     save_file({'logits': torch.cat(logits).contiguous()}, str(oracle / 'span.safetensors'))
 
 
-def tiny(args) -> None:
+def tiny(args: argparse.Namespace) -> None:
     """Rebuild the tiny models and their oracle in a clean ``args.out``."""
     if args.out.exists():
         shutil.rmtree(args.out)
@@ -381,7 +381,7 @@ def gliner_real(texts: list[str]) -> tuple[dict, dict]:
     backbone = next(m for m in model.modules() if type(m).__name__ == 'DebertaV2Model')
     captured = []
 
-    def hook(_module, args, kwargs, output):
+    def hook(_module: Any, args: tuple[Any, ...], kwargs: Any, output: Any) -> None:
         ids = kwargs.get('input_ids', args[0] if args else None)
         captured.append((ids.clone(), kwargs['attention_mask'].clone(), output[0].clone()))
 
@@ -418,7 +418,7 @@ def gliner_real(texts: list[str]) -> tuple[dict, dict]:
     return doc, stages
 
 
-def real(args) -> None:
+def real(args: argparse.Namespace) -> None:
     """Write the real-model oracle outputs into ``args.out``."""
     embed = json.loads((INPUTS / 'embed_inputs.json').read_text())
     long_chunks = [c['text'] for c in embed['chunks'][:8]]

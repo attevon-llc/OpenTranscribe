@@ -14,13 +14,17 @@ VAD imports faster-whisper lazily.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
+
+if TYPE_CHECKING:
+    import numpy as np
+    from faster_whisper.vad import VadOptions
 
 SR = 16000
 CHUNK_LENGTH = 30
 
 
-def vad_options(override: dict[str, Any] | None = None):
+def vad_options(override: dict[str, Any] | None = None) -> VadOptions:
     """The batched pipeline's VAD options (`transcribe.py`: 30 s windows, 160 ms silences)."""
     from faster_whisper.vad import VadOptions
 
@@ -107,7 +111,7 @@ def source_audio_path(record: dict[str, Any], roots: dict[str, Path]) -> Path:
     return cast(Path, root / record['audio'])
 
 
-def window_audio(audio, ranges: list[list[int]]):
+def window_audio(audio: Any, ranges: list[list[int]]) -> np.ndarray:
     """The window's float32 audio: the concatenation of ``audio[a:b]`` over its ranges."""
     import numpy as np
 

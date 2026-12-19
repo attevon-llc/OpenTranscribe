@@ -31,7 +31,7 @@
 #   -h, --help
 #
 # Environment: OT_FORBIDDEN_GPUS (default 0); WN_PYTHON, the interpreter for the scorers (default
-# the backend venv, which has scipy and meeteval). Per model and beam the leg writes
+# scripts/bench/run-in-v070.sh: the v0.7.0 image has scipy and meeteval). Per model and beam the leg writes
 #   <work-dir>/<model>/{fw,native}/hyp-<set>-<mode>   hypotheses (large, git-ignored)
 #   <out>/<model>/{fw,native}/scores-<set>-<mode>.json   their scores
 #   <out>/<model>/gate-<set>-<mode>.md   parity_gate.py --family whisper --key-prefix wn.<set>.<mode>.
@@ -115,8 +115,8 @@ if [[ ! -d "$refs" ]]; then
     msg="--refs '$refs' does not exist: build the references once with scripts/bench/parity/build_word_refs.py (the git-ignored benchmark/ tree lives in the main checkout, $main_checkout)"
     if ((LEG_DRY_RUN == 0)); then leg_die "$msg"; else echo "warning: $msg" >&2; fi
 fi
-# The scorers import the backend's diarization metrics (scipy, meeteval): the backend venv has them.
-py="${WN_PYTHON:-$main_checkout/backend/venv/bin/python}"
+# The scorers import the backend's diarization metrics (scipy, meeteval): the v0.7.0 image has them.
+py="${WN_PYTHON:-$here/../run-in-v070.sh}"
 
 corpus="$LEG_REPO/docs/results/benchmark-corpus"
 datasets="/mnt/nas/datasets/speech"
@@ -144,6 +144,8 @@ fw=("$here/oracle_real_faster_whisper.py")
 baseline_dir="$LEG_REPO/docs/results/benchmarks/v080/wn/fw"
 
 cd "$LEG_REPO"
+((LEG_DRY_RUN)) || mkdir -p "$out" "$work_dir" "$baseline_dir"
+leg_v070_mounts "$out" "$work_dir" "$baseline_dir" -- "$refs" /mnt/nas/datasets/speech "$main_checkout/benchmark"
 IFS=, read -r -a model_list <<<"$models"
 IFS=, read -r -a beam_list <<<"$beams"
 IFS=, read -r -a set_list <<<"$sets"

@@ -1,6 +1,6 @@
 //! Parity of the package reader, string ids, lexeme attributes and tokenizer with Python spaCy.
 //!
-//! Fixtures come from `scripts/bench/spacy_oracle/` (CPU, the backend venv's spaCy 3.8.18):
+//! Fixtures come from `scripts/bench/spacy_oracle/` (CPU, the pinned v0.7.0 image's spaCy 3.8.18):
 //! `hash_vectors.jsonl` (`dump_tokens.py hash-vectors`), `package_facts.json` (`package-facts`),
 //! `tok_adv.jsonl` (`tok-adv`, in-house strings only) and `tok_adv.golden.jsonl` (`dump --compact`).
 //! Dataset-derived sets are never committed: their tests are opt-in (`#[ignore]`), read the data

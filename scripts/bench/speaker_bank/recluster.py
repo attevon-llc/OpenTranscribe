@@ -5,7 +5,7 @@ Reads every recording of one ``speaker`` or ``turn`` key set and writes an
 ``ot-parity-cluster-hyp/v1`` clustering that ``scripts/bench/score_cluster_parity.py`` scores against the
 participant labels in the same key's ``rows.jsonl``:
 
-    backend/venv/bin/python scripts/bench/speaker_bank/recluster.py --key 7af9b7dc8fba0d96 \\
+    scripts/bench/run-in-v070.sh scripts/bench/speaker_bank/recluster.py --key 7af9b7dc8fba0d96 \\
         --rule complete --out clusters_v070.json                  # v0.7.0 batch rule, float32 (X-1a)
     ... --rule complete --precision fp16 --report fp16.json       # what the GPU branch changed (X-2)
     ... --rule nearest-centroid --report online.json              # upload-time rule, in recording order (X-4)

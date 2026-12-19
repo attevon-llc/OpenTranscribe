@@ -8,8 +8,8 @@ the GPU device choice dropped (the oracles run on the CPU). Do not "improve" it:
 measurement target, and every change to it changes what parity means.
 
 Needs ``presidio-analyzer`` 2.2.366, ``en_core_web_sm`` 3.8.0 and, for GLiNER, ``gliner``
-0.2.30 in the interpreter that runs the oracle (the backend venv, which keeps them for the
-parity tools; the app's requirements no longer do).
+0.2.30 in the interpreter that runs the oracle (the pinned v0.7.0 image, scripts/bench/run-in-v070.sh;
+the app's requirements no longer carry them).
 """
 
 from __future__ import annotations

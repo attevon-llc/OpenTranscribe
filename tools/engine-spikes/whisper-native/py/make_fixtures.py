@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes the CPU test fixtures of the native Whisper spike from the reference code itself.
 
-    backend/venv/bin/python tools/engine-spikes/whisper-native/py/make_fixtures.py \
+    scripts/bench/run-in-v070.sh tools/engine-spikes/whisper-native/py/make_fixtures.py \
         [--tokenizer PATH/tokenizer.json]
 
 No model runs here: every expected value comes from calling the oracle's own functions on
@@ -19,7 +19,7 @@ small synthetic inputs, so the Rust ports are checked against the code they port
                `split_to_word_tokens` on the real large-v3 tokenizer, for the ignored
                tokenizer tests (run them with OT_WHISPER_TOKENIZER pointing at the same file)
 
-Requires the backend venv (faster-whisper, transformers, torch, numpy).
+Runs in the pinned v0.7.0 image (scripts/bench/run-in-v070.sh; --rw the output directory).
 """
 
 from __future__ import annotations

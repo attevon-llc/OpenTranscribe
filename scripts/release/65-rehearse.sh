@@ -243,6 +243,16 @@ cold_evidence_reusable() {
     return 0
 }
 
+# --- BEGIN stage-residue-preflight ---
+# RH-1: ask once, before Scenario D, what every scenario's preflight would refuse (unrecorded stock
+# volumes, containers on the stock names, other listeners on 5173-5180). Rehearsal run 5 learned it
+# in Scenario A, after D had spent 448 s, and every scenario after A failed on the same residue. The
+# live stack's own containers and ports are not residue: this stage stops that stack before A.
+stage_residue_clean() {
+    OT_REHEARSE_LIVE_NAMES="$live_stack_names" ./scripts/release-tests/rehearse-preflight.sh
+}
+# --- END stage-residue-preflight ---
+
 if [[ "$COLD_ONLY" == "true" ]]; then
     # No stack is touched, so none of the EXIT/INT machinery above may fire: its purge would
     # delete the cache this run exists to leave behind.
@@ -252,6 +262,10 @@ if [[ "$COLD_ONLY" == "true" ]]; then
     if [[ -n "$PATCH_SKIP_REASON" ]]; then
         echo -e "${YELLOW}--patch: Scenario D waived; nothing to run early${NC}" >&2
         exit 0
+    fi
+    if ! stage_residue_clean; then
+        echo -e "${RED}Scenario D not started: every scenario would refuse this host (above).${NC}" >&2
+        exit 3
     fi
     mkdir -p "$COLD_STATE_DIR"
     rm -f "$COLD_ROOT_FILE" "$COLD_IMAGE_FILE" # never leave a stale pair beside a new run
@@ -285,6 +299,13 @@ if [[ -n "$live_stack_names" ]]; then
         # unchecked, and reporting that as wiring drift would bury the real reason.
         exit 3
     fi
+fi
+
+if [[ -z "$PATCH_SKIP_REASON" ]] && ! stage_residue_clean; then
+    record live-stack-stopped fail "this host holds release-test residue every scenario refuses" \
+        "run the cleanup commands printed above, then re-run rehearse"
+    echo -e "${RED}No scenario started: every one would refuse this host (above).${NC}" >&2
+    exit 3
 fi
 
 # Scenario D runs HERE: after the stop was approved, before anything is stopped. It binds no

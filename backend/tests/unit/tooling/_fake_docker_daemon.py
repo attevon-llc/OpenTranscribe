@@ -4,7 +4,9 @@
 fake answers the ``ps``/``stop``/``rm``/``volume``/``network``/``run`` calls ``lib/guardrails.sh``
 and ``lib/stack-ownership.sh`` make, refuses what the real daemon refuses (``rm`` of a running
 container, ``volume rm`` of a held volume) and logs every call. The live-data marker probe
-(``docker run ... -v VOL:/probe:ro ... test -e``) answers from the volume's ``marker`` field.
+(``docker run ... -v VOL:/probe:ro ... test -e``) answers from the volume's ``marker`` field;
+``inspect --format`` answers a ``.Config.Labels`` lookup from the container's labels and project, and
+``port`` lists a container's optional ``ports``.
 """
 
 from __future__ import annotations
@@ -97,7 +99,19 @@ if a[0] == "rm":
 if a[0] == "inspect":
     c = s["containers"].get(a[1])
     if c is None: sys.exit(1)
+    fmt = a[a.index("--format") + 1] if "--format" in a else ""
+    if 'index .Config.Labels "' in fmt:
+        key = fmt.split('index .Config.Labels "', 1)[1].split('"', 1)[0]
+        value = c["project"] if key == "com.docker.compose.project" else c["labels"].get(key)
+        print(value or "<no value>")
+        sys.exit(0)
     print(f"/{a[1]} state={'running' if c['running'] else 'exited'} exit=0 restarts=0 oom=false error=")
+    sys.exit(0)
+if a[0] == "port":
+    c = s["containers"].get(a[1])
+    if c is None: sys.exit(1)
+    for p in c.get("ports", []):
+        print(f"{p}/tcp -> 0.0.0.0:{p}")
     sys.exit(0)
 if a[0] == "logs":
     print("log of " + a[-1]); sys.exit(0)

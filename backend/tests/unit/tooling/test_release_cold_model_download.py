@@ -399,6 +399,12 @@ def copy_rehearse_support(repo: Path) -> None:
         dest = repo / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(real / rel, dest)
+    # The stage's host-residue check (RH-1) runs the real guardrails against the real daemon; these
+    # scratch trees fake docker with a catch-all, so they get a clean-host stand-in. The check itself
+    # is driven against a stateful fake daemon in test_rehearse_stage_preflight.py.
+    preflight = repo / "scripts/release-tests/rehearse-preflight.sh"
+    preflight.write_text("#!/bin/bash\nexit 0\n")
+    preflight.chmod(0o755)
 
 
 def seed_rehearse_evidence(repo: Path, version: str) -> None:

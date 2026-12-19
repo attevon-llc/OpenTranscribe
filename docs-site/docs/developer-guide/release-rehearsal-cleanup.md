@@ -43,6 +43,18 @@ all, and is separately listed in `GR_PROTECTED_PATHS`.
 volumes. It is worth running after any change to `guardrails.sh`: on its first
 execution it caught the marker check deleting a volume it should have refused.
 
+### Residue is refused before Scenario D
+
+`rehearse` asks the host questions every scenario's preflight asks **once, before Scenario D**
+(and in `--cold-cache-only`), through `scripts/release-tests/rehearse-preflight.sh`. It looks
+for stock data volumes left by an unrecorded run, containers running on the stock names, and
+other listeners on 5173-5180. The live stack's own containers and ports do not count, because
+`rehearse` stops that stack itself. When it finds any of these it exits 3 before any
+scenario starts and prints each finding with its cleanup command (for example
+`docker compose -p opentranscribe down --remove-orphans`, then a re-run with
+`OT_RELEASE_TEST_RESET_VOLUMES=1`). Before this check, the same refusal came from Scenario A
+after D had already spent its download time.
+
 ### Recovery from a crashed test run
 
 If a previous run died after creating containers but before applying labels (rare — the safety harness applies labels via `cp_inject_labels` very early), you may have orphan resources. Find and remove them by **explicit name**, never by wildcard:

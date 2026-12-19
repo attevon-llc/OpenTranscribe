@@ -9,53 +9,26 @@ what the endpoints hand to dispatch.
 
 from __future__ import annotations
 
-import uuid
+from typing import Any
 
 import pytest
 from fastapi import status
 
 from app.models.media import MediaFile
+from tests.fixtures.media_rows import add_media_file
 
 pytestmark = pytest.mark.usefixtures("engine_deployed")
 
 
 def _make_file(db_session, owner, *, file_status: str = "error", **overrides) -> MediaFile:
-    file_uuid = str(uuid.uuid4())
-    defaults = {
-        "uuid": file_uuid,
-        "filename": "retry_test.wav",
+    columns: dict[str, Any] = {
         "title": "retry_test",
-        "storage_path": f"media/test/{file_uuid}.wav",
-        "content_type": "audio/wav",
-        "file_size": 4096,
-        "status": file_status,
         "is_public": False,
         "retry_count": 0,
-        "user_id": owner.id,
+        "file_size": 4096,
     }
-    defaults.update(overrides)
-    media_file = MediaFile(**defaults)
-    db_session.add(media_file)
-    db_session.commit()
-    db_session.refresh(media_file)
-    return media_file
-
-
-@pytest.fixture
-def dispatch_calls(monkeypatch):
-    """Record every ``dispatch_transcription_pipeline`` call made by an endpoint."""
-    calls: list[dict] = []
-
-    def _spy(**kwargs):
-        calls.append(kwargs)
-        return "spy-task-id"
-
-    monkeypatch.setenv("SKIP_CELERY", "False")
-    monkeypatch.setattr("app.tasks.transcription.dispatch_transcription_pipeline", _spy)
-    monkeypatch.setattr(
-        "app.api.endpoints.files.bulk_rework_actions.dispatch_transcription_pipeline", _spy
-    )
-    return calls
+    columns.update(overrides)
+    return add_media_file(db_session, owner.id, prefix="retry_test", status=file_status, **columns)
 
 
 def test_bulk_retry_replays_the_stored_request(

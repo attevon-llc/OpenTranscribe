@@ -246,3 +246,20 @@ def uncached_metrics_page(monkeypatch):
 
     monkeypatch.setattr(metrics_endpoint, "METRICS_PAGE_TTL_SECONDS", 0.0)
     monkeypatch.setattr(metrics_endpoint, "_page", None)
+
+
+@pytest.fixture
+def dispatch_calls(monkeypatch):
+    """Record every ``dispatch_transcription_pipeline`` call made by an endpoint."""
+    calls: list[dict] = []
+
+    def _spy(**kwargs):
+        calls.append(kwargs)
+        return "spy-task-id"
+
+    monkeypatch.setenv("SKIP_CELERY", "False")
+    monkeypatch.setattr("app.tasks.transcription.dispatch_transcription_pipeline", _spy)
+    monkeypatch.setattr(
+        "app.api.endpoints.files.bulk_rework_actions.dispatch_transcription_pipeline", _spy
+    )
+    return calls

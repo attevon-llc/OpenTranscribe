@@ -13,6 +13,16 @@
 #   ./scripts/test/e2e/run-e2e.sh --artifacts DIR     # keep junit XML, traces and run.log under DIR/e2e
 #                                                # (OT_ARTIFACTS_DIR; scripts/lib/artifacts-dir.sh)
 #
+# Sharded runs (scripts/release/60-test.sh with OT_TEST_SHARDS>1; each shard is its own stack), by env
+# because run-dev-tests.sh calls this script with no arguments:
+#   E2E_PHASES="phase1 chat visual"  the phases this run owns (default all three); a phase left out
+#                                    runs on another shard and is neither run nor counted here
+#   E2E_SPLIT=<group>/<splits>       run only pytest-split group <group> of phase 1, and write the
+#                                    node ids of the group and of the unsplit phase 1
+#                                    (e2e-phase1.manifest, e2e-phase1.full.manifest) for
+#                                    scripts/guards/check_shard_coverage.py
+#   E2E_DURATIONS_PATH=<json>        pytest-split durations (missing: an even split by test count)
+#
 # A bare `--fresh` stack has no overlays (mock LLM, identity providers, watch), so the overlay-gated
 # tests skip and the phases report NOT MEASURED. To measure a throwaway stack, run it through
 # scripts/test/run-dev-tests.sh (`--e2e-only --fresh NAME --all-overlays`), which starts the overlays.
@@ -487,15 +497,64 @@ enforce_skip_ceiling() {
     return 0
 }
 
-echo -e "${GREEN}Running E2E (parallel, ${WORKERS} workers, visual+chat excluded):${NC} pytest ${ARGS[*]}"
+# e2e_phase_on <phase>: whether this run owns the phase (E2E_PHASES, default all three).
+e2e_phase_on() {
+    [[ " ${E2E_PHASES:-phase1 chat visual} " == *" $1 "* ]]
+}
+# A misspelt phase would silently run nothing: only the three names, at least one of them.
+read -r -a _e2e_phases <<<"${E2E_PHASES:-phase1 chat visual}"
+_e2e_bad=$((${#_e2e_phases[@]} == 0))
+for _p in "${_e2e_phases[@]}"; do
+    case "$_p" in phase1 | chat | visual) ;; *) _e2e_bad=1 ;; esac
+done
+if ((_e2e_bad)); then
+    echo -e "${RED}E2E_PHASES may name only phase1, chat and visual (got '${E2E_PHASES:-}')${NC}" >&2
+    exit 2
+fi
+
+# Phase 1 split (E2E_SPLIT, header). duration_based_chunks, not least_duration: it cuts the
+# collection order into contiguous ranges, so a file stays on one shard except at a cut, and the
+# e2e files whose later tests need an earlier one (the MFA chain) are not scattered. A test that
+# skips because its chain was cut raises the skip total, which 60-test.sh checks against this
+# phase's ceiling over all shards together: never a silent pass.
+PHASE1_SPLIT=()
+if [[ -n "${E2E_SPLIT:-}" ]]; then
+    if [[ ! "$E2E_SPLIT" =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] || ((BASH_REMATCH[1] > BASH_REMATCH[2])); then
+        echo -e "${RED}E2E_SPLIT must be <group>/<splits>, got '${E2E_SPLIT}'${NC}" >&2
+        exit 2
+    fi
+    PHASE1_SPLIT=(-p tests.shard_manifest --splits "${BASH_REMATCH[2]}" --group "${BASH_REMATCH[1]}"
+        --splitting-algorithm duration_based_chunks
+        --durations-path "${E2E_DURATIONS_PATH:-$E2E_ARTIFACT_DIR/no-durations.json}")
+    # The shard manifest plugin is backend/tests/shard_manifest.py; this suite runs from the repo root.
+    export PYTHONPATH="$PROJECT_ROOT/backend${PYTHONPATH:+:$PYTHONPATH}"
+    # The reference: the same phase-1 selection, unsplit, collected only (its `-m` comes before the
+    # paths so test_release_e2e_selection.py counts three phases; a drifted copy is a manifest
+    # mismatch that fails the shard coverage check, and test_release_test_shard_runners.py pins it).
+    if ! OT_SHARD_MANIFEST="$E2E_ARTIFACT_DIR/e2e-phase1.full.manifest" \
+        "$VENV_PY" -m pytest --base-url "$E2E_FRONTEND_URL" --backend-url "$E2E_BACKEND_URL" \
+        --output "$E2E_ARTIFACT_DIR/playwright-phase1-collect" \
+        -m "not visual and not chat and not support_access and not first_run" "${ARGS[@]}" \
+        -p tests.shard_manifest --collect-only -q \
+        "${SKIP_REASONS[@]}" --junitxml="$E2E_ARTIFACT_DIR/e2e-phase1-collect.xml" >/dev/null; then
+        echo -e "${RED}HARNESS FAILED: could not collect the unsplit phase 1 for the shard manifest${NC}" >&2
+        exit "$EXIT_HARNESS"
+    fi
+    export OT_SHARD_MANIFEST="$E2E_ARTIFACT_DIR/e2e-phase1.manifest"
+fi
+
 status=0
-"$VENV_PY" -m pytest --base-url "$E2E_FRONTEND_URL" --backend-url "$E2E_BACKEND_URL" \
-    --output "$E2E_ARTIFACT_DIR/playwright-phase1" \
-    "${ARGS[@]}" -m "not visual and not chat and not support_access and not first_run" -n "$WORKERS" --dist loadfile \
-    "${SKIP_REASONS[@]}" --junitxml="$E2E_ARTIFACT_DIR/e2e-phase1.xml" || status=$?
-status=$(resolve_phase "$status" "Phase 1 (-m 'not visual and not chat and not support_access and not first_run')")
-enforce_skip_ceiling "Phase 1 (-m 'not visual and not chat and not support_access and not first_run')" "$status" \
-    "$E2E_ARTIFACT_DIR/e2e-phase1.xml" "$E2E_SKIP_CEILING"
+if e2e_phase_on phase1; then
+    echo -e "${GREEN}Running E2E (parallel, ${WORKERS} workers, visual+chat excluded):${NC} pytest ${ARGS[*]} ${PHASE1_SPLIT[*]}"
+    "$VENV_PY" -m pytest --base-url "$E2E_FRONTEND_URL" --backend-url "$E2E_BACKEND_URL" \
+        --output "$E2E_ARTIFACT_DIR/playwright-phase1" \
+        "${ARGS[@]}" -m "not visual and not chat and not support_access and not first_run" -n "$WORKERS" --dist loadfile \
+        "${SKIP_REASONS[@]}" --junitxml="$E2E_ARTIFACT_DIR/e2e-phase1.xml" ${PHASE1_SPLIT[@]+"${PHASE1_SPLIT[@]}"} || status=$?
+    unset OT_SHARD_MANIFEST
+    status=$(resolve_phase "$status" "Phase 1 (-m 'not visual and not chat and not support_access and not first_run')")
+    enforce_skip_ceiling "Phase 1 (-m 'not visual and not chat and not support_access and not first_run')" "$status" \
+        "$E2E_ARTIFACT_DIR/e2e-phase1.xml" "$E2E_SKIP_CEILING"
+fi
 
 # The chat family's RAG turns run serially: each is a full turn (retrieval +
 # rerank + LLM stream) against the one shared stack, and measured under
@@ -505,25 +564,29 @@ enforce_skip_ceiling "Phase 1 (-m 'not visual and not chat and not support_acces
 # group, test_chat_deleted_source.py, which spends its time waiting for the
 # transcription of files it uploads itself (257 of 509 s, W0 run 5). Every
 # chat test is in one group: backend/tests/unit/tooling/test_e2e_chat_lanes.py.
-echo -e "${GREEN}Running E2E (chat, two lanes: turns serial, ingest beside them):${NC}"
 chat_status=0
-"$VENV_PY" -m pytest --base-url "$E2E_FRONTEND_URL" --backend-url "$E2E_BACKEND_URL" \
-    --output "$E2E_ARTIFACT_DIR/playwright-chat" \
-    "${ARGS[@]}" -m chat -n 2 --dist loadgroup \
-    "${SKIP_REASONS[@]}" --junitxml="$E2E_ARTIFACT_DIR/e2e-chat.xml" || chat_status=$?
-chat_status=$(resolve_phase "$chat_status" "Phase 2 (-m chat)")
-enforce_skip_ceiling "Phase 2 (-m chat)" "$chat_status" \
-    "$E2E_ARTIFACT_DIR/e2e-chat.xml" "$E2E_CHAT_SKIP_CEILING"
+if e2e_phase_on chat; then
+    echo -e "${GREEN}Running E2E (chat, two lanes: turns serial, ingest beside them):${NC}"
+    "$VENV_PY" -m pytest --base-url "$E2E_FRONTEND_URL" --backend-url "$E2E_BACKEND_URL" \
+        --output "$E2E_ARTIFACT_DIR/playwright-chat" \
+        "${ARGS[@]}" -m chat -n 2 --dist loadgroup \
+        "${SKIP_REASONS[@]}" --junitxml="$E2E_ARTIFACT_DIR/e2e-chat.xml" || chat_status=$?
+    chat_status=$(resolve_phase "$chat_status" "Phase 2 (-m chat)")
+    enforce_skip_ceiling "Phase 2 (-m chat)" "$chat_status" \
+        "$E2E_ARTIFACT_DIR/e2e-chat.xml" "$E2E_CHAT_SKIP_CEILING"
+fi
 
-echo -e "${GREEN}Running E2E (visual regression, serial):${NC}"
 visual_status=0
-"$VENV_PY" -m pytest --base-url "$E2E_FRONTEND_URL" --backend-url "$E2E_BACKEND_URL" \
-    --output "$E2E_ARTIFACT_DIR/playwright-visual" \
-    "${ARGS[@]}" -m "visual and not visual_corpus" \
-    "${SKIP_REASONS[@]}" --junitxml="$E2E_ARTIFACT_DIR/e2e-visual.xml" || visual_status=$?
-visual_status=$(resolve_phase "$visual_status" "Phase 3 (-m visual, corpus surfaces deselected)")
-enforce_skip_ceiling "Phase 3 (-m visual, corpus surfaces deselected)" "$visual_status" \
-    "$E2E_ARTIFACT_DIR/e2e-visual.xml" "$E2E_VISUAL_SKIP_CEILING"
+if e2e_phase_on visual; then
+    echo -e "${GREEN}Running E2E (visual regression, serial):${NC}"
+    "$VENV_PY" -m pytest --base-url "$E2E_FRONTEND_URL" --backend-url "$E2E_BACKEND_URL" \
+        --output "$E2E_ARTIFACT_DIR/playwright-visual" \
+        "${ARGS[@]}" -m "visual and not visual_corpus" \
+        "${SKIP_REASONS[@]}" --junitxml="$E2E_ARTIFACT_DIR/e2e-visual.xml" || visual_status=$?
+    visual_status=$(resolve_phase "$visual_status" "Phase 3 (-m visual, corpus surfaces deselected)")
+    enforce_skip_ceiling "Phase 3 (-m visual, corpus surfaces deselected)" "$visual_status" \
+        "$E2E_ARTIFACT_DIR/e2e-visual.xml" "$E2E_VISUAL_SKIP_CEILING"
+fi
 
 echo -e "${GREEN}junit reports and failure traces (playwright-<phase>/):${NC} $E2E_ARTIFACT_DIR"
 

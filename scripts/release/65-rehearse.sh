@@ -24,8 +24,9 @@
 # Lite is the ONLY deployment those users can install, and it was the one shape the
 # rehearsal never exercised.
 #
-# It publishes nothing: test-lite-mode.sh builds the lite image locally and pins
-# pull_policy: never, so it needs no Docker Hub artifact and creates none.
+# It publishes nothing: test-lite-mode.sh runs the build stage's lite legs (a missing tag is built
+# by scripts/build/docker-build-push.sh, BUILD_MODE=local) and pins pull_policy: never, so it
+# needs no Docker Hub artifact and creates none.
 #
 # Scenario D (test-cold-model-download.sh) needs no stopped stack and binds nothing; it is
 # here because a fresh install is the moment a real user runs the downloader, and every

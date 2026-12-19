@@ -70,43 +70,20 @@ phase_00_preflight() {
 }
 
 phase_01_build_local_images() {
-    # Intentionally tag ONLY :${LOCAL_IMAGE_TAG}, never :latest — retagging
-    # :latest locally would affect the live production deployment on this host
-    # if its containers ever restart.
-    if docker image inspect "davidamacey/opentranscribe-backend:${LOCAL_IMAGE_TAG}" >/dev/null 2>&1 &&
-        docker image inspect "davidamacey/opentranscribe-frontend:${LOCAL_IMAGE_TAG}" >/dev/null 2>&1 &&
-        docker image inspect "davidamacey/opentranscribe-engine:${LOCAL_IMAGE_TAG}" >/dev/null 2>&1; then
-        gr_ok "local ${LOCAL_IMAGE_TAG} images already built"
-        return
-    fi
-    gr_log "building local ${LOCAL_IMAGE_TAG} images"
-    # The engine is a service of every stack; deploy/compose/docker-compose.prod.yml names
-    # davidamacey/opentranscribe-engine:${OT_IMAGE_TAG}.
-    "$REPO_ROOT/scripts/engine/engine-image-build.sh" \
-        --tag "davidamacey/opentranscribe-engine:${LOCAL_IMAGE_TAG}" -- --label "$GR_REVISION_LABEL"
-    docker build -t "davidamacey/opentranscribe-backend:${LOCAL_IMAGE_TAG}" --label "$GR_REVISION_LABEL" \
-        -f "$REPO_ROOT/backend/Dockerfile.prod" "$REPO_ROOT/backend"
-    docker build -t "davidamacey/opentranscribe-frontend:${LOCAL_IMAGE_TAG}" --label "$GR_REVISION_LABEL" \
-        -f "$REPO_ROOT/frontend/Dockerfile.prod" "$REPO_ROOT/frontend"
+    # Only :${LOCAL_IMAGE_TAG}, never :latest: retagging :latest locally would affect the live
+    # production deployment on this host if its containers ever restart. The build stage made
+    # these; a missing one is built through the release's one build entry, never a private
+    # `docker build` (RH-5). The engine is a service of every stack; deploy/compose/docker-compose.prod.yml
+    # names davidamacey/opentranscribe-engine:${OT_IMAGE_TAG}.
+    gr_build_missing_release_images "$LOCAL_IMAGE_TAG" backend frontend engine
 }
 
 phase_01b_build_docs_image() {
-    # docs is a released image like any other (scripts/build/docker-build-push.sh's `all`
-    # target builds backend, frontend AND docs), so the upgrade should move it the same
-    # way — by tag. Without this, the after-stack has no :$LOCAL_IMAGE_TAG docs image
-    # and falls back to deploy/compose/docker-compose.prod.yml's `build: context: ./docs-site`, which
-    # rehearses a Docusaurus build rather than the image upgrade a real user gets.
-    if docker image inspect "davidamacey/opentranscribe-docs:${LOCAL_IMAGE_TAG}" >/dev/null 2>&1; then
-        gr_ok "docs image davidamacey/opentranscribe-docs:${LOCAL_IMAGE_TAG} already built"
-        return
-    fi
-    gr_log "building local docs image ${LOCAL_IMAGE_TAG}"
-    # Same build args scripts/build/docker-build-push.sh:build_docs passes — omitting OT_VERSION
-    # renders an empty version badge, omitting DOCS_BASE_URL breaks links behind nginx.
-    docker build -t "davidamacey/opentranscribe-docs:${LOCAL_IMAGE_TAG}" --label "$GR_REVISION_LABEL" \
-        --build-arg "OT_VERSION=${LOCAL_IMAGE_TAG}" \
-        --build-arg DOCS_BASE_URL=/docs/ \
-        "$REPO_ROOT/docs-site"
+    # docs is a released image like any other, so the upgrade moves it the same way, by tag.
+    # Without it the after-stack has no :$LOCAL_IMAGE_TAG docs image and falls back to
+    # deploy/compose/docker-compose.prod.yml's `build: context: ./docs-site`, which rehearses a
+    # Docusaurus build rather than the image upgrade a real user gets.
+    gr_build_missing_release_images "$LOCAL_IMAGE_TAG" docs
 }
 
 phase_02_verify_from_version() {

@@ -54,8 +54,8 @@
 # with the cpu profile (no deploy/compose/docker-compose.engine-gpu.yml, so no GPU reservation); its weights
 # come from `${MODEL_CACHE_DIR}/engine`, pre-seeded here from the shared model cache so the run
 # is deterministic rather than depending on network access mid-rehearsal. The engine image is
-# the CPU one, built locally from the code under test (scripts/engine/engine-image-build.sh --component
-# engine-lite) and tagged davidamacey/opentranscribe-engine-lite:$LOCAL_IMAGE_TAG, which
+# the CPU one, the build stage's engine-lite leg of the code under test (scripts/build/docker-build-push.sh
+# engine-lite builds it when the tag is missing), tagged davidamacey/opentranscribe-engine-lite:$LOCAL_IMAGE_TAG, which
 # deploy/compose/docker-compose.lite.yml's ot-engine names (${OT_IMAGE_TAG}).
 # This does NOT make lite shippable; it is still reachable only from here and from opentr.sh.
 #
@@ -209,37 +209,11 @@ phase_00_preflight() {
 }
 
 phase_01_build_lite_images() {
-    [[ -f "$REPO_ROOT/backend/Dockerfile.prod" ]] || gr_die "backend/Dockerfile.prod not found"
-
-    if docker image inspect "davidamacey/opentranscribe-backend-lite:${LOCAL_IMAGE_TAG}" >/dev/null 2>&1; then
-        gr_ok "backend-lite image already present"
-    else
-        gr_log "building lite backend image (no CUDA/faster-whisper; carries the ONNX export toolchain)"
-        docker build \
-            -t "davidamacey/opentranscribe-backend-lite:${LOCAL_IMAGE_TAG}" --label "$GR_REVISION_LABEL" \
-            -f "$REPO_ROOT/backend/Dockerfile.prod" --target lite \
-            --build-arg REQUIREMENTS=requirements-lite.txt \
-            "$REPO_ROOT/backend"
-    fi
-    if docker image inspect "davidamacey/opentranscribe-frontend:${LOCAL_IMAGE_TAG}" >/dev/null 2>&1; then
-        gr_ok "frontend image already present"
-    else
-        gr_log "building prod frontend image"
-        docker build \
-            -t "davidamacey/opentranscribe-frontend:${LOCAL_IMAGE_TAG}" --label "$GR_REVISION_LABEL" \
-            -f "$REPO_ROOT/frontend/Dockerfile.prod" \
-            "$REPO_ROOT/frontend"
-    fi
-    # Lite runs the CPU engine image, opentranscribe-engine-lite (deploy/compose/docker-compose.lite.yml's
-    # ot-engine), not the CUDA one: checking or building opentranscribe-engine here rehearsed an
-    # image the lite stack never starts.
-    if docker image inspect "davidamacey/opentranscribe-engine-lite:${LOCAL_IMAGE_TAG}" >/dev/null 2>&1; then
-        gr_ok "engine-lite image already present"
-    else
-        gr_log "building the CPU engine image (engine-lite)"
-        "$REPO_ROOT/scripts/engine/engine-image-build.sh" --component engine-lite \
-            --tag "davidamacey/opentranscribe-engine-lite:${LOCAL_IMAGE_TAG}" -- --label "$GR_REVISION_LABEL"
-    fi
+    # The build stage made these; a missing one is built through the release's one build entry
+    # (the `lite` component is backend/Dockerfile.prod's lite target), never a private
+    # `docker build` (RH-5). Lite runs the CPU engine image, opentranscribe-engine-lite
+    # (deploy/compose/docker-compose.lite.yml's ot-engine), not the CUDA one.
+    gr_build_missing_release_images "$LOCAL_IMAGE_TAG" backend-lite frontend engine-lite
     docker image inspect "davidamacey/opentranscribe-backend-lite:${LOCAL_IMAGE_TAG}" \
         --format 'backend-lite digest: {{.Id}}' | tee "$TEST_ROOT/image-digests.txt"
     docker image inspect "davidamacey/opentranscribe-frontend:${LOCAL_IMAGE_TAG}" \

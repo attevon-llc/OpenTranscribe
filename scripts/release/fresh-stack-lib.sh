@@ -90,6 +90,7 @@ fresh_stack_teardown() {
     for spec in $(fresh_stack_fast_volumes); do
         docker volume rm "otfresh-${name}_${spec%%:*}" >/dev/null 2>&1 || true
     done
+    fresh_stack_unclaim "$name"
 }
 
 # fresh_stack_up <name> <offset>
@@ -104,6 +105,7 @@ fresh_stack_up() {
     # app container, twice, ~3-4 min).
     local extra_flags=("$@")
     fresh_stack_step "teardown ${name}" fresh_stack_teardown "$name"
+    fresh_stack_claim "$name" || return 1
     while IFS= read -r kv; do
         [[ -n "$kv" ]] && declare -gx "$kv"
     done < <(fresh_stack_port_exports "$offset")
@@ -173,9 +175,44 @@ fresh_stack_complete_first_run() {
 #   RELEASE_TEST_OS_MAX_SECONDS  create+delete index ceiling     default 5
 #   RELEASE_TEST_LOADAVG_FILE    where to read load from         default /proc/loadavg
 
-# fresh_stack_check_no_competitors <name>: no other gate process, no other otfresh stack.
+# Sibling stacks of one pipeline run (OT_PIPELINE_RUN_ID, exported by the pipeline runner and by
+# 60-test.sh for its shards). A stack is a sibling only when its claim file holds this run's id:
+# identity, not a name pattern, so a stack of another run or a leftover is still a competitor.
+#   FRESH_STACK_CLAIMS_DIR  default <repo>/.release/.fresh-claims (git-ignored)
+fresh_stack_claims_dir() {
+    echo "${FRESH_STACK_CLAIMS_DIR:-${REPO_ROOT:-.}/.release/.fresh-claims}"
+}
+
+# fresh_stack_claim <name>: record that this run owns otfresh-<name> (no-op without a run id).
+fresh_stack_claim() {
+    [[ -n "${OT_PIPELINE_RUN_ID:-}" ]] || return 0
+    mkdir -p "$(fresh_stack_claims_dir)" &&
+        printf '%s\n' "$OT_PIPELINE_RUN_ID" >"$(fresh_stack_claims_dir)/otfresh-$1.run-id"
+}
+
+fresh_stack_unclaim() {
+    rm -f "$(fresh_stack_claims_dir)/otfresh-$1.run-id"
+}
+
+# fresh_stack_is_sibling <project>: 0 when <project>'s claim holds this run's OT_PIPELINE_RUN_ID.
+fresh_stack_is_sibling() {
+    local claim
+    [[ -n "${OT_PIPELINE_RUN_ID:-}" ]] || return 1
+    claim="$(fresh_stack_claims_dir)/$1.run-id"
+    [[ -f "$claim" && "$(head -n1 "$claim")" == "$OT_PIPELINE_RUN_ID" ]]
+}
+
+# fresh_stack_proc_in_run <pid>: 0 when the process carries this run's OT_PIPELINE_RUN_ID.
+fresh_stack_proc_in_run() {
+    [[ -n "${OT_PIPELINE_RUN_ID:-}" ]] || return 1
+    tr '\0' '\n' <"${FRESH_STACK_PROC_ROOT:-/proc}/$1/environ" 2>/dev/null |
+        grep -qxF "OT_PIPELINE_RUN_ID=${OT_PIPELINE_RUN_ID}"
+}
+
+# fresh_stack_check_no_competitors <name>: no other gate process, no other otfresh stack. Processes
+# and stacks of this same pipeline run (OT_PIPELINE_RUN_ID, above) are siblings, not rivals.
 fresh_stack_check_no_competitors() {
-    local name="$1" pid ppid args busy="" other cur hops snapshot
+    local name="$1" pid ppid args busy="" other cur hops snapshot project
     local -A parent=()
     local -a lines=()
     # ONE snapshot carrying each process's parent. Transient forks (the subshells behind $(...),
@@ -209,15 +246,20 @@ fresh_stack_check_no_competitors() {
             # rehearse, run, ...) is a rival for the host, and so is a direct gate script.
             *release.sh\ build\ * | *release.sh\ build | *release.sh\ scan\ * | *release.sh\ scan | \
                 *release.sh\ status* | *release.sh\ explain*) ;;
-            *release.sh* | *run-dev-tests.sh* | *run-integration-tests.sh* | *60-test.sh* | *65-rehearse.sh*) busy+="${pid}(${args:0:90}) " ;;
+            *release.sh* | *run-dev-tests.sh* | *run-integration-tests.sh* | *60-test.sh* | *65-rehearse.sh*)
+                fresh_stack_proc_in_run "$pid" || busy+="${pid}(${args:0:90}) "
+                ;;
         esac
     done
     if [[ -n "$busy" ]]; then
         echo "another gate process is running: $busy" >&2
         return 1
     fi
-    other="$(docker ps --format '{{.Label "com.docker.compose.project"}}' 2>/dev/null |
-        sort -u | grep "^otfresh-" | grep -vx "otfresh-${name}" | tr '\n' ' ' || true)"
+    other=""
+    while read -r project; do
+        [[ "$project" == otfresh-* && "$project" != "otfresh-${name}" ]] || continue
+        fresh_stack_is_sibling "$project" || other+="${project} "
+    done < <(docker ps --format '{{.Label "com.docker.compose.project"}}' 2>/dev/null | sort -u)
     if [[ -n "$other" ]]; then
         echo "another fresh stack is running: $other" >&2
         return 1

@@ -22,9 +22,10 @@ import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
+from types import ModuleType
 
 
-def _load_lib():
+def _load_lib() -> ModuleType:
     """Import the sibling ``_baseline`` module whatever the caller's cwd or sys.path."""
     path = Path(__file__).resolve().parent / '_baseline.py'
     spec = importlib.util.spec_from_file_location('_baseline', path)

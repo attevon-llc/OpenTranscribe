@@ -8,7 +8,7 @@ windows' source ranges and the reference, with no audio and no decoder.
 
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import Any
 
 from parity import report
 
@@ -57,17 +57,12 @@ def summarize(rows: list[dict]) -> dict[str, Any]:
 
 
 def _document(name: str, recs: list[inputs.RecordingInput], rows: list[dict]) -> dict[str, Any]:
-    return cast(
-        dict[str, Any],
-        report.score_document(
-            'vad_regions',
-            f'{SYSTEM_PREFIX}:{name}',
-            aggregate=summarize(rows),
-            recordings={
-                r.recording_id: summarize([row]) for r, row in zip(recs, rows, strict=True)
-            },
-            regions={r.recording_id: r.region for r in recs},
-        ),
+    return report.score_document(
+        'vad_regions',
+        f'{SYSTEM_PREFIX}:{name}',
+        aggregate=summarize(rows),
+        recordings={r.recording_id: summarize([row]) for r, row in zip(recs, rows, strict=True)},
+        regions={r.recording_id: r.region for r in recs},
     )
 
 
@@ -86,13 +81,13 @@ def chunks_for(rec: inputs.RecordingInput, name: str) -> list[dict[str, int]]:
     """Speech chunks (sample ranges, before packing) of arm ``name`` over one recording."""
     if name in CONTROLS:
         audio = silero.read_pcm(rec.dump_dir / inputs.PCM_FILE)
-        return cast(list[dict[str, int]], silero.speech_chunks(audio, CONTROLS[name]))
-    return cast(
-        list[dict[str, int]], build.arm_chunks(rec.activity, rec.n_samples, build.arm_named(name))
-    )
+        return silero.speech_chunks(audio, CONTROLS[name])
+    return build.arm_chunks(rec.activity, rec.n_samples, build.arm_named(name))
 
 
-def windows_for(rec: inputs.RecordingInput, name: str):
+def windows_for(
+    rec: inputs.RecordingInput, name: str
+) -> tuple[list[list[list[int]]], list[dict[str, float]]]:
     """``(ranges, meta)`` of arm ``name``: its chunks packed by faster-whisper's ``collect_chunks``."""
     return packing.windows_of(rec.n_samples, chunks_for(rec, name))
 
@@ -116,7 +111,9 @@ def raw_activity(rec: inputs.RecordingInput, detector: str) -> Seconds:
     return runs, [{'duration': b - a} for a, b in runs]
 
 
-def dump_windows(rec: inputs.RecordingInput):
+def dump_windows(
+    rec: inputs.RecordingInput,
+) -> tuple[list[list[list[int]]], list[dict[str, float]]]:
     """``(ranges, meta)`` exactly as the baseline-3 dump holds them (the A0' on disk)."""
     windows = rec.template['windows']
     return [w['ranges'] for w in windows], [

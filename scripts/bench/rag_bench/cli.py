@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import logging
 import os
 import time
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any
 
 from opensearchpy.exceptions import OpenSearchException
 from sqlalchemy.exc import SQLAlchemyError
@@ -20,6 +21,10 @@ from rag_bench.parser import build_parser
 from rag_bench.relevance_arms import refuse_off_surface
 from rag_bench.scoring import latency_summary, score_answers
 
+if TYPE_CHECKING:
+    from tests.eval.harness.corpora import EvalQuery
+    from tests.eval.harness.metrics import EvalResult
+
 
 def quiet_app_loggers() -> None:
     """Silence chunk retrieval's per-query INFO lines for a command-line run.
@@ -30,7 +35,7 @@ def quiet_app_loggers() -> None:
     logging.getLogger('app.services.search.chunk_retrieval').setLevel(logging.WARNING)
 
 
-def _with_embedding_provenance(index_state: dict[str, Any], settings) -> dict[str, Any] | None:
+def _with_embedding_provenance(index_state: dict[str, Any], settings: Any) -> dict[str, Any] | None:
     """``index_state`` plus the embedding provenance, or None over a mixed vector space."""
     # The embedding model belongs in the CLAIM, not in runinfo.json (#437). A
     # retrieval number is a statement about a corpus AND the model that vectorised
@@ -94,7 +99,11 @@ def _with_embedding_provenance(index_state: dict[str, Any], settings) -> dict[st
     return index_state
 
 
-def _score_corpora(loaded, args, client, settings, policy):
+def _score_corpora(
+    loaded: Any, args: argparse.Namespace, client: Any, settings: Any, policy: Any
+) -> tuple[
+    list[EvalQuery], list[EvalQuery], list[dict[str, Any]], dict[str, dict[str, int]], list[str]
+]:
     """Judge every corpus query: retrieval queries get qrels, answer queries go to their own list.
 
     Returns ``(retrieval_queries, answer_queries, corpus_records, qrels, unjudged_ids)``.
@@ -162,7 +171,9 @@ def _score_corpora(loaded, args, client, settings, policy):
     return all_queries, answer_queries, corpus_records, qrels, unjudged
 
 
-def _run_retrieval(all_queries, qrels, user_id, config):
+def _run_retrieval(
+    all_queries: Any, qrels: Any, user_id: Any, config: Any
+) -> tuple[list[dict], list[dict[str, Any]], EvalResult | None, dict[str, Any] | None, list[float]]:
     """Execute and score the retrieval queries.
 
     Returns ``(rows, retrieval_per_query, result, digest_leg, retrieval_ms)``.
@@ -209,19 +220,19 @@ def _run_retrieval(all_queries, qrels, user_id, config):
 
 
 def _write_outputs(
-    args,
-    results,
-    rows,
-    answer_rows,
-    client,
-    settings,
-    manifest_root,
-    keys,
-    retrieval_ms,
-    config,
-    settled,
-    target,
-    started,
+    args: argparse.Namespace,
+    results: Any,
+    rows: Any,
+    answer_rows: Any,
+    client: Any,
+    settings: Any,
+    manifest_root: Any,
+    keys: Any,
+    retrieval_ms: Any,
+    config: Any,
+    settled: Any,
+    target: Any,
+    started: Any,
 ) -> tuple[Path, float]:
     """Write metrics.json, metrics.md, answers.md and runinfo.json; print the tables."""
     from tests.eval.harness import report as report_mod
@@ -270,7 +281,7 @@ def main(argv: list[str] | None = None) -> int:  # a CLI, read top to bottom
     if args.compare_only:
         # No stack needed: reads two committed baseline files and exits, before any
         # of the OpenSearch/Postgres/corpus-injection setup below.
-        return cast(int, run_compare_only(args))
+        return run_compare_only(args)
 
     # setdefault, not assignment: an explicitly exported host still wins, which
     # is how the ./opentr.sh wrapper and CI point this somewhere else.
@@ -372,9 +383,7 @@ def main(argv: list[str] | None = None) -> int:  # a CLI, read top to bottom
     if args.surface == 'search':
         from rag_bench.search_surface import run_search_surface
 
-        return cast(
-            int, run_search_surface(args, loaded, user_id, client, settings, index_state, target)
-        )
+        return run_search_surface(args, loaded, user_id, client, settings, index_state, target)
 
     all_queries, answer_queries, corpus_records, qrels, unjudged = _score_corpora(
         loaded, args, client, settings, policy

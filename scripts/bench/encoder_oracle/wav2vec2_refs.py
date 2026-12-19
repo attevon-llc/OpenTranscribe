@@ -66,10 +66,15 @@ import os
 import shutil
 import sys
 import wave
+from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'model_parity'))
 import parity_common as pc
+
+if TYPE_CHECKING:
+    import numpy as np
 
 REPO = Path(__file__).resolve().parents[3]
 SAMPLE_WAV = 'backend/tests/fixtures/media/sample_short.wav'
@@ -95,7 +100,7 @@ def refuse_gpu() -> None:
         sys.exit('refused: run with CUDA_VISIBLE_DEVICES= (CPU oracle)')
 
 
-def read_wav(path: Path, start: int, samples: int):
+def read_wav(path: Path, start: int, samples: int) -> np.ndarray:
     """``samples`` mono 16 kHz s16 samples from ``start`` as float32 in [-1, 1) (ffmpeg's f32le)."""
     import numpy as np
 
@@ -157,7 +162,7 @@ def tiny_config(ctc: bool = False) -> dict:
     }
 
 
-def randomise(model, seed: int) -> None:
+def randomise(model: Any, seed: int) -> None:
     """Weights far from the default init, so the norms and the attention do real work."""
     import torch
 
@@ -175,14 +180,14 @@ def randomise(model, seed: int) -> None:
                 p.copy_(0.25 * noise)
 
 
-def run_clips(model, extractor, clips) -> dict:
+def run_clips(model: Any, extractor: Any, clips: Any) -> dict:
     """Every stage of every clip, one unpadded call per clip as production makes it."""
     import torch
 
     w2v = model.wav2vec2
     seen: dict[str, torch.Tensor] = {}
 
-    def keep(name, pick):
+    def keep(name: Any, pick: Any) -> Callable[..., None]:
         return lambda _m, _i, out: seen.__setitem__(name, pick(out).detach().clone())
 
     hooks = [
@@ -224,7 +229,7 @@ def save(path: Path, stages: dict) -> None:
     save_file(tensors, str(path), metadata={'format': 'pt'})
 
 
-def sha_lines(root: Path, paths) -> list[str]:
+def sha_lines(root: Path, paths: Any) -> list[str]:
     """Return ``sha256  relative/path`` lines for ``paths``, sorted, relative to ``root``."""
     return [
         f'{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.relative_to(root).as_posix()}'

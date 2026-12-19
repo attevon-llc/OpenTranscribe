@@ -145,7 +145,9 @@ def _bootstrap_env() -> int:
     return 0
 
 
-def _include_object(_obj, name: str | None, _type, _reflected, _compare_to) -> bool:
+def _include_object(
+    _obj: object, name: str | None, _type: str, _reflected: bool, _compare_to: object
+) -> bool:
     """Alembic's include_object hook: skip alembic's own bookkeeping table.
 
     Alembic dictates this five-argument signature, so four parameters are unused. They are

@@ -37,6 +37,7 @@ from __future__ import annotations
 import argparse
 import math
 from pathlib import Path
+from typing import Any
 
 from wn_common import dump_json, refuse_forbidden_gpu, require_gpu_selection, write_manifest
 from wn_windows import SR, window_audio
@@ -45,7 +46,9 @@ MAX_NEW_TOKENS = 224  # CTranslate2 decodes at most max_length / 2 tokens (whisp
 N_FRAMES = 3000
 
 
-def greedy(model, enc, prompt, suppress, begin, eot, device):
+def greedy(
+    model: Any, enc: Any, prompt: Any, suppress: Any, begin: Any, eot: Any, device: Any
+) -> tuple[list[int], float]:
     """Greedy decode with a KV cache; returns ``(tokens, smallest logit margin)``."""
     import torch
 
@@ -70,7 +73,9 @@ def greedy(model, enc, prompt, suppress, begin, eot, device):
     return out, margin
 
 
-def generate_timestamps(model, features, num_frames: int, language: str):
+def generate_timestamps(
+    model: Any, features: Any, num_frames: int, language: str
+) -> dict[str, Any]:
     """Token ids and seconds from `generate(return_token_timestamps=True)`, or its error text."""
     import torch
 

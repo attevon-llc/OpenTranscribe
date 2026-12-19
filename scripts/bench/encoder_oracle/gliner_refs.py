@@ -44,7 +44,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 # The sibling helpers: under -I the script's own directory is not on the path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -95,13 +95,13 @@ def cases() -> dict[str, list[str]]:
     return {'pii': pii[:40], 'e21': presidio_chunks([e21])[:24], 'edge': edge}
 
 
-def run(model, labels: list[str], texts: list[str]) -> tuple[dict, dict]:
+def run(model: Any, labels: list[str], texts: list[str]) -> tuple[dict, dict]:
     """Run the model over ``texts`` and return the recorded forward inputs and outputs."""
     import torch
 
     seen = []
 
-    def hook(_module, _args, kwargs, output):
+    def hook(_module: Any, _args: Any, kwargs: Any, output: Any) -> None:
         seen.append({k: kwargs[k].clone() for k in ('input_ids', 'attention_mask', 'words_mask')}
                     | {'text_lengths': kwargs['text_lengths'].clone(),
                        'logits': output.logits.clone()})  # fmt: skip # hand-wrapped call kept readable

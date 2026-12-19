@@ -198,7 +198,9 @@ def vram_peaks(after: Samples, samples: list[Samples]) -> dict[str, dict[str, An
     return {f'eff.vram_peak_bytes_{k}': _metric(v, n_samples) for k, v in sorted(peaks.items())}
 
 
-def watch(url: str, interval_s: float, duration_s: float, timeout: float = _SCRAPE_TIMEOUT_S):
+def watch(
+    url: str, interval_s: float, duration_s: float, timeout: float = _SCRAPE_TIMEOUT_S
+) -> dict[str, Any]:
     """Scrape ``url`` every ``interval_s`` for ``duration_s``; keep only the VRAM gauge lines.
 
     Standard library only, for the engine container. The kept text is parsed on the host with
@@ -291,9 +293,7 @@ def _identity(args: argparse.Namespace) -> dict[str, Any]:
     finally:
         sys.path.remove(str(Path(__file__).resolve().parent))
     try:
-        return cast(
-            dict[str, Any], bench_identity.run_identity(None if args.cpu_only else args.gpu)
-        )
+        return bench_identity.run_identity(None if args.cpu_only else args.gpu)
     except bench_identity.IdentityError as exc:
         raise InputError(str(exc)) from exc
 

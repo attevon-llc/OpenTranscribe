@@ -40,19 +40,19 @@ class VramMonitor:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
-    def start(self):
+    def start(self) -> None:
         """Start sampling GPU memory in a background thread."""
         self._stop.clear()
         self._thread = threading.Thread(target=self._run, daemon=True)
         self._thread.start()
 
-    def stop(self):
+    def stop(self) -> None:
         """Stop sampling and wait briefly for the thread to finish."""
         self._stop.set()
         if self._thread:
             self._thread.join(timeout=5)
 
-    def _run(self):
+    def _run(self) -> None:
         while not self._stop.is_set():
             sample = self._sample()
             if sample:
@@ -103,7 +103,7 @@ class DockerStatsMonitor:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
-    def start(self):
+    def start(self) -> None:
         """Start sampling container CPU in a background thread; no-op without containers."""
         if not self.containers:
             return
@@ -111,13 +111,13 @@ class DockerStatsMonitor:
         self._thread = threading.Thread(target=self._run, daemon=True)
         self._thread.start()
 
-    def stop(self):
+    def stop(self) -> None:
         """Stop sampling and wait for the thread to finish."""
         self._stop.set()
         if self._thread:
             self._thread.join(timeout=8)
 
-    def _run(self):
+    def _run(self) -> None:
         while not self._stop.is_set():
             sample = self._sample()
             if sample:

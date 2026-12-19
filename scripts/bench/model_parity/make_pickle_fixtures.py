@@ -24,6 +24,7 @@ import pickle
 import sys
 import tempfile
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -39,7 +40,7 @@ PAYLOAD_PATH = str(Path(tempfile.gettempdir()) / 'ot-engine-pickle-must-never-ru
 class _Hostile:
     """Unpickling this calls ``os.mkdir(PAYLOAD_PATH)``."""
 
-    def __reduce__(self):
+    def __reduce__(self) -> tuple[Callable[[str], None], tuple[str]]:
         return (os.mkdir, (PAYLOAD_PATH,))
 
 

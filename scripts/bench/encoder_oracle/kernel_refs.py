@@ -65,18 +65,30 @@ def main() -> int:
     tensors: dict[str, torch.Tensor] = {}
     cases: dict[str, dict] = {}
 
-    def half(*shape, scale=1.0, offset=0.0):
+    def half(*shape: Any, scale: float = 1.0, offset: float = 0.0) -> Any:
         return (torch.randn(*shape) * scale + offset).half().float()
 
-    def put(case, **named):
+    def put(case: Any, **named: Any) -> None:
         for name, value in named.items():
             tensors[f'{case}.{name}'] = value.contiguous()
 
-    def lens_mask(lens, seq):
+    def lens_mask(lens: Any, seq: Any) -> Any:
         return torch.arange(seq)[None, :] < torch.tensor(lens)[:, None]
 
     # --- nembed_ln -------------------------------------------------------------------------
-    def embed_case(case, *, batch, seq, d, vocab, lens, positions, types, eps, mode):
+    def embed_case(
+        case: Any,
+        *,
+        batch: Any,
+        seq: Any,
+        d: Any,
+        vocab: Any,
+        lens: Any,
+        positions: Any,
+        types: Any,
+        eps: Any,
+        mode: Any,
+    ) -> None:
         word = half(vocab, d, scale=0.5)
         ids = torch.randint(2, vocab, (batch, seq), dtype=torch.int32)
         valid = lens_mask(lens, seq)
@@ -151,7 +163,7 @@ def main() -> int:
     )
 
     # --- nattn_flash_lens_h64 / _h32 -------------------------------------------------------
-    def attn_case(case, *, batch, seq, d, head_dim, lens):
+    def attn_case(case: Any, *, batch: Any, seq: Any, d: Any, head_dim: Any, lens: Any) -> None:
         heads = d // head_dim
         qkv = half(batch, seq, 3 * d, scale=1.5)
         q, k, v = (
@@ -172,7 +184,9 @@ def main() -> int:
     attn_case('attn_h32', batch=3, seq=45, d=96, head_dim=32, lens=[45, 20, 1])
 
     # --- nconv_im2col1d --------------------------------------------------------------------
-    def im2col_case(case, *, batch, c_in, frames, k, stride, pad, c_out):
+    def im2col_case(
+        case: Any, *, batch: Any, c_in: Any, frames: Any, k: Any, stride: Any, pad: Any, c_out: Any
+    ) -> None:
         x = half(batch, frames, c_in)  # channel-last
         cols = F.unfold(
             x.transpose(1, 2)[:, :, None, :], (1, k), padding=(0, pad), stride=(1, stride)
@@ -282,7 +296,7 @@ def main() -> int:
     return 0
 
 
-def _keep_first(store, name, value):
+def _keep_first(store: Any, name: Any, value: Any) -> None:
     """Store the first ``value`` seen under ``name``.
 
     Returns None, because a forward hook that returns a value replaces the module's output.
@@ -290,7 +304,7 @@ def _keep_first(store, name, value):
     store.setdefault(name, value)
 
 
-def _redraw(model):
+def _redraw(model: Any) -> None:
     """Redraw the weights of ``model`` at order one.
 
     Scores and position terms are then of order one too: at the default init (std 0.02) every
@@ -307,7 +321,18 @@ def _redraw(model):
                 module.weight.normal_(0.0, 1.0)
 
 
-def _layer_cases(put, cases, prefix, model, attentions, *, ids, lens, extra, heads):
+def _layer_cases(
+    put: Any,
+    cases: Any,
+    prefix: Any,
+    model: Any,
+    attentions: Any,
+    *,
+    ids: Any,
+    lens: Any,
+    extra: Any,
+    heads: Any,
+) -> None:
     """Runs ``model`` once on ``ids`` and stores each layer's Q, K, V and context.
 
     ``attentions`` holds per layer ``(q, k, v, context_hook)``: Q, K and V are the first output
@@ -345,7 +370,7 @@ def _layer_cases(put, cases, prefix, model, attentions, *, ids, lens, extra, hea
         cases[case] = {'batch': batch, 'seq': seq, 'd': d, 'head_dim': d // heads, 'lens': lens}
 
 
-def _mpnet_cases(put, cases, ids, *, d, heads):
+def _mpnet_cases(put: Any, cases: Any, ids: Any, *, d: Any, heads: Any) -> None:
     """``mpnet_l*`` (``nattn_flash_relbias_h64``) and ``mpnet_buckets``."""
     import torch
     from transformers import MPNetConfig, MPNetModel
@@ -366,7 +391,7 @@ def _mpnet_cases(put, cases, ids, *, d, heads):
     _redraw(mpnet)
     table = mpnet.encoder.relative_attention_bias.weight.detach().t().contiguous()
 
-    def layer(block):
+    def layer(block: Any) -> tuple[Any, ...]:
         attn = block.attention.attn
         # The context is the input of the output projection `o`.
         return (
@@ -394,7 +419,7 @@ def _mpnet_cases(put, cases, ids, *, d, heads):
     cases['mpnet_buckets'] = {'first': -600, 'buckets': 32, 'max_distance': 128}
 
 
-def _deberta_cases(put, cases, ids, *, d, heads):
+def _deberta_cases(put: Any, cases: Any, ids: Any, *, d: Any, heads: Any) -> None:
     """``deberta_l*`` (``nattn_deberta_rel`` and the unfused path) and ``deberta_buckets_*``."""
     import torch
     from transformers import DebertaV2Config, DebertaV2Model
@@ -428,7 +453,7 @@ def _deberta_cases(put, cases, ids, *, d, heads):
     with torch.no_grad():
         rel_embeddings = deberta.encoder.get_rel_embedding()[: 2 * buckets]
 
-    def layer(block):
+    def layer(block: Any) -> tuple[Any, ...]:
         attn = block.attention.self
         # The context is the first output of DisentangledSelfAttention.
         return (
@@ -440,7 +465,7 @@ def _deberta_cases(put, cases, ids, *, d, heads):
             ),
         )
 
-    def extra(index):
+    def extra(index: Any) -> dict[str, Any]:
         attn = deberta.encoder.layer[index].attention.self
         with torch.no_grad():
             return {
@@ -474,7 +499,7 @@ def _deberta_cases(put, cases, ids, *, d, heads):
         }
 
 
-def relative_attention_cases(put, cases, *, seed):
+def relative_attention_cases(put: Any, cases: Any, *, seed: Any) -> None:
     """Add the MPNet and DeBERTa-v2 attention cases and their bucket tables.
 
     The layers are those of tiny seeded models (2 items of 72 positions, width 128 in heads of 64).

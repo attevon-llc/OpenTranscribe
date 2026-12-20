@@ -128,3 +128,38 @@ def test_the_gpu_tier_must_name_a_leg(tmp_path: Path) -> None:
 def test_unreadable_input_exits_two(tmp_path: Path) -> None:
     result = _run(_tree(tmp_path, **{"scripts/guards/tiers.toml": "[tier.unit\n"}))
     assert result.returncode == 2, result.stderr
+
+
+def _junit(path: Path, cases: dict[str, bool]) -> None:
+    """Write a junit file; ``cases`` maps ``classname::name`` to whether it was skipped."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    rows = ""
+    for case, skipped in cases.items():
+        classname, name = case.split("::")
+        body = '<skipped message="no card"/>' if skipped else ""
+        rows += f'<testcase classname="{classname}" name="{name}">{body}</testcase>'
+    path.write_text(f"<testsuites><testsuite>{rows}</testsuite></testsuites>", encoding="utf-8")
+
+
+def _run_junit(*args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(_SCRIPT), "--junit", *args],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+@pytest.mark.unit
+def test_junit_reports_only_ids_skipped_in_every_leg(tmp_path: Path) -> None:
+    prep, rnd = tmp_path / "prep", tmp_path / "round"
+    _junit(prep / "a.xml", {"t.m::test_never": True, "t.m::test_leg": True, "t.m::test_ok": False})
+    _junit(rnd / "b.xml", {"t.m::test_never": True, "t.m::test_leg": False, "t.m::test_ok": True})
+    result = _run_junit(str(prep), str(rnd))
+    assert result.returncode == 1
+    assert result.stdout.split() == ["t.m::test_never"]
+    allow = tmp_path / "round-only.txt"
+    allow.write_text("t.m::test_never\n", encoding="utf-8")
+    clean = _run_junit(str(prep), str(rnd), "--round-only", str(allow))
+    assert clean.returncode == 0, clean.stdout
+    assert clean.stdout.strip() == ""

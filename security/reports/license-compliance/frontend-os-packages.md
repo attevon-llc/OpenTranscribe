@@ -1,4 +1,4 @@
-# Frontend — Alpine OS package licenses (nginx:1.31.8-alpine3.24 base image)
+# Frontend — Alpine OS package licenses (nginx:1.31.10-alpine3.24 base image)
 
 | Package | License | Status |
 |---|---|---|

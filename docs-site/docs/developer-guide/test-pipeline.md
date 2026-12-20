@@ -84,14 +84,14 @@ The scheduler starts each ready leg as soon as its resources are free, longest e
 | Resource | Meaning |
 |---|---|
 | `cpu` + `track` | cores taken from a CPU track (`[tracks]`: A 0-15, B 16-25, C 26-37, D 38-47); pinned tracks run the leg under `taskset -c` |
-| `gpu`, `gpu2` | one GPU slot, or one slot on each of two cards. Cards and slots come from `OT_PIPELINE_GPU_SLOTS` (`card:slots,...`, default `1:1`) |
+| `gpu`, `gpu:N`, `gpu:shards` | one GPU slot, N slots on the booked cards, or as many slots (4, 2 or 1) as the pool holds. A leg's `after` list is ordering only (those legs must have ended, whatever their verdict) and holds no resource. The cards are `OT_GPU_BOOKED` (default `1,2`); `OT_PIPELINE_GPU_SLOTS` (`card:slots,...`) overrides cards and slots, for tests |
 | `stock` | the stock container names and ports; one leg at a time |
 | `docker-build` | one image build at a time |
 | `browser` | a Playwright phase (see below) |
 | `release-gate` | a `release.sh` stage that the fresh-stack competitor check refuses to run beside another |
 | `ports:<block>` | a port block; one leg at a time |
 
-A leg whose resources can never be met (for example `gpu2` with one booked card) is NOT-RUN
+A leg whose resources can never be met (for example `gpu:2` with one booked card) is NOT-RUN
 with the reason, never left waiting.
 
 ## Sharing the host
@@ -100,7 +100,19 @@ with the reason, never left waiting.
 default `host-coord` in the home directory):
 
 - the whole run holds `heavy.lock` shared, waiting at most `OT_PIPELINE_LOCK_WAIT_S` (3600 s)
-  for it, runs at `nice 19`, and appends one line to `overlap.owner` that it removes at the end;
+  for it, runs at `nice 19`, and appends one line to `overlap.owner` that it removes at the end.
+  The line states the cores the run may really pin: the sum over the tracks in
+  `OT_PIPELINE_TRACKS` (default all four; a leg that names a track outside the list is refused,
+  exit 2). With another project active, set `OT_PIPELINE_TRACKS=A,B`;
+- `--exclusive` (on `prep` and `round`) takes `heavy.lock` exclusively with the same bounded
+  wait, does not nice, uses every track whatever `OT_PIPELINE_TRACKS` says, and writes
+  `EXCLUSIVE OT <mode> until <utc>` (window `OT_PIPELINE_EXCLUSIVE_HOURS`, default 6) instead of
+  the shared line. The line is removed at the end, also on SIGTERM;
+- GPU 0 is never in the default pool (`OT_GPU_BOOKED` defaults to `1,2`). Booking `0` needs
+  `OT_GPU0_RELAY_REF` (exit 2 without it). Before the first GPU leg the run reads, and only reads,
+  `nvidia-smi --query-compute-apps` and `docker ps`: a compute process on GPU 0, or a running
+  container named or imaged `tritonserver`, `b3c` or `diar-server`, drops GPU 0 from the pool and
+  puts one line in `verdict.txt`. Nothing is stopped or signalled;
 - a `browser` leg starts only when the 1-minute load is below `RELEASE_TEST_MAX_LOAD` (40) and
   writes `NO-OVERLAP OT <leg> until <utc>` (at most 90 minutes) while it runs;
 - legs above 8 cores do not start while a browser leg runs;
@@ -141,10 +153,11 @@ interrupt, running legs are recorded ABORT and legs that never started NOT-RUN.
 
 ### Exclusive mode and one card
 
-`release-gate` and `stock` legs run alone against the shared names. With one booked card
-(`OT_PIPELINE_GPU_SLOTS=1:1`, the default) the `gpu2` leg `2b` can never be placed: it is NOT-RUN
-with that reason and `prep` exits 5; the single-card legs still run. Book two cards (for example
-`OT_PIPELINE_GPU_SLOTS=1:1,2:1`) to run it.
+`release-gate` and `stock` legs run alone against the shared names. The default pool is GPU 1 and
+GPU 2 (`OT_GPU_BOOKED=1,2`), so a `gpu:2` leg such as `2b` has two cards to use. With one booked
+card (for example `OT_GPU_BOOKED=1`) it can never be placed: it is NOT-RUN with that reason and
+`prep` exits 5; the single-card legs still run. `OT_PIPELINE_GPU_SLOTS=1:1,2:1` overrides the
+cards and slots, for tests.
 
 ### Environment of a leg
 

@@ -33,7 +33,7 @@ paths = [
     "backend/tests/eval/**",
     "backend/tests/fixtures/**",
 ]
-markers = ["unit", "slow", "models", "host_venv_only", "v070_image", "opt_in_gate"]
+markers = ["unit", "slow", "models", "host_venv_only"]
 
 [tier.api]
 description = "Backend endpoint, service and auth suites over a real Postgres, in the loose files of backend/tests."
@@ -72,9 +72,17 @@ markers = [
     "transcription", "responsive", "visual", "visual_corpus", "chat", "pipeline_smoke", "tags",
     "collections", "support_access", "first_run", "a11y", "golden_path", "xdist_group",
 ]
+# Marker sets run-e2e.sh deselects from its phases, and what runs each instead:
+#   watch           phase 1, on the stack run-dev-tests.sh --all-overlays starts (--with-watch; leg 2a)
+#   first_run       scripts/test/e2e/run-e2e-first-run.sh (leg 2a)
+#   visual_corpus   scripts/test/e2e/update-visual-baselines.sh --check (no leg)
+#   pipeline_smoke  scripts/test/run-dev-tests.sh --with-pipeline-smoke (strict opt-in, no leg)
+#   support_access  no leg: needs TENANCY_MODE=multi, which no leg starts
 
 [tier.gpu]
 description = "Tests that need a physical GPU (and, for multi_gpu, the scaled worker topology); they fail, never skip, without the card."
+# multi_gpu tests are selected only when the scaled topology is up, and leg 2b (the only leg that
+# starts it) runs gpu-scale-smoke.sh, which runs no pytest: no leg runs them yet.
 runs = "leg 2a (scripts/test/run-integration-tests.sh gpu phase); leg 2b (scripts/test/gpu-scale-smoke.sh); scripts/test/run-diarization-gpu-tests.sh"
 needs = ["gpu", "stack"]
 paths = [
@@ -89,6 +97,8 @@ markers = ["gpu", "multi_gpu"]
 description = "Rust engine crate and xtask tests; the ignored GPU ones run only through the script named here."
 runs = "CI job gates in engine.yml (scripts/engine/engine-cargo-hook.sh test); ignored tests: scripts/test/run-diarization-gpu-tests.sh"
 needs = []
+# An ignored test runs only if run-diarization-gpu-tests.sh --list names its step (engine-gpu
+# needs a card, engine-models the model files); an ignored test no step names has no runner.
 paths = ["engine/crates/**", "engine/xtask/**"]
 markers = []
 
@@ -98,6 +108,13 @@ runs = "leg 1.4 (scripts/dev/frontend-check.sh --no-claude --check-only); CI job
 needs = []
 paths = ["frontend/src/**"]
 markers = []
+
+[tier.opt-in]
+description = "Deliberately outside every default leg: checks behind their own RUN_* variable, and tests that need the pinned v0.7.0 image. Deselected by marker, never counted as skips."
+runs = "no leg: by hand with the test file's RUN_* variable and -m 'integration and opt_in_gate'; v070_image: scripts/bench/run-in-v070.sh --pytest"
+needs = ["stack"]
+paths = []
+markers = ["opt_in_gate", "v070_image"]
 
 [tier.acceptance-upgrade]
 description = "Release rehearsal: fresh install, upgrade from the last release, lite topology."

@@ -69,21 +69,12 @@ fn precision() -> Precision {
     }
 }
 
-/// The sets' directory: `$OT_GLINER_REAL_DIR`, else the main checkout's work directory.
+/// The sets' directory: `$OT_GLINER_REAL_DIR`, else `gliner-real` under the parity root.
 fn real_dir() -> PathBuf {
-    if let Some(dir) = std::env::var_os("OT_GLINER_REAL_DIR") {
-        return PathBuf::from(dir);
-    }
-    let out = std::process::Command::new("git")
-        .args(["rev-parse", "--path-format=absolute", "--git-common-dir"])
-        .current_dir(env!("CARGO_MANIFEST_DIR"))
-        .output()
-        .unwrap();
-    let common = PathBuf::from(String::from_utf8(out.stdout).unwrap().trim());
-    common
-        .parent()
-        .unwrap()
-        .join(".claude/work/model-parity/gliner-real")
+    std::env::var_os("OT_GLINER_REAL_DIR").map_or_else(
+        || ot_test_support::parity_root().join("gliner-real"),
+        PathBuf::from,
+    )
 }
 
 /// Every set the committed manifest names, verified by sha256.

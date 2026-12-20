@@ -7,7 +7,7 @@
 # first_run_wizard_completed fixture), and run-e2e.sh excludes the `first_run` marker from its
 # phases. Do NOT point it at a stack whose data matters.
 #
-#   ./opentr.sh start dev --fresh wiz --port-offset 600
+#   ./opentr.sh start dev --fresh wiz --port-offset "$(python3 scripts/lib/port_blocks.py offset wizard)"
 #   ./scripts/test/e2e/run-e2e-first-run.sh --fresh wiz
 #
 # Passes `-m first_run` through run-e2e.sh's single-pytest path (an explicit -m wins).

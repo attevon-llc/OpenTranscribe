@@ -66,9 +66,18 @@ def main_checkout() -> Path:
 
 
 def work_dir() -> Path:
-    """Git-ignored scratch for built inputs and cached oracle outputs (``MODEL_PARITY_WORK``)."""
+    """The reference-output folder: ``MODEL_PARITY_WORK``, else ``<main checkout>/benchmark/model_parity``.
+
+    It lives outside git and is created by hand once (``mkdir -p``); a missing folder stops the
+    run with one line, so a typo in the variable never fills a new tree.
+    """
     override = os.environ.get('MODEL_PARITY_WORK')
-    return Path(override) if override else main_checkout() / '.claude' / 'work' / 'model-parity'
+    path = Path(override) if override else main_checkout() / 'benchmark' / 'model_parity'
+    if not path.is_dir():
+        raise SystemExit(
+            f'MODEL_PARITY_WORK folder missing: {path} (create it or set MODEL_PARITY_WORK)'
+        )
+    return path
 
 
 def inputs_dir() -> Path:

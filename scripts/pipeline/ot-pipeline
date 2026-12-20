@@ -7,8 +7,8 @@ docs-site/docs/developer-guide/test-pipeline.md.
 
 Usage:
   scripts/pipeline/ot-pipeline check [--only LEG,...] [--dry-run] [--out DIR]
-  scripts/pipeline/ot-pipeline prep --expect-head SHA [--only LEG,...] [--no-reuse] [--dry-run]
-  scripts/pipeline/ot-pipeline round VERSION --expect-head SHA [--only ...] [--no-reuse] [--dry-run]
+  scripts/pipeline/ot-pipeline prep --expect-head SHA [--only LEG,...] [--no-reuse] [--dry-run] [--exclusive]
+  scripts/pipeline/ot-pipeline round VERSION --expect-head SHA [--only ...] [--no-reuse] [--dry-run] [--exclusive]
   scripts/pipeline/ot-pipeline plan MODE      predicted timeline from each leg's expected_s
   scripts/pipeline/ot-pipeline explain LEG    one leg's row, its deps and dependents
 
@@ -19,8 +19,11 @@ changes under a leg (a plain `git commit` stashes the tree). Commit elsewhere wh
 Exit codes (the test-matrix contract): 0 pass, 1 a leg failed, 2 misuse, 3 precondition unmet,
 4 operator abort, 5 a leg was not measured or not run. `check` is advisory and never evidence.
 
-Environment: OT_PIPELINE_GPU_SLOTS (booked cards and slots, `card:slots,...`, default `1:1`),
-OT_HOST_COORD_DIR (default ~/host-coord), OT_PIPELINE_LOCK_WAIT_S (3600),
+--exclusive takes the host lock exclusively, runs un-niced on every track and writes an EXCLUSIVE line.
+
+Environment: OT_GPU_BOOKED (booked cards, default 1,2; 0 needs OT_GPU0_RELAY_REF and an idle GPU 0),
+OT_PIPELINE_GPU_SLOTS (override of cards and slots, `card:slots,...`), OT_PIPELINE_TRACKS (CPU tracks the
+run may pin, default all), OT_PIPELINE_EXCLUSIVE_HOURS (6), OT_HOST_COORD_DIR (default ~/host-coord), OT_PIPELINE_LOCK_WAIT_S (3600),
 RELEASE_TEST_MAX_LOAD (40), OT_PIPELINE_LOAD_INTERVAL_S (30).
 """
 

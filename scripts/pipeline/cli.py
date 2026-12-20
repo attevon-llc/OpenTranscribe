@@ -78,7 +78,7 @@ def _gpu_slots_lib() -> ModuleType:
     """``scripts/lib/gpu_slots.py``, imported by path (scripts/lib is not a package)."""
     name = 'ot_gpu_slots'
     if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, REPO / 'scripts/lib/gpu_slots.py')
+        spec = importlib.util.spec_from_file_location(name, HERE.parent / 'lib' / 'gpu_slots.py')
         assert spec and spec.loader
         module = importlib.util.module_from_spec(spec)
         sys.modules[name] = module

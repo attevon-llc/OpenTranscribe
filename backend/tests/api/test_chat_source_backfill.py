@@ -13,6 +13,7 @@ Never run against live data by these tests: they seed their own rows inside the 
 from __future__ import annotations
 
 from contextlib import contextmanager
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -23,6 +24,8 @@ from fixtures.chat_derived_rows import media_file
 from fixtures.chat_derived_rows import message_row
 from fixtures.chat_derived_rows import silence_external_stores
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import OperationalError
 
 from app.services.chat import source_backfill
 from app.services.privacy import gdpr_erasure_steps
@@ -33,8 +36,10 @@ pytestmark = pytest.mark.xdist_group("chat_source_backfill")
 TEXT_METADATA = {
     "speaker_resolution": {"matched": ["Dana Whitfield"]},
     "rewritten_query": "what did Dana Whitfield say",
+    "aggregation": {"count": 1, "coverage": {"speaker_not_found": "Zara", "tied_at_top": 2}},
     "files_searched": 2,
 }
+KEPT_METADATA = {"aggregation": {"count": 1, "coverage": {"tied_at_top": 2}}, "files_searched": 2}
 
 
 @pytest.fixture
@@ -166,7 +171,7 @@ def test_a_conversation_where_an_erasure_already_happened_loses_its_later_answer
 
     row = message_row(db_session, after)
     assert (row.content, row.reasoning_content, row.source_state) == ("", None, "withdrawn")
-    assert row.msg_metadata == {"files_searched": 2}
+    assert row.msg_metadata == KEPT_METADATA
     assert message_row(db_session, before).content == ANSWER
     assert message_row(db_session, unrelated).content == ANSWER
 
@@ -190,7 +195,7 @@ def test_a_withdrawn_answers_metadata_is_cut_to_the_count_keys_and_others_are_le
 
     _run_all(db_session)
 
-    assert message_row(db_session, withdrawn).msg_metadata == {"files_searched": 2}
+    assert message_row(db_session, withdrawn).msg_metadata == KEPT_METADATA
     assert message_row(db_session, live).msg_metadata == TEXT_METADATA
 
 
@@ -232,14 +237,15 @@ def task_world(monkeypatch, db_session):
     def scope():
         yield db_session
 
-    rescheduled: list[dict] = []
+    calls = SimpleNamespace(kwargs=[], options=[])
+
+    def record(kwargs=None, **options):
+        calls.kwargs.append(kwargs or {})
+        calls.options.append(options)
+
     monkeypatch.setattr(backfill_task, "session_scope", scope)
-    monkeypatch.setattr(
-        backfill_task.backfill_chat_sources,
-        "apply_async",
-        lambda kwargs=None, **_: rescheduled.append(kwargs or {}),
-    )
-    return rescheduled
+    monkeypatch.setattr(backfill_task.backfill_chat_sources, "apply_async", record)
+    return calls
 
 
 def _setting(db_session, key: str) -> str | None:
@@ -259,7 +265,7 @@ def test_the_task_walks_every_batch_stores_a_cursor_and_sets_the_flag_at_the_end
 
     assert first["has_more"] is True and _setting(db_session, backfill_task.FLAG_KEY) is None
     assert _setting(db_session, backfill_task.CURSOR_KEY) == str(first["last_id"])
-    assert task_world == [{"batch_size": 2, "after_id": first["last_id"]}]
+    assert task_world.kwargs == [{"batch_size": 2, "after_id": first["last_id"]}]
     last = backfill_task.backfill_chat_sources.run(batch_size=2, after_id=first["last_id"])
     assert last["has_more"] is False
     assert _setting(db_session, backfill_task.FLAG_KEY) == "true"
@@ -294,4 +300,120 @@ def test_the_task_stops_when_the_flag_is_set(normal_user, db_session, task_world
     result = backfill_task.backfill_chat_sources.run(batch_size=10)
 
     assert result["stopped"] == "already_complete"
-    assert task_world == []
+    assert task_world.kwargs == []
+
+
+# --- a database error does not end the chain ---------------------------------------------------
+
+
+def _fail_with(monkeypatch, error: Exception) -> None:
+    def boom(db, after_id, batch_size, **_):
+        raise error
+
+    monkeypatch.setattr(backfill_task.source_backfill, "run_batch", boom)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        OperationalError("stmt", {}, Exception("deadlock detected")),
+        IntegrityError("stmt", {}, Exception("duplicate")),
+    ],
+    ids=["operational", "integrity"],
+)
+def test_a_database_error_reschedules_from_the_stored_cursor_with_a_countdown(
+    db_session, task_world, monkeypatch, error
+):
+    _fail_with(monkeypatch, error)
+
+    result = backfill_task.backfill_chat_sources.run(batch_size=7, after_id=40)
+
+    assert "error" not in result and result["retry"] == 1
+    # after_id None = resume from the stored cursor, not from the failed batch's start.
+    assert task_world.kwargs == [{"batch_size": 7, "after_id": None, "attempt": 1}]
+    assert task_world.options[0]["countdown"] == 30  # 30 s, doubling per attempt
+
+
+def test_the_countdown_doubles_and_is_capped(db_session, task_world, monkeypatch):
+    _fail_with(monkeypatch, OperationalError("stmt", {}, Exception("x")))
+
+    backfill_task.backfill_chat_sources.run(batch_size=7, after_id=None, attempt=4)
+
+    assert task_world.options[0]["countdown"] == 480
+    assert task_world.kwargs[0]["attempt"] == 5
+
+
+def test_the_retries_are_bounded(db_session, task_world, monkeypatch):
+    _fail_with(monkeypatch, OperationalError("stmt", {}, Exception("x")))
+
+    result = backfill_task.backfill_chat_sources.run(
+        batch_size=7, after_id=None, attempt=backfill_task.MAX_RETRIES
+    )
+
+    assert result["error"] == "OperationalError" and "retry" not in result
+    assert task_world.kwargs == []
+
+
+def test_an_error_that_is_not_the_databases_is_not_retried(db_session, task_world, monkeypatch):
+    _fail_with(monkeypatch, ValueError("a bug"))
+
+    result = backfill_task.backfill_chat_sources.run(batch_size=7)
+
+    assert result["error"] == "ValueError" and task_world.kwargs == []
+
+
+def test_a_retry_resumes_from_the_stored_cursor_and_the_chain_goes_on_clean(
+    normal_user, db_session, task_world
+):
+    gone, other = media_file(db_session, normal_user), media_file(db_session, normal_user)
+    convs = [_chain(db_session, normal_user, gone, other) for _ in range(3)]
+    first = backfill_task.backfill_chat_sources.run(batch_size=1)
+    assert first["last_id"] == convs[0][0].id
+
+    resumed = backfill_task.backfill_chat_sources.run(batch_size=1, after_id=None, attempt=2)
+
+    assert resumed["conversations"] == 1 and resumed["last_id"] == convs[1][0].id
+    # The next link of the chain starts a fresh count of attempts.
+    assert task_world.kwargs[-1] == {"batch_size": 1, "after_id": convs[1][0].id}
+
+
+# --- a batch is capped by messages as well as by conversations ----------------------------------
+
+
+def _conversation_of(db_session, owner, other, answers: int):
+    conv = conversation(db_session, owner)
+    for _ in range(answers):
+        answer_in(db_session, conv, [(other, True)])
+    return conv
+
+
+def test_a_batch_stops_before_the_conversation_that_would_pass_the_message_cap(
+    normal_user, db_session
+):
+    other = media_file(db_session, normal_user)
+    big_a, big_b, small = (
+        _conversation_of(db_session, normal_user, other, n) for n in (3, 3, 1)
+    )  # 6, 6 and 2 messages
+
+    first = source_backfill.run_batch(db_session, 0, 500, max_messages=8)
+    second = source_backfill.run_batch(db_session, first.last_id, 500, max_messages=8)
+
+    assert (first.last_id, first.has_more, first.conversations) == (big_a.id, True, 1)
+    assert (second.last_id, second.has_more, second.conversations) == (small.id, False, 2)
+
+
+def test_one_conversation_over_the_cap_is_still_processed_alone(normal_user, db_session):
+    other = media_file(db_session, normal_user)
+    huge = _conversation_of(db_session, normal_user, other, 3)
+    after = _conversation_of(db_session, normal_user, other, 1)
+
+    first = source_backfill.run_batch(db_session, 0, 500, max_messages=2)
+
+    assert (first.last_id, first.has_more, first.conversations) == (huge.id, True, 1)
+    assert source_backfill.run_batch(db_session, first.last_id, 500, max_messages=2).last_id == (
+        after.id
+    )
+
+
+def test_the_default_message_cap_is_a_constant_the_task_inherits():
+    assert source_backfill.MAX_MESSAGES_PER_BATCH >= 1000

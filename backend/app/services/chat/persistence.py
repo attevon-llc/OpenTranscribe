@@ -255,6 +255,16 @@ def _persist_reply(
         # landing between that SELECT and this transaction's commit. Narrowed to
         # IntegrityError specifically (not a bare except) so a genuinely
         # unexpected persistence failure still surfaces loudly to the caller.
+        constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None) or ""
+        if constraint.startswith("chat_message_source"):
+            # An erasure locked and deleted a recording first, so the source link had nothing to
+            # point at: the reply drew on erased content and must not be written (issue #1213).
+            logger.warning(
+                "Dropped chat reply %s: a recording it used was erased while it streamed (%s)",
+                assistant_message_uuid,
+                exc.__class__.__name__,
+            )
+            return None
         logger.info(
             "Abandoning persistence of chat reply %s: conversation %s was deleted mid-persist (%s)",
             assistant_message_uuid,

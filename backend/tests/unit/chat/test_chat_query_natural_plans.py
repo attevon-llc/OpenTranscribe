@@ -64,7 +64,14 @@ def _write_plan(db, call) -> dict[str, Any]:
     finally:
         savepoint.rollback()
     (statement,) = captured
-    plan: dict[str, Any] = app_explain(db, statement, analyze=True)
+    # The withdraw statements carry the metadata cut (one large expression), whose cost estimate
+    # can cross ``jit_above_cost``; ``app_plan`` refuses a JIT-compiled plan.
+    explaining = db.begin_nested()
+    try:
+        db.execute(text("SET LOCAL jit = off"))
+        plan: dict[str, Any] = app_explain(db, statement, analyze=True)
+    finally:
+        explaining.rollback()
     assert_no_seq_scan(plan, BIG_TABLES)
     return plan
 

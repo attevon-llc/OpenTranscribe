@@ -15,18 +15,11 @@ from sqlalchemy.orm import Session
 
 from app.models.chat import SOURCE_STATE_DELETED
 from app.models.chat import SOURCE_STATE_WITHDRAWN
-from app.services.chat.metadata_policy import SAFE_KEYS
-from app.services.chat.metadata_policy import SAFE_LIKE_PATTERNS
+from app.services.chat.metadata_policy import safe_metadata_sql
 
-#: ``msg_metadata`` cut down to the allow-list of count and timing keys (``metadata_policy``);
-#: a value that is not an object (JSON ``null``) is left as it is. Needs ``SAFE_METADATA_PARAMS``.
-SAFE_METADATA_SQL = """CASE WHEN jsonb_typeof(msg_metadata) = 'object' THEN (
-                    SELECT COALESCE(jsonb_object_agg(e.key, e.value), '{}'::jsonb)
-                    FROM jsonb_each(msg_metadata) AS e
-                    WHERE e.key = ANY(CAST(:keys AS text[]))
-                       OR e.key LIKE ANY(CAST(:likes AS text[]))
-                ) ELSE msg_metadata END"""
-SAFE_METADATA_PARAMS: dict[str, list[str]] = {"keys": list(SAFE_KEYS), "likes": SAFE_LIKE_PATTERNS}
+#: ``msg_metadata`` cut down to ``metadata_policy.SPEC``, generated from the same rules as the
+#: read-time view; a value that is not an object (JSON ``null``) is left as it is.
+SAFE_METADATA_SQL = safe_metadata_sql("msg_metadata")
 
 
 def insert_message_sources(db: Session, message_id: int, pairs: Sequence[tuple[str, bool]]) -> None:
@@ -136,7 +129,7 @@ def withdraw_messages_for_files(db: Session, file_ids: Sequence[int]) -> int:
     """
     result = db.execute(
         text(_WITHDRAW_SQL),
-        {"ids": list(file_ids), "state": SOURCE_STATE_WITHDRAWN, **SAFE_METADATA_PARAMS},
+        {"ids": list(file_ids), "state": SOURCE_STATE_WITHDRAWN},
     )
     return int(getattr(result, "rowcount", 0) or 0)
 
@@ -145,7 +138,7 @@ def withdraw_message(db: Session, message_id: int) -> None:
     """Withdraw one answer by id (same cut as :func:`withdraw_messages_for_files`)."""
     db.execute(
         text(_WITHDRAW_ONE_SQL),
-        {"mid": message_id, "state": SOURCE_STATE_WITHDRAWN, **SAFE_METADATA_PARAMS},
+        {"mid": message_id, "state": SOURCE_STATE_WITHDRAWN},
     )
 
 
@@ -155,10 +148,11 @@ def sources_erased_meanwhile(
     """Whether a turn's inputs were destroyed after the turn read them (issue #1213).
 
     True when a replayed answer is now withdrawn, or when fewer of the offered recordings exist
-    than were offered. One statement. A recording that is gone is treated like an erased one,
+    than were offered (counted as uuids, so one recording spelled in two letter cases is one). One
+    statement. A recording that is gone is treated like an erased one,
     because the reason cannot be told once its row is deleted and the window is one turn long.
     """
-    uuids = sorted(set(file_uuids))
+    uuids = list(file_uuids)
     if not history_message_ids and not uuids:
         return False
     return bool(
@@ -170,7 +164,9 @@ def sources_erased_meanwhile(
                     WHERE id = ANY(CAST(:hist AS bigint[])) AND source_state = :state
                 ) OR (
                     SELECT count(*) FROM media_file WHERE uuid = ANY(CAST(:uuids AS uuid[]))
-                ) < cardinality(CAST(:uuids AS uuid[]))
+                ) < (
+                    SELECT count(DISTINCT u) FROM unnest(CAST(:uuids AS uuid[])) AS u
+                )
                 """
             ),
             {"hist": list(history_message_ids), "uuids": uuids, "state": SOURCE_STATE_WITHDRAWN},

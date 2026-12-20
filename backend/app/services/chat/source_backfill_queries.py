@@ -13,7 +13,6 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.models.chat import SOURCE_STATE_WITHDRAWN
-from app.services.chat.message_source_queries import SAFE_METADATA_PARAMS
 from app.services.chat.message_source_queries import SAFE_METADATA_SQL
 from app.services.chat.message_source_queries import WITHDRAW_SET_SQL
 
@@ -52,13 +51,23 @@ _STRIP_METADATA_SQL = """
 """.replace("@SAFE_METADATA@", SAFE_METADATA_SQL)
 
 
-def conversation_ids_after(db: Session, after_id: int, limit: int) -> list[int]:
-    """The next ``limit`` conversation ids above ``after_id``, ascending (primary key seek)."""
+def conversation_sizes_after(db: Session, after_id: int, limit: int) -> list[tuple[int, int]]:
+    """``(conversation id, message count)`` for the next ``limit`` conversations above ``after_id``.
+
+    One statement: a primary key seek for the ids, and the count of each is an index-only read of
+    ``ix_chat_message_conversation`` (the planner's own nested loop, not a query per row).
+    """
     rows = db.execute(
-        text("SELECT id FROM chat_conversation WHERE id > :after ORDER BY id LIMIT :n"),
+        text(
+            """
+            SELECT c.id, (SELECT count(*) FROM chat_message m WHERE m.conversation_id = c.id)
+            FROM (SELECT id FROM chat_conversation WHERE id > :after ORDER BY id LIMIT :n) AS c
+            ORDER BY c.id
+            """
+        ),
         {"after": after_id, "n": limit},
     )
-    return [int(r[0]) for r in rows]
+    return [(int(r[0]), int(r[1])) for r in rows]
 
 
 def inherit_earlier_sources(db: Session, after_id: int, upto_id: int) -> int:
@@ -84,7 +93,6 @@ def withdraw_after_withdrawn(db: Session, after_id: int, upto_id: int) -> int:
             "after": after_id,
             "upto": upto_id,
             "state": SOURCE_STATE_WITHDRAWN,
-            **SAFE_METADATA_PARAMS,
         },
     )
     return int(getattr(result, "rowcount", 0) or 0)
@@ -101,7 +109,6 @@ def strip_withdrawn_metadata(db: Session, after_id: int, upto_id: int) -> int:
             "after": after_id,
             "upto": upto_id,
             "state": SOURCE_STATE_WITHDRAWN,
-            **SAFE_METADATA_PARAMS,
         },
     )
     return int(getattr(result, "rowcount", 0) or 0)

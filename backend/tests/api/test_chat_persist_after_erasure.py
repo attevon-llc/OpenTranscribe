@@ -117,3 +117,17 @@ def test_a_reply_that_replayed_an_ordinary_deletion_is_not_withdrawn(bridge, nor
     reply = _persist(bridge, conv, history_ids=[earlier])
 
     assert (reply.content, reply.source_state) == (ANSWER, None)
+
+
+def test_one_recording_offered_under_two_letter_cases_is_not_a_missing_one(bridge, normal_user):
+    """The uuid is deduplicated after the cast, so ``ABC...`` and ``abc...`` are one recording."""
+    kept = media_file(bridge, normal_user)
+    conv = conversation(bridge, normal_user)
+    offered = [
+        {"id": 1, "file_uuid": str(kept.uuid).upper(), "snippet": "s"},
+        {"id": 2, "file_uuid": str(kept.uuid).lower(), "snippet": "s"},
+    ]
+
+    reply = _persist(bridge, conv, offered=offered)
+
+    assert (reply.content, reply.source_state) == (ANSWER, None)

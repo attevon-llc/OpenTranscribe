@@ -17,6 +17,9 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import OperationalError
+
 from app.core.celery import celery_app
 from app.core.queues import CeleryQueues
 from app.core.queues import UtilityPriority
@@ -36,6 +39,13 @@ CURSOR_KEY = "chat_derived_sources_backfill_cursor"
 
 DEFAULT_BATCH_SIZE = 500
 
+#: A database error (a deadlock, a dropped connection, a row written under the batch) reschedules
+#: the SAME cursor with a doubling countdown, this many times in a row; a batch that then runs
+#: starts the count again. After that the chain stops and the next restart's dispatch resumes it.
+MAX_RETRIES = 5
+RETRY_BASE_SECONDS = 30
+RETRY_MAX_SECONDS = 600
+
 
 @celery_app.task(
     name="chat.source_backfill",
@@ -44,7 +54,10 @@ DEFAULT_BATCH_SIZE = 500
     priority=UtilityPriority.BACKGROUND,
 )
 def backfill_chat_sources(
-    self: Any, batch_size: int = DEFAULT_BATCH_SIZE, after_id: int | None = None
+    self: Any,
+    batch_size: int = DEFAULT_BATCH_SIZE,
+    after_id: int | None = None,
+    attempt: int = 0,
 ) -> dict:
     """Backfill one batch of conversations, then schedule the next or set the flag.
 
@@ -52,6 +65,7 @@ def backfill_chat_sources(
         self: The bound Celery task instance.
         batch_size: Conversations per batch.
         after_id: Cursor; ``None`` resumes from the stored one (0 on the first run).
+        attempt: Consecutive database failures so far (set by the retry, never by a caller).
 
     Returns:
         Per-batch counts (``stopped`` when the flag was already set).
@@ -93,7 +107,32 @@ def backfill_chat_sources(
                 kwargs={"batch_size": batch_size, "after_id": result.last_id},
                 queue=CeleryQueues.UTILITY,
             )
+    except (OperationalError, IntegrityError) as exc:
+        _retry_or_stop(summary, exc, batch_size, attempt)
     except Exception as exc:
         logger.exception("chat source backfill failed: %s", type(exc).__name__)
         summary["error"] = type(exc).__name__
     return summary
+
+
+def _retry_or_stop(summary: dict[str, Any], exc: Exception, batch_size: int, attempt: int) -> None:
+    """Reschedule from the stored cursor after a database error, a bounded number of times."""
+    name = type(exc).__name__
+    if attempt >= MAX_RETRIES:
+        logger.error("chat source backfill gave up after %d database errors: %s", attempt, name)
+        summary["error"] = name
+        return
+    countdown = min(RETRY_BASE_SECONDS * 2**attempt, RETRY_MAX_SECONDS)
+    logger.warning(
+        "chat source backfill hit a database error (%s); retry %d of %d in %d s",
+        name,
+        attempt + 1,
+        MAX_RETRIES,
+        countdown,
+    )
+    backfill_chat_sources.apply_async(
+        kwargs={"batch_size": batch_size, "after_id": None, "attempt": attempt + 1},
+        queue=CeleryQueues.UTILITY,
+        countdown=countdown,
+    )
+    summary["retry"] = attempt + 1

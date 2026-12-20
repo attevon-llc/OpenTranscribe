@@ -42,6 +42,13 @@ def _build_scope_indexes(db) -> None:
     db.execute(text("ANALYZE chat_project"))
 
 
+def _jit_off(db) -> None:
+    # The metadata cut is one large expression: on a world this size the planner's cost estimate
+    # crosses ``jit_above_cost`` and compiles it, which ``app_plan`` refuses. Rolled back with
+    # the savepoint.
+    db.execute(text("SET LOCAL jit = off"))
+
+
 def _seed_scopes(db, owner: int, target: str) -> None:
     others = [str(uuid_pkg.uuid4()) for _ in range(3)]
     db.execute(
@@ -147,7 +154,8 @@ def test_the_backfill_statements_are_read_through_the_conversation_and_source_in
     db = seed_session
     savepoint = db.begin_nested()
     try:
-        (page,) = capture(db, lambda: bq.conversation_ids_after(db, 0, 20))
+        _jit_off(db)
+        (page,) = capture(db, lambda: bq.conversation_sizes_after(db, 0, 20))
         assert_index_used(app_explain(db, page), "chat_conversation_pkey")
         (inherit,) = capture(db, lambda: bq.inherit_earlier_sources(db, 0, 20))
         plan = app_explain(db, inherit, forced=True)
@@ -173,6 +181,7 @@ def test_withdrawing_one_reply_and_checking_its_inputs_are_keyed_statements(
     picks = [str(uuid_pkg.uuid4()) for _ in range(3)]
     savepoint = db.begin_nested()
     try:
+        _jit_off(db)
         (withdraw,) = capture(db, lambda: msq.withdraw_message(db, message))
         assert_index_used(app_explain(db, withdraw), "chat_message_pkey")
         (check,) = capture(db, lambda: msq.sources_erased_meanwhile(db, [message], picks))
@@ -187,5 +196,5 @@ def test_withdrawing_one_reply_and_checking_its_inputs_are_keyed_statements(
 
 def test_the_withdraw_sql_and_its_parameters_are_one_definition():
     assert "jsonb_each(msg_metadata)" in msq.SAFE_METADATA_SQL
-    assert msq.WITHDRAW_SET_SQL.count("jsonb_each") == 1
-    assert set(msq.SAFE_METADATA_PARAMS) == {"keys", "likes"}
+    assert msq.SAFE_METADATA_SQL in msq.WITHDRAW_SET_SQL
+    assert ":keys" not in msq.SAFE_METADATA_SQL  # generated from the policy, no parameters

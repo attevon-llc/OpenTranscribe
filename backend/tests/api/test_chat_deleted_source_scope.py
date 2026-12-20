@@ -20,6 +20,7 @@ recording destroyed any other way leaves the chat as the reader left it.
 
 from __future__ import annotations
 
+import json
 import uuid as uuid_pkg
 from typing import Any
 
@@ -53,7 +54,15 @@ TEXT_BEARING_METADATA = {
     "speakers_filtered": ["Dana Whitfield"],
     "rewritten_query": "what did Dana Whitfield say about the merger",
     "plan": {"steps": ["speaker:Dana Whitfield"]},
+    # A real speaker name nested in a count block (aggregation_speakers.py writes it).
+    "aggregation": {
+        "shape": "talk_time",
+        "count": 3,
+        "coverage": {"speaker_not_found": "Zara Whitfield", "tied_at_top": 2},
+    },
 }
+#: What survives: the counts of that block, none of its text.
+KEPT_AGGREGATION = {"shape": "talk_time", "count": 3, "coverage": {"tied_at_top": 2}}
 
 
 @pytest.fixture
@@ -409,9 +418,11 @@ def test_p_an_erasure_removes_the_resolved_speaker_names_and_keeps_the_rest(
 
     _erase(db_session, gone)
 
-    assert message_row(db_session, message_id).msg_metadata == {"files_searched": 1}
+    kept = {"aggregation": KEPT_AGGREGATION, "files_searched": 1}
+    assert message_row(db_session, message_id).msg_metadata == kept
     served = assistant_over_http(client, user_token_headers, str(conv.uuid))
-    assert served["msg_metadata"] == {"files_searched": 1}
+    assert served["msg_metadata"] == kept
+    assert "Zara" not in json.dumps(served["msg_metadata"])
 
 
 def test_p_a_takedown_hides_the_speaker_names_at_read_time_and_lifting_it_restores_them(
@@ -425,7 +436,8 @@ def test_p_a_takedown_hides_the_speaker_names_at_read_time_and_lifting_it_restor
     db_session.commit()
 
     hidden = assistant_over_http(client, user_token_headers, str(conv.uuid))
-    assert hidden["msg_metadata"] == {"files_searched": 1}
+    assert hidden["msg_metadata"] == {"aggregation": KEPT_AGGREGATION, "files_searched": 1}
+    assert "Zara" not in json.dumps(hidden["msg_metadata"])
     assert message_row(db_session, message_id).msg_metadata == metadata  # nothing rewritten
 
     watched.is_quarantined = False

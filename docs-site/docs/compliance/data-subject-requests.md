@@ -34,9 +34,12 @@ an erasure treats them as derived data. For every erased recording, in the same 
 file row: each answer that used it (cited or only offered to the model) is emptied together with
 its reasoning, and its diagnostics are cut to counts and timings (the speaker names it resolved,
 its rewritten query and its plan go); an answer that only replayed such an answer as history is
-emptied too, because every reply is linked to the recordings of the answers it replayed (answers
+emptied too, because every reply is linked to the recordings of the answers it replayed. Answers
 written before that was recorded are linked once by a one-time backfill that runs at the first
-start after the upgrade); the recording is removed from the pinned
+start after the upgrade, and it is deliberately broader than the live rule: it links every later
+answer of a conversation to the recordings of ALL earlier answers there, and it withdraws every
+later answer of a conversation that already holds an erased answer, whether or not that answer was
+replayed. It errs toward removing too much, never too little; the recording is removed from the pinned
 recordings of every conversation and project that named it, and a scope left with nothing is marked
 withdrawn so chat refuses it instead of searching everything; the cached search results are
 invalidated. This applies to other users' conversations as well, because a shared recording is

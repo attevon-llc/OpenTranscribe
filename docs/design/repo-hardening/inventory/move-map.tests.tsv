@@ -1468,6 +1468,7 @@ backend/tests/unit/chat/test_chat_evidence_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/chat/test_chat_history_ids_reach_the_turn.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/chat/test_chat_message_stream_frames.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/chat/test_chat_metadata_policy.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/chat/test_chat_metadata_policy_sql.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/chat/test_chat_scope_uuid_case.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/chat/test_chat_scope_withdraw_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/chat/test_destroy_trigger_call_sites.py	keep	keep	-	-	-	keep	-
@@ -1522,6 +1523,7 @@ backend/tests/unit/governance/test_hold_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/governance/test_takedown_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/governance/test_trash_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/holds/__init__.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/holds/test_chat_backfill_hold_reason.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/identity/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/identity/test_account_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/identity/test_auth_query_plans.py	keep	keep	-	-	-	keep	-

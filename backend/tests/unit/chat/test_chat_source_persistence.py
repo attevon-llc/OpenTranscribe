@@ -213,3 +213,32 @@ def test_a_reply_whose_inputs_were_erased_meanwhile_is_withdrawn_by_id(monkeypat
     persistence._persist_reply(5, str(uuid_pkg.uuid4()), turn, [], 0, llm, False, "q")
 
     assert withdrawn == [4242]
+
+
+def test_a_reply_dropped_because_its_source_was_erased_says_so_in_the_log(monkeypatch, caplog):
+    """The FK check fails when an erasure deleted the recording first; that is not a deleted
+    conversation, and the log line must not say it was."""
+    from sqlalchemy.exc import IntegrityError
+
+    constraint = "chat_message_source_media_file_id_fkey"
+    orig = SimpleNamespace(diag=SimpleNamespace(constraint_name=constraint))
+
+    class _Failing(_FakeSession):
+        def flush(self) -> None:
+            raise IntegrityError("INSERT", {}, cast(BaseException, orig))
+
+    @contextmanager
+    def scope():
+        yield _Failing()
+
+    monkeypatch.setattr("app.db.session_utils.session_scope", scope)
+    turn = ChatTurn()
+    turn.offered_citations = [{"id": 1, "file_uuid": A}]
+    llm = SimpleNamespace(config=SimpleNamespace(provider=SimpleNamespace(value="x"), model="m"))
+
+    with caplog.at_level("INFO"):
+        result = persistence._persist_reply(5, str(uuid_pkg.uuid4()), turn, [], 0, llm, False, "q")
+
+    assert result is None
+    assert "recording it used was erased" in caplog.text
+    assert "was deleted mid-persist" not in caplog.text

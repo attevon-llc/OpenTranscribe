@@ -12,8 +12,9 @@ Usage:
     port_blocks.py probe <block>    # exit 1 and name each port already bound on this host
     port_blocks.py check            # exit 1 when two blocks would publish the same host port
     --repo DIR points at another checkout (default: the one holding this file).
-Ad-hoc offsets used by other scripts that are not blocks yet (zap 300, wizard 600) are listed in
-the plan's section 5.3 note; they overlap blocks here and must not run beside them.
+The zap, wizard, validate, docs, ux, llm, rh-o and mut-1..mut-10 blocks serve the baseline scan, the
+first-run wizard, the deployment validator, the capture and audit stacks, the real-model leg, the
+offline scenario and the mutation stacks.
 """
 
 from __future__ import annotations
@@ -43,6 +44,23 @@ BLOCKS: dict[str, int] = {
     'rh-a-small': 1400,
     'rh-c': 1500,
     'pki': 1600,
+    'zap': 1700,
+    'wizard': 1800,
+    'validate': 1900,
+    'docs': 2000,
+    'ux': 2100,
+    'llm': 2200,
+    'rh-o': 2300,
+    'mut-1': 2400,
+    'mut-2': 2500,
+    'mut-3': 2600,
+    'mut-4': 2700,
+    'mut-5': 2800,
+    'mut-6': 8000,
+    'mut-7': 11100,
+    'mut-8': 11200,
+    'mut-9': 11300,
+    'mut-10': 11400,
 }
 
 _SOURCES = ('opentr.sh', 'scripts/lib/fresh-prod.sh', 'scripts/lib/embeddings-overlay.sh')

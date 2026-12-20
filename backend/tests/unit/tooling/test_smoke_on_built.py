@@ -17,11 +17,20 @@ OFFSETS = {
 }
 
 
+def _clean_env() -> dict[str, str]:
+    """The caller's environment without the pipeline's own switches, with two granted cards.
+
+    A pipeline run exports OT_* and RELEASE_* (cards, bookings); the script must see only what a test sets.
+    """
+    base = {k: v for k, v in os.environ.items() if not k.startswith(("OT_", "RELEASE_"))}
+    return {**base, "OT_PIPELINE_GPU_CARDS": "1 2"}
+
+
 def _run(*args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [str(SCRIPT), *args],
         cwd=ROOT,
-        env=dict(os.environ, **(env or {})),
+        env={**_clean_env(), **(env or {})},
         capture_output=True,
         text=True,
         timeout=60,

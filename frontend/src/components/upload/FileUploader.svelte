@@ -326,16 +326,22 @@
     }
   }
 
+  // Controls that act on Enter themselves. Calling preventDefault on their keydown would cancel
+  // the click the browser fires for Enter on a button or link, so a keyboard user could never
+  // switch a tab, go Back or open a step (WCAG 2.1.1).
+  const OWN_ENTER_CONTROLS =
+    'button, a[href], summary, select, textarea, [role="button"], [role="tab"], input[type="file"], input[type="checkbox"], input[type="radio"]';
+
   function handleStepKeydown(e: KeyboardEvent) {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      if (isLastStep) {
-        handleSubmit();
-      } else if (currentStep?.id === 'media' && mediaReady) {
-        goNext();
-      } else if (currentStep?.optional || currentStepIndex > 0) {
-        goNext();
-      }
+    if (e.key !== 'Enter' || e.shiftKey || e.defaultPrevented) return;
+    if (e.target instanceof Element && e.target.closest(OWN_ENTER_CONTROLS)) return;
+    e.preventDefault();
+    if (isLastStep) {
+      handleSubmit();
+    } else if (currentStep?.id === 'media' && mediaReady) {
+      goNext();
+    } else if (currentStep?.optional || currentStepIndex > 0) {
+      goNext();
     }
   }
 

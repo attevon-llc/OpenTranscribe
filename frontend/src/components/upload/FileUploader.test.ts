@@ -185,6 +185,26 @@ describe('step indicator', () => {
   });
 });
 
+describe('Enter inside the wizard', () => {
+  it('is left to a button, so a keyboard user can switch the source tab', async () => {
+    const { container } = render(FileUploader);
+    await waitFor(() => expect(container.querySelectorAll('.tab-button')).toHaveLength(3));
+    const urlTab = defined(container.querySelectorAll<HTMLElement>('.tab-button')[1]);
+
+    // fireEvent returns false when a handler called preventDefault: that would cancel the
+    // click the browser fires for Enter on a button.
+    expect(await fireEvent.keyDown(urlTab, { key: 'Enter' })).toBe(true);
+  });
+
+  it('still moves on from the container itself (no control holds the key)', async () => {
+    const { container } = render(FileUploader);
+    await waitFor(() => expect(container.querySelector('.uploader-container')).not.toBeNull());
+    const wizard = defined(container.querySelector<HTMLElement>('.uploader-container'));
+
+    expect(await fireEvent.keyDown(wizard, { key: 'Enter' })).toBe(false);
+  });
+});
+
 describe('dynamic extraction step', () => {
   it('inserts an extraction step for a video over the configured threshold', async () => {
     const { container } = render(FileUploader);

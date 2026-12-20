@@ -291,9 +291,9 @@ expected_s = 900
 timeout_s = 3600
 
 [[leg]]
-id = "rehearse"
+id = "rehearse-serial"
 matrix = "3"
-description = "deployment rehearsal: fresh install, upgrade, lite, helm (stock names and ports)"
+description = "deployment rehearsal run serially, for a one-card host (--only rehearse-serial; the round otherwise runs one rh-<scenario> leg each)"
 command = 'scripts/release/release.sh rehearse {version}'
 modes = ["round"]
 deps = ["build", "preflight"]

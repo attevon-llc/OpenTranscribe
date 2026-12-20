@@ -4007,6 +4007,7 @@ backend/tests/unit/tooling/test_pipeline_legs_sync.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_llm_leg.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_model.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_runner.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_pipeline_scenarios.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_scheduler.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_store.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_port_blocks.py	keep	keep	-	-	-	keep	-

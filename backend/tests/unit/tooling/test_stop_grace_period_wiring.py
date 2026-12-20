@@ -79,7 +79,6 @@ CUDA_HOLDING_SERVICES = frozenset(
 #: loads that overlay.
 OVERLAY_FILES = (
     "deploy/compose/dev/docker-compose.dev.yml",
-    "deploy/compose/docker-compose.gpu.yml",
     "deploy/compose/docker-compose.gpu-scale.yml",
     "deploy/compose/docker-compose.prod.yml",
     "deploy/compose/docker-compose.local.yml",

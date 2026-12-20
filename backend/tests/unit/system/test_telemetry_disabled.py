@@ -315,10 +315,9 @@ COMBOS: dict[str, tuple[str, ...]] = {
         "deploy/compose/docker-compose.prod.yml",
         "deploy/compose/docker-compose.gpu-scale.yml",
     ),
-    "prod+gpu+engine-gpu": (
+    "prod+engine-gpu": (
         "docker-compose.yml",
         "deploy/compose/docker-compose.prod.yml",
-        "deploy/compose/docker-compose.gpu.yml",
         "deploy/compose/docker-compose.engine-gpu.yml",
     ),
     "offline": ("docker-compose.yml", "deploy/compose/docker-compose.offline.yml"),

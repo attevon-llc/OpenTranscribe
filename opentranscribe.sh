@@ -606,6 +606,7 @@ OT_LAYOUT_LEGACY_OVERLAYS=(
     docker-compose.gpu-split.yml docker-compose.gpu.yml docker-compose.lite.yml                    # move-map: keep
     docker-compose.nginx.yml docker-compose.offline.yml docker-compose.prod.yml                    # move-map: keep
     docker-compose.scratch-tmpfs.yml                                                               # move-map: keep
+    deploy/compose/docker-compose.gpu.yml                                                          # retired in 0.7.0
 )
 
 # The base file uses `env_file` with `required`, which Compose reads from 2.24.0 on (contract C17).
@@ -806,14 +807,12 @@ compose_overlay_lite() {
     return 0
 }
 
-# Add the GPU overlay when the NVIDIA Container Toolkit runtime is present,
-# unless the user explicitly chose CPU-only mode at install time, or this is
-# a lite deployment (the lite image carries no CUDA runtime at all, so a GPU
-# reservation on it reserves a device nothing in the container can use).
-#
-# The engine's GPU reservation (deploy/compose/docker-compose.engine-gpu.yml) loads with the GPU
-# overlay and nowhere else, so the engine can never claim a device the rest of the
-# stack decided not to use (#660); lite and --cpu installs run the engine CPU-only.
+# Add the engine's GPU reservation (deploy/compose/docker-compose.engine-gpu.yml) when the NVIDIA
+# Container Toolkit runtime is present, unless the user explicitly chose CPU-only mode at install
+# time, or this is a lite deployment (the lite image carries no CUDA runtime at all, so a GPU
+# reservation on it reserves a device nothing in the container can use). It loads here and nowhere
+# else, so the engine can never claim a device the rest of the stack decided not to use (#660);
+# lite and --cpu installs run the engine CPU-only.
 compose_overlay_gpu() {
     set -e # runs in $(...): errexit is not inherited (bash 3.2 has no inherit_errexit)
     local deployment_mode="$1"
@@ -831,15 +830,32 @@ compose_overlay_gpu() {
         return 0
     fi
 
-    if [ -f deploy/compose/docker-compose.gpu.yml ]; then
-        printf ' -f %s' deploy/compose/docker-compose.gpu.yml
-        echo -e "${BLUE}GPU acceleration enabled (NVIDIA Container Toolkit detected)${NC}" >&2
-    fi
     if [ -f deploy/compose/docker-compose.engine-gpu.yml ]; then
         printf ' -f %s' deploy/compose/docker-compose.engine-gpu.yml
         echo -e "${BLUE}Engine GPU reservation enabled (card ENGINE_GPU_DEVICE_ID, default GPU_DEVICE_ID from .env, else 0)${NC}" >&2
     fi
     return 0
+}
+
+# Print the `-f FILE` arguments $1 holds, minus an overlay this release retired (a v0.6.x install may
+# still name one in OPENTRANSCRIBE_EXTRA_COMPOSE_FILES), with one notice line on stderr.
+drop_retired_overlays() {
+    local tok kept="" retired r
+    local -a toks
+    read -r -a toks <<<"$1"
+    for tok in ${toks[@]+"${toks[@]}"}; do
+        retired=""
+        for r in "${OT_LAYOUT_LEGACY_OVERLAYS[@]}"; do
+            case "$r" in deploy/*) [ "${tok#./}" = "$r" ] && retired="$r" ;; esac
+        done
+        if [ -n "$retired" ]; then
+            echo -e "${YELLOW}Ignoring ${tok}: this overlay was retired; the engine's GPU reservation does its job${NC}" >&2
+            [ "${kept##* }" = "-f" ] && kept="${kept% -f}"
+            continue
+        fi
+        kept="$kept $tok"
+    done
+    printf '%s' "$kept"
 }
 
 # Optional database role split: auto-load when POSTGRES_APP_USER is set in .env or the
@@ -971,7 +987,7 @@ get_compose_files() {
     compose_files="$compose_files$footprint_files"
     # Test seam, after everything: extra `-f FILE` arguments, e.g. the container-name renames that
     # address a --fresh stack (scripts/ops/demo/demo-target.sh). Unset on a real install.
-    compose_files="$compose_files${OPENTRANSCRIBE_EXTRA_COMPOSE_FILES:+ $OPENTRANSCRIBE_EXTRA_COMPOSE_FILES}"
+    compose_files="$compose_files$(drop_retired_overlays "${OPENTRANSCRIBE_EXTRA_COMPOSE_FILES:-}")"
 
     echo "$compose_files"
 }

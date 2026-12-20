@@ -226,7 +226,7 @@ phase_07_swap_to_new() {
     # — and phase 10/12's version and tag assertions the thing that catches it if it did
     # not happen. Phase 13 already re-stages without these pins for the same reason.
 
-    # Note: deploy/compose/docker-compose.gpu.yml is now staged by _replay_release_manifest above,
+    # Note: the GPU overlay is now staged by _replay_release_manifest above,
     # unconditionally — that is what a real deployment has on disk. Whether it is
     # SELECTED is get_compose_files()' decision, driven by FORCE_CPU_MODE in the .env
     # phase 03 generated (see its TEST_USE_GPU block). The harness no longer decides by

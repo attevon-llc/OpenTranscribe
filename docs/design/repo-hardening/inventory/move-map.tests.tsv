@@ -1225,6 +1225,7 @@ backend/tests/notes/mutation-testing.md	keep	keep	-	-	-	keep	-
 backend/tests/notes/plan-tests-and-access-matrix.md	keep	keep	-	-	-	keep	-
 backend/tests/organization_residue.py	backend/tests/fixtures/organization_residue.py	move	TST-8	-	no	applied	rule: helper of 2 folders across tiers (2 users)
 backend/tests/parity/ledger/README.md	keep	keep	-	-	-	keep	-
+backend/tests/parity/ledger/a8b2.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/a8p.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/a9a.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/b4-spikes.tsv	keep	keep	-	-	-	keep	-
@@ -3978,6 +3979,7 @@ backend/tests/unit/tooling/test_generate_acknowledgements.py	keep	keep	-	-	-	kee
 backend/tests/unit/tooling/test_generate_readme_badges.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_generate_scripts_index.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_gitignore_build_dirs.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_gpu_overlay_retired.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_gpu_slots.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_guard_actions_pinned.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_guard_baseline_zero.py	keep	keep	-	-	-	keep	-

@@ -59,17 +59,17 @@ PROD = (BASE, "deploy/compose/docker-compose.prod.yml")
 #: ``migrate`` must start the API with RUN_MIGRATIONS_ON_STARTUP=false.
 SELF_MIGRATING_API: dict[str, str] = {
     "dev": "hot reload and restart-backend must apply a new revision; single replica",
-    "dev+gpu": "a dev chain (override loaded)",
+    "dev+engine-gpu": "a dev chain (override loaded)",
     "dev+gpu-scale": "a dev chain (override loaded)",
     "dev+pki-dev": "a dev chain (override loaded)",
 }
 
 CHAINS: dict[str, tuple[str, ...]] = {
     "dev": DEV,
-    "dev+gpu": (*DEV, "deploy/compose/docker-compose.gpu.yml"),
+    "dev+engine-gpu": (*DEV, "deploy/compose/docker-compose.engine-gpu.yml"),
     "dev+gpu-scale": (
         *DEV,
-        "deploy/compose/docker-compose.gpu.yml",
+        "deploy/compose/docker-compose.engine-gpu.yml",
         "deploy/compose/docker-compose.gpu-scale.yml",
     ),
     "dev+pki-dev": (*DEV, "deploy/compose/dev/docker-compose.pki-dev.yml"),
@@ -82,7 +82,7 @@ CHAINS: dict[str, tuple[str, ...]] = {
         "deploy/compose/docker-compose.pki.yml",
     ),
     "prod+db-roles": (*PROD, "deploy/compose/docker-compose.db-roles.yml"),
-    "prod+gpu": (*PROD, "deploy/compose/docker-compose.gpu.yml"),
+    "prod+engine-gpu": (*PROD, "deploy/compose/docker-compose.engine-gpu.yml"),
     "prod+lite": (*PROD, "deploy/compose/docker-compose.lite.yml"),
     "prod+lite+nginx": (
         *PROD,
@@ -97,7 +97,7 @@ CHAINS: dict[str, tuple[str, ...]] = {
     "offline": (BASE, "deploy/compose/docker-compose.offline.yml"),
     "bench": (
         BASE,
-        "deploy/compose/docker-compose.gpu.yml",
+        "deploy/compose/docker-compose.engine-gpu.yml",
         "deploy/compose/dev/docker-compose.bench.yml",
     ),
 }

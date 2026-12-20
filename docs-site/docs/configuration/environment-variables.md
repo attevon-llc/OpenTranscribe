@@ -1222,7 +1222,7 @@ Quality options include video resolution selection (best, 4K, 1440p, 1080p, 720p
 
 ## Reference: every variable
 
-683 names, generated from the settings classes, the settings registry, the backend's direct environment reads and the compose files.
+682 names, generated from the settings classes, the settings registry, the backend's direct environment reads and the compose files.
 
 ### Basic: in `.env.example`
 
@@ -1594,7 +1594,6 @@ Read when a container starts or before the database is up. Add a line to `.env` 
 | `ENGINE_GPU_B_DECLARED` |  | compose |
 | `ENGINE_GPU_B_DEVICE_ID` |  | compose |
 | `ENGINE_GPU_B_OPERATOR_FILE` | `./engine/config/slots/ot-engine-b.toml` | compose |
-| `ENGINE_GPU_CARDS` |  | compose |
 | `ENGINE_GPU_C_DECLARED` |  | compose |
 | `ENGINE_GPU_C_DEVICE_ID` |  | compose |
 | `ENGINE_GPU_C_OPERATOR_FILE` | `./engine/config/slots/ot-engine-c.toml` | compose |

@@ -36,8 +36,8 @@ def _env(service: dict[str, Any]) -> dict[str, str]:
     return dict(item.split("=", 1) for item in raw)
 
 
-def test_the_gpu_overlay_reserves_no_card_for_the_redaction_worker():
-    assert "celery-redaction" not in _services("deploy/compose/docker-compose.gpu.yml")
+def test_the_engine_gpu_overlay_reserves_no_card_for_the_redaction_worker():
+    assert "celery-redaction" not in _services("deploy/compose/docker-compose.engine-gpu.yml")
 
 
 def test_the_base_worker_carries_no_device_or_model_knob():

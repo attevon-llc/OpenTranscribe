@@ -1,7 +1,7 @@
 """`./opentr.sh --gpu-device N` must move EVERY GPU this stack reserves.
 
 Before this flag there was no way to retarget a GPU from the CLI at all.
-`deploy/compose/docker-compose.gpu.yml` interpolates ``device_ids: ['${GPU_DEVICE_ID:-0}']``, and
+`deploy/compose/docker-compose.engine-gpu.yml` interpolates ``device_ids: ['${ENGINE_GPU_DEVICE_ID:-${GPU_DEVICE_ID:-0}}']``, and
 ``opentr.sh`` opens with ``set -a; source ./.env``, so a pre-exported
 ``GPU_DEVICE_ID=2 ./opentr.sh start dev`` is overwritten by `.env` before any
 compose file is read. The only workaround left was editing `.env` — which is
@@ -149,7 +149,7 @@ def _engine_scale_card_vars() -> set[str]:
 def test_the_compose_scan_finds_the_device_ids_at_all():
     """Guard the guard: an empty scan would make the contract test vacuous."""
     overlays = {path.relative_to(REPO_ROOT).as_posix() for path in _composed_overlays()}
-    assert "deploy/compose/docker-compose.gpu.yml" in overlays, overlays
+    assert "deploy/compose/docker-compose.engine-gpu.yml" in overlays, overlays
     interpolated = _interpolated_device_vars()
     assert {"GPU_DEVICE_ID", "GPU_SCALE_DEVICE_ID", "ENGINE_GPU_DEVICE_ID"} <= interpolated
     assert len(interpolated) >= 3, interpolated
@@ -257,7 +257,7 @@ def sandbox(tmp_path):
         parents=True, exist_ok=True
     )
     (checkout / "deploy/compose/dev/docker-compose.dev.yml").write_text("services: {}\n")
-    (checkout / "deploy/compose/docker-compose.gpu.yml").write_text("services: {}\n")
+    (checkout / "deploy/compose/docker-compose.engine-gpu.yml").write_text("services: {}\n")
     # opentr.sh reads each overlay's file from the table at run time.
     shutil.copy(REPO_ROOT / OVERLAY_TABLE, checkout / OVERLAY_TABLE)
     # The .env that clobbers a pre-exported value — the defect being fixed.

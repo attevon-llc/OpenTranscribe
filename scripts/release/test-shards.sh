@@ -58,9 +58,11 @@ test_shard_plan() {
     esac
 }
 
-# test_shard_step <k> <i> <name> <step>: run one step on shard <i>'s stack; prints `<step> <rc>`.
+# test_shard_step <k> <i> <name> <step> <steps-file>: run one step on shard <i>'s stack and append
+# `<step> <rc>` to <steps-file>. The step's own output stays on stdout (the shard log): only the
+# record goes to the file, which the verdict parses line by line.
 test_shard_step() {
-    local k="$1" i="$2" name="$3" step="$4" rc=0 durations="${OT_TEST_DURATIONS_DIR:-.test-matrix/durations}"
+    local k="$1" i="$2" name="$3" step="$4" steps_file="$5" rc=0 durations="${OT_TEST_DURATIONS_DIR:-.test-matrix/durations}"
     local -a backend=(--backend-only) e2e=(--e2e-only --all-overlays)
     local arg
     for arg in "${GATE_ARGS[@]}"; do
@@ -95,7 +97,7 @@ test_shard_step() {
             ./scripts/test/run-auth-e2e.sh --fresh "$name" --cleanup --skip-pki || rc=$?
             ;;
     esac
-    echo "$step $rc"
+    echo "$step $rc" >>"$steps_file"
 }
 
 # test_shard_run <k> <i> <card> <offset> <dir>: bring shard <i>'s stack up and run its steps. Writes
@@ -137,7 +139,7 @@ test_shard_run() {
         printf 'pass\t\n' >"$dir/images"
     fi
     for step in $(test_shard_plan "$k" "$i"); do
-        test_shard_step "$k" "$i" "$name" "$step" >>"$dir/steps"
+        test_shard_step "$k" "$i" "$name" "$step" "$dir/steps"
     done
     if [[ " $(test_shard_plan "$k" "$i") " == *" auth "* ]] &&
         ! python3 scripts/test/stack-images.py record --project "$ST_PROJECT" --out "$dir/tested-images.after-auth.tsv" >&2; then
@@ -261,6 +263,7 @@ test_shards_verdict() {
             *) images_nm+="${src}; " ;;
         esac
         while read -r step st; do
+            [[ "$st" =~ ^[0-9]+$ ]] || continue
             case "$step" in
                 wizard) wizard_rc="$st" ;;
                 auth | auth-images) ((st == 0)) || auth_rc="$st" ;;

@@ -46,6 +46,7 @@ for a in "$@"; do [[ "$a" == --print-overlay-flags ]] && { echo "--with-mock-llm
 """
     + _LOG_LINE
     + """
+[[ -n "${STUB_NOISE:-}" ]] && echo "stack-target: project=otfresh-rel-9-9-9 source=project 1 2"
 ids=(t1 t2 t3 t4)
 write() {  # <dir> <name> <group>/<splits>
     mkdir -p "$1"; printf '%s\\n' "${ids[@]}" >"$1/$2.full.manifest"

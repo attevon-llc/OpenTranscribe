@@ -155,6 +155,17 @@ def test_every_stack_takes_the_engine_budget_of_its_own_card(tmp_path: Path, sha
     assert [_field(s, "OT_ENGINE__GPU__VRAM_BUDGET_MB") for s in starts] == [""] * len(starts)
 
 
+def test_a_step_that_prints_to_stdout_does_not_corrupt_the_shard_verdict(tmp_path: Path) -> None:
+    """2026-12-20: a step's own log lines landed in the steps file and `otfresh: unbound variable` crashed the verdict."""
+    env = {"OT_TEST_SHARDS": "2", "OT_TEST_SHARD_CARDS": CARDS_TWO, "STUB_NOISE": "1"}
+    proc, _, root = run_stage(tmp_path, env)
+    assert proc.returncode == 0, proc.stderr
+    assert "unbound variable" not in proc.stderr
+    steps = (root / ".release/v9.9.9/shards/s1/steps").read_text().split("\n")
+    assert [ln for ln in steps if ln] == ["wizard 0", "backend-all 0", "e2e-p1-visual 0"]
+    assert "project=otfresh" in (root / ".release/v9.9.9/shards/s1/shard.log").read_text()
+
+
 def test_a_failing_shard_fails_the_stage_and_every_shard_still_runs(tmp_path: Path) -> None:
     env = {"OT_TEST_SHARDS": "4", "OT_TEST_SHARD_CARDS": CARDS_FOUR, "STUB_RC": "1"}
     proc, calls, _ = run_stage(tmp_path, env)

@@ -302,6 +302,7 @@ fails when it is stale.
 | `scripts/release-tests/provision-test-media.sh` | Provision the small real-speech clips both release scenarios upload. |
 | `scripts/release-tests/reap-abandoned-stacks.sh` | Tear down every release-test compose project whose recorded owner is no longer alive. |
 | `scripts/release-tests/rehearse-preflight.sh` | Refuse a rehearsal before it starts when the host holds residue every scenario's preflight refuses. |
+| `scripts/release-tests/selftest-backup-checks.sh` | Self-test for lib/backup-checks.sh: proves the encrypted-artifact check can FAIL. |
 | `scripts/release-tests/selftest-cleanup.sh` | Self-test for the release harness's own cleanup logic (issue #408). |
 | `scripts/release-tests/selftest-feature-checks.sh` | Self-test for lib/feature-checks.sh: proves each v0.6.0 rehearsal check can FAIL (task #14). |
 | `scripts/release-tests/selftest-rollback-fault-injection.sh` | Self-test for the rollback tail's own failure detection (issue #598 §9.3). |

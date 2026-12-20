@@ -97,6 +97,7 @@ CHAINS: dict[str, tuple[str, ...]] = {
     "prod-local": (*PROD, "local"),
     "prod-lite": (*PROD, "lite"),
     "prod-offline": (*PROD, "offline"),
+    "prod-offline-internal": (*PROD, "offline", "offline-internal"),
     "prod-nginx": (*PROD, "nginx"),
     "prod-pki": (
         *PROD,

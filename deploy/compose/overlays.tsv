@@ -36,3 +36,4 @@ start dev	deploy/compose/dev/docker-compose.dev.yml	dev	dev	no
 --with-fast-diarization	deploy/compose/dev/docker-compose.engine-fast-diarization.yml	dev	dev	no
 bench	deploy/compose/dev/docker-compose.bench.yml	dev	dev	no
 bench	deploy/compose/dev/docker-compose.bench-gpu.yml	dev	dev	no
+offline-install-test	deploy/compose/dev/docker-compose.offline-internal.yml	dev	offline	no

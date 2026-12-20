@@ -16,7 +16,7 @@ MOVES-TO-RULES (path-scoped `.claude/rules/`), CODE (a guard or test enforces it
 | `CLAUDE.md` | Fix the finding, never silence it (table, worked example) | MOVES-TO-DOC `docs/agent-workflow/commit-gates.md`; the test sentence stays |
 | `CLAUDE.md` | Cosine, chat-masking, ranking traps | MOVES-TO-DOC `docs/agent-workflow/repo-wide-traps.md`; one line each stays |
 | `CLAUDE.md` | Testing detail (gate flags, coverage, four tools) | MOVES-TO-DOC `docs/agent-workflow/testing-entry-points.md`; entry commands stay |
-| `CLAUDE.md` | Shell and script conventions | MOVES-TO-RULES `.claude/rules/scripts.md` (`scripts/**`, `**/*.sh`) |
+| `CLAUDE.md` | Shell and script conventions | STAYS in `scripts/CLAUDE.md` (Gotchas: header, `--help`, shared helpers in `scripts/lib/`); the shell language rules are the global `rules/shell.md`, so no second copy is made here |
 | `CLAUDE.md` | Subsystem table | STAYS (pointers) |
 | `scripts/CLAUDE.md` | Per-script catalogue ("Which script to reach for", scale testing, destructive list, gotchas) | MOVES-TO-DOC `scripts/notes/scripts-reference.md` with every name as a full path; the map, the destructive-op warning and the traps stay |
 | `scripts/guards/audit_tests/CLAUDE.md` | Detector-by-detector detail | MOVES-TO-DOC `scripts/notes/audit-tests-detectors.md`; purpose, commands, allowlist rule stay |

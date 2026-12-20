@@ -455,7 +455,7 @@
 
   .file-title h1 {
     margin: 0 0 var(--space-4) 0;
-    font-size: 28px;
+    font-size: var(--font-size-page-title);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
     line-height: 1.2;
@@ -664,7 +664,7 @@
     -webkit-box-orient: vertical;
     overflow: hidden;
     margin-bottom: 0;
-    padding-inline-end: 5rem;
+    padding-inline-end: var(--space-clear-expand);
   }
 
   .expand-link {
@@ -745,7 +745,7 @@
   .title-input {
     flex: 1;
     margin: 0;
-    font-size: 28px;
+    font-size: var(--font-size-page-title);
     font-weight: var(--font-weight-semibold);
   }
 
@@ -782,7 +782,7 @@
     }
 
     .expand-link {
-      font-size: 0.9em;
+      font-size: var(--font-size-inline-small);
     }
 
     .title-input {

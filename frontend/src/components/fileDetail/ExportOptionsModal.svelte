@@ -105,7 +105,7 @@
     margin: 0;
     color: var(--text-secondary);
     line-height: 1.5;
-    font-size: 0.95rem;
+    font-size: var(--font-size-ui);
   }
 
   .export-options-list {
@@ -120,7 +120,7 @@
     align-items: center;
     gap: var(--space-2-5);
     cursor: pointer;
-    font-size: 0.95rem;
+    font-size: var(--font-size-ui);
     color: var(--text-color);
   }
 

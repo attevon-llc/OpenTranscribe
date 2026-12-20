@@ -30,6 +30,8 @@ serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+# The parity reference outputs' root (`parity_root`).
+ot-test-support.workspace = true
 sha2.workspace = true
 tempfile.workspace = true
 

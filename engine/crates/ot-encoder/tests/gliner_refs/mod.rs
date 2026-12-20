@@ -15,17 +15,9 @@ use ot_encoder::span::{SpanBatch, SpanScores};
 use ot_whisper::st::MappedSafetensors;
 use serde::Deserialize;
 
-/// The parity harness's work dir: `MODEL_PARITY_WORK`, else `<repo>/.claude/work/model-parity`.
+/// The parity harness's work dir: `MODEL_PARITY_WORK`, else `<repo>/benchmark/model_parity`.
 fn parity_work() -> PathBuf {
-    std::env::var_os("MODEL_PARITY_WORK").map_or_else(
-        || {
-            PathBuf::from(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/../../../.claude/work/model-parity"
-            ))
-        },
-        PathBuf::from,
-    )
+    ot_test_support::parity_root()
 }
 
 /// The GLiNER-PII snapshot converted to safetensors in the parity work dir.

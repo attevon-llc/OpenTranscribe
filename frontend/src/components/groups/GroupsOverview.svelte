@@ -439,6 +439,6 @@
   }
 
   .search-input {
-    padding: var(--space-2) var(--space-8) var(--space-2) 2.25rem;
+    padding: var(--space-2) var(--space-8) var(--space-2) var(--space-field-icon);
   }
 </style>

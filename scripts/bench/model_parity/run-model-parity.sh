@@ -30,7 +30,8 @@
 #   4. reports: docs/results/benchmarks/v080/parity/<target>/<date>.{json,md}. Tier B targets
 #      (multilingual toxicity) write under <work>/reports-local/ instead, never into docs/.
 #
-# Environment: MODEL_PARITY_WORK (default <main checkout>/.claude/work/model-parity),
+# Environment: MODEL_PARITY_WORK (default <main checkout>/benchmark/model_parity; must exist),
+# MODEL_CACHE_DIR (engine models for OT_ENGINE_TEST_MODELS: <MODEL_CACHE_DIR>/engine),
 # MODEL_PARITY_REPORTS (default docs/results/benchmarks/v080/parity), HOST_COORD_DIR (the shared
 # host lock directory; unset = no lock), PARITY_PYTHON (default scripts/bench/run-in-v070.sh: the pinned v0.7.0 image), OT_FORBIDDEN_GPUS
 # (default 0), OT_ENCODER_BENCH,
@@ -90,6 +91,13 @@ while (($#)); do
 done
 
 main="$(leg_main_checkout)"
+work="${MODEL_PARITY_WORK:-$main/benchmark/model_parity}"
+if ((! ${LEG_DRY_RUN:-0})) && [[ ! -d "$work" ]] && ((! list)); then
+    leg_die "MODEL_PARITY_WORK folder missing: $work (create it or set MODEL_PARITY_WORK)"
+fi
+# shellcheck source=../../lib/model-cache-dir.sh
+source "$LEG_REPO/scripts/lib/model-cache-dir.sh"
+export OT_ENGINE_TEST_MODELS="${OT_ENGINE_TEST_MODELS:-$(resolve_model_cache_dir "$LEG_REPO")/engine}"
 venv_python="${PARITY_PYTHON:-$here/../run-in-v070.sh}"
 targets_tsv="$("$here/compare_targets.py" --list)"
 if ((list)); then
@@ -108,7 +116,6 @@ for m in "${models[@]}"; do
     [ "$(cut -f1 <<<"$targets_tsv" | grep -cx -- "$m")" -gt 0 ] || leg_die "unknown target '$m' (see --list)"
 done
 
-work="${MODEL_PARITY_WORK:-$main/.claude/work/model-parity}"
 export MODEL_PARITY_WORK="$work"
 # The image run writes the work tree; the compare step below adds its report folder.
 export OT_V070_RW="$work"

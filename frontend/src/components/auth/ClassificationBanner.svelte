@@ -64,7 +64,7 @@
     text-align: center;
     padding: var(--space-1) var(--space-2);
     font-family: 'Roboto Condensed', 'Arial Narrow', Arial, sans-serif;
-    font-weight: 700;
+    font-weight: var(--font-weight-banner);
     font-size: var(--font-size-md);
     letter-spacing: 0.5px;
     text-transform: uppercase;

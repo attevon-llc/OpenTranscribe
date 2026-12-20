@@ -435,6 +435,21 @@
   --font-size-lg: 1.0625rem; /* 17px — result titles, prose h3 */
   --font-size-xl: 1.25rem; /* 20px — section headings, empty-state titles */
   --font-size-2xl: 1.5rem; /* 24px — page titles */
+  --font-size-ui: 0.95rem; /* 15.2px — buttons, form controls, modal copy */
+  --font-size-nav: 0.9rem; /* 14.4px — navbar links, dropdown items */
+  --font-size-badge-sm: 0.7rem; /* 11.2px — notification count */
+  --font-size-title-sm: 1.1rem; /* 17.6px — modal and settings frame titles */
+  --font-size-icon-sm: 1.3rem; /* 20.8px — close glyphs */
+  --font-size-icon-lg: 2rem; /* 32px — status glyphs */
+  --font-size-icon-xl: 2.5rem; /* 40px — empty-state glyph */
+  --font-size-display: 1.6rem; /* 25.6px — error page heading */
+  --font-size-heading-sm: 18px; /* panel and column headings */
+  --font-size-page-title: 28px; /* file title */
+  --font-size-inline-code: 0.875em; /* relative to the surrounding text */
+  --font-size-inline-math: 1.05em;
+  --font-size-inline-small: 0.9em;
+  --font-size-hint: 0.85em;
+  --font-size-hint-sm: 0.8em;
   /* Live caption stage text (plan section 4), in three steps: about 4, 5.5 and 7 vw, clamped. */
   --caption-stage-size-1: clamp(1.5rem, 4vw, 3.5rem);
   --caption-stage-size-2: clamp(2rem, 5.5vw, 5rem);
@@ -442,6 +457,7 @@
   --font-weight-regular: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600; /* the heaviest weight in the UI — never 700 */
+  --font-weight-banner: 700; /* classification banners only (a security marking, not UI text) */
   --line-height-tight: 1.3;
   --line-height-snug: 1.45;
   --line-height-body: 1.6;
@@ -506,6 +522,23 @@
   --space-10: 2.5rem; /* 40px */
   --space-12: 3rem; /* 48px */
   --space-16: 4rem; /* 64px */
+  --space-hairline: 0.05rem; /* chip block padding */
+  --space-hairline-sm: 0.02rem; /* badge block padding */
+  --space-hairline-md: 0.0625rem; /* info chip block padding */
+  --space-toggle-inset: 0.1875rem; /* view toggle inner padding */
+  --space-toggle-inset-sm: 0.15rem; /* view toggle inner padding, compact */
+  --space-field-icon: 2.25rem; /* room for a trailing or leading field icon */
+  --space-clear-expand: 5rem; /* room for the summary expand link */
+  --space-source-gap: 0.6rem; /* chat source row gap */
+  --space-source-index: 1.6rem; /* chat source index column */
+  --space-nudge: 2px; /* hover indent of a dropdown item */
+  --space-icon-column: 28px; /* result action indent past the icon */
+  --space-pipeline-dot: 12px; /* pipeline connector dot */
+  --space-banner-offset: 28px; /* page offset under the classification banner */
+  --space-banner-offset-login: 30px; /* login page offset under the banner */
+  --space-caption-lift: 10vh; /* live caption stage bottom margin floor */
+  --reading-width: 52rem; /* chat thread reading column */
+  --chat-trace-panel-width: min(24rem, 92vw); /* chat trace side panel */
 
   /* Radius: px on purpose, radii should not scale with text. */
   --radius-xs: 2px;
@@ -540,6 +573,39 @@
   --shadow-primary-hover: 0 4px 8px rgba(var(--accent-rgb), 0.25);
   --shadow-danger: 0 2px 4px rgba(var(--error-color-rgb), 0.2);
   --shadow-danger-hover: 0 4px 8px rgba(var(--error-color-rgb), 0.3);
+  --shadow-toolbar-mask: 0 -20px 0 0 var(--background-color);
+  --shadow-glow-info: 0 0 15px rgba(var(--info-color-rgb), 0.4);
+  --shadow-info-selected: 0 4px 12px rgba(var(--info-color-rgb), 0.15);
+  --shadow-success-hover: 0 4px 8px rgba(var(--success-color-rgb), 0.3);
+  --shadow-pulse-error-start: 0 0 0 0 rgba(var(--error-color-rgb), 0.7);
+  --shadow-pulse-error-end: 0 0 0 8px rgba(var(--error-color-rgb), 0);
+  --shadow-ring-pinned: 0 0 0 1px var(--primary-color);
+  --shadow-flash-primary-start: 0 0 0 6px rgba(var(--primary-color-rgb), 0.35);
+  --shadow-flash-primary-end: 0 0 0 0 rgba(var(--primary-color-rgb), 0);
+  --shadow-ring-primary-alpha: 0 0 0 2px var(--color-primary-alpha);
+  --shadow-raised-field: 0 6px 8px -6px color-mix(in srgb, var(--text-color) 35%, transparent);
+  --shadow-ring-primary-soft: 0 0 0 4px rgba(var(--primary-color-rgb), 0.2);
+  --shadow-tabs-edge: inset 0 -1px 0 var(--border-color);
+  --shadow-tabs-stuck: inset 0 -1px 0 var(--border-color),
+    0 6px 8px -6px color-mix(in srgb, var(--text-color) 40%, transparent);
+  --shadow-ring-surface: 0 0 0 2px var(--surface-color);
+  --shadow-ring-search: 0 0 0 2px var(--highlight-search-ring);
+  --shadow-ring-current: 0 0 0 2px var(--highlight-current-ring);
+  --shadow-invalid-focus: 0 0 0 3px rgba(var(--error-color-rgb), 0.25);
+  --shadow-warning: 0 2px 4px rgba(var(--warning-color-rgb), 0.2);
+  --shadow-warning-hover: 0 4px 8px rgba(var(--warning-color-rgb), 0.3);
+  --shadow-pulse-primary-start: 0 0 0 0 rgba(var(--primary-color-rgb), 0.4);
+  --shadow-pulse-primary-end: 0 0 0 8px rgba(var(--primary-color-rgb), 0);
+  --shadow-flash-primary: 0 0 0 3px rgba(var(--primary-color-rgb), 0.35);
+  --shimmer-base: rgba(100, 116, 139, 0.14);
+  --shimmer-base-still: rgba(100, 116, 139, 0.16);
+  --shimmer-sweep: rgba(255, 255, 255, 0.85);
+  --shimmer-sweep-soft: rgba(255, 255, 255, 0.35);
+  --shimmer-band-dim: rgba(255, 255, 255, 0.06); /* used in dark rules only */
+  --shimmer-band-bright: rgba(255, 255, 255, 0.1); /* used in dark rules only */
+  --shimmer-icon: rgba(100, 116, 139, 0.35);
+  --warning-text-strong: #92400e; /* amber-800: 6:1 on the amber tint, where --warning-dark is 4.2:1 */
+  --brand-youtube: #ff0000;
 }
 
 /* Dark Theme */
@@ -715,6 +781,39 @@
   --shadow-primary-hover: 0 4px 8px rgba(var(--accent-rgb), 0.25);
   --shadow-danger: 0 2px 4px rgba(var(--error-color-rgb), 0.2);
   --shadow-danger-hover: 0 4px 8px rgba(var(--error-color-rgb), 0.3);
+  --shadow-toolbar-mask: 0 -20px 0 0 var(--background-color);
+  --shadow-glow-info: 0 0 15px rgba(var(--info-color-rgb), 0.4);
+  --shadow-info-selected: 0 4px 12px rgba(var(--info-color-rgb), 0.15);
+  --shadow-success-hover: 0 4px 8px rgba(var(--success-color-rgb), 0.3);
+  --shadow-pulse-error-start: 0 0 0 0 rgba(var(--error-color-rgb), 0.7);
+  --shadow-pulse-error-end: 0 0 0 8px rgba(var(--error-color-rgb), 0);
+  --shadow-ring-pinned: 0 0 0 1px var(--primary-color);
+  --shadow-flash-primary-start: 0 0 0 6px rgba(var(--primary-color-rgb), 0.35);
+  --shadow-flash-primary-end: 0 0 0 0 rgba(var(--primary-color-rgb), 0);
+  --shadow-ring-primary-alpha: 0 0 0 2px var(--color-primary-alpha);
+  --shadow-raised-field: 0 6px 8px -6px color-mix(in srgb, var(--text-color) 35%, transparent);
+  --shadow-ring-primary-soft: 0 0 0 4px rgba(var(--primary-color-rgb), 0.2);
+  --shadow-tabs-edge: inset 0 -1px 0 var(--border-color);
+  --shadow-tabs-stuck: inset 0 -1px 0 var(--border-color),
+    0 6px 8px -6px color-mix(in srgb, var(--text-color) 40%, transparent);
+  --shadow-ring-surface: 0 0 0 2px var(--surface-color);
+  --shadow-ring-search: 0 0 0 2px var(--highlight-search-ring);
+  --shadow-ring-current: 0 0 0 2px var(--highlight-current-ring);
+  --shadow-invalid-focus: 0 0 0 3px rgba(var(--error-color-rgb), 0.25);
+  --shadow-warning: 0 2px 4px rgba(var(--warning-color-rgb), 0.2);
+  --shadow-warning-hover: 0 4px 8px rgba(var(--warning-color-rgb), 0.3);
+  --shadow-pulse-primary-start: 0 0 0 0 rgba(var(--primary-color-rgb), 0.4);
+  --shadow-pulse-primary-end: 0 0 0 8px rgba(var(--primary-color-rgb), 0);
+  --shadow-flash-primary: 0 0 0 3px rgba(var(--primary-color-rgb), 0.35);
+  --shimmer-base: rgba(148, 163, 184, 0.12);
+  --shimmer-base-still: rgba(148, 163, 184, 0.14);
+  --shimmer-sweep: rgba(255, 255, 255, 0.14);
+  --shimmer-sweep-soft: rgba(255, 255, 255, 0.06);
+  --shimmer-band-dim: rgba(255, 255, 255, 0.06);
+  --shimmer-band-bright: rgba(255, 255, 255, 0.1);
+  --shimmer-icon: rgba(148, 163, 184, 0.35);
+  --warning-text-strong: var(--warning-dark);
+  --brand-youtube: #ff0000;
 }
 
 /* Global styles that should adapt to theme */

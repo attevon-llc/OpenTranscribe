@@ -148,13 +148,9 @@
   }
 
   .skel-thumb-icon {
-    color: rgba(100, 116, 139, 0.35);
+    color: var(--shimmer-icon);
     position: relative;
     z-index: var(--z-base);
-  }
-
-  :global([data-theme='dark']) .skel-thumb-icon {
-    color: rgba(148, 163, 184, 0.35);
   }
 
   .skel-body {

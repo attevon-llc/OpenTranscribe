@@ -1,23 +1,27 @@
 #!/bin/bash
 #
-# Run one of the smoke legs (2b, 2c, 2d) of the test pipeline on its own fresh stack built from the
+# Run one of the smoke legs (2b, 2c, 2d, llm) of the test pipeline on its own fresh stack built from the
 # release images: start the stack on the leg's port block, run the existing smoke against it, and
 # always destroy the stack afterwards.
 #
 # Usage:
-#   scripts/test/smoke-on-built.sh <2b|2c|2d> <version> [--dry-run]
+#   scripts/test/smoke-on-built.sh <2b|2c|2d|llm> <version> [--dry-run]
 #   scripts/test/smoke-on-built.sh --help
 #
 #   2b  GPU scaling smoke     block smoke-b, --gpu-scale on the cards of OT_PIPELINE_GPU_CARDS
 #                             (space list; default 1 2), scripts/test/gpu-scale-smoke.sh
 #   2c  engine readiness      block smoke-c, scripts/engine/engine-smoke.sh
 #   2d  lite (CPU-only)       block smoke-d, --lite, scripts/test/lite-smoke.sh
+#   llm real-model LLM leg    block llm, --with-llm-test: the engine on the first card of
+#                             OT_PIPELINE_GPU_CARDS, the vLLM (LLM_TEST_GPU_DEVICE_ID) on the second,
+#                             then the full pipeline smoke (test_full_pipeline_smoke.py)
 #
 # The fresh name is the block name (scripts/cli/opentr-fresh.sh turns any name into a slug), the
 # port offset comes from scripts/lib/port_blocks.py. The destroy keeps the images: the later legs
 # of the pipeline need the built ones.
 #
-# Overrides, for tests only: OT_SMOKE_OPENTR (default ./opentr.sh).
+# Overrides, for tests only: OT_SMOKE_OPENTR (default ./opentr.sh), OT_SMOKE_E2E (default
+# scripts/test/e2e/run-e2e.sh, mode llm).
 #
 # Exit codes: the smoke's (0 pass, 1 fail, 4 not measured); 2 for a misuse; the start's code when
 # the stack does not come up.
@@ -27,7 +31,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OPENTR="${OT_SMOKE_OPENTR:-./opentr.sh}"
 
-usage() { sed -n '3,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '3,28p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 MODE=""
 VERSION=""
@@ -78,8 +82,17 @@ case "$MODE" in
         SMOKE=(scripts/test/lite-smoke.sh)
         START_FLAGS=(--lite)
         ;;
+    llm)
+        BLOCK="llm"
+        read -r -a CARDS <<<"${OT_PIPELINE_GPU_CARDS:-1 2}"
+        ((${#CARDS[@]} >= 2)) || {
+            echo "mode llm needs two distinct cards (engine, then LLM) in OT_PIPELINE_GPU_CARDS: not measured" >&2; exit 4
+        }
+        START_FLAGS=(--with-llm-test)
+        START_ENV=("ENGINE_GPU_DEVICE_ID=${CARDS[0]}" "LLM_TEST_GPU_DEVICE_ID=${CARDS[1]}")
+        ;;
     *)
-        echo "unknown mode: $MODE (2b, 2c or 2d)" >&2; exit 2
+        echo "unknown mode: $MODE (2b, 2c, 2d or llm)" >&2; exit 2
         ;;
 esac
 
@@ -87,7 +100,13 @@ cd "$REPO_ROOT"
 OFFSET="$(python3 scripts/lib/port_blocks.py offset "$BLOCK")"
 
 START=(env "${START_ENV[@]}" "$OPENTR" start dev --fresh "$BLOCK" --port-offset "$OFFSET" --local-images "$VERSION" "${START_FLAGS[@]}")
-SMOKE_CMD=("${SMOKE[@]}" --fresh "$BLOCK")
+if [[ "$MODE" == "llm" ]]; then
+    # run-e2e.sh --fresh resolves the stack's URLs; the vLLM port is offset like every fresh port.
+    SMOKE_CMD=(env RUN_PIPELINE_SMOKE=1 "LLM_TEST_PORT=$((5195 + OFFSET))"
+        "${OT_SMOKE_E2E:-scripts/test/e2e/run-e2e.sh}" --fresh "$BLOCK" backend/tests/e2e/test_full_pipeline_smoke.py -v -rs)
+else
+    SMOKE_CMD=("${SMOKE[@]}" --fresh "$BLOCK")
+fi
 DESTROY=("$OPENTR" fresh-destroy "$BLOCK" --yes --keep-images)
 
 if ((DRY_RUN)); then
@@ -101,5 +120,17 @@ trap '"${DESTROY[@]}" || echo "warning: fresh-destroy $BLOCK failed; remove it b
 
 "${START[@]}"
 rc=0
+if [[ "$MODE" == "llm" ]]; then
+    # pytest exits 0 when the smoke skips (opt-in missing, no LLM reachable); that is not a pass.
+    LOG="$(mktemp)"
+    trap 'rm -f "$LOG"; "${DESTROY[@]}" || echo "warning: fresh-destroy $BLOCK failed; remove it by hand" >&2' EXIT
+    "${SMOKE_CMD[@]}" > >(tee "$LOG") 2>&1 || rc=$?
+    wait
+    if ((rc == 0)) && { grep -Eq '[0-9]+ skipped|no tests ran' "$LOG" || ! grep -Eq '[0-9]+ passed' "$LOG"; }; then
+        echo "llm smoke did not run to a pass (skipped or no tests ran): not measured" >&2
+        rc=4
+    fi
+    exit "$rc"
+fi
 "${SMOKE_CMD[@]}" || rc=$?
 exit "$rc"

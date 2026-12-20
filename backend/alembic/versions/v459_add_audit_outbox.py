@@ -44,7 +44,7 @@ STATUSES = ("pending", "sent", "rejected")
 
 UPGRADE_SQL = """
 CREATE TABLE IF NOT EXISTS audit_outbox (
-    id BIGSERIAL PRIMARY KEY,
+    id BIGSERIAL CONSTRAINT audit_outbox_pkey PRIMARY KEY,
     event_uuid UUID NOT NULL,
     event_type VARCHAR(100) NOT NULL,
     payload JSONB NOT NULL,

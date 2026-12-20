@@ -1,4 +1,8 @@
-"""The engine Rust gates leave leg 1.1b for their own stage-1 leg 1.1e, run in the background (H-3).
+"""The engine Rust gates leave leg 1.1b for their own stage-1 legs, run in the background (H-3).
+
+Three legs, ``1.1e-lint`` (clippy, check, patched, deny), ``1.1e-test`` and ``1.1e-doc``, each in a
+cargo target dir of its own (``test_engine_arm_target_dirs.py``), so they overlap instead of one
+leg running the six arms back to back (test-speedup plan, item 2).
 
 CI already splits them: the pre-commit workflow SKIPs ``ENGINE_GATE_HOOKS`` and engine.yml runs
 each arm through ``scripts/engine/engine-cargo-hook.sh``. Leg 1.1b does the same (``SKIP``, read
@@ -31,6 +35,9 @@ pytestmark = pytest.mark.unit
 CONFIG = REPO / ".pre-commit-config.yaml"
 WORKFLOW = REPO / ".github" / "workflows" / "pre-commit.yml"
 ENGINE_HOOK = "scripts/engine/engine-cargo-hook.sh"
+ENGINE_LEGS = ("1.1e-lint", "1.1e-test", "1.1e-doc")
+# The six push-stage arms leg 1.1e ran before the split; every one must still run, once.
+PUSH_ARMS = {"clippy", "check", "patched", "test", "doc", "deny"}
 
 
 def _yaml(path: Path) -> dict[str, Any]:
@@ -60,10 +67,25 @@ def _legs() -> dict[str, str]:
     return legs
 
 
+def _arms_of(leg: str) -> list[str]:
+    command = _legs()[leg]
+    loop = re.search(r"\bfor arm in ([a-z ]+); do " + re.escape(ENGINE_HOOK), command)
+    if loop:
+        return loop.group(1).split()
+    single = re.fullmatch(re.escape(ENGINE_HOOK) + r" ([a-z]+)", command)
+    assert single, f"leg {leg} is neither a loop over engine-cargo-hook.sh arms nor one arm"
+    return [single.group(1)]
+
+
 def _arms_of_1_1e() -> list[str]:
-    loop = re.search(r"\bfor arm in ([a-z ]+); do " + re.escape(ENGINE_HOOK), _legs()["1.1e"])
-    assert loop, "leg 1.1e no longer loops over engine-cargo-hook.sh arms"
-    return loop.group(1).split()
+    return [arm for leg in ENGINE_LEGS for arm in _arms_of(leg)]
+
+
+def _matrix_command(source: str, leg: str) -> str:
+    """The command text of one LEGS row, as written in the file (for a scratch-repo replacement)."""
+    row = re.search(rf'"{re.escape(leg)}\|1\|[^|]*\|([^|]*)\|standard"', source)
+    assert row, f"no LEGS row for {leg}"
+    return row.group(1)
 
 
 def test_every_push_stage_hook_runs_exactly_once_across_1_1b_and_1_1e() -> None:
@@ -87,15 +109,24 @@ def test_every_push_stage_hook_runs_exactly_once_across_1_1b_and_1_1e() -> None:
         if h.get("entry", "").startswith(ENGINE_HOOK) and "pre-push" in h["stages"]
     }
     arms = _arms_of_1_1e()
-    assert len(arms) == len(set(arms)), f"an arm runs twice in leg 1.1e: {arms}"
+    assert len(arms) == len(set(arms)), f"an arm runs twice across the 1.1e legs: {arms}"
     unknown = set(arms) - set(by_arm)
-    assert not unknown, f"leg 1.1e runs arms that are no push-stage hook: {unknown}"
+    assert not unknown, f"the 1.1e legs run arms that are no push-stage hook: {unknown}"
     in_1_1e = {by_arm[arm] for arm in arms}
     assert not in_1_1b & in_1_1e, f"hooks run in both legs: {in_1_1b & in_1_1e}"
     assert not (in_1_1b | in_1_1e) & in_1_11, "a chart hook runs in 1.11 and again"
     assert in_1_1b | in_1_1e | in_1_11 == push, (
         f"push-stage hooks no leg runs: {push - in_1_1b - in_1_1e - in_1_11}"
     )
+
+
+def test_the_split_keeps_every_arm_leg_1_1e_ran() -> None:
+    """CONTROL for "nothing dropped": the three legs together run exactly the six former arms,
+    each in the one leg the split gave it."""
+    assert sorted(_arms_of_1_1e()) == sorted(PUSH_ARMS)
+    assert _arms_of("1.1e-test") == ["test"] and _arms_of("1.1e-doc") == ["doc"]
+    assert set(_arms_of("1.1e-lint")) == {"clippy", "check", "patched", "deny"}
+    assert "1.1e" not in _legs(), "the unsplit leg 1.1e is back beside its three parts"
 
 
 def test_the_skip_list_is_read_from_the_workflow_not_spelled() -> None:
@@ -123,24 +154,32 @@ def test_stage_1_starts_the_engine_leg_first_and_runs_it_once() -> None:
     )
     assert proc.returncode == 0, proc.stderr
     ids = re.findall(r"^\[dry-run\] (\S+) ", proc.stderr, re.MULTILINE)
-    assert ids[0] == "1.1e" and ids.count("1.1e") == 1, ids
+    assert sorted(ids[:3]) == sorted(ENGINE_LEGS), ids
+    assert all(ids.count(leg) == 1 for leg in ENGINE_LEGS), ids
 
 
 def test_the_engine_leg_overlaps_the_other_stage_1_legs(tmp_path: Path) -> None:
     """Each of the two legs waits for a file only the other one writes, so both pass only when they
-    run at the same time; serially, the first would time out and fail."""
+    run at the same time; serially, the first would time out and fail. The three engine legs
+    chain the same way: test waits for lint's start, doc for test's file, so no serial order
+    passes."""
     legs = _legs()
     bg = (
         "touch bg-started; for i in {1..40}; do test -f fg-done && exit 0; sleep 0.25; done; exit 1"
     )
     fg = "for i in {1..40}; do test -f bg-started && touch fg-done && exit 0; sleep 0.25; done; exit 1"
     source = MATRIX.read_text(encoding="utf-8")
-    old_1_1e = re.search(r'"1\.1e\|1\|[^|]*\|([^|]*)\|standard"', source)
-    assert old_1_1e
+    cmd = {leg: _matrix_command(source, leg) for leg in ENGINE_LEGS}
+
+    def ring(wait: str, mine: str) -> str:
+        return f"for i in {{1..40}}; do test -f {wait} && touch {mine} && exit 0; sleep 0.25; done; exit 1"
+
     root = scratch_repo(
         tmp_path,
         {
-            old_1_1e.group(1): bg,
+            cmd["1.1e-lint"]: bg,
+            cmd["1.1e-test"]: ring("bg-started", "test-done"),
+            cmd["1.1e-doc"]: ring("test-done", "doc-done"),
             "backend/venv/bin/python3 scripts/guards/audit-route-coverage.py --json": fg,
         },
     )
@@ -152,8 +191,8 @@ def test_the_engine_leg_overlaps_the_other_stage_1_legs(tmp_path: Path) -> None:
     verdicts = {r[0]: r[1] for r in rows}
     assert sorted(verdicts) == sorted(i for i in legs if i.startswith("1.")), rows
     assert len(rows) == len(verdicts), f"a leg is recorded twice: {rows}"
-    assert verdicts["1.1e"] == "PASS" and verdicts["1.8"] == "PASS", (rows, done.stderr)
-    assert "→ 1.1e" in done.stderr, "the background leg's notes were not replayed"
+    assert all(verdicts[leg] == "PASS" for leg in (*ENGINE_LEGS, "1.8")), (rows, done.stderr)
+    assert "→ 1.1e-lint" in done.stderr, "the background leg's notes were not replayed"
 
 
 def test_an_interrupt_stops_the_background_leg_with_sigterm_and_waits(tmp_path: Path) -> None:
@@ -165,13 +204,19 @@ def test_an_interrupt_stops_the_background_leg_with_sigterm_and_waits(tmp_path: 
     import time
 
     source = MATRIX.read_text(encoding="utf-8")
-    old_1_1e = re.search(r'"1\.1e\|1\|[^|]*\|([^|]*)\|standard"', source)
-    assert old_1_1e
     sleeper = (
         "echo $$ > bg.pid; trap 'echo term > got-term; exit 143' TERM; touch bg-started; "
         "sleep 60 & wait"
     )
-    root = scratch_repo(tmp_path, {old_1_1e.group(1): sleeper})
+    # The lint leg is the sleeper; the other two engine legs end at once.
+    root = scratch_repo(
+        tmp_path,
+        {
+            _matrix_command(source, "1.1e-lint"): sleeper,
+            _matrix_command(source, "1.1e-test"): "true",
+            _matrix_command(source, "1.1e-doc"): "true",
+        },
+    )
     proc = subprocess.Popen(
         ["bash", "scripts/test/test-matrix.sh", "1"],
         cwd=root,
@@ -180,7 +225,8 @@ def test_an_interrupt_stops_the_background_leg_with_sigterm_and_waits(tmp_path: 
         text=True,
         start_new_session=True,
     )
-    foreground = [i for i in _legs() if i.startswith("1.") and i != "1.1e"]
+    foreground = [i for i in _legs() if i.startswith("1.") and i not in ENGINE_LEGS]
+    background_done = ["1.1e-test", "1.1e-doc"]
     try:
         # Ready when the sleeper runs and every foreground leg has its status line: the
         # dispatcher is then waiting for the background leg, which is what the interrupt is for.
@@ -191,7 +237,9 @@ def test_an_interrupt_stops_the_background_leg_with_sigterm_and_waits(tmp_path: 
                 for f in (root / ".test-matrix").glob("*/status.tsv")
                 for line in f.read_text().splitlines()
             ]
-            if (root / "bg-started").exists() and sorted(rows) == sorted(foreground):
+            if (root / "bg-started").exists() and sorted(rows) == sorted(
+                foreground + background_done
+            ):
                 break
             time.sleep(0.2)
         else:

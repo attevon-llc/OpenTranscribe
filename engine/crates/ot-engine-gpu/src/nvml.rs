@@ -351,6 +351,9 @@ pub struct GpuSample {
 pub trait GpuMetricsSink: Send + Sync {
     /// Record one sample.
     fn record(&self, sample: &GpuSample);
+
+    /// A sample failed; `consecutive` failures have happened in a row. The default ignores it.
+    fn sample_failed(&self, _consecutive: u32) {}
 }
 
 /// Samples NVML and the ledger every `observability.nvml_sample_ms`.
@@ -451,6 +454,7 @@ impl NvmlSampler {
     pub async fn run(self: Arc<Self>, cancel: CancellationToken) {
         let mut ticks = tokio::time::interval(self.period);
         ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let mut failures: u32 = 0;
         loop {
             tokio::select! {
                 () = cancel.cancelled() => return,
@@ -458,9 +462,17 @@ impl NvmlSampler {
             }
             let sampler = Arc::clone(&self);
             match tokio::task::spawn_blocking(move || sampler.sample_once()).await {
-                Ok(Ok(_)) => {}
-                Ok(Err(e)) => tracing::warn!(error = %e, "NVML sample failed"),
-                Err(e) => tracing::warn!(error = %e, "NVML sample task failed"),
+                Ok(Ok(_)) => failures = 0,
+                Ok(Err(e)) => {
+                    tracing::warn!(error = %e, "NVML sample failed");
+                    failures = failures.saturating_add(1);
+                    self.sink.sample_failed(failures);
+                }
+                Err(e) => {
+                    tracing::warn!(error = %e, "NVML sample task failed");
+                    failures = failures.saturating_add(1);
+                    self.sink.sample_failed(failures);
+                }
             }
         }
     }
@@ -576,5 +588,58 @@ mod tests {
     fn the_default_source_reports_no_optional_status() {
         let nvml = FakeNvml::new(Vec::new());
         assert_eq!(nvml.optional_status(UUID).unwrap(), NvmlStatus::default());
+    }
+
+    #[derive(Default)]
+    struct Failures(Mutex<Vec<u32>>);
+    impl GpuMetricsSink for Failures {
+        fn record(&self, _sample: &GpuSample) {}
+        fn sample_failed(&self, consecutive: u32) {
+            self.0.lock().unwrap().push(consecutive);
+        }
+    }
+
+    #[tokio::test]
+    async fn the_run_loop_reports_consecutive_failures() {
+        let inner = FakeNvml::new(vec![NvmlDeviceInfo {
+            name: "Test card".to_owned(),
+            uuid: UUID.to_owned(),
+            total_bytes: 12_288 * MIB,
+            compute_capability: (8, 6),
+        }]);
+        // No reading set: every sample fails.
+        let nvml: Arc<dyn NvmlSource> = Arc::new(inner);
+        let identity = GpuIdentity::query(Some(nvml.as_ref()), UUID)
+            .unwrap()
+            .unwrap();
+        let budget = VramBudget {
+            vram_budget_mb: 11_200,
+            headroom_mb: 1_000,
+            reserved_external_mb: 0,
+            pcm_arena_mb: 0,
+        };
+        let probe = Arc::new(FakeProbe::new(8_000 * MIB, 12_288 * MIB));
+        let governor: Arc<dyn Governor> = Arc::new(EvictingGovernor::new(budget, probe).unwrap());
+        let sink = Arc::new(Failures::default());
+        let sampler = Arc::new(NvmlSampler::new(
+            nvml,
+            &identity,
+            governor,
+            Arc::clone(&sink) as Arc<dyn GpuMetricsSink>,
+            Duration::from_millis(5),
+        ));
+        let cancel = CancellationToken::new();
+        let task = tokio::spawn(Arc::clone(&sampler).run(cancel.clone()));
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        cancel.cancel();
+        task.await.unwrap();
+        let seen = sink.0.lock().unwrap().clone();
+        assert!(seen.len() >= 3, "{seen:?}");
+        assert!(
+            seen.iter()
+                .copied()
+                .eq(1..=u32::try_from(seen.len()).unwrap()),
+            "{seen:?}"
+        );
     }
 }

@@ -154,3 +154,17 @@ def test_no_pipeline_code_can_send_sigkill() -> None:
             elif name == "kill":
                 problems.append(f"{path.name}:{getattr(node, 'lineno', 0)}: .kill() sends SIGKILL")
     assert problems == []
+
+
+def test_every_leg_env_points_its_artefacts_under_the_run_dir(tmp_path: Path) -> None:
+    out = tmp_path / "run"
+    for leg_id, cards, shards in (("1.2", (), 0), ("rehearse", ("1",), 0), ("test", ("2", "2"), 2)):
+        env = runner.leg_env({"KEEP": "1"}, leg_id, out, "otp-1", cards, {}, shards)
+        assert env["OT_ARTIFACTS_DIR"] == str(out / "artifacts" / leg_id)
+        assert env["OT_PIPELINE_RUN_ID"] == "otp-1"
+        assert env["CUDA_DEVICE_ORDER"] == "PCI_BUS_ID"
+        assert env["KEEP"] == "1"
+    assert env["OT_TEST_SHARDS"] == "2"
+    assert env["OT_TEST_SHARD_CARDS"] == "2 2"
+    assert env["OT_PIPELINE_GPU_CARDS"] == "2"
+    assert "GPU_DEVICE_ID" not in env, "a two-slot leg has no single card to name"

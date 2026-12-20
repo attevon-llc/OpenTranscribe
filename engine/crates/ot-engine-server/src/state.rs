@@ -83,6 +83,11 @@ impl GpuCardCell {
         *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(card);
     }
 
+    /// Forgets the card: the sampler is not producing samples.
+    pub(crate) fn clear(&self) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    }
+
     /// The latest sample, `None` before the first one and on a CPU engine.
     pub(crate) fn get(&self) -> Option<GpuCard> {
         self.0

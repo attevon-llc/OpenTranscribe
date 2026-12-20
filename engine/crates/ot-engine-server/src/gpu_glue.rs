@@ -223,7 +223,20 @@ impl MetricsSink {
     }
 }
 
+/// Consecutive failed NVML samples after which the card is published as "not sampled".
+const SAMPLE_FAILURES_BEFORE_NOT_SAMPLED: u32 = 3;
+
 impl GpuMetricsSink for MetricsSink {
+    fn sample_failed(&self, consecutive: u32) {
+        if self.card.is_some() && consecutive == SAMPLE_FAILURES_BEFORE_NOT_SAMPLED {
+            crate::state::GPU_CARD.clear();
+            tracing::warn!(
+                consecutive,
+                "NVML sampler failing: the card is no longer published in the fleet record"
+            );
+        }
+    }
+
     fn record(&self, s: &GpuSample) {
         let m = &self.metrics;
         if let Some((name, uuid)) = &self.card {
@@ -390,6 +403,41 @@ mod tests {
         fn mem_info(&self) -> Result<(u64, u64), GpuError> {
             Ok((10 << 30, 12 << 30))
         }
+    }
+
+    fn a_sample() -> GpuSample {
+        GpuSample {
+            status: ot_engine_gpu::nvml::NvmlStatus::default(),
+            nvml_used_bytes: 1,
+            nvml_total_bytes: 2,
+            leased_weights_bytes: 0,
+            leased_workspace_bytes: 0,
+            leased_index_bytes: 0,
+            external_bytes: 0,
+            pool_used_bytes: 0,
+            pool_used_high_bytes: 0,
+            pool_reserved_bytes: 0,
+            utilization: 0.0,
+        }
+    }
+
+    #[test]
+    fn a_dead_sampler_clears_the_published_card_and_a_sample_restores_it() {
+        let metrics = Arc::new(EngineMetrics::default());
+        let sink = MetricsSink::new(metrics, Some(("Card".to_owned(), "GPU-x".to_owned())));
+        sink.record(&a_sample());
+        assert!(crate::state::GPU_CARD.get().is_some());
+        for n in 1..SAMPLE_FAILURES_BEFORE_NOT_SAMPLED {
+            sink.sample_failed(n);
+            assert!(
+                crate::state::GPU_CARD.get().is_some(),
+                "failure {n} keeps it"
+            );
+        }
+        sink.sample_failed(SAMPLE_FAILURES_BEFORE_NOT_SAMPLED);
+        assert_eq!(crate::state::GPU_CARD.get(), None);
+        sink.record(&a_sample());
+        assert!(crate::state::GPU_CARD.get().is_some());
     }
 
     #[test]

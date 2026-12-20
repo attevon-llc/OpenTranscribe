@@ -65,6 +65,14 @@ def open_watch_sources(page: Page) -> None:
     nav.first.click()
 
 
+def close_settings(page: Page) -> None:
+    """Close the Settings modal; its full-screen backdrop covers the navbar until it is gone."""
+    from playwright.sync_api import expect
+
+    page.locator(".settings-modal .modal-close-button").click()
+    expect(page.locator(".settings-modal")).to_have_count(0, timeout=10000)
+
+
 def new_bucket_name() -> str:
     """A run-unique bucket name matching the registered ``e2e-watch-<8 hex>`` sweep shape."""
     return f"{BUCKET_PREFIX}{uuid.uuid4().hex[:8]}"

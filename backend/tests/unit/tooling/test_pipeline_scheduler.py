@@ -259,3 +259,15 @@ def test_simulate_predicts_the_same_packing(tmp_path: Path) -> None:
     assert rows["a"][1:3] == (0, 1)
     assert rows["b"][1] == 1, "two stock legs must not be predicted side by side"
     assert rows["c"][1] == 1
+
+
+def test_a_group_with_no_shard_fails(tmp_path: Path) -> None:
+    group = model.Leg("g", "", "", ("check",), 1, 1, group="pre-push")
+    table = model.Table({"g": group}, {})
+    ctx = scheduler.RunContext(
+        tmp_path / "out", {"version": "0", "head": "h"}, dict(os.environ), "h", True
+    )
+    sched = scheduler.Scheduler(table, ["g"], scheduler.ResourcePool({}, {}), ctx)
+    got = {r.leg: r for r in asyncio.run(sched.run())}
+    assert got["g"].verdict == V.FAIL
+    assert got["g"].note == "no shard ran"

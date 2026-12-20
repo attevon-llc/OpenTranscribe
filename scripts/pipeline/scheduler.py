@@ -285,7 +285,10 @@ class Scheduler:
         start = min((r.start for r in shards), default=now)
         end = max((r.end for r in shards), default=now)
         note = f'{len(bad)} of {len(shards)} shards not green: {", ".join(bad[:10])}' if bad else ''
-        verdict = Verdict.FAIL if bad else Verdict.PASS
+        if not shards:
+            # A group that checked nothing proves nothing (an empty hook list, a broken split).
+            note = 'no shard ran'
+        verdict = Verdict.FAIL if bad or not shards else Verdict.PASS
         self._finish(runner.LegResult(leg.id, verdict, start, end, None, note))
 
     def _decided_without_running(self, leg: Leg, key: str | None) -> bool:

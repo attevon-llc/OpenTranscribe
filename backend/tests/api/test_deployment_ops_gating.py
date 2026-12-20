@@ -88,7 +88,7 @@ OPS = (
     Op(
         "POST",
         "/api/search/repair-indices",
-        "app.api.endpoints.search.search_index_health._probe_index_health",
+        "app.services.search.index_repair._probe_index_health",
         extra_patches={"app.services.opensearch_service.opensearch_client": object()},
     ),
     Op(
@@ -112,6 +112,13 @@ OPS = (
         f"/api/search/models/neural/{MODEL}/undeploy",
         "app.services.search.ml_model_service.get_ml_model_service",
     ),
+    Op("GET", "/api/admin/timing", "app.api.endpoints.transcription.admin_timing.list_timing_page"),
+    Op(
+        "GET",
+        "/api/admin/timing-summary/recent",
+        "app.api.endpoints.transcription.admin_timing.list_timing_page",
+    ),
+    Op("GET", "/api/admin/timing/some-task", "app.utils.benchmark_timing.fetch_all_strict"),
     Op(
         "POST",
         "/api/admin/data-integrity",

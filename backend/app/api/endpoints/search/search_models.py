@@ -48,8 +48,24 @@ class NeuralModelAction(BaseModel):
 _ADMIN_RESPONSES: dict[int | str, dict[str, Any]] = {
     401: {"description": "No valid session or token."},
     403: {"description": "The caller is not an administrator, or the scope is not the deployment."},
-    500: {"description": "OpenSearch refused the operation; see its logs."},
+    500: {
+        "description": "OpenSearch refused the operation or the bounded wait ran out; see its logs."
+    },
+    503: {"description": "The OpenSearch ML model registry could not be read."},
 }
+
+
+def _require_known_model(model_name: str) -> None:
+    """400 unless ``model_name`` is a key of the registry this build offers.
+
+    One check for register, deploy and undeploy, so an operator cannot reach an arbitrary
+    model OpenSearch happens to hold through these routes.
+    """
+    if model_name not in OPENSEARCH_EMBEDDING_MODELS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unknown model: {model_name}. Available: {list(OPENSEARCH_EMBEDDING_MODELS)}",
+        )
 
 
 def switch_model(model_name: str, triggered_by: int) -> dict[str, Any]:
@@ -174,7 +190,9 @@ def register_neural_model(
     """Register a neural model in OpenSearch.
 
     Downloads and registers the model from HuggingFace. This may take
-    several minutes depending on model size.
+    several minutes depending on model size. The wait is bounded at 300 seconds
+    (``_REGISTRATION_MAX_WAIT``); when it runs out the answer is 500, and the
+    registration may still finish in OpenSearch, so call the route again to find it.
 
     Args:
         model_name: Full model name from OPENSEARCH_EMBEDDING_MODELS.
@@ -185,11 +203,7 @@ def register_neural_model(
         Dict with registration status and model_id.
     """
     ctx.bypass.require_deployment_scope("Registering a neural model")
-    if model_name not in OPENSEARCH_EMBEDDING_MODELS:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unknown model: {model_name}. Available: {list(OPENSEARCH_EMBEDDING_MODELS.keys())}",
-        )
+    _require_known_model(model_name)
 
     from app.services.search.ml_model_service import get_ml_model_service
 
@@ -227,6 +241,7 @@ def register_neural_model(
     summary="Deploy a neural search model",
     responses={
         **_ADMIN_RESPONSES,
+        400: {"description": "The model name is not one this build offers."},
         404: {"description": "The model is not registered yet."},
     },
 )
@@ -249,6 +264,7 @@ def deploy_neural_model(
         Dict with deployment status.
     """
     ctx.bypass.require_deployment_scope("Deploying a neural model")
+    _require_known_model(model_name)
     from app.services.search.ml_model_service import get_ml_model_service
 
     ml_service = get_ml_model_service()
@@ -286,6 +302,7 @@ def deploy_neural_model(
     summary="Undeploy a neural search model",
     responses={
         **_ADMIN_RESPONSES,
+        400: {"description": "The model name is not one this build offers."},
         404: {"description": "The model is not registered."},
     },
 )
@@ -307,6 +324,7 @@ def undeploy_neural_model(
         Dict with undeploy status.
     """
     ctx.bypass.require_deployment_scope("Undeploying a neural model")
+    _require_known_model(model_name)
     from app.services.search.ml_model_service import get_ml_model_service
 
     ml_service = get_ml_model_service()

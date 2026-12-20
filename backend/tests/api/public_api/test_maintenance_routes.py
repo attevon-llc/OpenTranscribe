@@ -25,8 +25,9 @@ from app.api.endpoints.search.search_models import NeuralModelAction
 from app.api.endpoints.system.admin_maintenance import MediaDurationBackfillStarted
 from app.api.endpoints.transcription.admin_timing import TimingDetail
 from app.api.endpoints.transcription.admin_timing import TimingPage
-from app.api.endpoints.transcription.admin_timing import TimingSummaryPage
 from app.core.embedding_models import OPENSEARCH_EMBEDDING_MODELS
+from app.core.exceptions import ServiceUnavailableError
+from app.db.keyset import encode_cursor
 from app.models.media import MediaFile
 from app.models.pipeline_timing import FilePipelineTiming
 
@@ -191,27 +192,35 @@ def test_timing_list_pages_without_repeating_or_skipping(
 def test_timing_summary_pages_without_repeating_or_skipping(
     client, admin_token_headers, admin_user, db_session
 ):
-    _rows(db_session, admin_user, 3)
-    first = client.get("/api/admin/timing-summary/recent?limit=1", headers=admin_token_headers)
-    page = TimingSummaryPage.model_validate(first.json())
-    assert page.count == 1 and page.next_cursor
-    second = TimingSummaryPage.model_validate(
-        client.get(
-            f"/api/admin/timing-summary/recent?limit=1&cursor={page.next_cursor}",
-            headers=admin_token_headers,
-        ).json()
+    created = _rows(db_session, admin_user, 5)
+    pages = _walk(
+        client, admin_token_headers, "/api/admin/timing-summary/recent", admin_user.uuid, 2
     )
-    assert second.items[0]["task_id"] != page.items[0]["task_id"]
+    assert [len(p) for p in pages] == [2, 2, 1]
+    flat = [t for p in pages for t in p]
+    assert len(flat) == len(set(flat)) == 5
+    assert set(flat) == set(created)
 
 
-def test_timing_list_rejects_a_foreign_cursor(client, admin_token_headers):
-    response = client.get("/api/admin/timing?cursor=not-a-cursor", headers=admin_token_headers)
+@pytest.mark.parametrize("path", ["/api/admin/timing", "/api/admin/timing-summary/recent"])
+@pytest.mark.parametrize(
+    "raw",
+    ["not-a-cursor", [1, 2], ["x"], [1, 2, 3]],
+    ids=["garbage", "two-ints", "one-string", "three-ints"],
+)
+def test_a_foreign_cursor_is_422_invalid_cursor(client, admin_token_headers, path, raw):
+    token = raw if isinstance(raw, str) else encode_cursor(raw)
+    response = client.get(f"{path}?cursor={token}", headers=admin_token_headers)
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+    assert response.json()["detail"] == {"code": "invalid_cursor"}
 
 
-def test_timing_list_limit_is_bounded(client, admin_token_headers):
-    response = client.get("/api/admin/timing?limit=501", headers=admin_token_headers)
-    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+@pytest.mark.parametrize("path", ["/api/admin/timing", "/api/admin/timing-summary/recent"])
+def test_an_oversized_cursor_or_limit_is_422(client, admin_token_headers, path):
+    long_cursor = client.get(f"{path}?cursor={'a' * 513}", headers=admin_token_headers)
+    assert long_cursor.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+    too_many = client.get(f"{path}?limit=101", headers=admin_token_headers)
+    assert too_many.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 
 
 def test_timing_detail_is_its_model(client, admin_token_headers, admin_user, db_session):
@@ -224,4 +233,39 @@ def test_timing_detail_is_its_model(client, admin_token_headers, admin_user, db_
 
 def test_timing_list_is_its_model(client, admin_token_headers):
     response = client.get("/api/admin/timing", headers=admin_token_headers)
+    assert response.status_code == status.HTTP_200_OK
     assert TimingPage.model_validate(response.json()).count >= 0
+
+
+class _RegistryDown:
+    def find_model_by_name(self, _name):
+        raise ServiceUnavailableError("The ML model registry is unavailable.")
+
+
+@pytest.mark.parametrize("verb", ["deploy", "undeploy"])
+def test_an_unreadable_registry_is_503(client, admin_token_headers, verb):
+    with patch(
+        "app.services.search.ml_model_service.get_ml_model_service",
+        return_value=_RegistryDown(),
+    ):
+        response = client.post(f"{_NEURAL}/{verb}", headers=admin_token_headers)
+    assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+
+
+@pytest.mark.parametrize("verb", ["register", "deploy", "undeploy"])
+def test_a_model_outside_the_registry_is_400(client, admin_token_headers, verb):
+    response = client.post(
+        f"/api/search/models/neural/not-in-the-registry/{verb}", headers=admin_token_headers
+    )
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+
+def test_timing_list_rejects_a_foreign_cursor(client, admin_token_headers):
+    response = client.get("/api/admin/timing?cursor=not-a-cursor", headers=admin_token_headers)
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+    assert response.json()["detail"] == {"code": "invalid_cursor"}
+
+
+def test_timing_list_limit_is_bounded(client, admin_token_headers):
+    response = client.get("/api/admin/timing?limit=101", headers=admin_token_headers)
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY

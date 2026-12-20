@@ -30360,9 +30360,6 @@
         "example": {
           "derived_from_redis": {},
           "markers_raw": {},
-          "persisted": {
-            "task_id": "6f1c0a52-3c1e-4c9e-9a53-0d6f2f0f7c11"
-          },
           "source": [
             "postgres"
           ],
@@ -30384,15 +30381,13 @@
           "persisted": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/TimingRow"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "The durable row, or null.",
-            "title": "Persisted"
+            "description": "The durable row, or null."
           },
           "source": {
             "description": "Where the data came from: redis, postgres or both.",
@@ -30427,8 +30422,7 @@
           },
           "items": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/TimingRow"
             },
             "title": "Items",
             "type": "array"
@@ -30453,6 +30447,137 @@
         "title": "TimingPage",
         "type": "object"
       },
+      "TimingRow": {
+        "additionalProperties": true,
+        "description": "One persisted timing row: the named fields plus every marker column of the table.",
+        "properties": {
+          "asr_provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asr Provider"
+          },
+          "audio_duration_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Duration S"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO 8601 timestamp.",
+            "title": "Created At"
+          },
+          "file_size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Size Bytes"
+          },
+          "file_uuid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Public id of the file.",
+            "title": "File Uuid"
+          },
+          "fully_indexed_duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fully Indexed Duration Ms"
+          },
+          "http_flow": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Http Flow"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          },
+          "user_perceived_duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Perceived Duration Ms"
+          },
+          "user_uuid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Public id of the owner.",
+            "title": "User Uuid"
+          },
+          "whisper_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whisper Model"
+          }
+        },
+        "required": [
+          "task_id",
+          "file_uuid",
+          "user_uuid",
+          "created_at"
+        ],
+        "title": "TimingRow",
+        "type": "object"
+      },
       "TimingSummaryPage": {
         "description": "One page of the compact timing projection, newest first.",
         "properties": {
@@ -30462,8 +30587,7 @@
           },
           "items": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/TimingSummaryRow"
             },
             "title": "Items",
             "type": "array"
@@ -30486,6 +30610,176 @@
           "items"
         ],
         "title": "TimingSummaryPage",
+        "type": "object"
+      },
+      "TimingSummaryRow": {
+        "description": "The headline durations and context of one timing row.",
+        "properties": {
+          "asr_provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asr Provider"
+          },
+          "audio_duration_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Duration S"
+          },
+          "concurrent_files_at_dispatch": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concurrent Files At Dispatch"
+          },
+          "cpu_worker_cold": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpu Worker Cold"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "file_size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Size Bytes"
+          },
+          "file_uuid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Uuid"
+          },
+          "fully_indexed_duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fully Indexed Duration Ms"
+          },
+          "gpu_worker_cold": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gpu Worker Cold"
+          },
+          "http_flow": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Http Flow"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          },
+          "user_perceived_duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Perceived Duration Ms"
+          },
+          "user_uuid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Uuid"
+          },
+          "whisper_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whisper Model"
+          }
+        },
+        "required": [
+          "task_id",
+          "file_uuid",
+          "user_uuid",
+          "created_at",
+          "audio_duration_s",
+          "file_size_bytes",
+          "whisper_model",
+          "asr_provider",
+          "http_flow",
+          "user_perceived_duration_ms",
+          "fully_indexed_duration_ms",
+          "cpu_worker_cold",
+          "gpu_worker_cold",
+          "concurrent_files_at_dispatch"
+        ],
+        "title": "TimingSummaryRow",
         "type": "object"
       },
       "Token": {
@@ -42905,7 +43199,7 @@
     },
     "/api/admin/timing": {
       "get": {
-        "description": "Return one keyset page of persisted timing rows, most recent first.\n\nAn unknown ``user_uuid`` matches nothing (an empty page, never every row).",
+        "description": "Return one keyset page of persisted timing rows, most recent first.\n\nAn unknown ``user_uuid`` matches nothing (an empty page, never every row). ``limit`` is\ncapped at the keyset page ceiling (100), the same for every cursor-paged list.",
         "operationId": "list_recent_timings_api_admin_timing_get",
         "parameters": [
           {
@@ -42914,7 +43208,7 @@
             "required": false,
             "schema": {
               "default": 50,
-              "maximum": 500,
+              "maximum": 100,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
@@ -42928,6 +43222,7 @@
             "schema": {
               "anyOf": [
                 {
+                  "maxLength": 512,
                   "type": "string"
                 },
                 {
@@ -42973,7 +43268,7 @@
             "description": "No valid session or token."
           },
           "403": {
-            "description": "The caller is not an administrator."
+            "description": "The caller is not an administrator, or the scope is not the deployment."
           },
           "422": {
             "description": "Bad limit, user uuid or cursor."
@@ -43001,7 +43296,7 @@
             "required": false,
             "schema": {
               "default": 50,
-              "maximum": 500,
+              "maximum": 100,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
@@ -43015,6 +43310,7 @@
             "schema": {
               "anyOf": [
                 {
+                  "maxLength": 512,
                   "type": "string"
                 },
                 {
@@ -43041,7 +43337,7 @@
             "description": "No valid session or token."
           },
           "403": {
-            "description": "The caller is not an administrator."
+            "description": "The caller is not an administrator, or the scope is not the deployment."
           },
           "422": {
             "description": "Bad limit or cursor."
@@ -43091,7 +43387,7 @@
             "description": "No valid session or token."
           },
           "403": {
-            "description": "The caller is not an administrator."
+            "description": "The caller is not an administrator, or the scope is not the deployment."
           },
           "404": {
             "description": "Neither Redis nor Postgres holds data for the task id."
@@ -60503,6 +60799,9 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "description": "The model name is not one this build offers."
+          },
           "401": {
             "description": "No valid session or token."
           },
@@ -60523,7 +60822,10 @@
             "description": "Validation Error"
           },
           "500": {
-            "description": "OpenSearch refused the operation; see its logs."
+            "description": "OpenSearch refused the operation or the bounded wait ran out; see its logs."
+          },
+          "503": {
+            "description": "The OpenSearch ML model registry could not be read."
           }
         },
         "security": [
@@ -60539,7 +60841,7 @@
     },
     "/api/search/models/neural/{model_name}/register": {
       "post": {
-        "description": "Register a neural model in OpenSearch.\n\nDownloads and registers the model from HuggingFace. This may take\nseveral minutes depending on model size.\n\nArgs:\n    model_name: Full model name from OPENSEARCH_EMBEDDING_MODELS.\n    ctx: Request context (user, tenant and role).\n    current_user: The authenticated user.\n\nReturns:\n    Dict with registration status and model_id.",
+        "description": "Register a neural model in OpenSearch.\n\nDownloads and registers the model from HuggingFace. This may take\nseveral minutes depending on model size. The wait is bounded at 300 seconds\n(``_REGISTRATION_MAX_WAIT``); when it runs out the answer is 500, and the\nregistration may still finish in OpenSearch, so call the route again to find it.\n\nArgs:\n    model_name: Full model name from OPENSEARCH_EMBEDDING_MODELS.\n    ctx: Request context (user, tenant and role).\n    current_user: The authenticated user.\n\nReturns:\n    Dict with registration status and model_id.",
         "operationId": "register_neural_model_api_search_models_neural__model_name__register_post",
         "parameters": [
           {
@@ -60584,7 +60886,10 @@
             "description": "Validation Error"
           },
           "500": {
-            "description": "OpenSearch refused the operation; see its logs."
+            "description": "OpenSearch refused the operation or the bounded wait ran out; see its logs."
+          },
+          "503": {
+            "description": "The OpenSearch ML model registry could not be read."
           }
         },
         "security": [
@@ -60625,6 +60930,9 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "description": "The model name is not one this build offers."
+          },
           "401": {
             "description": "No valid session or token."
           },
@@ -60645,7 +60953,10 @@
             "description": "Validation Error"
           },
           "500": {
-            "description": "OpenSearch refused the operation; see its logs."
+            "description": "OpenSearch refused the operation or the bounded wait ran out; see its logs."
+          },
+          "503": {
+            "description": "The OpenSearch ML model registry could not be read."
           }
         },
         "security": [
@@ -61162,7 +61473,7 @@
     },
     "/api/search/repair-indices": {
       "post": {
-        "description": "Repair corrupted OpenSearch indices.\n\nFor the speakers index (kNN), rebuilds from PostgreSQL data.\nFor other indices, attempts close/reopen and force merge strategies.\n\n**Ordered so the request transaction is released across the OpenSearch work.**\n``db`` comes from ``Depends(get_db)`` and lives for the whole request, so the\neight probe round trips below used to run with a Postgres transaction open\n(opened by the admin-auth dependency) — ACCESS SHARE held for the length of a\npossibly-unreachable cluster's timeouts. The probes and the non-speaker\nrepairs now run with nothing held; only ``rebuild_speaker_index`` needs\nPostgres, and it is left until last so it opens a fresh transaction of its own.\n\nReturns:\n    Dict with per-index repair results.",
+        "description": "Repair corrupted OpenSearch indices.\n\nFor the speakers index (kNN), rebuilds from PostgreSQL data.\nFor other indices, attempts close/reopen and force merge strategies.\n\n**Ordered so the request transaction is released across the OpenSearch work.**\n``db`` comes from ``Depends(get_db)`` and lives for the whole request, so the\neight probe round trips below used to run with a Postgres transaction open\n(opened by the admin-auth dependency) — ACCESS SHARE held for the length of a\npossibly-unreachable cluster's timeouts. The probes and the non-speaker\nrepairs now run with nothing held; only ``rebuild_speaker_index`` needs\nPostgres, and it is left until last so it opens a fresh transaction of its own.\n\nReturns:\n    The per-index repair results.",
         "operationId": "repair_indices_api_search_repair_indices_post",
         "responses": {
           "200": {

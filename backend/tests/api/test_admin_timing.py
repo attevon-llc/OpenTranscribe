@@ -183,7 +183,7 @@ def test_list_timing_envelope(client, admin_token_headers):
 def test_list_timing_includes_created_row(client, admin_token_headers, admin_user, db_session):
     """A freshly persisted row shows up in the admin listing."""
     row = _make_timing_row(db_session, admin_user)
-    response = client.get("/api/admin/timing?limit=500", headers=admin_token_headers)
+    response = client.get("/api/admin/timing?limit=100", headers=admin_token_headers)
     assert response.status_code == status.HTTP_200_OK
     task_ids = {item["task_id"] for item in response.json()["items"]}
     assert row.task_id in task_ids
@@ -217,7 +217,7 @@ def test_list_timing_unknown_user_uuid_matches_nothing(
 
 
 def test_list_timing_limit_validation(client, admin_token_headers):
-    """``limit`` is bounded 1..500 — out-of-range → 422."""
+    """``limit`` is bounded 1..100 — out-of-range → 422."""
     too_big = client.get("/api/admin/timing?limit=9999", headers=admin_token_headers)
     assert too_big.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
     too_small = client.get("/api/admin/timing?limit=0", headers=admin_token_headers)
@@ -241,7 +241,7 @@ def test_timing_summary_envelope(client, admin_token_headers):
 def test_timing_summary_projection_fields(client, admin_token_headers, admin_user, db_session):
     """Summary items carry only the headline projection fields."""
     row = _make_timing_row(db_session, admin_user)
-    response = client.get("/api/admin/timing-summary/recent?limit=500", headers=admin_token_headers)
+    response = client.get("/api/admin/timing-summary/recent?limit=100", headers=admin_token_headers)
     assert response.status_code == status.HTTP_200_OK
     items = response.json()["items"]
     match = next((i for i in items if i["task_id"] == row.task_id), None)

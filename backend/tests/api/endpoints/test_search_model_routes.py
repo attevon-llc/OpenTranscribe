@@ -219,11 +219,9 @@ def test_a_path_traversal_shaped_model_name_is_never_spliced_into_opensearch(
 ):
     """``{model_name:path}`` accepts slashes, so a traversal-shaped value like
     ``../../etc/passwd`` is syntactically a valid path segment. Confirm it
-    surfaces as an ordinary refusal (400 outside the static registry for
-    register, 404 "not registered" for deploy/undeploy — ``find_model_by_name``
-    does an in-memory exact-match scan, never a raw string into a URL) and, for
-    deploy/undeploy, that the stand-in service was asked to *find* that literal
-    string rather than anything being reached with it spliced into a path.
+    surfaces as an ordinary 400 "unknown model" refusal on every verb (the name is checked
+    against the static registry before OpenSearch is consulted) and that the stand-in service
+    was never asked about it, so nothing is reached with the raw string spliced into a path.
 
     ``../`` must be **percent-encoded** (``%2e%2e%2f``) here: a literal
     ``../../etc/passwd`` never reaches the server at all — httpx/RFC 3986 dot-
@@ -237,19 +235,12 @@ def test_a_path_traversal_shaped_model_name_is_never_spliced_into_opensearch(
     traversal = "%2e%2e%2fetc%2fpasswd"
     decoded = "../etc/passwd"
 
-    if verb == "register":
-        response = client.post(
-            f"{_BASE}/models/neural/{traversal}/register", headers=admin_token_headers
-        )
-        assert response.status_code == status.HTTP_400_BAD_REQUEST
-        return
-
     with _standin_ml_service(registered=False) as service:
         response = client.post(
             f"{_BASE}/models/neural/{traversal}/{verb}", headers=admin_token_headers
         )
-        assert response.status_code == status.HTTP_404_NOT_FOUND
-        assert ("find_model_by_name", decoded) in service.calls
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert service.calls == [], f"OpenSearch was consulted for {decoded}"
 
 
 # ---------------------------------------------------------------------------

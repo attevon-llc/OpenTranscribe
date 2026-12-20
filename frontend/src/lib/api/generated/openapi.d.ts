@@ -2703,7 +2703,8 @@ export interface paths {
          * Recent pipeline timing rows
          * @description Return one keyset page of persisted timing rows, most recent first.
          *
-         *     An unknown ``user_uuid`` matches nothing (an empty page, never every row).
+         *     An unknown ``user_uuid`` matches nothing (an empty page, never every row). ``limit`` is
+         *     capped at the keyset page ceiling (100), the same for every cursor-paged list.
          */
         get: operations["list_recent_timings_api_admin_timing_get"];
         put?: never;
@@ -9575,7 +9576,9 @@ export interface paths {
          * @description Register a neural model in OpenSearch.
          *
          *     Downloads and registers the model from HuggingFace. This may take
-         *     several minutes depending on model size.
+         *     several minutes depending on model size. The wait is bounded at 300 seconds
+         *     (``_REGISTRATION_MAX_WAIT``); when it runs out the answer is 500, and the
+         *     registration may still finish in OpenSearch, so call the route again to find it.
          *
          *     Args:
          *         model_name: Full model name from OPENSEARCH_EMBEDDING_MODELS.
@@ -9929,7 +9932,7 @@ export interface paths {
          *     Postgres, and it is left until last so it opens a fresh transaction of its own.
          *
          *     Returns:
-         *         Dict with per-index repair results.
+         *         The per-index repair results.
          */
         post: operations["repair_indices_api_search_repair_indices_post"];
         delete?: never;
@@ -26515,9 +26518,6 @@ export interface components {
          * @example {
          *       "derived_from_redis": {},
          *       "markers_raw": {},
-         *       "persisted": {
-         *         "task_id": "6f1c0a52-3c1e-4c9e-9a53-0d6f2f0f7c11"
-         *       },
          *       "source": [
          *         "postgres"
          *       ],
@@ -26539,13 +26539,8 @@ export interface components {
             markers_raw: {
                 [key: string]: unknown;
             };
-            /**
-             * Persisted
-             * @description The durable row, or null.
-             */
-            persisted: {
-                [key: string]: unknown;
-            } | null;
+            /** @description The durable row, or null. */
+            persisted: components["schemas"]["TimingRow"] | null;
             /**
              * Source
              * @description Where the data came from: redis, postgres or both.
@@ -26565,14 +26560,51 @@ export interface components {
              */
             count: number;
             /** Items */
-            items: {
-                [key: string]: unknown;
-            }[];
+            items: components["schemas"]["TimingRow"][];
             /**
              * Next Cursor
              * @description Pass as ``cursor`` for the next page; null on the last page.
              */
             next_cursor?: string | null;
+        };
+        /**
+         * TimingRow
+         * @description One persisted timing row: the named fields plus every marker column of the table.
+         */
+        TimingRow: {
+            /** Asr Provider */
+            asr_provider?: string | null;
+            /** Audio Duration S */
+            audio_duration_s?: number | null;
+            /**
+             * Created At
+             * @description ISO 8601 timestamp.
+             */
+            created_at: string | null;
+            /** File Size Bytes */
+            file_size_bytes?: number | null;
+            /**
+             * File Uuid
+             * @description Public id of the file.
+             */
+            file_uuid: string | null;
+            /** Fully Indexed Duration Ms */
+            fully_indexed_duration_ms?: number | null;
+            /** Http Flow */
+            http_flow?: string | null;
+            /** Task Id */
+            task_id: string;
+            /** User Perceived Duration Ms */
+            user_perceived_duration_ms?: number | null;
+            /**
+             * User Uuid
+             * @description Public id of the owner.
+             */
+            user_uuid: string | null;
+            /** Whisper Model */
+            whisper_model?: string | null;
+        } & {
+            [key: string]: unknown;
         };
         /**
          * TimingSummaryPage
@@ -26582,14 +26614,46 @@ export interface components {
             /** Count */
             count: number;
             /** Items */
-            items: {
-                [key: string]: unknown;
-            }[];
+            items: components["schemas"]["TimingSummaryRow"][];
             /**
              * Next Cursor
              * @description As for the full list.
              */
             next_cursor?: string | null;
+        };
+        /**
+         * TimingSummaryRow
+         * @description The headline durations and context of one timing row.
+         */
+        TimingSummaryRow: {
+            /** Asr Provider */
+            asr_provider: string | null;
+            /** Audio Duration S */
+            audio_duration_s: number | null;
+            /** Concurrent Files At Dispatch */
+            concurrent_files_at_dispatch: number | null;
+            /** Cpu Worker Cold */
+            cpu_worker_cold: string | null;
+            /** Created At */
+            created_at: string | null;
+            /** File Size Bytes */
+            file_size_bytes: number | null;
+            /** File Uuid */
+            file_uuid: string | null;
+            /** Fully Indexed Duration Ms */
+            fully_indexed_duration_ms: number | null;
+            /** Gpu Worker Cold */
+            gpu_worker_cold: string | null;
+            /** Http Flow */
+            http_flow: string | null;
+            /** Task Id */
+            task_id: string;
+            /** User Perceived Duration Ms */
+            user_perceived_duration_ms: number | null;
+            /** User Uuid */
+            user_uuid: string | null;
+            /** Whisper Model */
+            whisper_model: string | null;
         };
         /**
          * Token
@@ -33189,7 +33253,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The caller is not an administrator. */
+            /** @description The caller is not an administrator, or the scope is not the deployment. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -33234,7 +33298,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The caller is not an administrator. */
+            /** @description The caller is not an administrator, or the scope is not the deployment. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -33278,7 +33342,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The caller is not an administrator. */
+            /** @description The caller is not an administrator, or the scope is not the deployment. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -43098,6 +43162,13 @@ export interface operations {
                     "application/json": components["schemas"]["NeuralModelAction"];
                 };
             };
+            /** @description The model name is not one this build offers. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description No valid session or token. */
             401: {
                 headers: {
@@ -43128,8 +43199,15 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description OpenSearch refused the operation; see its logs. */
+            /** @description OpenSearch refused the operation or the bounded wait ran out; see its logs. */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The OpenSearch ML model registry could not be read. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -43187,8 +43265,15 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description OpenSearch refused the operation; see its logs. */
+            /** @description OpenSearch refused the operation or the bounded wait ran out; see its logs. */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The OpenSearch ML model registry could not be read. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -43215,6 +43300,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["NeuralModelAction"];
                 };
+            };
+            /** @description The model name is not one this build offers. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description No valid session or token. */
             401: {
@@ -43246,8 +43338,15 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description OpenSearch refused the operation; see its logs. */
+            /** @description OpenSearch refused the operation or the bounded wait ran out; see its logs. */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The OpenSearch ML model registry could not be read. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

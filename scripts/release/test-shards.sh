@@ -18,32 +18,72 @@
 # to the shards' skips together. Every shard records its running images and each must equal
 # legs.tsv. All shards always run to the end; nothing is killed (a failing shard is reported).
 #
+# Each shard's stack takes one slot of a card (scripts/lib/gpu_slots.py header). An `own` slot
+# runs the engine profile the card picks; a `lazy` slot (the A6000's third, owner decision
+# 2026-12-20) runs the lazy profile with its neighbours reserved, from `gpu_slots.py slot-env`
+# (fresh_stack_up). On this host k=4 is GPU 2 own, own, GPU 1 own, GPU 2 lazy: the A6000's pinned
+# profile still runs on two shards.
+#
 # Environment (all optional):
 #   OT_TEST_SHARD_CARDS   one card per shard, e.g. "1 2 2 2" (default: the booked cards in
 #                         OT_GPU_BOOKED, each repeated by its slot count: GPU 1 one, the 48 GB
-#                         GPU 2 two, so 4 shards need a third card or OT_TEST_SHARD_CARDS)
+#                         GPU 2 three, two own and one lazy)
+#   OT_TEST_SHARD_KINDS   each shard's slot kind, own or lazy, as the pipeline grants them (default:
+#                         a card's n-th shard takes its n-th slot, own slots first)
 #   OT_TEST_DURATIONS_DIR pytest-split durations (default .test-matrix/durations, untracked)
 #   OT_PIPELINE_RUN_ID    sibling identity for the competitor check (default: derived per run)
 
-# test_shards_cards <k>: one card per shard, from OT_TEST_SHARD_CARDS or the booked cards' slots.
+# test_shards_cards <k>: one `<card>:<kind>` slot per shard, from OT_TEST_SHARD_CARDS and
+# OT_TEST_SHARD_KINDS or from the booked cards' layouts.
 test_shards_cards() {
-    local k="$1" card n i cards=()
+    local k="$1" card kind i cards=() kinds=() layout=()
+    local -A seen=() layouts=()
+    # shellcheck source=scripts/lib/gpu-slots.sh
+    source "$REPO_ROOT/scripts/lib/gpu-slots.sh"
     if [[ -n "${OT_TEST_SHARD_CARDS:-}" ]]; then
         read -r -a cards <<<"$OT_TEST_SHARD_CARDS"
+        read -r -a kinds <<<"${OT_TEST_SHARD_KINDS:-}"
+        if ((${#kinds[@]} && ${#kinds[@]} != ${#cards[@]})); then
+            echo "OT_TEST_SHARD_KINDS names ${#kinds[@]} slot(s) for ${#cards[@]} card(s): ${kinds[*]}" >&2
+            return 1
+        fi
+        if ((${#kinds[@]} == 0)); then
+            # A card's first shard takes its first slot, always own; a later one needs its layout.
+            for card in "${cards[@]}"; do
+                i="${seen[$card]:-0}"
+                seen[$card]=$((i + 1))
+                if ((i == 0)); then
+                    kinds+=(own)
+                    continue
+                fi
+                if [[ -z "${layouts[$card]:-}" ]]; then
+                    layouts[$card]="$(gpu_slots_layout "$card")" ||
+                        { echo "GPU ${card}: its slot layout could not be read (gpu_slots.py layout)" >&2 && return 1; }
+                fi
+                read -r -a layout <<<"${layouts[$card]}"
+                kinds+=("${layout[i]:-own}")
+            done
+        fi
     else
-        # shellcheck source=scripts/lib/gpu-slots.sh
-        source "$REPO_ROOT/scripts/lib/gpu-slots.sh"
         local booked="${OT_GPU_BOOKED:-1}"
+        local out
         for card in ${booked//,/ }; do
-            n="$(gpu_slots_count "$card" 2>/dev/null)" || continue
-            for ((i = 0; i < n; i++)); do cards+=("$card"); done
+            out="$(gpu_slots_layout "$card" 2>/dev/null)" || continue
+            read -r -a layout <<<"$out"
+            for kind in "${layout[@]}"; do
+                cards+=("$card")
+                kinds+=("$kind")
+            done
         done
     fi
     if ((${#cards[@]} < k)); then
         echo "only ${#cards[@]} GPU slot(s) for ${k} shards (cards: ${cards[*]:-none}; OT_GPU_BOOKED=${OT_GPU_BOOKED:-1})" >&2
         return 1
     fi
-    echo "${cards[@]:0:k}"
+    for ((i = 0; i < k; i++)); do
+        printf '%s:%s ' "${cards[i]}" "${kinds[i]}"
+    done
+    echo
 }
 
 # test_shard_plan <k> <i>: the steps shard <i> runs, in order.
@@ -100,15 +140,17 @@ test_shard_step() {
     echo "$step $rc" >>"$steps_file"
 }
 
-# test_shard_run <k> <i> <card> <offset> <dir>: bring shard <i>'s stack up and run its steps. Writes
-# <dir>/up (the reason, empty when up), <dir>/images (pass|fail|not-measured<TAB>detail) and
+# test_shard_run <k> <i> <card>:<kind> <offset> <dir>: bring shard <i>'s stack up and run its steps.
+# Writes <dir>/up (the reason, empty when up), <dir>/images (pass|fail|not-measured<TAB>detail) and
 # <dir>/steps (`<step> <rc>` lines). Runs in a background subshell of 60-test.sh.
 test_shard_run() {
-    local k="$1" i="$2" card="$3" offset="$4" dir="$5" name step why
+    local k="$1" i="$2" card="${3%%:*}" offset="$4" dir="$5" name step why
     name="${FRESH_NAME}-s${i}"
     : >"$dir/up"
     : >"$dir/steps"
     export GPU_DEVICE_ID="$card" ENGINE_GPU_DEVICE_ID="$card"
+    # The slot's kind: fresh_stack_up gives a lazy slot's engine its profile and reservation.
+    export FRESH_STACK_ENGINE_SLOT="${3#*:}"
     export OT_ARTIFACTS_DIR="$REPO_ROOT/$dir/artifacts"
     unset GATE_ARTIFACT_DIR E2E_ARTIFACT_DIR
     # Only the shard that runs the wizard e2e keeps the wizard pending (issue #1366).
@@ -120,7 +162,7 @@ test_shard_run() {
     local -a start_flags
     read -r -a start_flags <<<"$OT_GATE_START_FLAGS"
     if ! fresh_stack_up "$name" "$offset" ${OVERLAY_FLAGS[@]+"${OVERLAY_FLAGS[@]}"} "${start_flags[@]}"; then
-        echo "shard ${i}: could not start '${name}' (offset +${offset}, GPU ${card})" >"$dir/up"
+        echo "shard ${i}: could not start '${name}' (offset +${offset}, GPU ${card}, ${FRESH_STACK_ENGINE_SLOT} slot)" >"$dir/up"
         return
     fi
     if ! st_target --fresh "$name" || ! st_require schema-head code=bind healthy; then
@@ -220,7 +262,7 @@ test_shards_main() {
     trap test_shards_teardown EXIT
     for ((i = 1; i <= k; i++)); do
         mkdir -p "$root/s${i}"
-        echo -e "${BLUE}shard ${i}/${k}: '${FRESH_NAME}-s${i}' on GPU ${card_list[i - 1]}, ports +${offsets[i]}: $(test_shard_plan "$k" "$i")${NC}" >&2
+        echo -e "${BLUE}shard ${i}/${k}: '${FRESH_NAME}-s${i}' on GPU ${card_list[i - 1]/:/ (}) slot, ports +${offsets[i]}: $(test_shard_plan "$k" "$i")${NC}" >&2
         test_shard_run "$k" "$i" "${card_list[i - 1]}" "${offsets[i]}" "$root/s${i}" >"$root/s${i}/shard.log" 2>&1 &
         shard_of[$!]="$i"
     done

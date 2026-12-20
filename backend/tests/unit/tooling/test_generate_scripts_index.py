@@ -70,3 +70,24 @@ def test_a_header_after_a_bare_comment_line_is_read(tmp_path: Path) -> None:
     readme = (root / "scripts/README.md").read_text(encoding="utf-8")
     assert "| `scripts/ops/spaced.sh` | Spaced header sentence. |" in readme
     assert "no header comment" not in readme
+
+
+@pytest.mark.unit
+def test_an_extensionless_script_with_a_shebang_is_listed(tmp_path: Path) -> None:
+    root = _tree(tmp_path)
+    files = {
+        "scripts/pipeline/ot-tool": '#!/usr/bin/env python3\n"""Run the tool.\n\nMore.\n"""\n',
+        "scripts/pipeline/ot-shell": "#!/bin/bash\n# Shell tool. More.\nset -e\n",
+        "scripts/pipeline/legs.toml": "x = 1\n",
+        "scripts/pipeline/notes": "plain text, no shebang\n",
+    }
+    for rel, text in files.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(text, encoding="utf-8")
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True, capture_output=True)
+    assert _run(root).returncode == 0
+    readme = (root / "scripts/README.md").read_text(encoding="utf-8")
+    assert "| `scripts/pipeline/ot-tool` | Run the tool. |" in readme
+    assert "| `scripts/pipeline/ot-shell` | Shell tool. |" in readme
+    assert "legs.toml" not in readme
+    assert "pipeline/notes" not in readme

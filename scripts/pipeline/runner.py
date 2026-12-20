@@ -59,6 +59,48 @@ class LegResult:
         return round((self.end - self.start).total_seconds())
 
 
+#: pytest-split durations of the sharded test leg (scripts/release/test-shards.sh).
+DURATIONS_DIR = '.test-matrix/durations'
+
+
+def leg_env(
+    base: dict[str, str],
+    leg_id: str,
+    out: Path,
+    run_id: str,
+    cards: tuple[str, ...],
+    uuids: dict[str, str],
+    shards: int,
+) -> dict[str, str]:
+    """The environment one leg runs with: the run's identity, its artefact dir, its GPU grant.
+
+    ``cards`` has one entry per granted slot. ``OT_ARTIFACTS_DIR`` is the root
+    ``scripts/lib/artifacts-dir.sh`` reads, so the runners write JUnit and logs under the run
+    dir instead of ``/tmp`` (KR-P002). CUDA numbers cards by speed unless told otherwise, so
+    ``CUDA_DEVICE_ORDER=PCI_BUS_ID`` keeps an index meaning the card ``nvidia-smi`` shows.
+    """
+    env = dict(
+        base,
+        OT_PIPELINE_LEG=leg_id,
+        OT_PIPELINE_OUT=str(out),
+        OT_PIPELINE_RUN_ID=run_id,
+        OT_ARTIFACTS_DIR=str(out / 'artifacts' / leg_id),
+        OT_PIPELINE_GPU_CARDS=' '.join(dict.fromkeys(cards)),
+        CUDA_DEVICE_ORDER='PCI_BUS_ID',
+    )
+    if len(cards) == 1:
+        env.update(TEST_GPU_DEVICE_ID=cards[0], GPU_DEVICE_ID=cards[0])
+        if cards[0] in uuids:
+            env['OT_HELM_GPU_UUID'] = uuids[cards[0]]
+    if shards:
+        env.update(
+            OT_TEST_SHARDS=str(shards),
+            OT_TEST_SHARD_CARDS=' '.join(cards),
+            OT_TEST_DURATIONS_DIR=DURATIONS_DIR,
+        )
+    return env
+
+
 def utcnow() -> dt.datetime:
     """The current time, UTC, timezone-aware."""
     return dt.datetime.now(dt.UTC)

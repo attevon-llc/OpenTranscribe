@@ -57,7 +57,7 @@ function setup(props: Record<string, unknown> = {}) {
     },
     events: { seek: onSeek },
   });
-  const group = result.getByRole('group');
+  const group = result.getByRole('slider');
   return { ...result, group, onSeek };
 }
 
@@ -66,6 +66,10 @@ describe('SpeakerTimeline', () => {
     const { group, container } = setup();
     expect(group.getAttribute('aria-label')).toBe('speakerTimeline.label');
     expect(group.tabIndex).toBe(0);
+    expect(group.getAttribute('aria-valuemin')).toBe('0');
+    expect(Number(group.getAttribute('aria-valuemax'))).toBeGreaterThan(0);
+    expect(group.getAttribute('aria-valuenow')).toBe('12');
+    expect(group.getAttribute('aria-valuetext')).toBeTruthy();
     const hint = container.querySelector(`#${group.getAttribute('aria-describedby')}`);
     expect(hint?.textContent).toBe('speakerTimeline.hint');
   });

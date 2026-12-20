@@ -396,7 +396,7 @@ check_stage2_precondition() {
 
 # Leg 2a is `release.sh test`: it builds nothing and brings up its own fresh stack on the built
 # legs, whose preflight refuses another OpenTranscribe stack holding its GPU
-# (fresh_stack_check_gpu_exclusive). Asked here, before the fresh stack spends minutes starting,
+# (fresh_stack_check_gpu_capacity). Asked here, before the fresh stack spends minutes starting,
 # with the same explicit --auto-stop-stack consent as stage 3. A missing legs.tsv is the stage's
 # own exit 3 ("run release.sh build first"), read as BLOCKED like any other.
 check_release_test_precondition() {

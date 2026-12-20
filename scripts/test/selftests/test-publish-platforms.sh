@@ -791,14 +791,17 @@ echo "== 26. the engine is built, pushed, indexed and :latest-copied like the ba
 # so the real script runs end to end with no daemon and nothing built or pushed.
 SHIM_DIR="$TMP_ROOT/shim"
 mkdir -p "$SHIM_DIR"
-# `buildx version` and `buildx bake ... --print` read the component table (Bake file, no daemon), so
-# they go to the real docker and are not logged; every other call, including a `buildx bake` that
-# would BUILD, is faked and recorded: this test must never start a real build.
+# Only two read-only calls reach the real docker, because they need no daemon and no image: `buildx version`
+# and `buildx bake -f <file> --print` with nothing else on the line (the component table). Each is
+# logged to PASS_LOG and judged below; every other call, including a `buildx bake` that would BUILD, is
+# faked and recorded, so this test can never create an image under a davidamacey/*:dev-abc1234* tag.
 REAL_DOCKER="$(command -v docker)"
 cat >"$SHIM_DIR/docker" <<SHIM
 #!/bin/bash
-[ "\$1 \$2" = "buildx version" ] && exec "$REAL_DOCKER" "\$@"
-[ "\$1 \$2 \$3" = "buildx bake -f" ] && [[ " \$* " == *" --print "* ]] && exec "$REAL_DOCKER" "\$@"
+if [ "\$*" = "buildx version" ] || [[ "\$*" =~ ^buildx\ bake\ -f\ [^\ ]+\ --print\$ ]]; then
+    echo "\$*" >>"\$PASS_LOG"
+    exec "$REAL_DOCKER" "\$@"
+fi
 echo "\$*" >>"\$SHIM_LOG"
 [ "\$1" = version ] && echo linux/amd64
 exit 0
@@ -806,7 +809,7 @@ SHIM
 chmod +x "$SHIM_DIR/docker"
 engine_run() { # <mode> <target>
     : >"$TMP_ROOT/docker.log"
-    (cd "$REPO_ROOT" && PATH="$SHIM_DIR:$PATH" SHIM_LOG="$TMP_ROOT/docker.log" BUILD_MODE="$1" \
+    (cd "$REPO_ROOT" && PATH="$SHIM_DIR:$PATH" SHIM_LOG="$TMP_ROOT/docker.log" PASS_LOG="$TMP_ROOT/passthrough.log" BUILD_MODE="$1" \
         VERSION=dev-abc1234 SKIP_SECURITY_SCAN=true ./scripts/build/docker-build-push.sh "$2" >"$TMP_ROOT/run.out" 2>&1)
 }
 if engine_run push engine; then
@@ -832,6 +835,12 @@ if grep -q 'opentranscribe-engine:dev-abc1234-cuda-amd64' "$TMP_ROOT/docker.log"
     ok "'all' builds the engine too"
 else
     bad "'all' does not build the engine"
+fi
+# Nothing but the two read-only calls may have reached the real docker (a build there leaves images on the daemon).
+if [ -z "$(grep -vE '^(buildx version|buildx bake -f [^ ]+ --print)$' "$TMP_ROOT/passthrough.log" 2>/dev/null)" ]; then
+    ok "only 'buildx version' and the component-table 'bake --print' reached the real docker"
+else
+    bad "a call beyond the two read-only ones reached the real docker: $(grep -vE '^(buildx version|buildx bake -f [^ ]+ --print)$' "$TMP_ROOT/passthrough.log")"
 fi
 if grep -qE 'repo="\$\{DOCKERHUB_USERNAME[^}]*\}/opentranscribe-' "$REPO_ROOT/scripts/release/80-publish.sh"; then
     bad "80-publish.sh guesses a repo name per component (the engine fell through to the backend repo)"

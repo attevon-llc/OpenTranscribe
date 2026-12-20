@@ -43,6 +43,55 @@ SECTION_MERGE_RULES = (
 )
 
 
+def _failed_section(section_num: int, reason: str) -> dict[str, Any]:
+    """Build the stand-in for a section that produced no usable summary.
+
+    The merge step recognises the ``_error`` flag (see ``SECTION_MERGE_RULES``) and the
+    text reaches the LLM provider, so ``reason`` must be a fixed phrase, never a raw
+    exception message.
+
+    Args:
+        section_num: 1-based position of the section in the recording.
+        reason: Short fixed phrase saying why the section has no summary.
+
+    Returns:
+        A section dict with empty lists and one key point naming the section and reason.
+    """
+    return {
+        "_error": True,
+        "key_points": [f"Section {section_num}: {reason}"],
+        "speakers_in_section": [],
+        "decisions": [],
+        "action_items": [],
+        "topics_discussed": [],
+    }
+
+
+def _merge_input_text(sections: list[dict[str, Any]]) -> str:
+    """Render section summaries as the transcript text of the merge prompt.
+
+    Every summary is wrapped with its 1-based position and the section count. A section
+    that says nothing about a topic then reads as silent for its own span only, not for
+    the whole recording.
+
+    Args:
+        sections: Section summaries in chronological order.
+
+    Returns:
+        A heading line followed by the labelled sections as indented JSON.
+    """
+    total = len(sections)
+    labelled = [
+        {"section": position, "of": total, "summary": summary}
+        for position, summary in enumerate(sections, start=1)
+    ]
+    heading = (
+        "SECTION SUMMARIES TO COMBINE — independent slices of ONE recording, "
+        "given in chronological order:"
+    )
+    return f"{heading}\n{json.dumps(labelled, indent=2)}"
+
+
 class LLMSummarizationMixin(LLMChunkingMixin, LLMJsonExtractMixin):
     """Summary generation over single/multiple chunks and section merge (mixed into ``LLMService``)."""
 
@@ -181,21 +230,9 @@ class LLMSummarizationMixin(LLMChunkingMixin, LLMJsonExtractMixin):
 
         num_chunks = len(chunks)
         max_workers = min(num_chunks, 4)
-        _error_placeholder: dict[str, Any] = {
-            "key_points": [],
-            "speakers_in_section": [],
-            "decisions": [],
-            "action_items": [],
-            "topics_discussed": [],
-        }
-        # Pre-fill with error placeholders; every slot is overwritten on success.
+        # Every slot starts as a placeholder and is overwritten when its section succeeds.
         section_summaries: list[dict[str, Any]] = [
-            {
-                **_error_placeholder,
-                "_error": True,
-                "key_points": [f"Section {i + 1}: Not processed"],
-            }
-            for i in range(num_chunks)
+            _failed_section(position, "Not processed") for position in range(1, num_chunks + 1)
         ]
 
         logger.info(f"Processing {num_chunks} sections in parallel (max_workers={max_workers})")
@@ -240,16 +277,9 @@ class LLMSummarizationMixin(LLMChunkingMixin, LLMJsonExtractMixin):
                     # for a self-hosted vLLM that is an internal host:port. The section
                     # number and the fact of the failure are what the reader needs.
                     logger.exception(f"Failed to process section {idx + 1}")
-                    section_summaries[idx] = {
-                        "_error": True,
-                        "key_points": [
-                            f"Section {idx + 1}: Processing failed ({type(e).__name__})"
-                        ],
-                        "speakers_in_section": [],
-                        "decisions": [],
-                        "action_items": [],
-                        "topics_discussed": [],
-                    }
+                    section_summaries[idx] = _failed_section(
+                        idx + 1, f"Processing failed ({type(e).__name__})"
+                    )
 
         # Combine sections into final summary
         logger.info("Combining section summaries into final comprehensive summary")
@@ -334,14 +364,7 @@ class LLMSummarizationMixin(LLMChunkingMixin, LLMJsonExtractMixin):
                 return lib_repaired
 
             logger.error(f"Section {section_num} JSON repair also failed")
-            return {
-                "_error": True,
-                "key_points": [f"Section {section_num}: Failed to parse structured summary"],
-                "speakers_in_section": [],
-                "decisions": [],
-                "action_items": [],
-                "topics_discussed": [],
-            }
+            return _failed_section(section_num, "Failed to parse structured summary")
 
     def _combine_sections(
         self,
@@ -353,16 +376,7 @@ class LLMSummarizationMixin(LLMChunkingMixin, LLMJsonExtractMixin):
         organization_context: str = "",
     ) -> dict[str, Any]:
         """Combine multiple section summaries into final summary."""
-        # Numbering the slices explicitly is what lets the model tell "nothing in
-        # this span" apart from "nothing in the whole recording".
-        labelled_sections = [
-            {"section": i + 1, "of": len(sections), "summary": section}
-            for i, section in enumerate(sections)
-        ]
-        combined_content = (
-            "SECTION SUMMARIES TO COMBINE — independent slices of ONE recording, "
-            f"in chronological order:\n{json.dumps(labelled_sections, indent=2)}"
-        )
+        combined_content = _merge_input_text(sections)
 
         formatted_prompt = prompt_template.format(
             transcript=combined_content,

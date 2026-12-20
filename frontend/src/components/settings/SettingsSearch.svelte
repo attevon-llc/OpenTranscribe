@@ -68,6 +68,12 @@
       ?.scrollIntoView?.({ block: 'nearest' });
   }
 
+  function onOptionKeydown(event: KeyboardEvent, i: number) {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    selectResult(i);
+  }
+
   function selectResult(i: number) {
     const result = results[i];
     if (!result) return;
@@ -148,9 +154,8 @@
         >
           {#each results as result, i (result.item.sectionId + '|' + result.item.label + '|' + i)}
             <!-- Combobox/listbox pattern: keyboard interaction (Arrow keys + Enter) is
-                 handled on the search input via aria-activedescendant, so the options
-                 themselves are pointer-only by design. -->
-            <!-- svelte-ignore a11y_click_events_have_key_events -->
+                 handled on the search input via aria-activedescendant; an option that
+                 receives focus itself (tabindex -1) activates on Enter or Space. -->
             <li
               id={`${idPrefix}-result-${i}`}
               class="result-item"
@@ -158,7 +163,9 @@
               role="option"
               aria-selected={i === activeIndex}
               on:mouseenter={() => (activeIndex = i)}
+              tabindex="-1"
               on:click={() => selectResult(i)}
+              on:keydown={(event) => onOptionKeydown(event, i)}
             >
               <span class="result-label">
                 <SanitizedHtml html={highlightText(result.item.label, trimmed)} />

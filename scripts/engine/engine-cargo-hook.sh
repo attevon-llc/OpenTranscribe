@@ -68,6 +68,16 @@
 # without it exits 4, NOT MEASURED (the code engine-smoke.sh uses), and never falls back to the
 # slower serial `cargo test`, so a missing tool cannot read as a pass.
 #
+# Target dirs: the lint arms (clippy, check) build in CARGO_TARGET_DIR itself, `patched` in its
+# `-patched` sibling, `test` in <dir>/arm-test and each `doc` leg in <dir>/doc-<leg>. Cargo locks a
+# target dir for a whole build (doc.rust-lang.org/cargo/guide/build-cache.html), so the arms only
+# run at the same time, as the separate pipeline legs 1.1e-lint, 1.1e-test and 1.1e-doc, when each
+# owns its dir. A doc leg also needs its own dir because its features change the dependencies'
+# fingerprints and every leg writes the same doc/ output: with one shared dir each leg re-documented
+# the whole workspace on every run (14.5 of the 21 minutes of leg 1.1e). The dirs sit inside the
+# checkout's dir, so `release-tidy.sh` and a CI cache of it cover them. The commands and flags of
+# every arm are the same as when they shared one dir.
+#
 # Runs from engine/. CARGO_TARGET_DIR defaults to a kept dir under the main checkout's
 # .claude/tmp/cargo-target/ (never into the tree): `hooks` for the main checkout and
 # `hooks-<12 hex of the sha256 of the worktree's root>` for a worktree (ot_cargo_target_dir in
@@ -97,6 +107,10 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=scripts/release-tests/lib/main-checkout.sh
 source "$REPO_ROOT/scripts/release-tests/lib/main-checkout.sh"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$(ot_cargo_target_dir hooks "$REPO_ROOT")}"
+# The checkout's target dir, kept: the arms that run beside each other (pipeline legs 1.1e-lint,
+# 1.1e-test, 1.1e-doc) each build in a dir of their own under it (header, "Target dirs"), because
+# cargo holds a lock on a target dir for a whole build and a second dir is how two arms overlap.
+TARGET_ROOT="$CARGO_TARGET_DIR"
 cd "$REPO_ROOT/engine"
 
 # The version the header pins (the test file reads the header line, so the two cannot differ).
@@ -114,12 +128,15 @@ KERNEL_PKGS=(-p ot-engine-gpu -p ot-engine-server)
 KERNEL_FEATURES=(--features ot-engine-server/kernels)
 
 # Runs `cargo <args...>` once per feature leg; the leg's arguments go before `--`-style tails.
+# LEG_SLUG is the leg's text with every run of other characters made one `_`: a stable name for
+# the per-leg target dir (bash only, so the stubbed gate tests need no extra tool).
 each_leg() {
     local leg
     local -a args
     for leg in "${FEATURE_LEGS[@]}"; do
         read -ra args <<<"$leg"
         echo "== feature leg: $leg" >&2
+        LEG_SLUG="${leg//[^A-Za-z0-9]/_}"
         "$@" "${args[@]}"
     done
 }
@@ -217,14 +234,15 @@ run_test() {
         OT_ENGINE_TEST_FFMPEG="$("$REPO_ROOT/scripts/engine/engine-test-ffmpeg.sh")"
         export OT_ENGINE_TEST_FFMPEG
     fi
-    test_leg --workspace
-    test_leg "${KERNEL_PKGS[@]}" "${KERNEL_FEATURES[@]}"
+    CARGO_TARGET_DIR="$TARGET_ROOT/arm-test" test_leg --workspace
+    CARGO_TARGET_DIR="$TARGET_ROOT/arm-test" test_leg "${KERNEL_PKGS[@]}" "${KERNEL_FEATURES[@]}"
 }
 
-doc_leg() { RUSTDOCFLAGS="-D warnings" cargo doc "$@" --no-deps --locked; }
+# One dir per doc leg ($LEG_SLUG, set by each_leg; header, "Target dirs").
+doc_leg() { RUSTDOCFLAGS="-D warnings" CARGO_TARGET_DIR="$TARGET_ROOT/doc-$LEG_SLUG" cargo doc "$@" --no-deps --locked; }
 
 run_doc() {
-    RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
+    LEG_SLUG=workspace doc_leg --workspace
     each_leg doc_leg
 }
 

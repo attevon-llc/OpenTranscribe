@@ -76,7 +76,7 @@ OT_SUPERSEDED_COMMIT_HOOKS="$(sed -n 's/^  SUPERSEDED_COMMIT_HOOKS: //p' .github
 }
 export OT_SUPERSEDED_COMMIT_HOOKS
 # The engine Rust gate hooks, which CI SKIPs in both pre-commit legs because engine.yml runs them:
-# leg 1.1b skips them the same way and leg 1.1e runs their push-stage arms (H-3).
+# leg 1.1b skips them the same way and legs 1.1e-lint, 1.1e-test and 1.1e-doc run their push-stage arms (H-3).
 OT_ENGINE_GATE_HOOKS="$(sed -n 's/^  ENGINE_GATE_HOOKS: //p' .github/workflows/pre-commit.yml)"
 [[ -n "$OT_ENGINE_GATE_HOOKS" ]] || {
     echo "test-matrix: ENGINE_GATE_HOOKS not found in .github/workflows/pre-commit.yml" >&2; exit 1
@@ -156,15 +156,19 @@ LEGS=(
     "1.1|1|safe-precommit full run|SKIP=\$OT_SUPERSEDED_COMMIT_HOOKS scripts/dev/safe-precommit.sh run --all-files|standard"
     # The push-stage tier (frontend production build, whole-tree bandit): `--all-files` alone runs
     # default-stage hooks only, so leg 1.1 does not prove what CI's second pre-commit step proves.
-    # The engine gate hooks are skipped, as CI's push leg skips them: leg 1.1e runs them. So is the
+    # The engine gate hooks are skipped, as CI's push leg skips them: legs 1.1e-* run them. So is the
     # chart gate hook: leg 1.11 runs the same deploy/helm/tests/static.sh.
     "1.1b|1|safe-precommit push-stage run|SKIP=\$OT_ENGINE_GATE_HOOKS,\$OT_CHART_GATE_HOOKS scripts/dev/safe-precommit.sh run --all-files --hook-stage pre-push|standard"
-    # The push-stage engine arms, through the entry engine.yml and the hooks call. Started first
-    # and in the background (BACKGROUND_LEGS): the engine compile is the longest part of stage 1
-    # and shares nothing with the other legs but the cargo target dir, whose lock serialises
-    # writers. Every arm runs, and any failure fails the leg. The commit-stage arms (fmt, shear,
-    # kernels) stay in leg 1.1. test_test_matrix_engine_leg.py proves 1.1b + 1.1e = the push stage.
-    "1.1e|1|engine Rust gates, push-stage arms (background)|rc=0; for arm in clippy check patched test doc deny; do scripts/engine/engine-cargo-hook.sh \"\$arm\" && continue; rc=1; echo \"engine arm \$arm failed\" >&2; done; exit \$rc|standard"
+    # The push-stage engine arms, through the entry engine.yml and the hooks call, in three legs
+    # that overlap. Started first and in the background (BACKGROUND_LEGS): the engine compile is the
+    # longest part of stage 1. Each leg builds in a cargo target dir of its own (engine-cargo-hook.sh,
+    # "Target dirs"), so none waits on another's cargo lock; the doc arm also keeps a dir per feature
+    # leg so a warm run re-documents only what changed. Every arm of a leg runs, and any failure
+    # fails the leg. The commit-stage arms (fmt, shear, kernels) stay in leg 1.1.
+    # test_test_matrix_engine_leg.py proves 1.1b + the three 1.1e-* legs = the push stage.
+    "1.1e-lint|1|engine Rust gates, lint arms (background)|rc=0; for arm in clippy check patched deny; do scripts/engine/engine-cargo-hook.sh \"\$arm\" && continue; rc=1; echo \"engine arm \$arm failed\" >&2; done; exit \$rc|standard"
+    "1.1e-test|1|engine Rust gates, test arm (background)|scripts/engine/engine-cargo-hook.sh test|standard"
+    "1.1e-doc|1|engine Rust gates, doc arm (background)|scripts/engine/engine-cargo-hook.sh doc|standard"
     # Legs 1.3, 1.4, 1.5 and 1.7 are not here: each ran a check one of the two hook legs above
     # already runs, so a stage-1 run executed it twice or three times (REMOVED_LEGS names the
     # covering hook). A check lives in exactly one leg of a stage-1 run.
@@ -212,7 +216,9 @@ LEGS=(
 REUSABLE_LEGS=(
     "1.1|hooks python node rust"
     "1.1b|hooks python node"
-    "1.1e|hooks rust"
+    "1.1e-lint|hooks rust"
+    "1.1e-test|hooks rust"
+    "1.1e-doc|hooks rust"
     "1.2|python stack"
     "1.8|python"
     "1.10|python stack"
@@ -226,6 +232,7 @@ REMOVED_LEGS=(
     "1.4|leg 1.1b (hook frontend-build: i18n, svelte-check, vitest with floors, the frontend audits and the vite build; hook guard-eslint-ratchet: eslint). Leg 1.1 skips the commit-stage frontend-check that 1.1b supersedes"
     "1.5|leg 1.1b (hook docs-build)"
     "1.7|leg 1.1 (hook version-consistency, the same --mode ci)"
+    "1.1e|legs 1.1e-lint, 1.1e-test and 1.1e-doc (the same arms of engine-cargo-hook.sh, split so they overlap)"
     "2a-overlays|leg 2a (release.sh test runs run-dev-tests.sh --full --all-overlays --search-quality, so every overlay-dependent test runs with its overlay up)"
     "2a-auth|leg 2a (release.sh test runs run-auth-e2e.sh --cleanup --skip-pki on its fresh stack)"
 )
@@ -238,7 +245,7 @@ Usage: scripts/test/test-matrix.sh <1|2|3|4|all|pre-release> [options]
   1|2|3|4|all   Run the named stage (or all four, in order) from full-test-matrix.md. A gated
                 round whose G0 already ran stage 1 runs `2` then `3`, never `all`, which
                 starts at stage 1 again (release-run-details.md, "Before you start")
-  pre-release   Beside `release.sh run` only: the legs no release stage runs (1.1, 1.1b, 1.1e,
+  pre-release   Beside `release.sh run` only: the legs no release stage runs (1.1, 1.1b, 1.1e-*,
                 1.2, 1.8, 1.10, 1.11, 2b, 2c, 2d, 3-pki)
   --only <leg>  Run a single leg id (e.g. 1.2, 2b, 3-pki)
   --expect-head <sha>
@@ -348,7 +355,7 @@ check_doc_sync() {
     grep -q "test-matrix.sh pre-release" "$DOC" || missing_in_doc+=("pre-release")
 
     # Reverse direction: every doc leg id has a LEGS entry.
-    local doc_leg_ids=(1.1 1.1b 1.1e 1.2 1.6 1.8 1.9 1.10 1.11 2a 2b 2c 2d 3 3-pki 4)
+    local doc_leg_ids=(1.1 1.1b 1.1e-lint 1.1e-test 1.1e-doc 1.2 1.6 1.8 1.9 1.10 1.11 2a 2b 2c 2d 3 3-pki 4)
     for id in "${doc_leg_ids[@]}"; do
         local found=false
         for entry in "${LEGS[@]}"; do
@@ -772,7 +779,7 @@ run_leg() {
 }
 
 # Legs that start before the rest of their stage and are collected at its end (H-3).
-BACKGROUND_LEGS=(1.1e)
+BACKGROUND_LEGS=(1.1e-lint 1.1e-test 1.1e-doc)
 
 # The background legs still running, by pid; each is also its process group (see below).
 BG_RUNNING=()
@@ -862,7 +869,7 @@ run_stage() {
 # them: 30-verify.sh runs neither hook tier, no backend summary and no route-coverage audit.
 # Union check: tests/unit/tooling/test_test_matrix_pre_release.py proves PRE_RELEASE_LEGS plus the
 # release stages cover every LEGS id, and that each covered leg's command text is in its stage.
-PRE_RELEASE_LEGS=(1.1 1.1b 1.1e 1.2 1.8 1.10 1.11 2b 2c 2d 3-pki)
+PRE_RELEASE_LEGS=(1.1 1.1b 1.1e-lint 1.1e-test 1.1e-doc 1.2 1.8 1.10 1.11 2b 2c 2d 3-pki)
 run_pre_release() {
     local s rc=0
     for s in 1 2 3 4; do run_stage "$s" "${PRE_RELEASE_LEGS[@]}" || rc=$?; done

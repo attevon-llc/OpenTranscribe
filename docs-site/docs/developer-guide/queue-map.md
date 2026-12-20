@@ -18,14 +18,14 @@ the `small` row, the default written in its overlay.
 | `cpu` | 45 | `celery-cpu-worker` | prefork, 8 | `celery-cpu-worker` | `celery-cpu-worker` | `celery-cpu-worker` | prefork, 4 | `detect_speaker_attributes` 660 s |
 | `nlp` | 8 | `celery-nlp-worker` | prefork, 4 | `celery-nlp-worker` | `celery-nlp-worker` | `celery-cpu-worker` | prefork, 4 | none of its own |
 | `embedding` | 3 | `celery-embedding-worker` | prefork, 1 | `celery-embedding-worker` | `celery-embedding-worker` | `celery-embedding-worker` | prefork, 1 | none of its own |
-| `utility` | 60 | `celery-cpu-worker` | prefork, 8 | `celery-cpu-worker` | `celery-cpu-worker` | `celery-cpu-worker` | prefork, 4 | `live.assemble_archive` 2100 s |
+| `utility` | 61 | `celery-cpu-worker` | prefork, 8 | `celery-cpu-worker` | `celery-cpu-worker` | `celery-cpu-worker` | prefork, 4 | `live.assemble_archive` 2100 s |
 | `cloud-asr` | 0 | `celery-cloud-asr-worker` | prefork, 16 | `celery-cloud-asr-worker` | `celery-cloud-asr-worker` | `celery-download-worker` | prefork, 8 | none of its own |
 | `redaction` | 3 | `celery-redaction` | threads, 2 | `celery-redaction` | `celery-redaction` | `celery-cpu-worker` | prefork, 4 | none of its own |
 | `engine` | 2 | `celery-cloud-asr-worker` | prefork, 16 | `celery-cloud-asr-worker` | `celery-cloud-asr-worker` | `celery-download-worker` | prefork, 8 | none of its own |
 | `voiceprint-upgrade` | 2 | `celery-cpu-worker` | prefork, 8 | `celery-cpu-worker` | `celery-cpu-worker` | `celery-cpu-worker` | prefork, 4 | none of its own |
 | `celery` | 0 | `celery-nlp-worker` | prefork, 4 | `celery-nlp-worker` | `celery-nlp-worker` | `celery-cpu-worker` | prefork, 4 | none of its own |
 
-132 routed tasks.
+133 routed tasks.
 
 ## `gpu`
 
@@ -121,6 +121,7 @@ the `small` row, the default written in its overlay.
 - `backup.mirror_check_schedule`
 - `backup.run`
 - `chat.retention_sweep`
+- `chat.source_backfill`
 - `cleanup.orphan_upload_sweeper`
 - `cleanup_expired_files`
 - `erasure.receipt_reverify`

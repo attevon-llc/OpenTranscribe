@@ -163,6 +163,13 @@ class FakeRedis:
         bucket = self.lists.get(name, [])
         return bucket[start : None if end == -1 else end + 1]
 
+    def llen(self, name: str) -> int:
+        return len(self.lists.get(name, []))
+
+    def lindex(self, name: str, index: int) -> str | None:
+        bucket = self.lists.get(name, [])
+        return bucket[index] if -len(bucket) <= index < len(bucket) else None
+
     def ltrim(self, name: str, start: int, end: int) -> bool:
         if name in self.lists:
             self.lists[name] = self.lrange(name, start, end)
@@ -222,6 +229,13 @@ class FakeRedis:
             for member, score in sorted(bucket.items(), key=lambda item: item[1])
             if low <= score <= high
         ]
+
+    def zrange(
+        self, name: str, start: int, end: int, *, withscores: bool = False
+    ) -> list[str] | list[tuple[str, float]]:
+        ordered = sorted(self.zsets.get(name, {}).items(), key=lambda item: item[1])
+        window = ordered[start : None if end == -1 else end + 1]
+        return window if withscores else [member for member, _ in window]
 
     def zremrangebyscore(self, name: str, low: float | str, high: float | str, /) -> int:
         return self.zrem(name, *self.zrangebyscore(name, low, high))

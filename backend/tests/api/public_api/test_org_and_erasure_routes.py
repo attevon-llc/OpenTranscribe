@@ -515,8 +515,8 @@ class TestOrgErasureRoutes:
     def test_erase_user_refuses_a_user_outside_the_callers_organization(self, support_world):
         """A user of another organization, or of none, is refused; nothing is scheduled.
 
-        The answer is 403 (a documented behaviour of this route, pinned in
-        ``test_org_admin_endpoints.py``); an unknown uuid is 404.
+        Another organization's user, a user of none and an unknown uuid are one answer, status
+        and body: the route is no oracle for which user uuids exist.
         """
         w = support_world
         elsewhere = make_user(w.db, role="user", label="elsewhere")
@@ -526,17 +526,16 @@ class TestOrgErasureRoutes:
             )
         )
         w.db.commit()
-        for target in (elsewhere.uuid, w.owner.uuid):
-            response = w.client.post(
+        seen = [
+            w.client.post(
                 f"/api/org-admin/gdpr/erase-user/{target}",
                 headers=w.org_admin_headers,
                 json=REAUTH,
             )
-            assert response.status_code == 403, response.text
-        unknown = w.client.post(
-            f"/api/org-admin/gdpr/erase-user/{MISSING}", headers=w.org_admin_headers, json=REAUTH
-        )
-        assert unknown.status_code == 404
+            for target in (elsewhere.uuid, w.owner.uuid, MISSING)
+        ]
+        assert {r.status_code for r in seen} == {403}, [r.text for r in seen]
+        assert len({r.text for r in seen}) == 1, "the three refusals are indistinguishable"
         assert _open_erasures(w, w.org) == 0
         assert _open_erasures(w, w.other_org) == 0
 
@@ -618,6 +617,10 @@ class TestOrgErasureRoutes:
     # -- erase-file --------------------------------------------------------------------------
 
     def _erase(self, w, file_uuid, headers=None):
+        # The destroy stages are stubbed: this file proves who may call and which file is
+        # reachable. That the ledger entry and receipt rows are written is proved, unstubbed at
+        # the ledger, by ``test_erasure_receipts_api.py::test_erase_file_goes_through_the_ledger_and_returns_a_receipt``
+        # and ``test_org_admin_erase_file_writes_an_erasure_audit_event_in_its_organization``.
         flow = Mock(
             begin=Mock(return_value=(object(), {})),
             finish=Mock(
@@ -844,16 +847,9 @@ def _body(method: str) -> dict:
     return {"json": {}} if method == "post" else {}
 
 
-def _off_status(*, staff: bool, template: str) -> int:
-    """404 for everyone, except platform staff on the routes behind ``require_org_admin``.
-
-    The capability gate lets platform staff through by design (``platform_admin_bypass``); the
-    role gate behind it then refuses them, because staff are no organization's admin. 403 is a
-    refusal, never a 200: nothing is served and nothing changes.
-    """
-    return (
-        403 if staff and template.startswith(("/api/org-admin/gdpr", "/api/org-admin/own")) else 404
-    )
+def _off_status(*, template: str) -> int:
+    """With the capability off every route is a plain 404, platform staff included."""
+    return 404
 
 
 @pytest.fixture
@@ -887,7 +883,7 @@ def test_with_the_capability_off_every_route_is_404(
     response = getattr(client, method)(
         template.format(g=uuid_pkg.uuid4()), headers=headers, **_body(method)
     )
-    expected = _off_status(staff=who == "super_admin", template=template)
+    expected = _off_status(template=template)
     assert response.status_code == expected, (method, template, response.text)
 
 
@@ -908,5 +904,17 @@ def test_the_capability_off_404_holds_even_once_organization_rows_exist(
     response = getattr(w.client, method)(
         template.format(g=grant["uuid"]), headers=headers, **_body(method)
     )
-    expected = _off_status(staff=who == "super_admin", template=template)
+    expected = _off_status(template=template)
     assert response.status_code == expected, (method, template, response.text)
+
+
+def test_a_grant_header_is_refused_when_the_capability_is_off(support_world):
+    """An active grant is not honoured once ``organizations`` is off: 400, never a bypass."""
+    w = support_world
+    grant_uuid = w.active_grant()
+    ok = w.client.get(f"/api/files/{w.file.uuid}", headers=w.with_grant(grant_uuid))
+    assert ok.status_code == 200, ok.text
+    reset_capability_resolver()
+    response = w.client.get(f"/api/files/{w.file.uuid}", headers=w.with_grant(grant_uuid))
+    assert response.status_code == 400, response.text
+    assert response.json()["detail"]["code"] == "support_access_unavailable"

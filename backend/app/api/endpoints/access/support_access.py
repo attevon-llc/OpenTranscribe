@@ -27,12 +27,12 @@ from sqlalchemy.orm import Session
 
 from app.api.deps_context import get_base_context
 from app.api.deps_context import require_org_admin
+from app.api.deps_context import support_access_available
 from app.api.endpoints.auth import get_current_active_user
 from app.api.endpoints.auth import get_current_admin_user
 from app.api.endpoints.auth.dependencies import get_current_active_superuser
 from app.api.rate_limit import limiter
 from app.api.rate_limit import user_or_ip_key
-from app.core.capabilities import capability_enabled
 from app.core.constants.access import SUPPORT_ACCESS_REQUEST_RATE_LIMIT
 from app.db.base import get_db
 from app.models.support_access import SupportAccessGrant
@@ -46,8 +46,6 @@ from app.schemas.support_access import OrgTargetOut
 from app.schemas.support_access import SupportGrantOut
 from app.schemas.support_access import UsePage
 from app.services.access import support_access_lifecycle as lifecycle
-from app.services.access.platform_access import TenancyMode
-from app.services.access.platform_access import tenancy_mode
 from app.services.access.request_context import RequestContext
 from app.services.access.support_access_queries import find_grant
 from app.services.access.support_access_queries import list_grants
@@ -72,10 +70,7 @@ def require_multi_tenant(
     caller including platform staff, so a database that still holds organization rows cannot
     switch the surface on in a build that serves none.
     """
-    if (
-        not capability_enabled("organizations", request)
-        or tenancy_mode(db) is not TenancyMode.MULTI
-    ):
+    if not support_access_available(request, db):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
 
 

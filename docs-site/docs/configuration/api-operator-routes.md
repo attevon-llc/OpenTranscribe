@@ -68,7 +68,7 @@ Per-day usage series.
 
 ## Not served by this build
 
-These routes are mounted for deployments that switch on the organizations capability. The open-source build serves no organizations, so they answer `404` here.
+These routes are mounted for deployments that switch on the organizations capability. The open-source build serves no organizations, so they answer `404` here. Support access in particular is an organizations feature: every support-access route, and the `X-Support-Access-Grant` header, require the `organizations` capability.
 
 | Route | Methods | Who may call it where organizations are on | What it does |
 |---|---|---|---|

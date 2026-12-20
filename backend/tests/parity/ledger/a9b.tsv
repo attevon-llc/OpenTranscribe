@@ -1,0 +1,2 @@
+# A9b: the org erase-user route no longer tells an unknown user from another organization's user.
+backend/tests/api/endpoints/test_org_admin_endpoints.py::TestEraseOrgMemberTargeting.test_unknown_user_uuid_is_404	replaced by test_unknown_user_uuid_is_the_same_403_as_a_user_of_another_org: the 404 itself was the uuid-existence oracle; the same refusal is now asserted

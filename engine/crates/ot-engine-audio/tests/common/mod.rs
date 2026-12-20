@@ -22,14 +22,18 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use bytes::Bytes;
+use object_store::ObjectStore;
 use ot_engine_audio::child::{OsSupervisor, ReapOutcome, Supervisor};
 use ot_engine_audio::decoder::{DecodeLimits, DecodeRequest, DecodeSession, PcmBlock};
 use ot_engine_audio::errors::DecodeError;
 use ot_engine_audio::ffmpeg::decode::FfmpegDecoder;
 use ot_engine_audio::ffmpeg::runner::{Limits, Runner, RunnerSettings};
 use ot_engine_audio::ffmpeg::verify::PINNED_VERSION;
-use ot_engine_audio::source::{FetchError, MediaSource};
+use ot_engine_audio::ingest::IngestConfig;
+use ot_engine_audio::source::{FetchError, HttpTimeouts, MediaSource};
 use ot_engine_audio::spool::PcmFormat;
+use ot_engine_audio::ssrf::SsrfPolicy;
+use ot_engine_core::AudioSeconds;
 
 /// The pinned ffmpeg; panics unless it exists and reports the pinned version.
 pub(crate) fn ffmpeg() -> PathBuf {
@@ -214,4 +218,31 @@ pub(crate) async fn info_of(
     ot_engine_audio::ffmpeg::media::probe(runner, Arc::new(MemorySource(bytes)), LIMITS)
         .await
         .unwrap()
+}
+
+/// An ingest configuration for the tests: scratch under `scratch`, a short HTTP timeout, the
+/// default SSRF policy and a real-time floor of 20x.
+pub(crate) fn ingest_config(
+    scratch: &Path,
+    upload_root: Option<PathBuf>,
+    object_store: Option<Arc<dyn ObjectStore>>,
+    wall_clock: Duration,
+) -> IngestConfig {
+    IngestConfig {
+        scratch_root: scratch.to_path_buf(),
+        upload_root,
+        ssrf: Arc::new(SsrfPolicy::default()),
+        http: HttpTimeouts {
+            connect: Duration::from_secs(1),
+            read: Duration::from_secs(1),
+            total: Duration::from_secs(2),
+            max_retries: 0,
+        },
+        object_store,
+        min_rt_factor: 20.0,
+        unknown_duration: AudioSeconds(3600.0),
+        address_space_mib: 1024,
+        wall_clock,
+        max_samples: u64::MAX,
+    }
 }

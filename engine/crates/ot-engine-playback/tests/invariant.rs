@@ -37,23 +37,19 @@
 )]
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::sync::Arc;
-use std::time::Duration;
+use std::process::Stdio;
 
 #[path = "common/mp4.rs"]
 mod mp4;
 
-use mp4::{Track, ffmpeg, init_of, segments, tracks};
+use mp4::{
+    Track, backend, command, ffmpeg, first_sample_flags, fragment_start, init_of, runner, segments,
+    tracks,
+};
 use mp4_atom::{DecodeMaybe as _, Moof};
-use ot_engine_audio::ffmpeg::args::PLAYBACK_TIMELINE_ORIGIN_S as TIMELINE_ORIGIN_S;
 use ot_engine_audio::ffmpeg::args::PlaybackPipeline;
-use ot_engine_audio::ffmpeg::runner::{Runner, RunnerSettings};
 use ot_engine_audio::ffmpeg::verify::hardware;
-use ot_engine_audio::source::HttpTimeouts;
-use ot_engine_audio::ssrf::SsrfPolicy;
 use ot_engine_playback::backend::{JobLimits, MediaBackend as _};
-use ot_engine_playback::child::ChildBackend;
 use ot_engine_playback::playlist::SegmentPlan;
 use ot_engine_playback::rendition::{Rendition, Route};
 use ot_engine_playback::splitter::{Piece, SplitLimits, Splitter};
@@ -62,18 +58,6 @@ use tokio::io::AsyncReadExt as _;
 const SEG: u32 = 2;
 const RESTART: u32 = 5;
 const DURATION: f64 = 14.0;
-fn command(program: &Path) -> Command {
-    let mut c = Command::new(program);
-    if let Some(lib) = program
-        .parent()
-        .and_then(Path::parent)
-        .map(|p| p.join("lib"))
-    {
-        c.env("LD_LIBRARY_PATH", lib);
-    }
-    c
-}
-
 fn run(args: &[&str]) -> Vec<u8> {
     let out = command(&ffmpeg())
         .args(["-nostdin", "-hide_banner", "-loglevel", "error"])
@@ -112,34 +96,6 @@ fn make_source(dir: &Path, name: &str, video: Option<&str>, codecs: &[&str]) -> 
 /// The ffmpeg of the GPU leg's jobs.
 fn gpu_ffmpeg() -> PathBuf {
     std::env::var("OT_ENGINE_TEST_GPU_FFMPEG").map_or_else(|_| ffmpeg(), PathBuf::from)
-}
-
-fn runner(dir: &Path, binary: PathBuf) -> Runner {
-    Runner::new(RunnerSettings {
-        ffmpeg: binary,
-        input_spool_dir: dir.join("input"),
-        input_spool_max_bytes: 1 << 30,
-        output_dir: dir.join("output"),
-        read_chunk_bytes: 1 << 20,
-        reap_grace: Duration::from_secs(2),
-        max_concurrent: 2,
-    })
-}
-
-/// The backend the engine serves with: `binary` in the sandbox.
-fn backend(dir: &Path, binary: PathBuf) -> ChildBackend {
-    let runner = runner(dir, binary);
-    let http = HttpTimeouts {
-        connect: Duration::from_secs(1),
-        read: Duration::from_secs(1),
-        total: Duration::from_secs(1),
-        max_retries: 0,
-    };
-    ChildBackend::new(
-        Arc::new(runner),
-        Arc::new(SsrfPolicy::new(Vec::<String>::new(), false)),
-        http,
-    )
 }
 
 /// One job's stdout from `start`, through the sandboxed child, cut into pieces.
@@ -185,16 +141,8 @@ fn first_fragment(segment: &[u8], tracks: &[Track]) -> Vec<(u32, f64, Option<u32
     moof.traf
         .iter()
         .map(|traf| {
-            let t = tracks.iter().find(|t| t.id == traf.tfhd.track_id).unwrap();
-            let start = traf.tfdt.as_ref().unwrap().base_media_decode_time as f64
-                / f64::from(t.timescale)
-                - TIMELINE_ORIGIN_S as f64;
-            let flags = traf
-                .trun
-                .first()
-                .and_then(|r| r.samples.iter().next())
-                .and_then(|e| e.flags)
-                .or(traf.tfhd.default_sample_flags);
+            let start = fragment_start(traf, tracks);
+            let flags = first_sample_flags(traf);
             (traf.tfhd.track_id, start, flags)
         })
         .collect()

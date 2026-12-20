@@ -56,7 +56,6 @@ PY = REPO / 'backend' / 'venv' / 'bin' / 'python'
 # stack, so the engine sits on the phase's card (ENGINE_GPU_DEVICE_ID) and never on GPU 0.
 _CORE_FILES = [
     'docker-compose.yml',
-    'deploy/compose/docker-compose.gpu.yml',
     'deploy/compose/dev/docker-compose.bench.yml',
 ]
 _ENGINE_GPU_FILES = ['deploy/compose/docker-compose.engine-gpu.yml']

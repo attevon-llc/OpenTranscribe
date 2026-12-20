@@ -1,5 +1,5 @@
 #!/bin/bash
-# Rust gates for the engine spike workspace (tools/engine-spikes/): fmt, clippy, test, doc, deny,
+# Rust gates for the one remaining spike (tools/engine-spikes/, spike-diar): fmt, clippy, test, doc, deny,
 # shear.
 #
 # The pre-commit hooks `engine-spikes-*` call this, one gate per hook, so a failure names its
@@ -46,14 +46,7 @@ cd "$WORKSPACE"
 GPU_FEATURE_SETS=(
     "spike-diar:cuda-rtx30,stage-timings"
     "spike-diar:cuda"
-    "spike-coresidency:cuda-rtx30"
-    "spike-coresidency:cuda"
 )
-# The CTranslate2 leg compiles CTranslate2 from source (cmake, C++): minutes cold, so it is opt-in.
-# Set ENGINE_SPIKES_WITH_CT2=1 to include it in clippy and test.
-if [[ "${ENGINE_SPIKES_WITH_CT2:-0}" == "1" ]]; then
-    GPU_FEATURE_SETS+=("spike-coresidency:cuda-rtx30,ct2")
-fi
 
 run_fmt() { cargo fmt --all -- --check; }
 

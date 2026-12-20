@@ -1,6 +1,6 @@
 """`opentranscribe.sh`'s compose-overlay selection, exercised without GPU hardware.
 
-`get_compose_files()` decides which of `deploy/compose/docker-compose.gpu.yml`, the nginx overlay and the
+`get_compose_files()` decides which of the engine GPU reservation, the nginx overlay and the
 scheduled-backup overlay a deployment runs. It is the single most consequential branch in
 the shipped script: picking the wrong one means the app runs on the CPU
 when a GPU is present, or without the reverse proxy the operator configured.
@@ -44,7 +44,6 @@ RELEASE_TESTS = REPO_ROOT / "scripts" / "release-tests"
 # despite that being the only backend an arm64 host can install.
 BASE = "docker-compose.yml"
 PROD = "deploy/compose/docker-compose.prod.yml"
-GPU = "deploy/compose/docker-compose.gpu.yml"
 NGINX = "deploy/compose/docker-compose.nginx.yml"
 BACKUP = "deploy/compose/docker-compose.backup.yml"
 ENGINE_GPU = "deploy/compose/docker-compose.engine-gpu.yml"
@@ -56,7 +55,6 @@ DEMO_CLOUDFLARE = "deploy/compose/docker-compose.demo-cloudflare.yml"
 ALL_OVERLAYS = (
     BASE,
     PROD,
-    GPU,
     NGINX,
     BACKUP,
     ENGINE_GPU,
@@ -167,14 +165,14 @@ def _files(chain: str) -> list[str]:
 
 def test_ordinary_nvidia_gpu_selects_the_generic_overlay(tmp_path: Path):
     chain, stderr = _resolve(tmp_path, nvidia_runtime=True, compute_cap="8.6")
-    assert _files(chain) == [BASE, PROD, GPU, ENGINE_GPU], chain
-    assert "GPU acceleration enabled" in stderr, stderr
+    assert _files(chain) == [BASE, PROD, ENGINE_GPU], chain
+    assert "Engine GPU reservation enabled" in stderr, stderr
 
 
 def test_no_nvidia_runtime_selects_no_gpu_overlay(tmp_path: Path):
     chain, stderr = _resolve(tmp_path, nvidia_runtime=False, compute_cap="")
     assert _files(chain) == [BASE, PROD], chain
-    assert "GPU acceleration enabled" not in stderr, stderr
+    assert "Engine GPU reservation enabled" not in stderr, stderr
 
 
 def test_force_cpu_mode_in_env_beats_a_present_nvidia_runtime(tmp_path: Path):
@@ -203,7 +201,7 @@ def test_force_cpu_mode_false_does_not_suppress_the_gpu_overlay(tmp_path: Path):
         compute_cap="8.6",
         env_lines=("FORCE_CPU_MODE=false",),
     )
-    assert _files(chain) == [BASE, PROD, GPU, ENGINE_GPU], chain
+    assert _files(chain) == [BASE, PROD, ENGINE_GPU], chain
 
 
 def test_force_cpu_env_var_overrides_for_a_single_invocation(tmp_path: Path):
@@ -280,7 +278,7 @@ def test_engine_gpu_reservation_rides_with_the_gpu_overlay(tmp_path: Path):
     """`ot-engine` runs in every stack from docker-compose.yml; on a GPU chain its device
     reservation is the one extra file, loaded right after the GPU overlay."""
     chain, stderr = _resolve(tmp_path, nvidia_runtime=True)
-    assert _files(chain) == [BASE, PROD, GPU, ENGINE_GPU], chain
+    assert _files(chain) == [BASE, PROD, ENGINE_GPU], chain
     assert "Engine GPU reservation enabled" in stderr, stderr
 
 
@@ -303,8 +301,8 @@ def test_engine_gpu_reservation_is_omitted_for_a_lite_deployment(tmp_path: Path)
 
 
 def test_a_release_that_predates_the_overlay_file_resolves_without_it(tmp_path: Path):
-    chain, _ = _resolve(tmp_path, overlays=(BASE, PROD, GPU, NGINX, BACKUP))
-    assert _files(chain) == [BASE, PROD, GPU], chain
+    chain, _ = _resolve(tmp_path, overlays=(BASE, PROD, NGINX, BACKUP))
+    assert _files(chain) == [BASE, PROD], chain
 
 
 # --------------------------------------------------------------------------- #
@@ -375,7 +373,7 @@ def _named_compose_files(script: str) -> list[str]:
     chain is built into a bash ARRAY several lines above the command that consumes it
     (`compose_args=(-f docker-compose.yml ...)` … `docker compose "${compose_args[@]}"
     up -d`), so a command-shaped regex matches nothing and silently passes. It also
-    catches the `[[ -f deploy/compose/docker-compose.gpu.yml ]]` form, which is the same mistake one
+    catches the `[[ -f deploy/compose/docker-compose.engine-gpu.yml ]]` form, which is the same mistake one
     step earlier — the harness second-guessing which overlays a deployment has.
     """
     return [
@@ -588,7 +586,7 @@ def test_lite_skips_the_gpu_overlay_even_on_a_host_with_the_nvidia_runtime(tmp_p
         env_lines=("DEPLOYMENT_MODE=lite",),
     )
     assert "deploy/compose/docker-compose.lite.yml" in chain, f"lite overlay missing from: {chain}"
-    assert "deploy/compose/docker-compose.gpu.yml" not in chain, (
+    assert ENGINE_GPU not in chain, (
         "a lite deployment loaded the GPU overlay on an nvidia-runtime host. The lite image "
         f"has no CUDA runtime, so those services cannot start. Chain was: {chain}"
     )

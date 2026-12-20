@@ -15,13 +15,13 @@ _LIB = _REPO / "scripts" / "release-tests" / "lib" / "upgrade-layout.sh"
 ROOT_MANIFEST = (
     "docker-compose.yml\n"
     "docker-compose.prod.yml\tpreserve\n"  # move-map: keep
-    "docker-compose.gpu.yml\n"  # move-map: keep
+    "docker-compose.nginx.yml\n"  # move-map: keep
 )
 MOVED_MANIFEST = "# comment\ndocker-compose.yml\nelsewhere/compose/prod.yml\nelsewhere/compose/gpu.yml\toptional\n"
 OLD_FILES = (
     "docker-compose.yml",
     "docker-compose.prod.yml",  # move-map: keep
-    "docker-compose.gpu.yml",  # move-map: keep
+    "docker-compose.nginx.yml",  # move-map: keep
     "docker-compose.offline.yml",  # move-map: keep
 )
 
@@ -61,7 +61,7 @@ def test_root_layout_target_passes_without_a_backup_when_nothing_was_dropped(
     manifest.write_text(ROOT_MANIFEST, encoding="utf-8")
     source = _install(tmp_path, "src", OLD_FILES[:3])
     upgraded = _install(tmp_path, "up", OLD_FILES[:3])
-    chain = "-f docker-compose.yml -f docker-compose.prod.yml -f ./docker-compose.gpu.yml"  # move-map: keep
+    chain = "-f docker-compose.yml -f docker-compose.prod.yml -f ./docker-compose.nginx.yml"  # move-map: keep
     assert _all_findings(source, upgraded, manifest, chain) == {
         "chain": [],
         "root": [],
@@ -96,7 +96,7 @@ def test_moved_layout_target_needs_root_overlays_gone_and_backed_up(tmp_path: Pa
     )
     assert bad["chain"] == ["docker-compose.prod.yml"]  # move-map: keep
     assert bad["root"] == [
-        "docker-compose.gpu.yml",  # move-map: keep
+        "docker-compose.nginx.yml",  # move-map: keep
         "docker-compose.offline.yml",  # move-map: keep
         "docker-compose.prod.yml",  # move-map: keep
     ]

@@ -24,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Backend dependencies updated.** Backend pins moved to their latest patched releases, including yt-dlp 2026.11.23; cryptography 51 and pytest 9.2 stay held for stated reasons.
 - **Operator and integration routes are documented.** A new page lists the API routes the web app does not call, grouped by use, and a test keeps the page and the route list in step.
 - **The test pipeline gains a real-model leg and an exclusive mode.** `ot-pipeline prep` and `round` take `--exclusive` for a whole-host run, the host line states the cores a run can really pin, GPU 0 joins a run only when it is booked and idle, and a real-model leg runs the full pipeline smoke against a local LLM on a second card.
+- **The admin GPU panel reads each engine's card from the engine registry.** The engine publishes its card's name, memory, utilisation and temperature in its registry record, the CPU worker no longer reserves a GPU or runs `nvidia-smi`, and the panel names the engine behind each card.
+- **Every hard-coded style value now reads a design token,** with no visual change.
+- **Repo guards are stricter.** A skipped, ignored or xfail test with no written reason, a docs page that nothing links to, and a stale path inside a brace list now fail the checks; the root-layout and file-size baselines are empty and locked.
+- **A credentialed S3 watch source is tested end to end:** it imports files once and never returns its secret.
 - The scan setting `FAIL_ON_CRITICAL` is now `FAIL_ON_FIXABLE_HIGH`, which says what it gates on
   (HIGH and CRITICAL findings with a published fix). The old name is no longer read.
 

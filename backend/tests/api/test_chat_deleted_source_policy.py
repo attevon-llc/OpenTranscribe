@@ -15,85 +15,31 @@ stubbed at ``purge_media_file``'s seams (the same fixture as
 
 from __future__ import annotations
 
-import uuid as uuid_pkg
 from typing import Any
-from typing import cast
 
 import pytest
 from fastapi import status
+from fixtures.chat_derived_rows import ANSWER
+from fixtures.chat_derived_rows import QUESTION
+from fixtures.chat_derived_rows import REASONING
+from fixtures.chat_derived_rows import answer as _answer
+from fixtures.chat_derived_rows import assistant_over_http as _assistant
+from fixtures.chat_derived_rows import media_file as _file
+from fixtures.chat_derived_rows import message_row as _row
+from fixtures.chat_derived_rows import silence_external_stores
 
-from app.models.chat import ROLE_ASSISTANT
-from app.models.chat import ROLE_USER
-from app.models.chat import ChatConversation
-from app.models.chat import ChatMessage
 from app.models.media import MediaFile
 from app.services.chat import message_source_queries
 from app.services.chat.derived_message_policy import reconcile_orphaned_sources
 from app.services.files import file_cleanup_service as fcs
 from app.services.privacy import gdpr_erasure_steps
 
-ANSWER = "The board approved the budget [1]."
-REASONING = "The excerpt says the budget passed."
-QUESTION = "What did the board decide?"
-
 pytestmark = pytest.mark.xdist_group("chat_deleted_source_policy")
 
 
 @pytest.fixture
 def quiet_stores(monkeypatch):
-    monkeypatch.setattr(fcs, "_purge_external_copies", lambda plan: [])
-    monkeypatch.setattr(fcs, "_refresh_surviving_centroids", lambda db, owner_id, plan: [])
-
-
-def _file(db_session, owner, **extra: Any) -> MediaFile:
-    file_uuid = uuid_pkg.uuid4()
-    media_file = MediaFile(
-        uuid=file_uuid,
-        user_id=owner.id,
-        filename=f"derived-{file_uuid.hex[:8]}.wav",
-        storage_path=f"derived-source-test/{file_uuid.hex}.wav",
-        file_size=1,
-        content_type="audio/wav",
-        status="completed",
-        **extra,
-    )
-    db_session.add(media_file)
-    db_session.commit()
-    db_session.refresh(media_file)
-    return media_file
-
-
-def _answer(db_session, owner, media_file: MediaFile, *, cited: bool) -> tuple[str, int]:
-    """A conversation whose answer drew on ``media_file``; returns (conversation uuid, msg id)."""
-    conversation = ChatConversation(uuid=uuid_pkg.uuid4(), user_id=owner.id, context={})
-    db_session.add(conversation)
-    db_session.flush()
-    db_session.add(ChatMessage(conversation_id=conversation.id, role=ROLE_USER, content=QUESTION))
-    file_uuid = str(media_file.uuid)
-    citations = [{"id": 1, "file_uuid": file_uuid, "title": "t", "snippet": "s"}] if cited else None
-    message = ChatMessage(
-        conversation_id=conversation.id,
-        role=ROLE_ASSISTANT,
-        content=ANSWER,
-        reasoning_content=REASONING,
-        citations=citations,
-    )
-    db_session.add(message)
-    db_session.flush()
-    message_source_queries.insert_message_sources(db_session, int(message.id), [(file_uuid, cited)])
-    db_session.commit()
-    return str(conversation.uuid), int(message.id)
-
-
-def _assistant(client, headers, conversation_uuid: str) -> dict:
-    response = client.get(f"/api/chat/conversations/{conversation_uuid}/messages", headers=headers)
-    assert response.status_code == status.HTTP_200_OK, response.text
-    return next(m for m in response.json()["messages"] if m["role"] == ROLE_ASSISTANT)
-
-
-def _row(db_session, message_id: int) -> ChatMessage:
-    db_session.expire_all()
-    return cast(ChatMessage, db_session.get(ChatMessage, message_id))
+    silence_external_stores(monkeypatch)
 
 
 def test_a_ordinary_purge_keeps_the_text_and_marks_it(

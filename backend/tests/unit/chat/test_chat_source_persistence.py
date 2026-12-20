@@ -126,3 +126,51 @@ def test_a_turn_with_no_evidence_writes_no_source_rows(monkeypatch):
 
     assert len(fake.added) == 1
     assert recorded == []
+
+
+def test_the_replayed_history_is_inherited_in_the_same_session(monkeypatch):
+    """An answer that replayed an earlier answer inherits that answer's sources (issue #1213)."""
+    fake = _FakeSession()
+    inherited: list[tuple] = []
+
+    @contextmanager
+    def scope():
+        yield fake
+
+    monkeypatch.setattr("app.db.session_utils.session_scope", scope)
+    monkeypatch.setattr(
+        persistence.message_source_queries, "insert_message_sources", lambda *args: None
+    )
+    monkeypatch.setattr(
+        persistence.message_source_queries,
+        "inherit_message_sources",
+        lambda db, message_id, history_ids: inherited.append((db, message_id, list(history_ids))),
+    )
+    turn = ChatTurn()
+    turn.history_message_ids = (11, 12)
+    llm = SimpleNamespace(config=SimpleNamespace(provider=SimpleNamespace(value="x"), model="m"))
+
+    persistence._persist_reply(5, str(uuid_pkg.uuid4()), turn, [], 0, llm, False, "q")
+
+    assert inherited == [(fake, 4242, [11, 12])]
+
+
+def test_a_turn_that_replayed_nothing_inherits_nothing(monkeypatch):
+    fake = _FakeSession()
+    inherited: list[tuple] = []
+
+    @contextmanager
+    def scope():
+        yield fake
+
+    monkeypatch.setattr("app.db.session_utils.session_scope", scope)
+    monkeypatch.setattr(
+        persistence.message_source_queries,
+        "inherit_message_sources",
+        lambda db, message_id, history_ids: inherited.append(message_id),
+    )
+    llm = SimpleNamespace(config=SimpleNamespace(provider=SimpleNamespace(value="x"), model="m"))
+
+    persistence._persist_reply(5, str(uuid_pkg.uuid4()), ChatTurn(), [], 0, llm, False, "q")
+
+    assert inherited == []

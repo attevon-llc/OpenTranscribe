@@ -5,14 +5,28 @@ The written policy (owner decision, 2026-12; GDPR Art. 17(1)-(2) for the erasure
 * **Ordinary delete** (interactive, bulk, trash purge, retention, account removal): the answer
   text is KEPT and marked ``source_deleted``. The reader's history with the assistant is their
   own record; the UI says the source is gone.
-* **GDPR erasure**: the answer is WITHDRAWN. ``content`` and ``reasoning_content`` are emptied
-  in the same transaction as the file row delete, so a derived copy of the erased personal data
-  does not outlive it. The user's own question stays. Nothing can weaken this tier.
+* **GDPR erasure** (the legal tier): everything derived from the recording goes in the same
+  transaction as the file row delete, so a derived copy of the erased personal data does not
+  outlive it. The answer is WITHDRAWN: ``content``, ``reasoning_content`` and the speaker names
+  the turn resolved (``msg_metadata.speaker_resolution``) are emptied, and so is an answer that
+  only REPLAYED a withdrawn one as history (it inherits the earlier answer's sources,
+  ``message_source_queries.inherit_message_sources``). The recording is removed from every
+  conversation and project scope that named it, and a scope left with nothing is stamped
+  ``scope_withdrawn_at`` so it is refused (409) rather than widened to "all accessible". The
+  retrieval cache is invalidated (an entry unreachable within 300 s otherwise). The user's own
+  question stays. Nothing can weaken this tier.
 * **Takedown (quarantine)**: reversible, so nothing is rewritten. A message that drew on a
-  quarantined recording reads as withdrawn for every reader except a takedown reviewer, and
+  quarantined recording reads as withdrawn (text, reasoning and speaker names) for every reader
+  except a takedown reviewer, is never replayed to the model as history, is never exported, and
   reads normally again once the takedown is lifted.
-* A conversation whose whole scope was destroyed is refused with 409 ``chat_scope_unavailable``
-  (``context_resolver``); its scope keeps the dead UUIDs, which identify nothing.
+* A conversation whose whole scope was destroyed by an ordinary delete is refused with 409
+  ``chat_scope_unavailable`` (``context_resolver``); its scope keeps the dead UUIDs, which
+  identify nothing and match nothing.
+
+Which tier a destroy takes is decided where it is called: every call to ``purge_media_file`` or
+``apply_on_destroy`` is listed with its trigger in
+``tests/unit/chat/test_destroy_trigger_call_sites.py``, so a new destroy path cannot be added
+without that decision.
 
 ``state_for`` is the one place a trigger becomes an action. No FastAPI import here; the SQL is
 ``message_source_queries``.
@@ -20,14 +34,21 @@ The written policy (owner decision, 2026-12; GDPR Art. 17(1)-(2) for the erasure
 
 from __future__ import annotations
 
+from collections.abc import Collection
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Any
 
 from sqlalchemy.orm import Session
 
 from app.models.chat import SOURCE_STATE_DELETED
 from app.models.chat import SOURCE_STATE_WITHDRAWN
 from app.services.chat import message_source_queries as queries
+
+#: The ``msg_metadata`` key that holds real speaker names (permission-scoped), derived from the
+#: recordings an answer drew on.
+SPEAKER_RESOLUTION_KEY = "speaker_resolution"
 
 
 class DestroyTrigger(StrEnum):
@@ -55,19 +76,37 @@ def state_for(trigger: DestroyTrigger) -> str:
 
 
 def apply_on_destroy(
-    db: Session, file_ids: list[int], *, trigger: DestroyTrigger
+    db: Session,
+    file_ids: list[int],
+    *,
+    trigger: DestroyTrigger,
+    file_uuids: Sequence[str] = (),
 ) -> DerivedMessageResult:
     """Apply the policy to every answer derived from ``file_ids``. Does not commit.
 
     Must run in the transaction that deletes the file rows and BEFORE the delete: the delete
     NULLs ``chat_message_source.media_file_id``, after which these files can no longer be found.
-    One statement for the whole list.
+    One statement per table for the whole list. The legal tier also strips the recordings from
+    the scopes, which name them by public uuid, so it needs ``file_uuids``.
+
+    Raises:
+        ValueError: The legal tier was asked to run without ``file_uuids``. The destroy fails
+            visibly rather than leaving the scopes naming an erased recording.
     """
     if not file_ids:
         return DerivedMessageResult()
-    if state_for(trigger) == SOURCE_STATE_WITHDRAWN:
-        return DerivedMessageResult(withdrawn=queries.withdraw_messages_for_files(db, file_ids))
-    return DerivedMessageResult(marked=queries.mark_messages_for_files(db, file_ids))
+    if state_for(trigger) != SOURCE_STATE_WITHDRAWN:
+        return DerivedMessageResult(marked=queries.mark_messages_for_files(db, file_ids))
+    if not file_uuids:
+        raise ValueError("a legal-tier destroy must name file_uuids to strip from the scopes")
+    from app.services.chat.retrieval_cache import bump_corpus_version
+
+    withdrawn = queries.withdraw_messages_for_files(db, file_ids)
+    queries.strip_scope_files(db, file_uuids)
+    # Cached retrievals can quote the recording for up to their 300 s lifetime; the chunk index
+    # delete bumps this as well, and the legal tier does not depend on that.
+    bump_corpus_version()
+    return DerivedMessageResult(withdrawn=withdrawn)
 
 
 def reconcile_orphaned_sources(db: Session) -> int:
@@ -83,14 +122,37 @@ def read_view(
     content: str,
     reasoning_content: str | None,
     source_state: str | None,
+    msg_metadata: dict[str, Any] | None,
     *,
     hidden_by_takedown: bool,
-) -> tuple[str, str | None, str | None]:
-    """``(content, reasoning_content, source_state)`` as a reader may see them.
+) -> tuple[str, str | None, str | None, dict[str, Any] | None]:
+    """``(content, reasoning_content, source_state, msg_metadata)`` as a reader may see them.
 
-    A withdrawn message reads empty even if text somehow survived in the row; a message whose
-    source is under takedown reads as withdrawn without the row being touched.
+    A withdrawn message reads empty even if text survived in the row; a message whose source is
+    under takedown reads as withdrawn without the row being touched. Either way the speaker
+    names the turn resolved (``speaker_resolution``) are dropped from the metadata, a copy: the
+    stored dict is never changed.
     """
     if hidden_by_takedown or source_state == SOURCE_STATE_WITHDRAWN:
-        return "", None, SOURCE_STATE_WITHDRAWN
-    return content, reasoning_content, source_state
+        shown = (
+            {k: v for k, v in msg_metadata.items() if k != SPEAKER_RESOLUTION_KEY}
+            if msg_metadata is not None
+            else None
+        )
+        return "", None, SOURCE_STATE_WITHDRAWN, shown
+    return content, reasoning_content, source_state, msg_metadata
+
+
+def history_view(rows: Sequence[Any], *, hidden_ids: Collection[int]) -> list[Any]:
+    """The rows of a conversation's history that may be replayed to the model.
+
+    Drops an answer that was withdrawn, one that drew on a recording now under takedown
+    (``hidden_ids``) and any row with no text: the model must not be handed text the reader
+    can no longer see. Takedown reviewers get no exemption here, because a reviewer is not who
+    the replay is for.
+    """
+    return [
+        row
+        for row in rows
+        if row.content and row.source_state != SOURCE_STATE_WITHDRAWN and row.id not in hidden_ids
+    ]

@@ -154,6 +154,8 @@ def update_conversation(
         conversation.is_archived = body.is_archived
     if body.scope is not None:
         conversation.context = body.scope.model_dump()
+        # Choosing a scope ends a withdrawal: the user picked recordings again.
+        conversation.scope_withdrawn_at = None
     if body.llm_config_uuid is not None:
         conversation.llm_config_id = (
             resolve_llm_config_id(db, ctx, body.llm_config_uuid) if body.llm_config_uuid else None

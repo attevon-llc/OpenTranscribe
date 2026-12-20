@@ -42,10 +42,10 @@ logger = logging.getLogger(__name__)
 #: JSON columns that legitimately keep a deleted file's UUID, with the reason. Anything
 #: else a text scan finds is residue.
 JSON_REFERENCE_EXEMPT: dict[tuple[str, str], str] = {
-    # A conversation's pinned retrieval scope is a POINTER, not content. Removing a
-    # deleted UUID from it is actively dangerous: an emptied scope means "every
-    # transcript I can access", so a scrub would WIDEN the conversation, while a
-    # dangling UUID simply matches nothing.
+    # A conversation's pinned retrieval scope is a POINTER, not content. After an ordinary
+    # delete a dangling UUID simply matches nothing and the chat keeps its history, so the
+    # generic scan exempts it. A GDPR erasure is different (issue #1213): it removes the UUID
+    # and marks the scope withdrawn, which ``erasure_chat_findings`` asserts separately.
     ("chat_conversation", "context"): "scope pointer; emptying it widens retrieval",
     ("chat_project", "scope"): "scope pointer; emptying it widens retrieval",
     # The governance audit trail on its way to ``audit-logs-*`` (exempt below for the same
@@ -198,6 +198,41 @@ def postgres_residue(
     ):
         findings.append("postgres: the emptied, unpromoted speaker_cluster survives")
     findings.extend(_json_references(conn, sf.file_uuid, skip_tables=set(reached)))
+    return findings
+
+
+def erasure_chat_findings(conn: Connection, chat: Any, file_uuid: str) -> list[str]:
+    """What an erasure of ``file_uuid`` left in a SURVIVING user's chat (issue #1213).
+
+    ``chat`` is a ``SeededChat`` whose scopes pinned the file and whose answer drew on it. After
+    an erasure no scope may name the file (and each emptied one must read as withdrawn, never
+    as "all accessible"), and the answer must hold no text. An ordinary delete leaves all of it.
+    """
+    findings = []
+    for table, column, sql, row_id in (
+        (
+            "chat_conversation",
+            "context",
+            "SELECT context::text, scope_withdrawn_at FROM chat_conversation WHERE id = :i",
+            chat.conversation_id,
+        ),
+        (
+            "chat_project",
+            "scope",
+            "SELECT scope::text, scope_withdrawn_at FROM chat_project WHERE id = :i",
+            chat.project_id,
+        ),
+    ):
+        row = conn.execute(text(sql), {"i": row_id}).one()
+        if file_uuid in str(row[0]):
+            findings.append(f"postgres: {table}.{column} still names the erased file")
+        if row[1] is None:
+            findings.append(f"postgres: {table} scope was emptied but not marked withdrawn")
+    content = conn.execute(
+        text("SELECT content FROM chat_message WHERE id = :m"), {"m": chat.message_id}
+    ).scalar_one()
+    if content:
+        findings.append("postgres: an answer that drew on the erased file still has its text")
     return findings
 
 
@@ -658,6 +693,11 @@ def teardown_seed(
             lambda c=cid: td.sql(
                 [
                     ("DELETE FROM chat_message WHERE conversation_id = :c", {"c": c}),
+                    (
+                        "DELETE FROM chat_project WHERE id = "
+                        "(SELECT project_id FROM chat_conversation WHERE id = :c)",
+                        {"c": c},
+                    ),
                     ("DELETE FROM chat_conversation WHERE id = :c", {"c": c}),
                 ]
             ),

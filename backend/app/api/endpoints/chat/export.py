@@ -93,10 +93,11 @@ _SOURCE_DELETED_NOTE = "Based on a recording that has since been deleted."
 
 
 def _export_message(row: ChatMessage, *, hidden_by_takedown: bool) -> _ExportMessage:
-    content, reasoning, state = read_view(
+    content, reasoning, state, _metadata = read_view(
         row.content,
         row.reasoning_content,
         row.source_state,
+        row.msg_metadata,
         hidden_by_takedown=hidden_by_takedown,
     )
     return _ExportMessage(

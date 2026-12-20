@@ -119,6 +119,7 @@ class SeededChat:
     conversation_id: int
     message_id: int
     foreign_uuid: str  # a citation that does NOT belong to any seeded file
+    project_id: int  # a project pinning the same files, so its scope names them too
 
 
 def new_tag() -> str:
@@ -695,6 +696,10 @@ def seed_citing_chat(db: Session, owner_id: int, cited: list[SeededFile]) -> See
     A citation stores a verbatim transcript snippet, so it is a copy of the file's text
     living in Postgres with no foreign key back to the file. A second citation naming a
     file that is NOT being deleted proves a scrub removes only the deleted file's entries.
+
+    The answer is linked to the cited files (``chat_message_source``), and the conversation
+    and its project pin them as their scope, so a destroy's reach into answers and scopes
+    (issue #1213) can be asserted: gone for an erasure, untouched for an ordinary delete.
     """
     foreign_uuid = str(uuid_pkg.uuid4())
     citations: list[dict[str, Any]] = [
@@ -710,21 +715,39 @@ def seed_citing_chat(db: Session, owner_id: int, cited: list[SeededFile]) -> See
     citations.append(
         {"id": len(cited) + 1, "kind": "chunk", "file_uuid": foreign_uuid, "snippet": "x"}
     )
+    scope = json.dumps({"file_uuids": [sf.file_uuid for sf in cited]})
     row = db.execute(
         text(
             """
-            WITH c AS (INSERT INTO chat_conversation (uuid, user_id, title)
-                       VALUES (gen_random_uuid(), :uid, :title) RETURNING id)
-            INSERT INTO chat_message (uuid, conversation_id, role, content, citations)
-            SELECT gen_random_uuid(), c.id, 'assistant', 'See [1].', CAST(:cit AS jsonb) FROM c
-            RETURNING conversation_id, id
+            WITH p AS (INSERT INTO chat_project (uuid, user_id, name, scope)
+                       VALUES (gen_random_uuid(), :uid, :title, CAST(:scope AS jsonb))
+                       RETURNING id),
+                 c AS (INSERT INTO chat_conversation (uuid, user_id, title, context, project_id)
+                       SELECT gen_random_uuid(), :uid, :title, CAST(:scope AS jsonb), p.id
+                       FROM p RETURNING id),
+                 m AS (INSERT INTO chat_message (uuid, conversation_id, role, content, citations)
+                       SELECT gen_random_uuid(), c.id, 'assistant', 'See [1].',
+                              CAST(:cit AS jsonb) FROM c
+                       RETURNING conversation_id, id),
+                 s AS (INSERT INTO chat_message_source (message_id, media_file_id, cited)
+                       SELECT m.id, f, true FROM m, unnest(CAST(:fids AS integer[])) AS f)
+            SELECT m.conversation_id, m.id, p.id FROM m, p
             """
         ),
-        {"uid": owner_id, "title": f"{DELRES_PREFIX}{new_tag()}", "cit": json.dumps(citations)},
+        {
+            "uid": owner_id,
+            "title": f"{DELRES_PREFIX}{new_tag()}",
+            "cit": json.dumps(citations),
+            "scope": scope,
+            "fids": [sf.file_id for sf in cited],
+        },
     ).one()
     db.commit()
     return SeededChat(
-        conversation_id=int(row[0]), message_id=int(row[1]), foreign_uuid=foreign_uuid
+        conversation_id=int(row[0]),
+        message_id=int(row[1]),
+        foreign_uuid=foreign_uuid,
+        project_id=int(row[2]),
     )
 
 

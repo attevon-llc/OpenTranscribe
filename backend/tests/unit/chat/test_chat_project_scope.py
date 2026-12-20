@@ -12,25 +12,28 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.api.endpoints.chat.common import effective_scope_withdrawn
 from app.api.endpoints.chat.common import resolve_effective_scope
+from app.services.chat.context_resolver import ChatScopeUnavailableError
 
 FILE_A = "019f294e-e5dd-7000-a43c-ce30604f0787"
 FILE_B = "019f294f-2174-7000-81d7-3925c1e55285"
 
 
-def conversation(**scope):
+def conversation(scope_withdrawn_at=None, **scope):
     """A stand-in exposing only what the resolver reads."""
     return SimpleNamespace(
+        scope_withdrawn_at=scope_withdrawn_at,
         scope={
             "file_uuids": scope.get("file_uuids", []),
             "collection_uuids": scope.get("collection_uuids", []),
             "tag_names": scope.get("tag_names", []),
             "speakers": scope.get("speakers", []),
-        }
+        },
     )
 
 
-def project(**scope):
+def project(scope_withdrawn_at=None, **scope):
     default = {
         "file_uuids": scope.get("file_uuids", []),
         "collection_uuids": scope.get("collection_uuids", []),
@@ -38,7 +41,9 @@ def project(**scope):
         "speakers": scope.get("speakers", []),
     }
     has_scope = bool(default["file_uuids"] or default["collection_uuids"] or default["tag_names"])
-    return SimpleNamespace(default_scope=default, has_scope=has_scope)
+    return SimpleNamespace(
+        default_scope=default, has_scope=has_scope, scope_withdrawn_at=scope_withdrawn_at
+    )
 
 
 def test_ungrouped_conversation_is_unchanged():
@@ -111,3 +116,44 @@ def test_any_conversation_axis_suppresses_inheritance(axis):
         project(file_uuids=[FILE_B]),
     )
     assert result.file_uuids != [FILE_B] or axis == "file_uuids"
+
+
+# --- a scope an erasure emptied (issue #1213) --------------------------------------------------
+
+WITHDRAWN = "2026-12-20T00:00:00+00:00"
+
+
+def test_a_withdrawn_conversation_scope_is_refused_never_widened_to_everything():
+    """The erased pick left the list empty, which on its own reads as 'all accessible'."""
+    with pytest.raises(ChatScopeUnavailableError):
+        resolve_effective_scope(conversation(scope_withdrawn_at=WITHDRAWN), None)
+
+
+def test_a_withdrawn_conversation_scope_does_not_fall_back_to_the_projects_scope():
+    live_project = project(file_uuids=[FILE_B])
+
+    assert effective_scope_withdrawn(conversation(scope_withdrawn_at=WITHDRAWN), live_project)
+    with pytest.raises(ChatScopeUnavailableError):
+        resolve_effective_scope(conversation(scope_withdrawn_at=WITHDRAWN), live_project)
+
+
+def test_a_withdrawn_project_scope_is_inherited_as_unavailable():
+    emptied = project(scope_withdrawn_at=WITHDRAWN)
+
+    assert effective_scope_withdrawn(conversation(), emptied)
+    with pytest.raises(ChatScopeUnavailableError):
+        resolve_effective_scope(conversation(), emptied)
+
+
+def test_a_conversation_with_its_own_scope_ignores_a_withdrawn_project_scope():
+    emptied = project(scope_withdrawn_at=WITHDRAWN)
+
+    assert not effective_scope_withdrawn(conversation(file_uuids=[FILE_A]), emptied)
+    assert resolve_effective_scope(conversation(file_uuids=[FILE_A]), emptied).file_uuids == [
+        FILE_A
+    ]
+
+
+def test_nothing_withdrawn_is_unchanged():
+    assert not effective_scope_withdrawn(conversation(), project(file_uuids=[FILE_A]))
+    assert not effective_scope_withdrawn(conversation(), None)

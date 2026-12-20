@@ -222,9 +222,16 @@ def _persist_reply(
             pairs = citations_mod.provenance_pairs(
                 turn.offered_citations, used_citations, turn.overview_file_uuids
             )
-            if pairs:
+            if pairs or turn.history_message_ids:
                 db.flush()
+            if pairs:
                 message_source_queries.insert_message_sources(db, int(message.id), pairs)
+            # Also the recordings the replayed history drew on: its wording shaped this answer
+            # (issue #1213). After the own links, so a source this answer cited keeps its flag.
+            if turn.history_message_ids:
+                message_source_queries.inherit_message_sources(
+                    db, int(message.id), turn.history_message_ids
+                )
 
             conversation.last_message_at = datetime.now(UTC)
             if is_first_exchange and not conversation.title:

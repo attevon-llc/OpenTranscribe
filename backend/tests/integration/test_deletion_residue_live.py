@@ -51,6 +51,7 @@ from tests.integration.deletion_residue import FkEdge
 from tests.integration.deletion_residue import centroid_residue
 from tests.integration.deletion_residue import delete_legal_seed
 from tests.integration.deletion_residue import engine_residue
+from tests.integration.deletion_residue import erasure_chat_findings
 from tests.integration.deletion_residue import legal_acceptance_survivor_findings
 from tests.integration.deletion_residue import media_file_closure
 from tests.integration.deletion_residue import minio_residue
@@ -1144,15 +1145,17 @@ def _assert_account_gone(engine, sf: SeededFile, reached, edge_rows) -> None:
 
 
 @pytest.mark.parametrize(
-    ("method", "path", "expected"),
+    ("method", "path", "expected", "legal"),
     [
-        ("delete", "/api/admin/users/{uuid}", 200),
-        ("delete", "/api/users/{uuid}", 204),
-        ("post", "/api/admin/gdpr/erase-user/{uuid}", 200),
+        ("delete", "/api/admin/users/{uuid}", 200, False),
+        ("delete", "/api/users/{uuid}", 204, False),
+        ("post", "/api/admin/gdpr/erase-user/{uuid}", 200, True),
     ],
     ids=["admin-delete", "users-delete", "gdpr-erase"],
 )
-def test_account_deletion_leaves_no_residue(api, engine, admin_id, created, method, path, expected):
+def test_account_deletion_leaves_no_residue(
+    api, engine, admin_id, created, method, path, expected, legal
+):
     user_uuid, sf, admin_chat = _seed_account(engine, created, admin_id)
     with engine.connect() as conn:
         email = conn.execute(
@@ -1166,12 +1169,22 @@ def test_account_deletion_leaves_no_residue(api, engine, admin_id, created, meth
             # Must-fire: before the delete the row still holds the account and its IP.
             assert legal_acceptance_survivor_findings(conn, legal_uuid, personal)
         reached, edge_rows = _assert_seed_reaches_every_store(engine, sf, include_owner=True)
+        with engine.connect() as conn:
+            # Must-fire: before the delete the other user's scopes name the file and its
+            # answer has text, so the findings below are what an erasure must clear.
+            chat_before = erasure_chat_findings(conn, admin_chat, sf.file_uuid)
+        assert len(chat_before) == 5, chat_before
 
         resp = getattr(api, method)(path.format(uuid=user_uuid))
         assert resp.status_code == expected, resp.text
 
         _assert_account_gone(engine, sf, reached, edge_rows)
         _assert_foreign_citation_kept(engine, admin_chat.message_id, admin_chat.foreign_uuid)
+        with engine.connect() as conn:
+            chat_after = erasure_chat_findings(conn, admin_chat, sf.file_uuid)
+        # An erasure takes the derived chat content with it; any other delete leaves the
+        # other user's chat exactly as it was (issue #1213).
+        assert chat_after == ([] if legal else chat_before)
         # The documented survivor: kept, pseudonymised, holding nothing beyond the policy.
         with engine.connect() as conn:
             assert legal_acceptance_survivor_findings(conn, legal_uuid, personal) == []

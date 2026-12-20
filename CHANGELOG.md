@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Accessible names hold the visible text (WCAG 2.5.3).** The user menu button, the sort button, the upload steps, the notifications button, the trash Delete forever button, the time nudge buttons and the Previous and Next pager buttons now carry an accessible name that contains the words shown on them, so voice control and screen readers agree with the screen. The initial in the user avatar is drawn by CSS rather than typed into the button text.
+- Pressing Enter on a button inside the upload dialog (a source tab, Back, a step) now activates it. The dialog's Enter shortcut used to cancel the key for every control, so a keyboard user could not switch between Upload File, Media URL and Record Audio.
 - **The test pipeline.** Rehearsal legs wait for the image build and preflight; a two-card leg takes two different cards; scan results are not reused across days; the real-model leg holds a whole card plus one slot; `helm-static` and the verify step no longer repeat earlier legs; the dead `check-engine` leg is gone.
 - Every `importorskip` in the tests states its reason, and the skip baseline is down to one line; the bench engine-backend test and the real loudness stitch test now run.
 - The stuck-files listing (`GET /api/files/management/stuck`) only reads now; it no longer changes any file's status. The repair sweep stays on `POST cleanup-orphaned`.

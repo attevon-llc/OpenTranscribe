@@ -229,6 +229,7 @@ frontend/src/components/comments/CLAUDE.md	keep	keep	-	-	-	proposed	-	confirmed 
 frontend/src/components/comments/CommentComposer.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/comments/CommentItem.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/comments/CommentKindHelp.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/comments/CommentTimeField.labelInName.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/comments/CommentTimeField.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/comments/commentOrder.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/comments/commentOrder.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -423,6 +424,7 @@ frontend/src/components/navbar/NavbarRecording.test.ts	keep	keep	-	-	-	keep	adde
 frontend/src/components/navbar/UserDropdown.extras.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/navbar/UserDropdown.flower.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/navbar/UserDropdown.hoverOverflow.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/navbar/UserDropdown.labelInName.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/navbar/UserDropdown.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/navbar/UserMenuExtrasFixture.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/nestedInteractive.convention.test.ts	frontend/src/conventions/nestedInteractive.convention.test.ts	move	FE-2	-	yes:own-location	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1494,6 +1496,7 @@ frontend/src/lib/i18n/index.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old pa
 frontend/src/lib/i18n/index.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/i18n/keyMaps.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/i18n/keyMaps.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/lib/i18n/labelInName.locales.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/lib/i18n/languages.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/i18n/languages.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/i18n/llmConnectionKeys.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -2166,6 +2169,8 @@ frontend/src/test-mocks/defined.ts	keep	keep	-	-	-	keep	added after the move map
 frontend/src/test-mocks/fakeWebSocket.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/test-mocks/fileUploaderMocks.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/test-mocks/galleryToolbarMocks.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/test-mocks/labelInName.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+frontend/src/test-mocks/labelInName.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/test-mocks/liveFrames.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/test-mocks/liveSessionView.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/test-mocks/llmCatalog.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)

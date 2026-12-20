@@ -21,7 +21,6 @@
     <button
       type="button"
       disabled={!hasPrevious || loading}
-      aria-label={$t('pagination.previousPage')}
       on:click={onprevious}
       data-testid="cursor-pager-previous"
     >
@@ -31,7 +30,6 @@
     <button
       type="button"
       disabled={!hasNext || loading}
-      aria-label={$t('pagination.nextPage')}
       on:click={onnext}
       data-testid="cursor-pager-next"
     >

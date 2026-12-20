@@ -128,26 +128,41 @@ def test_a_stream_that_ends_without_a_terminal_event_is_an_unavailable_engine(se
 
 
 class _Beats:
-    """Counts lease beats; ``enough`` is set at ``want`` beats, ``extra`` on any beat after."""
+    """Counts lease beats and flags any beat that lands after ``closed`` is set.
 
-    def __init__(self, want: int) -> None:
+    ``closed`` is set by the test the moment ``engine_job.run`` returns, so ``late`` answers
+    exactly "did the lease beat after the task ended". A beat while the stream is still open is
+    legitimate however many there are, which is why the stream stand-in below waits on
+    :meth:`at_least` instead of on a time budget.
+    """
+
+    def __init__(self) -> None:
         self.count = 0
-        self.want = want
-        self.enough = threading.Event()
-        self.extra = threading.Event()
+        self.closed = False
+        self.late = threading.Event()
+        self._waiters: list[tuple[int, threading.Event]] = []
+
+    def at_least(self, beats: int) -> threading.Event:
+        """An event that is set once the lease has been beaten ``beats`` times."""
+        reached = threading.Event()
+        self._waiters.append((beats, reached))
+        if self.count >= beats:
+            reached.set()
+        return reached
 
     def __call__(self, *_a, **_k) -> None:
+        if self.closed:
+            self.late.set()
         self.count += 1
-        if self.enough.is_set():
-            self.extra.set()
-        elif self.count >= self.want:
-            self.enough.set()
+        for beats, reached in self._waiters:
+            if self.count >= beats:
+                reached.set()
 
 
 @pytest.fixture
 def task_seams(monkeypatch):
     """``engine_job`` with its database, Redis and engine seams replaced by no-ops."""
-    beats = _Beats(want=4)
+    beats = _Beats()
     monkeypatch.setattr(task_liveness, "_beat", beats)
     monkeypatch.setattr(task_liveness, "_release", lambda *_a: None)
     monkeypatch.setattr(task_liveness, "_hand_back", lambda *_a: None)
@@ -161,17 +176,8 @@ def task_seams(monkeypatch):
     return beats
 
 
-def test_the_lease_is_beaten_while_the_stream_is_open_and_not_after(task_seams, monkeypatch):
-    beats = task_seams
-    beats_while_open: list[int] = []
-
-    def stream_open(ctx, preprocess_context, route, client):
-        assert beats.enough.wait(10), "the lease was not beaten while the stream was open"
-        beats_while_open.append(beats.count)
-        return {"status": "ok"}
-
-    monkeypatch.setattr(engine_task, "run_engine_job", stream_open)
-    context = {
+def _engine_job_context() -> dict:
+    return {
         "task_id": "task-1",
         "file_uuid": "f-uuid",
         "file_id": 1,
@@ -182,9 +188,67 @@ def test_the_lease_is_beaten_while_the_stream_is_open_and_not_after(task_seams, 
         "pipeline_plan": plan_context("local_gpu"),
         "engine_route": EngineRoute(family="whisper").to_context(),
     }
-    assert engine_task.engine_job.run(context) == {"status": "ok"}
-    assert beats_while_open[0] >= 4
-    assert not beats.extra.wait(0.3), "the lease kept beating after the stream ended"
+
+
+def _heartbeat_threads() -> list[threading.Thread]:
+    return [t for t in threading.enumerate() if t.name.startswith("heartbeat-")]
+
+
+def test_the_lease_is_beaten_while_the_stream_is_open_and_not_after(task_seams, monkeypatch):
+    beats = task_seams
+    enough = beats.at_least(4)
+    # The stream ends only after four MORE beats: the lease keeps beating for as long as the
+    # stream is open, and the beats in that stretch are not "after the stream ended". Under host
+    # load the thread that ends the stream can be descheduled this long, which is what made the
+    # earlier form of this test (any beat after the fourth fails) flaky.
+    still_open = beats.at_least(8)
+    beats_while_open: list[int] = []
+
+    def stream_open(ctx, preprocess_context, route, client):
+        assert enough.wait(10), "the lease was not beaten while the stream was open"
+        assert still_open.wait(10), "the lease stopped beating while the stream was still open"
+        beats_while_open.append(beats.count)
+        return {"status": "ok"}
+
+    monkeypatch.setattr(engine_task, "run_engine_job", stream_open)
+    assert engine_task.engine_job.run(_engine_job_context()) == {"status": "ok"}
+    beats.closed = True
+    assert beats_while_open[0] >= 8
+    assert _heartbeat_threads() == [], "the heartbeat thread outlived the task"
+    assert not beats.late.wait(0.3), "the lease kept beating after the stream ended"
+
+
+def test_a_beat_in_flight_when_the_stream_ends_finishes_before_the_task_returns(
+    task_seams, monkeypatch
+):
+    """The one interleaving that could re-extend a finished job's lease: a beat mid-write.
+
+    The first loop beat blocks inside the Redis write; the stream ends while it is blocked; a
+    timer lets the write finish 0.2 s later. The task must not return before that write is done,
+    otherwise the beat lands after the lease was released and revives it for a whole TTL.
+    """
+    in_flight = threading.Event()
+    write_released = threading.Event()
+    write_done = threading.Event()
+
+    def slow_beat(task_id, started, *, first, owner=None):
+        if first:
+            return
+        in_flight.set()
+        write_released.wait(10)
+        write_done.set()
+
+    monkeypatch.setattr(task_liveness, "_beat", slow_beat)
+
+    def stream_open(ctx, preprocess_context, route, client):
+        assert in_flight.wait(10), "no loop beat started"
+        threading.Timer(0.2, write_released.set).start()
+        return {"status": "ok"}
+
+    monkeypatch.setattr(engine_task, "run_engine_job", stream_open)
+    assert engine_task.engine_job.run(_engine_job_context()) == {"status": "ok"}
+    assert write_done.is_set(), "the task returned while a lease beat was still being written"
+    assert _heartbeat_threads() == []
 
 
 def test_a_failure_in_this_task_cancels_the_engine_job(served):

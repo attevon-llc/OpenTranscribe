@@ -50,6 +50,23 @@ def write_if_still_active(db: Session, task_id: str, values: dict[str, Any]) -> 
     return bool(getattr(result, "rowcount", 0))
 
 
+def fail_listed_if_active(db: Session, task_ids: Collection[str], values: dict[str, Any]) -> int:
+    """Apply ``values`` to exactly the listed rows that are still ``pending`` / ``in_progress``.
+
+    A row not listed (a run dispatched after the list was read) is never touched. Returns the
+    number of rows changed.
+    """
+    if not task_ids:
+        return 0
+    result = db.execute(
+        update(Task)
+        .where(Task.id.in_(list(task_ids)), Task.status.in_(ACTIVE_STATUSES))
+        .values(values)
+        .execution_options(synchronize_session=False)
+    )
+    return int(getattr(result, "rowcount", 0) or 0)
+
+
 def task_status_counts(db: Session, file_id: int, *, with_progress: bool = False) -> Any:
     """One row of per-status task counts for a media file (plus the mean progress on request)."""
     columns = [

@@ -1,0 +1,3 @@
+# <key> <TAB> count <TAB> reason. Accepted direct status writes, each with the reason it cannot be a call to a transition function.
+# The reason starts with a class (scripts/guards/_baseline.py ALLOWLIST_CLASSES).
+backend/app/services/jobs/task_status.py	2	reasoned-exemption: this module IS the task-row state machine; create_task_record opens the file's PROCESSING status and _apply_task_fields is the one write every update_task_status transition ends in

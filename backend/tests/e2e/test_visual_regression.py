@@ -553,7 +553,9 @@ _VOLATILE_SELECTORS: dict[str, tuple[str, ...]] = {
     "about": (".about-modal-wrapper .header-version",),
     # "N results in <time> ms" changes its text width on every run (#1282 C), and the navbar bell
     # is on every authenticated page.
-    "search": (".result-summary", ".notifications-btn"),
+    # The snippet's marks: for a stopword query the server marks either the keyword or a semantic
+    # sentence of the same text, depending on a near-tie in the ranking, so two runs on one corpus differ.
+    "search": (".result-summary", ".notifications-btn", ".occurrence .snippet"),
     # An element capture of one fixed, route-fulfilled answer: nothing volatile is in frame.
     "chat_answer": (),
 }

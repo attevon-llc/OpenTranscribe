@@ -1,22 +1,22 @@
 {
   "baseline": "__screenshots__/about-dark.png",
-  "captured_at": "2026-12-10T07:40:12Z",
-  "git_sha": "853e84165f3898c9ebab80f33755fc74325fa998",
-  "git_branch": "integration/dec-next",
-  "git_dirty": false,
-  "git_dirty_paths": 0,
-  "reason": "v0.7.0 settings/privacy spacing restyle (SUI-FIN), purge dialog checkbox, About copy now names the Rust engine and its models (FECOPY)",
+  "captured_at": "2026-12-20T11:45:00Z",
+  "git_sha": "edf9a4bb8e7a3f90ab5a94c8272d98a816bdf0bb",
+  "git_branch": "release/v0.7.0",
+  "git_dirty": true,
+  "git_dirty_paths": 30,
+  "reason": "v0.7.0 UI at release state",
   "captured_by": "scripts/test/e2e/update-visual-baselines.sh",
   "stack": {
     "compose_project": "otfresh-visual",
     "port_offset": 100,
-    "gpu_device": null,
+    "gpu_device": 1,
     "seeded": true,
     "mode": "dev (local source bind-mounted)"
   },
   "corpus": {"seed_source": "neutral-visual", "corpus_id": "neutral-visual", "corpus_version": 1, "bundle_version": "2026.11.1", "files": [{"filename": "fema-flood-insurance-advocate.mp4", "size": 4800324}, {"filename": "fema-emergency-kit.mp4", "size": 8391745}, {"filename": "voa-en-7897488.mp3", "size": 2336644}, {"filename": "usgs-lecture-geology-up-close-2017.mp4", "size": 15908459}, {"filename": "nasa-escapade-mars-space-weather.mp4", "size": 16950618}], "library_total": 5},
   "change_from_previous": {
-    "status": "CHANGED",
-    "differing_pixels": "1.0508%"
+    "status": "identical",
+    "differing_pixels": "0.0000%"
   }
 }

@@ -741,6 +741,8 @@ scripts/pipeline/impact.toml	keep	keep	-	-	-	keep	added after the move map was w
 scripts/pipeline/legs.toml	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pipeline/model.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pipeline/ot-pipeline	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+scripts/pipeline/ownload.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+scripts/pipeline/preflight.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pipeline/prewarm.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pipeline/runner.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pipeline/scenarios.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-

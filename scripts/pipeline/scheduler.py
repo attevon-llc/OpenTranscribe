@@ -2,12 +2,13 @@
 
 The order comes from ``graphlib.TopologicalSorter`` used the documented parallel way
 (``prepare``, ``get_ready``, ``done``; docs.python.org/3/library/graphlib.html). Ready legs start
-longest-expected-first (LPT) as soon as their resources are free; each runs as a task of one
+critical-path-first (the longest chain of expected times behind a leg, itself included) as soon as
+their resources are free; each runs as a task of one
 ``asyncio.TaskGroup`` (docs.python.org/3/library/asyncio-task.html#task-groups), so an
 interrupt or a harness error stops every running leg. A leg runs once: a red is never retried.
 
 Host sharing follows the host-coordination protocol: a browser leg waits until the 1-minute
-load is under ``max_load`` and writes a ``NO-OVERLAP`` line while it runs; legs heavier than 8
+load that our own legs do not cause is under ``max_load`` and writes a ``NO-OVERLAP`` line while it runs; legs heavier than 8
 cores are held while a browser leg runs; heavy legs wait while another project's ``NO-OVERLAP``
 line is present. Every wait is bounded and ends in a BLOCKED verdict, never a hang.
 """
@@ -30,7 +31,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol, override
 
-from . import runner
+from . import ownload, runner
 from .model import GREEN, SHARD_COUNTS, Leg, Table, Track, Verdict
 
 #: A leg above this many cores is held while a browser phase runs.
@@ -322,6 +323,8 @@ class RunContext:
     gate_poll_s: float = 15.0
     gate_max_wait_s: float = 1800.0
     load1: Callable[[], float] = field(default=lambda: os.getloadavg()[0])
+    #: Runnable tasks our own legs cause; the browser gate subtracts them from ``load1``.
+    own_load: Callable[[], float] = field(default=ownload.own_load)
     #: Why the checkout no longer is the pinned clean commit, or None (prep and round only).
     checkout: Callable[[], str | None] | None = None
     #: One id for every leg of this run (OT_PIPELINE_RUN_ID): fresh-stack-lib.sh treats gate
@@ -329,9 +332,34 @@ class RunContext:
     run_id: str = field(default_factory=lambda: f'otp-{uuid.uuid4().hex[:16]}')
 
 
-def lpt(legs: list[Leg]) -> list[Leg]:
-    """Longest expected time first (stable, so file order breaks ties)."""
-    return sorted(legs, key=lambda leg: -leg.expected_s)
+def critical_paths(table: Table, ids: list[str]) -> dict[str, int]:
+    """Per selected leg, the longest chain of ``expected_s`` that starts at it.
+
+    The chain runs through the legs that wait for it (their deps and ``after``), itself included.
+    """
+    selected = set(ids)
+    waiters: dict[str, list[str]] = {i: [] for i in ids}
+    for leg_id in ids:
+        for dep in table.legs[leg_id].order_deps:
+            if dep in selected:
+                waiters[dep].append(leg_id)
+    sorter = graphlib.TopologicalSorter(
+        {i: [d for d in table.legs[i].order_deps if d in selected] for i in ids}
+    )
+    path: dict[str, int] = {}
+    # static_order lists dependencies first, so reversed visits every waiter before its dependency.
+    for leg_id in reversed(list(sorter.static_order())):
+        behind = max((path[w] for w in waiters[leg_id]), default=0)
+        path[leg_id] = table.legs[leg_id].expected_s + behind
+    return path
+
+
+def by_critical_path(legs: list[Leg], paths: dict[str, int]) -> list[Leg]:
+    """Longest chain behind a leg first, so the leg that decides the run's end starts first.
+
+    Stable, so file order breaks ties; a leg outside ``paths`` ranks by its own expected time.
+    """
+    return sorted(legs, key=lambda leg: -paths.get(leg.id, leg.expected_s))
 
 
 def _blocked_by_deps(leg: Leg, verdicts: dict[str, Verdict]) -> str | None:
@@ -364,6 +392,7 @@ class Scheduler:
         self._waiting_since: dict[str, float] = {}
         self._keys: dict[str, str] = {}
         self._changed = ''
+        self._paths = critical_paths(table, leg_ids)
         self._sorter: graphlib.TopologicalSorter[str] = graphlib.TopologicalSorter(
             {i: [d for d in table.legs[i].order_deps if d in leg_ids] for i in leg_ids}
         )
@@ -429,9 +458,26 @@ class Scheduler:
             return f'held: {foreign[0]}'
         if 'browser' in leg.resources:
             load = self.ctx.load1()
-            if load >= self.ctx.max_load:
-                return f'load gate: 1-min load {load:.1f} >= {self.ctx.max_load:.0f}'
+            own = min(self.ctx.own_load(), load)
+            if load - own >= self.ctx.max_load:
+                return (
+                    f'load gate: 1-min load {load - own:.1f} >= {self.ctx.max_load:.0f} '
+                    f'({load:.1f} in all, {own:.1f} from our own legs)'
+                )
         return None
+
+    def _proof_expected(self, leg: Leg, proof_leg: str) -> bool:
+        """True when ``proof_leg`` passed, or is still to end and ``leg`` is not ordered after it.
+
+        A leg that does not wait for its proof is handed the status file anyway: the leg's script
+        waits at the step that needs the proof and runs the check itself when the row is not a PASS
+        for this commit (60-test.sh). A proof leg outside this run never writes a row, so there is
+        nothing to wait for and the leg runs its own check from the start.
+        """
+        done = self.results.get(proof_leg)
+        if done is not None:
+            return done.verdict is Verdict.PASS
+        return proof_leg in self.ids and proof_leg not in leg.order_deps
 
     def _start(self, tg: asyncio.TaskGroup, leg: Leg, grant: Grant) -> None:
         env = runner.leg_env(
@@ -444,8 +490,7 @@ class Scheduler:
             grant.shards,
         )
         for var, proof_leg in leg.proof_env.items():
-            done = self.results.get(proof_leg)
-            if self.ctx.clean and done and done.verdict is Verdict.PASS:
+            if self.ctx.clean and self._proof_expected(leg, proof_leg):
                 env[var] = str(self.ctx.out / 'status.tsv')
         line = ''
         if 'browser' in leg.resources:
@@ -468,7 +513,7 @@ class Scheduler:
     def _admit(self, tg: asyncio.TaskGroup, ready: list[Leg]) -> list[Leg]:
         """Start every ready leg that may start; return the ones still waiting."""
         waiting: list[Leg] = []
-        for leg in lpt(ready):
+        for leg in by_critical_path(ready, self._paths):
             if self._changed:
                 self._settle(leg, f'not started: the checkout changed ({self._changed})')
                 self._sorter.done(leg.id)
@@ -566,7 +611,7 @@ class Scheduler:
 def simulate(table: Table, ids: list[str], pool: ResourcePool) -> list[tuple[str, int, int, str]]:
     """The predicted schedule from each leg's ``expected_s``: (leg, start_s, end_s, resources).
 
-    Uses the same pool and the same LPT order as a real run, without gates or reuse. A leg that
+    Uses the same pool and the same critical-path order as a real run, without gates or reuse. A leg that
     cannot run (pending, never fits, or a dependency that cannot run) has ``start_s == -1`` and
     its reason in the last field.
     """
@@ -574,6 +619,7 @@ def simulate(table: Table, ids: list[str], pool: ResourcePool) -> list[tuple[str
         {i: [d for d in table.legs[i].order_deps if d in ids] for i in ids}
     )
     sorter.prepare()
+    paths = critical_paths(table, ids)
     now, ready, rows = 0, [], []
     running: list[tuple[int, str, Grant]] = []
     dead: set[str] = set()
@@ -596,7 +642,7 @@ def simulate(table: Table, ids: list[str], pool: ResourcePool) -> list[tuple[str
             else:
                 ready.append(leg)
         still = []
-        for leg in lpt(ready):
+        for leg in by_critical_path(ready, paths):
             grant = pool.try_acquire(leg)
             if grant is None:
                 still.append(leg)

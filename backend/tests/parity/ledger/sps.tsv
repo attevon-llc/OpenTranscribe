@@ -1,0 +1,2 @@
+# SPS: the test-pipeline speed-up lane (plan items 1, 4, 7)
+backend/tests/unit/tooling/test_pipeline_model.py::test_the_release_test_leg_waits_for_the_frontend_proof_it_reads	replaced by test_the_release_test_leg_reads_the_frontend_proof_without_waiting_for_it: the `after = ["1.1b"]` ordering was removed on purpose (60-test.sh now waits for 1.1b at its frontend step), and test_the_shipped_release_test_leg_does_not_wait_for_the_frontend_proof guards the new behaviour

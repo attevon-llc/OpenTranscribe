@@ -7,6 +7,7 @@ from typing import Any
 
 import psutil
 
+from app.services.system.gpu_stats import cache_ttl_s
 from app.services.system.gpu_stats import collect_gpu_stats
 from app.services.system.stats_helpers import format_bytes
 
@@ -135,7 +136,7 @@ def get_gpu_usage() -> list[dict[str, Any]]:
 
         # Cache empty: read the engines' registry records directly.
         result = collect_gpu_stats()
-        redis_client.setex("gpu_stats", 600, json.dumps(result))
+        redis_client.setex("gpu_stats", cache_ttl_s(result), json.dumps(result))
         return result
 
     except Exception as e:

@@ -25,3 +25,8 @@ backend/tests/unit/system/test_tasks_utility_gpu_stats.py::test_without_engine_c
 backend/tests/unit/tooling/test_compose_engine_scale.py::test_the_gpu_panel_reports_every_engines_card	covered by backend/tests/unit/system/test_gpu_stats_from_registry.py
 backend/tests/unit/utils/test_utils_outages_are_visible.py::test_nvidia_smi_bug_propagates	deleted: its subject (the nvidia-smi query and parser, ENGINE_GPU_CARDS) was removed; the registry builder is tested in test_gpu_stats_from_registry.py
 backend/tests/unit/utils/test_utils_outages_are_visible.py::test_nvidia_smi_timeout_is_none_with_traceback	deleted: its subject (the nvidia-smi query and parser, ENGINE_GPU_CARDS) was removed; the registry builder is tested in test_gpu_stats_from_registry.py
+backend/tests/unit/system/test_gpu_stats_from_registry.py::test_direct_read_uses_the_registry	renamed to test_direct_read_uses_the_registry_and_the_short_ttl
+backend/tests/unit/system/test_gpu_stats_from_registry.py::test_none_values_render_as_not_reported	replaced by test_none_values_are_null_for_the_frontend_to_label: the backend sends null and the panel translates
+backend/tests/unit/system/test_gpu_stats_from_registry.py::test_record_without_gpu_is_the_cpu_answer	split into test_a_cpu_engine_reads_as_no_gpu and test_a_gpu_engine_without_a_sample_yet_is_waiting_not_cpu
+backend/tests/unit/system/test_gpu_stats_from_registry.py::test_two_engines_give_two_entries_with_their_own_cards	renamed to test_two_engines_give_two_entries_named_by_host_not_by_uuid
+frontend/src/lib/settings/adminStatsState.test.ts::keeps one entry per engine, with a value the board does not report left as text	replaced by the component test SystemStatisticsPanel.gpu.test.ts (names the engine by host name, labels not-reported values)

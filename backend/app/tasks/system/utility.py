@@ -15,6 +15,7 @@ from app.core.celery import celery_app
 from app.core.queues import CPUPriority
 from app.core.redis import get_redis
 from app.core.task_policy import OneShotTask
+from app.services.system.gpu_stats import cache_ttl_s
 from app.services.system.gpu_stats import collect_gpu_stats
 
 logger = logging.getLogger(__name__)
@@ -39,9 +40,9 @@ def update_gpu_stats(self: Any) -> list[dict[str, Any]]:
     try:
         gpu_stats_list = collect_gpu_stats()
 
-        # Store array in Redis (10-min TTL; beat runs every 5 min)
+        # Store array in Redis (10-min TTL while every card reports; a short one otherwise)
         redis_client = celery_app.backend.client
-        redis_client.setex("gpu_stats", 600, json.dumps(gpu_stats_list))
+        redis_client.setex("gpu_stats", cache_ttl_s(gpu_stats_list), json.dumps(gpu_stats_list))
 
         # Broadcast array to connected administrator WebSocket clients only
         try:

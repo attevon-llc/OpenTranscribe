@@ -35,9 +35,10 @@ docker exec -e DEMO_MODE=false -e DEMO_USER_EMAIL=admin@example.com \
 ```
 
 The bundle has transcripts, speakers, collections and 22 chats but **no summaries, tags or
-comments**. Configure a real LLM (Settings > AI & Chat, Anthropic key from the main checkout's
-`.env`, by name, never printed), then gallery bulk **Summarize** only the items shown in shots.
-Do not use `--with-mock-llm` for summary shots. Read the published frontend port from
+comments**. Point the app at the mock LLM, then gallery bulk **Summarize** only the items shown in shots.
+Summary and chat shots come from the seeded demo-bundle transcripts on a capture stack started
+with `./opentr.sh start dev --fresh docs --with-mock-llm` (scenario models: `scripts/notes/test-overlays.md`);
+`scripts/capture-group.sh llm --seed-bundle B --commit C` runs `setup/mock-llm.sh`, captures the group from `shots.toml`, then undoes the setup (one call per group: none llm watch mic grafana share). Read the published frontend port from
 `docker ps` and set `APP_URL` to it; dismiss the first-run wizard before other shots. Create shot
 state (trash, hold, comment, renamed speaker), capture, then undo it. Tear down with
 `./opentr.sh fresh-destroy docs070 --yes` when done.

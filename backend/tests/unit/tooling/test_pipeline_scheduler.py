@@ -171,7 +171,9 @@ def test_the_sharded_leg_takes_two_then_one_and_never_more_than_the_pool(
     assert "ports:test-2" not in result.resources
 
 
-def test_every_leg_gets_the_run_id_its_artefact_dir_and_its_card(tmp_path: Path) -> None:
+def test_every_leg_gets_the_run_id_its_artefact_dir_and_its_card(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     names = (
         "OT_PIPELINE_RUN_ID",
         "OT_ARTIFACTS_DIR",
@@ -180,6 +182,10 @@ def test_every_leg_gets_the_run_id_its_artefact_dir_and_its_card(tmp_path: Path)
         "GPU_DEVICE_ID",
         "OT_PIPELINE_GPU_CARDS",
     )
+    # The gate forwards the stack's own card variables into its container; a leg that asks for
+    # no card must show the scheduler gave it none, not the ambient ones.
+    for ambient in ("TEST_GPU_DEVICE_ID", "GPU_DEVICE_ID", "OT_PIPELINE_GPU_CARDS"):
+        monkeypatch.delenv(ambient, raising=False)
     legs = _leg("one", _dump("one", tmp_path, *names), resources=["gpu"])
     legs += _leg("cpu", _dump("cpu", tmp_path, *names))
     got = _run(tmp_path, legs, gpu={"2": 1})

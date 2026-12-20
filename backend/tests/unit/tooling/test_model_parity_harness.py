@@ -489,7 +489,10 @@ def test_pii300_units_are_the_committed_sentences() -> None:
     assert len(items) == 300 and items[0]["id"].startswith("pii-")
 
 
-def test_fetch_plan_reads_pickles_only_where_safetensors_are_missing() -> None:
+def test_fetch_plan_reads_pickles_only_where_safetensors_are_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("MODEL_PARITY_WORK", str(tmp_path))
     models = {m["id"]: m for m in _doc()["models"]}
     assert "*.bin" in fetch_models.snapshot_plan(models["toxicity-en"])["ignore_patterns"]
     assert "*.bin" not in fetch_models.snapshot_plan(models["gliner-pii"])["ignore_patterns"]

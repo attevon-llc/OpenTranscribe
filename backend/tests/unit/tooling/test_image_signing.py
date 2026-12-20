@@ -849,7 +849,7 @@ def test_smoke_probe_refuses_to_run_without_a_verified_digest(tmp_path: Path):
 # real client and fakes everything else.
 _BUILD_PUSH_FAKE_DOCKER = """#!/bin/bash
 case "$1 $2" in
-  "buildx version" | "buildx bake") exec /usr/bin/docker "$@" ;;
+  "buildx version" | "buildx bake") exec "${REAL_DOCKER:?}" "$@" ;;
 esac
 echo "$*" >> "${FAKE_DOCKER_LOG:?}"
 case "$1" in
@@ -871,6 +871,8 @@ def _run_build_push(tmp_path: Path, extra_env: dict[str, str], *args: str):
         "PATH": f"{bin_dir}:/usr/bin:/bin",
         "HOME": str(tmp_path),
         "FAKE_DOCKER_LOG": str(log),
+        # The gate's image keeps the docker CLI (and its buildx plugin) in /usr/local/bin, not /usr/bin.
+        "REAL_DOCKER": shutil.which("docker") or "/usr/bin/docker",
         "VERSION": "v9.9.9",
         "BUILD_MODE": "push",
         "SKIP_SECURITY_SCAN": "true",

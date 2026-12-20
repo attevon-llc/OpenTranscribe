@@ -85,7 +85,7 @@ def test_real_requirements_have_no_drift() -> None:
     the SHIPPED packages match their pins, not that the image carries a developer's linters.
     """
     if os.environ.get("OPENTRANSCRIBE_GATE_IMAGE") == "1":
-        backend = SCRIPT.parents[1] / "backend"
+        backend = SCRIPT.parents[2] / "backend"
         result = _run("--requirements", str(backend / "requirements.txt"))
     else:
         result = _run()

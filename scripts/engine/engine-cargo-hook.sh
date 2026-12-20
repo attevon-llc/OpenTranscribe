@@ -158,15 +158,39 @@ run_check() {
     done < <(workspace_packages)
 }
 
-run_patched() {
-    local leg
-    local -a args
-    for leg in "${PATCHED_LEGS[@]}"; do
-        read -ra args <<<"$leg"
-        echo "== patched leg: $leg" >&2
-        cargo --locked xtask patched clippy "${args[@]}" -- -D warnings
-        cargo --locked xtask patched clippy "${args[@]}" --all-targets -- -D warnings
+# `cargo xtask patched` rewrites Cargo.lock in place (a path patch always changes it) and puts it
+# back afterwards. In this tree that window is visible to every leg and hook running beside it: a
+# pipeline run saw `M engine/Cargo.lock`, failed three commit hooks and stopped starting legs
+# (D-020). So the arm runs in a private copy of the engine workspace under
+# .claude/tmp/engine-patched-work, kept between runs (rsync keeps mtimes, so cargo rebuilds only
+# what changed) with its own target dir: the shared checkout is never written.
+sync_patched_workspace() {
+    local work="$1" entry name
+    mkdir -p "$work/engine"
+    rsync -a --delete --exclude target --exclude .cargo/patches.local.toml \
+        "$REPO_ROOT/engine/" "$work/engine/"
+    # Some build scripts and tests read files outside engine/ by a relative path (the ffmpeg
+    # recipe, the benchmark corpus lists): every other top-level entry is a link to the real one.
+    for entry in "$REPO_ROOT"/*; do
+        name="$(basename "$entry")"
+        [[ "$name" == engine ]] || ln -sfn "$entry" "$work/$name"
     done
+}
+
+run_patched() {
+    local leg work="$REPO_ROOT/.claude/tmp/engine-patched-work"
+    local -a args
+    sync_patched_workspace "$work"
+    (
+        cd "$work/engine"
+        export CARGO_TARGET_DIR="${CARGO_TARGET_DIR}-patched"
+        for leg in "${PATCHED_LEGS[@]}"; do
+            read -ra args <<<"$leg"
+            echo "== patched leg: $leg" >&2
+            cargo --locked xtask patched clippy "${args[@]}" -- -D warnings
+            cargo --locked xtask patched clippy "${args[@]}" --all-targets -- -D warnings
+        done
+    )
 }
 
 # The media tests make their fixtures with the pinned FFmpeg's `test` profile (lavfi device and

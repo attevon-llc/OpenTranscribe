@@ -121,6 +121,7 @@ scripts/audit_tests/selftest_cases.py	scripts/guards/audit_tests/selftest_cases.
 scripts/audit_tests/status.py	scripts/guards/audit_tests/status.py	move	ROOT-3	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/audit_tests/vacuous.py	scripts/guards/audit_tests/vacuous.py	move	ROOT-3	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/bench-transcript-document.py	scripts/bench/bench-transcript-document.py	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/bench/v070-oracle/pytest-requirements.txt	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/bench_common.py	scripts/bench/bench_common.py	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/bench_identity.py	scripts/bench/bench_identity.py	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/bench_parallel/__init__.py	scripts/bench/bench_parallel/__init__.py	move	ROOT-3	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1216,4 +1217,4 @@ scripts/test/mock_http.py	keep	keep	-	-	-	keep	-	wavefix-14: checked against git
 scripts/dev/frontend-check-selftest.sh	keep	keep	-	-	-	keep	-	g0fix: new file, stays where it is
 scripts/bench/run-in-v070.sh	keep	keep	-	-	-	keep	-	oracle-v070: new file, stays where it is
 scripts/bench/v070-oracle/IMAGE	keep	keep	-	-	-	keep	-	oracle-v070: new file, stays where it is
-scripts/bench/v070-oracle/pytest-wheels.sha256	keep	keep	-	-	-	keep	-	oracle-v070: new file, stays where it is
+scripts/bench/v070-oracle/pytest-wheels.sha256	DELETE	DELETE	-	-	-	applied	deleted after the move map was written (check_move_ledgers.py --write)	-

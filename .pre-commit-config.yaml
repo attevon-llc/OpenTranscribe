@@ -876,7 +876,7 @@ repos:
         entry: python3 scripts/build/generate-scripts-index.py --check
         language: system
         pass_filenames: false
-        files: ^scripts/[^/]+/[^/_][^/]*\.(sh|py)$|^scripts/README\.md$|^scripts/build/generate-scripts-index\.py$
+        files: ^scripts/[^/]+/[^/_.][^/.]*$|^scripts/[^/]+/[^/_][^/]*\.(sh|py)$|^scripts/README\.md$|^scripts/build/generate-scripts-index\.py$
       - id: env-reference-current
         name: environment variable reference matches the code
         entry: backend/venv/bin/python scripts/build/generate-env-reference.py --check

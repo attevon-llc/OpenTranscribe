@@ -87,7 +87,7 @@ CHAINS: dict[str, tuple[str, ...]] = {
     "dev-mock-llm": (*DEV, "mock-llm"),
     "dev-mock-asr": (*DEV, "mock-asr"),
     "dev-llm-test": (*DEV, "llm-test"),
-    "dev-pki-dev": (*DEV, "pki-dev"),
+    "dev-pki-dev": (*DEV, "pki-dev", "pki-certs"),
     "bench": (
         BASE,
         "gpu",
@@ -105,6 +105,7 @@ CHAINS: dict[str, tuple[str, ...]] = {
         "local",
         "nginx",
         "pki",
+        "pki-certs",
     ),
     "prod-demo": (
         *PROD,

@@ -218,6 +218,7 @@ const sidebars: SidebarsConfig = {
         'configuration/metrics',
         'configuration/workers-and-queues',
         'configuration/api-overview',
+        'configuration/api-operator-routes',
         'configuration/cli-reference',
       ],
     },

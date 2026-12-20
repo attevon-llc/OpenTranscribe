@@ -16,6 +16,8 @@ the one list, so it cannot drift from the code.
 - **The committed contract** is [`backend/openapi.json`](https://github.com/attevon-llc/OpenTranscribe/blob/master/backend/openapi.json),
   regenerated from the application by `scripts/build/generate-openapi.py` and checked on every commit.
   Use it to generate a client without running a server.
+- **Routes the web app does not call** (erasure, maintenance triggers, per-task status) are
+  listed on [Operator and integration routes](api-operator-routes.md).
 
 ## Where things are mounted
 

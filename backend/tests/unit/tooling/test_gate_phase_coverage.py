@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import ast
 import re
+from fnmatch import fnmatch
 from functools import cache
 from pathlib import Path
 
@@ -29,6 +30,9 @@ import pytest
 
 _TESTS_ROOT = Path(__file__).resolve().parents[2]
 _GATE_SCRIPT = _TESTS_ROOT.parents[1] / "scripts" / "test" / "run-integration-tests.sh"
+
+#: pytest's default ``python_files``; pyproject.toml sets none.
+_COLLECTED_NAMES = ("test_*.py", "*_test.py")
 
 #: (marker, phase title in the gate script). One row per narrowed phase. Adding a phase that
 #: selects by marker over an explicit path list means adding a row here, or the narrowing is
@@ -41,10 +45,15 @@ _NARROWED_PHASES = [
 
 @cache
 def _marked_modules(marker: str) -> set[str]:
-    """Modules containing at least one ``marker``-marked test or module-level mark."""
+    """Collectable test modules containing at least one ``marker``-marked test or module-level mark.
+
+    Only files pytest collects count (its default ``test_*.py`` and ``*_test.py``): a fixture module
+    that merely names ``pytest.mark.<marker>`` to hand the mark to the suites that import it holds no
+    test the gate could skip.
+    """
     found: set[str] = set()
     for path in sorted(_TESTS_ROOT.rglob("*.py")):
-        if "e2e" in path.parts:
+        if "e2e" in path.parts or not any(fnmatch(path.name, p) for p in _COLLECTED_NAMES):
             continue
         try:
             tree = ast.parse(path.read_text())

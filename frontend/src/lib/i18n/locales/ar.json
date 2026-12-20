@@ -5543,6 +5543,8 @@
   "chat.scopeUnavailable.message": "لم تعد أي من التسجيلات التي تبحث فيها هذه المحادثة متاحة. اختر تسجيلات أخرى أو ابحث في جميع تسجيلاتك.",
   "chat.scopeUnavailable.choose": "اختيار تسجيلات",
   "chat.scopeUnavailable.searchAll": "البحث في كل تسجيلاتي",
+  "chat.scopeUnavailable.projectMessage": "لم يعد أي من التسجيلات التي يبحث فيها مشروع هذه المحادثة متاحًا. اختر تسجيلات لهذه المحادثة أو عدّل تسجيلات المشروع.",
+  "chat.scopeUnavailable.editProject": "تعديل نطاق المشروع",
   "chat.errors.unavailable": "المحادثة غير متاحة في هذا النشر.",
   "chat.groups.last30Days": "آخر 30 يومًا",
   "chat.groups.last7Days": "آخر 7 أيام",

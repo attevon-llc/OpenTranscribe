@@ -5291,6 +5291,8 @@
   "chat.scopeUnavailable.message": "None of the recordings this conversation searches is available any more. Choose other recordings, or search all of your recordings.",
   "chat.scopeUnavailable.choose": "Choose recordings",
   "chat.scopeUnavailable.searchAll": "Search all my recordings",
+  "chat.scopeUnavailable.projectMessage": "None of the recordings this chat's project searches is available any more. Choose recordings for this chat, or edit the project's recordings.",
+  "chat.scopeUnavailable.editProject": "Edit project scope",
   "chat.errors.unavailable": "Chat is not available on this deployment.",
   "chat.groups.last30Days": "Previous 30 days",
   "chat.groups.last7Days": "Previous 7 days",

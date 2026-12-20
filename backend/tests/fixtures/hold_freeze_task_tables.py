@@ -108,7 +108,19 @@ _T_VOICEPRINT_UPGRADE = (
     "name or link and erases no held centroid"
 )
 
+#: The one-time chat provenance backfill (issue #1213) destroys answer text, so it is not the
+#: harmless derived-copy rebuild of ``_T_DERIVED``.
+_T_CHAT_BACKFILL = (
+    "one-time repair of derived chat answers: links each answer to the recordings of the earlier "
+    "answers it replayed and withdraws answer text (including answers linked to a held file's "
+    "recording) that an erasure already completed should have reached, exactly what the live "
+    "erasure path does to derived chat content; it changes no file, transcript, hold or "
+    "recording, and a hold defers destroying a file, not the removal of text derived from an "
+    "erased one"
+)
+
 TASK_EXEMPT: dict[str, str] = {
+    "tasks/chat/source_backfill.py::backfill_chat_sources": _T_CHAT_BACKFILL,
     **dict.fromkeys(
         (
             "tasks/voiceprint_upgrade/step.py::voiceprint_upgrade_step",

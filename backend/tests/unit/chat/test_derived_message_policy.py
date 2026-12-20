@@ -153,7 +153,12 @@ def test_an_unknown_trigger_fails_closed_to_withdraw():
 
 # --- read time -----------------------------------------------------------------------------
 
-RESOLVED = {"speaker_resolution": {"matched": ["Dana"]}, "files_searched": 2}
+RESOLVED = {
+    "speaker_resolution": {"matched": ["Dana"]},
+    "rewritten_query": "what did Dana say",
+    "plan": {"steps": ["speaker:Dana"]},
+    "files_searched": 2,
+}
 
 
 def test_a_normal_message_reads_unchanged():
@@ -211,8 +216,8 @@ def test_metadata_with_nothing_else_reads_as_none_when_hidden():
 # --- what is replayed to the model ----------------------------------------------------------
 
 
-def _row(row_id: int, state: str | None, content: str = "text"):
-    return SimpleNamespace(id=row_id, source_state=state, content=content)
+def _row(row_id: int, state: str | None, content: str = "text", role: str = "assistant"):
+    return SimpleNamespace(id=row_id, source_state=state, content=content, role=role)
 
 
 def test_history_view_drops_withdrawn_hidden_and_empty_answers_only():
@@ -227,3 +232,31 @@ def test_history_view_drops_withdrawn_hidden_and_empty_answers_only():
     kept = policy.history_view(rows, hidden_ids={4})
 
     assert [r.id for r in kept] == [1, 3]
+
+
+def test_history_view_drops_the_question_of_a_dropped_answer():
+    rows = [
+        _row(1, None, role="user"),
+        _row(2, SOURCE_STATE_WITHDRAWN),
+        _row(3, None, role="user"),
+        _row(4, None),
+        _row(5, None, role="user"),
+        _row(6, None),
+    ]
+
+    kept = policy.history_view(rows, hidden_ids={6})
+
+    assert [r.id for r in kept] == [3, 4]
+
+
+def test_history_view_never_leaves_two_turns_of_one_role_in_a_row():
+    rows = [
+        _row(1, None, role="user"),
+        _row(2, None, content=""),  # answer lost before it streamed
+        _row(3, None, role="user"),
+        _row(4, None),
+    ]
+
+    kept = policy.history_view(rows, hidden_ids=set())
+
+    assert [(r.id, r.role) for r in kept] == [(3, "user"), (4, "assistant")]

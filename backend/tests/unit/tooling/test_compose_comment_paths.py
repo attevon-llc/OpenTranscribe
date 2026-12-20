@@ -11,6 +11,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from tests.fixtures.compose_tree import compose_files
+
 REPO_ROOT = Path(__file__).resolve().parents[4]
 #: ``app/...py`` and ``scripts/...`` names, with or without the ``backend/`` prefix.
 _NAMED_PATH = re.compile(r"(?<![\w/.-])((?:backend/)?(?:app|scripts)/[\w/.-]+\.(?:py|sh))\b")
@@ -26,11 +28,6 @@ def missing_paths(text: str, root: Path = REPO_ROOT) -> list[str]:
     return found
 
 
-def _compose_files() -> list[Path]:
-    folders = [REPO_ROOT, REPO_ROOT / "deploy" / "compose"]
-    return sorted(p for folder in folders for p in folder.rglob("docker-compose*.yml"))
-
-
 def test_a_comment_naming_a_module_that_was_split_is_reported() -> None:
     stale = "# journal (app/services/privacy/erasure_ledger_service.py) is read here"
     assert missing_paths(stale) == ["app/services/privacy/erasure_ledger_service.py"]
@@ -38,7 +35,7 @@ def test_a_comment_naming_a_module_that_was_split_is_reported() -> None:
 
 
 def test_every_path_a_compose_file_names_exists() -> None:
-    files = _compose_files()
+    files = compose_files(REPO_ROOT)
     assert len(files) > 10
     stale = {
         f"{path.relative_to(REPO_ROOT)}: {name}"

@@ -1,0 +1,2 @@
+# D-009: a support-access grant no longer deletes forever; the old test split into a restore test and two refusal tests.
+backend/tests/api/test_trash_permissions.py::test_a_write_grant_restores_and_purges_inside_its_tenant_only	replaced by test_a_write_grant_restores_inside_its_tenant_only, test_a_write_grant_cannot_delete_forever and test_a_write_grant_cannot_empty_the_trash: purge under a write grant is now refused with 403 support_grant_action_not_permitted

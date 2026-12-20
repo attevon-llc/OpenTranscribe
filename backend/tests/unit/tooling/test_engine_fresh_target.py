@@ -9,12 +9,13 @@ from __future__ import annotations
 import os
 import stat
 import subprocess
+import uuid
 from pathlib import Path
 
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
-FRESH_NAME = "a7-fresh-target"
+_PLACEHOLDER = "<fresh>"
 _FAKE_DOCKER = """#!/bin/bash
 {
   echo "PROJECT=${COMPOSE_PROJECT_NAME:-}"
@@ -25,13 +26,18 @@ exit 0
 
 
 @pytest.fixture
-def fresh_state():
-    """A minimal fresh deployment record under ``.fresh/`` (git-ignored), removed afterwards."""
+def fresh_name():
+    """A minimal fresh deployment record under ``.fresh/`` (git-ignored), removed afterwards.
+
+    The name is unique per test: the parametrised cases run in parallel workers, and one shared
+    record meant one case's cleanup deleted the file under another (D-022).
+    """
+    name = f"a7-fresh-{uuid.uuid4().hex[:8]}"
     overlay_dir = REPO_ROOT / ".fresh"
     overlay_dir.mkdir(exist_ok=True)
-    overlay = overlay_dir / f"{FRESH_NAME}.yml"
+    overlay = overlay_dir / f"{name}.yml"
     overlay.write_text("services: {}\n", encoding="utf-8")
-    yield overlay
+    yield name
     overlay.unlink(missing_ok=True)
 
 
@@ -60,17 +66,17 @@ def _run(tmp_path: Path, *args: str) -> list[str]:
 @pytest.mark.parametrize(
     "args",
     [
-        ("--fresh", FRESH_NAME, "healthcheck", "--ready"),
-        ("healthcheck", "--ready", "--fresh", FRESH_NAME),
-        ("healthcheck", "--fresh", FRESH_NAME, "--ready"),
+        ("--fresh", _PLACEHOLDER, "healthcheck", "--ready"),
+        ("healthcheck", "--ready", "--fresh", _PLACEHOLDER),
+        ("healthcheck", "--fresh", _PLACEHOLDER, "--ready"),
     ],
     ids=["fresh-first", "fresh-last", "fresh-middle"],
 )
-def test_the_engine_command_targets_the_fresh_project(tmp_path, fresh_state, args) -> None:
-    calls = _run(tmp_path, *args)
-    assert f"PROJECT=otfresh-{FRESH_NAME}" in calls
+def test_the_engine_command_targets_the_fresh_project(tmp_path, fresh_name, args) -> None:
+    calls = _run(tmp_path, *(fresh_name if a == _PLACEHOLDER else a for a in args))
+    assert f"PROJECT=otfresh-{fresh_name}" in calls
     call = next(line for line in calls if line.startswith("ARGS=") and "healthcheck" in line)
-    assert f"-f .fresh/{FRESH_NAME}.yml" in call
+    assert f"-f .fresh/{fresh_name}.yml" in call
     assert call.endswith("ot-engine healthcheck --ready")
     assert "--fresh" not in call
 

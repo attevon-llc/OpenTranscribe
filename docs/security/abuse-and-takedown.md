@@ -205,8 +205,9 @@ removal must not claim a destroy it did not make. That path has its own record, 
 record stays `upheld` with its file gone.
 
 **Chat content.** The file's derived chat content goes with it, in the same transaction as the file
-row: every answer that drew on the file is emptied with its reasoning and the speaker names it
-resolved, the file is removed from every conversation and project scope that named it (a scope left
+row: every answer that drew on the file is emptied with its reasoning, and its stored diagnostics
+(`msg_metadata`) are cut to the allow-listed count, id and code keys of `metadata_policy` (the speaker
+names it resolved, its rewritten query and its plan go), the file is removed from every conversation and project scope that named it (a scope left
 with nothing is refused, never widened), and the retrieval cache is invalidated. This is the same
 legal tier as a GDPR erasure. It is the only takedown path that does so: releasing a takedown and
 then deleting the file is an ordinary delete, which keeps the chat answers and marks them as based on

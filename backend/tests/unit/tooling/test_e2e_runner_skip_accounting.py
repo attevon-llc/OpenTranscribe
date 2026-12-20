@@ -116,8 +116,13 @@ def test_every_e2e_pytest_phase_keeps_its_failure_traces_in_its_own_output_dir()
     assert all(outputs), f"pytest phases with the shared default output dir: {invocations}"
     dirs = [m.group(1) for m in outputs if m]
     assert len(set(dirs)) == len(dirs), f"phases sharing an output dir: {dirs}"
-    # Before the caller's own args, so an explicit --output still wins (pytest keeps the last).
-    assert all(i.index("--output") < i.index('"${ARGS[@]}"') for i in invocations), invocations
+    # Before the caller's own args, so an explicit --output still wins (pytest keeps the last). The
+    # watch phase names its two files itself and takes no caller args, so it has none to precede.
+    taking_args = [i for i in invocations if '"${ARGS[@]}"' in i]
+    assert len(taking_args) == len(invocations) - 1, (
+        "only the watch phase may skip the caller's args"
+    )
+    assert all(i.index("--output") < i.index('"${ARGS[@]}"') for i in taking_args), invocations
 
 
 def test_skip_reasons_is_actually_rs():
@@ -220,6 +225,7 @@ def test_the_runner_exits_4_when_a_phase_was_not_measured():
                 {_extract(E2E_RUNNER, "e2e_failure_code")}
                 E2E_ARTIFACT_DIR=/tmp
                 status={failures[0]}; chat_status={failures[1]}; visual_status={failures[2]}
+                watch_status=0
                 NOT_MEASURED_PHASES=({" ".join(f'"{p}"' for p in not_measured)})
             """)
             + tail

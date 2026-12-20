@@ -72,6 +72,7 @@ def test_no_bypass_keys_are_known_capabilities():
     assert (
         frozenset(
             {
+                "organizations",
                 "org.takedown",
                 "org.audit_logs",
                 "org.legal_hold",

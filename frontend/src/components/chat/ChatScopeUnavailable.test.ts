@@ -33,4 +33,28 @@ describe('ChatScopeUnavailable', () => {
     await fireEvent.click(getByTestId('chat-scope-unavailable-all'));
     expect(all).toHaveBeenCalledOnce();
   });
+
+  it('points at the project when the project owns the scope, and never offers search-all', async () => {
+    const choose = vi.fn();
+    const editProject = vi.fn();
+    const { getByTestId, queryByTestId } = render(ChatScopeUnavailableTestHost, {
+      props: { reason: 'project', onChoose: choose, onEditProject: editProject },
+    });
+
+    expect(getByTestId('chat-scope-unavailable').textContent).toContain(
+      'chat.scopeUnavailable.projectMessage'
+    );
+    // "Search all" would clear the conversation's own scope, which then inherits the dead project scope.
+    expect(queryByTestId('chat-scope-unavailable-all')).toBeNull();
+    await fireEvent.click(getByTestId('chat-scope-unavailable-project'));
+    expect(editProject).toHaveBeenCalledOnce();
+    await fireEvent.click(getByTestId('chat-scope-unavailable-choose'));
+    expect(choose).toHaveBeenCalledOnce();
+  });
+
+  it('shows no project action when the conversation owns the scope', () => {
+    const { queryByTestId } = render(ChatScopeUnavailable, { props: { reason: 'conversation' } });
+    expect(queryByTestId('chat-scope-unavailable-project')).toBeNull();
+    expect(queryByTestId('chat-scope-unavailable-all')).toBeTruthy();
+  });
 });

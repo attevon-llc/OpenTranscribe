@@ -5228,6 +5228,8 @@
   "chat.scopeUnavailable.message": "此对话所搜索的录音均已不再可用。请选择其他录音，或搜索您的所有录音。",
   "chat.scopeUnavailable.choose": "选择录音",
   "chat.scopeUnavailable.searchAll": "搜索我的所有录音",
+  "chat.scopeUnavailable.projectMessage": "此聊天所属项目搜索的录音均已不可用。请为此聊天选择录音，或编辑项目的录音。",
+  "chat.scopeUnavailable.editProject": "编辑项目范围",
   "chat.errors.unavailable": "此部署未启用对话功能。",
   "chat.groups.last30Days": "最近 30 天",
   "chat.groups.last7Days": "最近 7 天",

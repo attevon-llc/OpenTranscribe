@@ -72,7 +72,8 @@ def _run_e2e(tmp_path: Path, env: dict[str, str]) -> tuple[int, list[str], str]:
         {tail}
     """
     (tmp_path / "art").mkdir(exist_ok=True)
-    base = {k: v for k, v in os.environ.items() if not k.startswith(("E2E_", "OT_SHARD"))}
+    # A pipeline run exports OT_* switches (OT_TEST_STORE_DURATIONS ...): the runner must see only what a test sets.
+    base = {k: v for k, v in os.environ.items() if not k.startswith(("E2E_", "OT_"))}
     proc = subprocess.run(
         ["bash", "-c", harness],
         capture_output=True,

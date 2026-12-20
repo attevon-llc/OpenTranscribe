@@ -99,6 +99,12 @@ image_source_init() {
     [ -z "${LITE_FLAG:-}" ] || engine="engine-lite"
     export OT_ENGINE_IMAGE
     OT_ENGINE_IMAGE="$(image_source_repo "$engine"):${LOCAL_IMAGES_TAG}"
+    if [ -n "${LITE_FLAG:-}" ]; then
+        # docker-compose.lite.yml defaults the lite backend to :latest, a stale image on a host that
+        # ever pulled one: name the tag under test (D-021: smoke 2d ran :latest and failed).
+        export BACKEND_LITE_IMAGE
+        BACKEND_LITE_IMAGE="$(image_source_repo backend-lite):${LOCAL_IMAGES_TAG}"
+    fi
 }
 
 # Sets COMPOSE_FILES (from the base file) and BUILD_CMD. Args: the verb word for the banner.
@@ -179,6 +185,7 @@ image_source_prepare() {
     [ -n "${LOCAL_IMAGES_TAG:-}" ] || return 0
     local img missing=() src dst services active svc want=()
     echo "   OT_ENGINE_IMAGE: ${OT_ENGINE_IMAGE:-} (--local-images ${LOCAL_IMAGES_TAG})"
+    [ -z "${BACKEND_LITE_IMAGE:-}" ] || echo "   BACKEND_LITE_IMAGE: ${BACKEND_LITE_IMAGE}"
     while IFS= read -r img; do
         if [ -n "${DRY_RUN_FLAG:-}" ]; then
             echo "   would require local image: $img"
@@ -206,7 +213,8 @@ image_source_prepare() {
     [ -z "${NO_BUILD_FLAG:-}" ] || return 0
     # shellcheck disable=SC2086  # $1 is a space-separated `-f file` list
     services="$(docker compose $1 config --services 2>/dev/null)" || services=""
-    for svc in frontend docs; do
+    # keycloak: the test overlay's tag is a hash of its build context and is built only on demand.
+    for svc in frontend docs keycloak; do
         while IFS= read -r active; do
             if [ "$active" = "$svc" ]; then
                 want+=("$svc")

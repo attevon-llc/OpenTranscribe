@@ -76,7 +76,7 @@ modes = ["prep", "round"]
 cpu = 10
 track = "B"
 inputs = "L2"
-input_globs = ["engine/**", "rust-toolchain*", "scripts/engine/**", "scripts/release-tests/lib/main-checkout.sh", ".github/workflows/engine.yml", ".pre-commit-config.yaml"]
+input_globs = ["engine/**", "scripts/engine/**", "scripts/release-tests/lib/main-checkout.sh", ".github/workflows/engine.yml", ".pre-commit-config.yaml"]
 env_class = "rust"
 expected_s = 900
 timeout_s = 5400
@@ -84,7 +84,7 @@ timeout_s = 5400
 [[leg]]
 id = "l2-closure"
 description = "dep-info closure of leg 1.1e: the cargo build reads nothing outside the L2 globs of its result key"
-command = 'python3 scripts/pipeline/cache.py closure --leg 1.1e --dep-info-dir "${CARGO_TARGET_DIR:-engine/target}" --glob="engine/**" --glob="rust-toolchain*" --glob="scripts/engine/**" --glob=".github/workflows/engine.yml" --glob=".pre-commit-config.yaml"'
+command = 'python3 scripts/pipeline/cache.py closure --leg 1.1e --dep-info-dir "${CARGO_TARGET_DIR:-engine/target}" --glob="engine/**" --glob="scripts/engine/**" --glob=".github/workflows/engine.yml" --glob=".pre-commit-config.yaml"'
 modes = ["prep"]
 deps = ["1.1e"]
 cpu = 1

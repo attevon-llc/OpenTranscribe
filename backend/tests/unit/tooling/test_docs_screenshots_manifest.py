@@ -113,12 +113,15 @@ def test_unknown_group_exits_2_without_running_anything(tmp_path: Path) -> None:
     assert lines == []
 
 
-def _load_capture() -> ModuleType:
-    sys.path.insert(0, str(SCRIPTS))
+def _load_capture(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
+    """capture.py does ``import manifest``: other suites import a different top-level ``manifest``
+    (scripts/bench/live_goldens), so bind the name to this skill's module for the test only."""
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    monkeypatch.setitem(sys.modules, "manifest", _load_manifest())
     spec = importlib.util.spec_from_file_location("ds_capture", SCRIPTS / "capture.py")
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
-    sys.modules["ds_capture"] = module
+    monkeypatch.setitem(sys.modules, "ds_capture", module)
     spec.loader.exec_module(module)
     return module
 
@@ -189,7 +192,7 @@ def _capture_args(group: str) -> object:
 def test_mic_group_launches_chromium_with_the_fake_media_switches(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    capture_mod = _load_capture()
+    capture_mod = _load_capture(monkeypatch)
     state = tmp_path / ".claude" / "tmp" / "docs-screenshots" / "otfresh-t1"
     state.mkdir(parents=True)
     (state / "mic.env").write_text(
@@ -214,7 +217,7 @@ def test_mic_group_launches_chromium_with_the_fake_media_switches(
 def test_grafana_group_loads_the_storage_state(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    capture_mod = _load_capture()
+    capture_mod = _load_capture(monkeypatch)
     state = tmp_path / ".claude" / "tmp" / "docs-screenshots" / "otfresh-docs"
     state.mkdir(parents=True)
     (state / "grafana-state.json").write_text("{}", encoding="utf-8")

@@ -140,6 +140,40 @@ describe('chat_scope_unavailable (#1213)', () => {
     expect(next.error).toBe('chat_scope_unavailable');
   });
 
+  it('says whose scope is dead: the project when the chat pins nothing itself', () => {
+    const inProject = streaming(
+      {},
+      {
+        activeConversation: {
+          uuid: 'c1',
+          project_uuid: 'p1',
+          scope: { file_uuids: [], collection_uuids: [], tag_names: [], speakers: [] },
+        } as unknown as ChatState['activeConversation'],
+      }
+    );
+    const next = reduce(inProject, {
+      type: 'error',
+      code: 'chat_scope_unavailable',
+      message: 'gone',
+    })!;
+    expect(next.activeConversation?.scope_unavailable_reason).toBe('project');
+
+    const own = streaming(
+      {},
+      {
+        activeConversation: {
+          uuid: 'c1',
+          project_uuid: 'p1',
+          scope: { file_uuids: ['a'], collection_uuids: [], tag_names: [], speakers: [] },
+        } as unknown as ChatState['activeConversation'],
+      }
+    );
+    expect(
+      reduce(own, { type: 'error', code: 'chat_scope_unavailable', message: 'gone' })!
+        .activeConversation?.scope_unavailable_reason
+    ).toBe('conversation');
+  });
+
   it('leaves the flag alone for any other error', () => {
     const state = streaming(
       {},

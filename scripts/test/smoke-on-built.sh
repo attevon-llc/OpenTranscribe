@@ -74,6 +74,7 @@ distinct_cards() {
 
 START_FLAGS=()
 START_ENV=()
+START_MODE=dev
 case "$MODE" in
     2b)
         BLOCK="smoke-b"
@@ -97,6 +98,8 @@ case "$MODE" in
     2d)
         BLOCK="smoke-d"
         SMOKE=(scripts/test/lite-smoke.sh)
+        # opentr.sh refuses `start dev --lite --local-images`: lite on built images is the prod chain.
+        START_MODE=prod
         START_FLAGS=(--lite)
         ;;
     llm)
@@ -117,7 +120,7 @@ esac
 cd "$REPO_ROOT"
 OFFSET="$(python3 scripts/lib/port_blocks.py offset "$BLOCK")"
 
-START=(env "${START_ENV[@]}" "$OPENTR" start dev --fresh "$BLOCK" --port-offset "$OFFSET" --local-images "$VERSION" "${START_FLAGS[@]}")
+START=(env "${START_ENV[@]}" "$OPENTR" start "$START_MODE" --fresh "$BLOCK" --port-offset "$OFFSET" --local-images "$VERSION" "${START_FLAGS[@]}")
 if [[ "$MODE" == "llm" ]]; then
     # run-e2e.sh --fresh resolves the stack's URLs; the vLLM port is offset like every fresh port.
     SMOKE_CMD=(env RUN_PIPELINE_SMOKE=1 "LLM_TEST_PORT=$((5195 + OFFSET))"

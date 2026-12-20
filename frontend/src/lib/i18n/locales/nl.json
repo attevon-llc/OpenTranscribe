@@ -5291,6 +5291,8 @@
   "chat.scopeUnavailable.message": "Geen van de opnames die dit gesprek doorzoekt is nog beschikbaar. Kies andere opnames of doorzoek al je opnames.",
   "chat.scopeUnavailable.choose": "Opnames kiezen",
   "chat.scopeUnavailable.searchAll": "Al mijn opnames doorzoeken",
+  "chat.scopeUnavailable.projectMessage": "Geen van de opnamen waarin het project van deze chat zoekt is nog beschikbaar. Kies opnamen voor deze chat of bewerk de opnamen van het project.",
+  "chat.scopeUnavailable.editProject": "Projectbereik bewerken",
   "chat.errors.unavailable": "Chat is niet beschikbaar op deze implementatie.",
   "chat.groups.last30Days": "Afgelopen 30 dagen",
   "chat.groups.last7Days": "Afgelopen 7 dagen",

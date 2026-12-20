@@ -149,7 +149,9 @@ backend/tests/api/test_chat_deleted_source_scope.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_chat_export_redaction.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_chat_keyset_paging.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_chat_malformed_citation.py	keep	keep	-	-	-	keep	-
+backend/tests/api/test_chat_persist_after_erasure.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_chat_scope_unavailable.py	keep	keep	-	-	-	keep	-
+backend/tests/api/test_chat_source_backfill.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_chat_transaction_boundaries.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_check_then_insert_races.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_cleanup_failed_duplicates_guarded.py	keep	keep	-	-	-	keep	-
@@ -1248,6 +1250,7 @@ backend/tests/parity/ledger/be-9a-7.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/be-9b-5.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/ctr-3.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/ctr-4.tsv	keep	keep	-	-	-	keep	-
+backend/tests/parity/ledger/d009.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/db-defaults.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/dep-2.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/dep-6.tsv	keep	keep	-	-	-	keep	-
@@ -1261,6 +1264,7 @@ backend/tests/parity/ledger/fe-9.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/fix-1213c.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/fix-docs.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/fix-pipe.tsv	keep	keep	-	-	-	keep	-
+backend/tests/parity/ledger/fixp5.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/fx-0b-harness.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/fx-0b-moves.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/fx-0l.tsv	keep	keep	-	-	-	keep	-
@@ -1467,6 +1471,8 @@ backend/tests/unit/chat/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/chat/test_chat_evidence_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/chat/test_chat_history_ids_reach_the_turn.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/chat/test_chat_message_stream_frames.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/chat/test_chat_metadata_policy.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/chat/test_chat_metadata_policy_sql.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/chat/test_chat_scope_uuid_case.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/chat/test_chat_scope_withdraw_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/chat/test_destroy_trigger_call_sites.py	keep	keep	-	-	-	keep	-
@@ -1521,6 +1527,7 @@ backend/tests/unit/governance/test_hold_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/governance/test_takedown_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/governance/test_trash_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/holds/__init__.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/holds/test_chat_backfill_hold_reason.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/identity/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/identity/test_account_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/identity/test_auth_query_plans.py	keep	keep	-	-	-	keep	-
@@ -3978,6 +3985,7 @@ backend/tests/unit/tooling/test_e2e_chat_lanes.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_deny_gate.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_fresh_target.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_hook_shared_target.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_engine_patched_arm_isolated.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_shear_every_workspace.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_test_gate_nextest.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_vram_sample.py	keep	keep	-	-	-	keep	-

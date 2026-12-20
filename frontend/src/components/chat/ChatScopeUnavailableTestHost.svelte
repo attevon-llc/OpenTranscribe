@@ -8,6 +8,13 @@
 
   export let onChoose: () => void = () => {};
   export let onSearchAll: () => void = () => {};
+  export let onEditProject: () => void = () => {};
+  export let reason: 'conversation' | 'project' | null = null;
 </script>
 
-<ChatScopeUnavailable on:choose={() => onChoose()} on:searchAll={() => onSearchAll()} />
+<ChatScopeUnavailable
+  {reason}
+  on:choose={() => onChoose()}
+  on:searchAll={() => onSearchAll()}
+  on:editProject={() => onEditProject()}
+/>

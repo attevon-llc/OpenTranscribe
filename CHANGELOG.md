@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Deleting a file for a legal reason now removes the chat content derived from it. A GDPR erasure empties the assistant answers that used it, cuts the metadata that could name speakers or carry transcript text, and stops a conversation or project scope that named the file from widening to all recordings. An ordinary or accidental delete leaves the chat. Chats that existed before this release are covered by a one-time background pass at the first start after the upgrade: for them, every later answer in a conversation that holds an erased answer is emptied too. An answer hidden by a takedown is no longer sent back to the language model as history, and the data-subject export no longer includes it in full.
+- Permanently deleting a file (purge) and emptying the trash now answer 403 while a support-access grant is active; a grant may still trash and restore.
 - Support access, organization erasure and ownership transfer now require the organizations capability for everyone, including platform staff, and the member-erasure route no longer reveals whether a user id exists.
 
 ### Fixed

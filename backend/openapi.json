@@ -5977,6 +5977,21 @@
             "title": "Scope Unavailable",
             "type": "boolean"
           },
+          "scope_unavailable_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "conversation",
+                  "project"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope Unavailable Reason"
+          },
           "settings": {
             "$ref": "#/components/schemas/ConversationSettings",
             "default": {}
@@ -51199,7 +51214,7 @@
     },
     "/api/files/trash/empty": {
       "post": {
-        "description": "Delete forever everything in the caller's trash they may purge (held files stay).\n\n403 for an organization member: in an organization only an admin deletes forever.",
+        "description": "Delete forever everything in the caller's trash they may purge (held files stay).\n\n403 for an organization member: in an organization only an admin deletes forever, and 403\nunder a support-access grant (owner ruling D-009).",
         "operationId": "empty_trash_api_files_trash_empty_post",
         "responses": {
           "202": {
@@ -52556,7 +52571,7 @@
     },
     "/api/files/{file_uuid}/purge": {
       "delete": {
-        "description": "Delete a trashed file forever. 409 when it is not in the trash, held or under takedown.",
+        "description": "Delete a trashed file forever. 409 when it is not in the trash, held or under takedown.\n\n403 under a support-access grant: a grant never destroys tenant data (owner ruling D-009).",
         "operationId": "purge_file_api_files__file_uuid__purge_delete",
         "parameters": [
           {

@@ -367,7 +367,7 @@ def test_success_message_follows_custom_verification() -> None:
 def test_gpg_decryption_precedes_the_pgdmp_sniff() -> None:
     body = extract_function(_read(_COMMON), "restore_database")
     assert body, "restore_database not found in scripts/lib/common.sh"
-    gpg_idx = first_line_index(body, "gpg --yes --output")
+    gpg_idx = first_line_index(body, '--yes --output "$temp_sql" --decrypt')
     sniff_idx = first_line_index(body, 'head -c 5 "$restore_source"')
     assert gpg_idx != -1, "expected the gpg decryption call in restore_database"
     assert sniff_idx != -1, "expected the PGDMP magic-byte sniff in restore_database"

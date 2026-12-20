@@ -35,6 +35,7 @@ TIMELINE_COLUMNS = (
     'resources',
     'key',
     'reused_from',
+    'note',
 )
 LOAD_COLUMNS = ('utc', 'load1', 'ram_used_mib', 'gpu_used_mib', 'gpu_apps_mib')
 
@@ -193,6 +194,10 @@ async def run_leg(
             await asyncio.shield(_stop(proc, grace_s))
             raise
     verdict, note = interpret(leg.contract, rc)
+    if verdict is not Verdict.PASS and log_path.stat().st_size == 0:
+        # A leg that dies before it prints (defect D-023) must still say why in its own log.
+        with log_path.open('a', encoding='utf-8') as fh:
+            fh.write(f'ot-pipeline: leg {leg.id} exited {rc} with no output: {note}\n')
     return LegResult(leg.id, verdict, start, utcnow(), rc, note, resources)
 
 
@@ -208,6 +213,7 @@ def timeline_row(result: LegResult) -> str:
             result.resources,
             result.key,
             result.reused_from,
+            ' '.join(result.note.split()),
         )
     )
 

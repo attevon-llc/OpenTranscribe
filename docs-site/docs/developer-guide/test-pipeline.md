@@ -133,10 +133,10 @@ that way can wedge its GPU.
 
 | File | Contents |
 |---|---|
-| `timeline.tsv` | leg, start_utc, end_utc, wall_s, verdict (PASS FAIL SKIP BLOCKED ABORT REUSED NOT-RUN), resources, key, reused_from |
+| `timeline.tsv` | leg, start_utc, end_utc, wall_s, verdict (PASS FAIL SKIP BLOCKED ABORT REUSED NOT-RUN), resources, key, reused_from, note (why a leg did not pass) |
 | `status.tsv` | test-matrix's 4 columns (leg, verdict, commit, seconds); a reused leg is `PASS` plus `reused_from=<run>` |
 | `load.tsv` | every 30 s (`OT_PIPELINE_LOAD_INTERVAL_S`): 1-minute load, used RAM, GPU memory per card and per process |
-| `<leg>.log` | the leg's own output |
+| `<leg>.log` | the leg's own output; a leg that exits non-zero with no output gets one line from the runner saying why |
 | `verdict.txt` | the overall verdict, the count per verdict, and the reason of every leg that did not pass |
 
 Rows are appended as each leg ends, so an interrupted run still shows what finished. On an

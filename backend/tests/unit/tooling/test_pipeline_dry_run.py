@@ -118,6 +118,7 @@ def test_a_check_run_writes_timeline_status_load_and_verdict(tmp_path: Path) -> 
         "resources",
         "key",
         "reused_from",
+        "note",
     ]
     assert {r[0]: r[4] for r in timeline[1:]} == {
         "ok": "PASS",

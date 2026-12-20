@@ -81,14 +81,19 @@ mutation_verify_in_progress() {
     shopt -s nullglob
     for lock in "$MUTATION_OUT_DIR"/.verify-*.lock; do
         # A separate fd per iteration: reusing one leaks across loop iterations under `set -e`
-        # if an early continue skips the close.
-        exec {fd}<>"$lock" 2>/dev/null || continue
-        if ! flock -n "$fd"; then
+        # if an early continue skips the close. The braces scope the 2>/dev/null to this one
+        # open: on a bare `exec` a redirection is permanent, which sent this shell's stderr to
+        # /dev/null for good and made every refusal below silent (defect D-023).
+        { exec {fd}<>"$lock"; } 2>/dev/null || continue
+        # A SHARED probe: the holder (scripts/lib/mutation-verify.sh `flock 9`) is exclusive, so
+        # it still refuses us, but wrappers probing at the same instant (one per pipeline hook
+        # leg) no longer refuse each other the way two exclusive probes did.
+        if ! flock -s -n "$fd"; then
             held+=("$(basename "$lock")")
         else
             flock -u "$fd"
         fi
-        exec {fd}<&- 2>/dev/null || true
+        { exec {fd}<&-; } 2>/dev/null || true
     done
     shopt -u nullglob
     if ((${#held[@]} > 0)); then

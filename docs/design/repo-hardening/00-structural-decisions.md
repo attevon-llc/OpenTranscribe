@@ -88,6 +88,7 @@ base file. References to compose file names: about 1,960 lines in 455 files.
    installs, so anything it included would become a file every install must have. An included
    file sets `project_directory`, so its relative paths resolve from the repo root, and uses no
    include-level `env_file`.
+   Note 2026-12-19: not done, by decision: Compose `include:` does not fit optional overlays that override services of the base file (it does not merge a resource of the same name, documents no conditional inclusion, and resolves paths from the included file; docs.docker.com/compose/how-tos/multiple-compose-files/include/, read 2026-12-19); the `-f` chains built from `overlays.tsv` stay.
 5. **Files keep their base names** when they move (`docker-compose.pki.yml` becomes
    `deploy/compose/docker-compose.pki.yml`). Every doc and test that names a file stays readable,
    and the reference rewrite is a prefix change.
@@ -98,6 +99,7 @@ base file. References to compose file names: about 1,960 lines in 455 files.
    each) merge into the embeddings set. `engine-sweep` and `engine-fast-diarization` (18 and 15
    lines, one environment change each) become a variable that selects an engine operator file,
    if ROOT-1 confirms nothing else differs.
+   Note 2026-12-19: not done, by decision: Compose `include:` does not fit optional overlays that override services of the base file (it does not merge a resource of the same name, documents no conditional inclusion, and resolves paths from the included file; docs.docker.com/compose/how-tos/multiple-compose-files/include/, read 2026-12-19); the `-f` chains built from `overlays.tsv` stay.
 8. **One overlay table**: `deploy/compose/overlays.tsv` (`flag`, `file`, `kind`, `modes`,
    `shipped`). It ships. Both `opentr.sh` and the installed `opentranscribe.sh` build their
    chains from it, and its shipped rows are the compose rows of `release-manifest.txt`. A test

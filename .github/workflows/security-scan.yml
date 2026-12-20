@@ -380,13 +380,7 @@ jobs:
     name: Security Scan Summary
     runs-on: ubuntu-latest
     timeout-minutes: 5 # renders needs.*.result only
-    needs:
-      [
-        dockerfile-lint,
-        build-and-scan,
-        dependency-scan,
-        dependency-audit,
-      ]
+    needs: [dockerfile-lint, build-and-scan, dependency-scan, dependency-audit]
     if: always()
     # Only renders needs.*.result into the step summary; no checkout, no API calls.
     permissions: {}

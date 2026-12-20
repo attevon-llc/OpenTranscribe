@@ -131,7 +131,7 @@ writer. `PUT /admin/users/{uuid}/link-identity` writes `oidc_subject` / `ldap_ui
   `tests/api/test_segment_edit_response_privacy.py` pins both segment-edit endpoints.
 - `GET|PUT /user-settings/speaker-attributes` resolve for `ctx.org_id` (`gender_locked_by`:
   platform, instance, organization or null; the user's own switch is never a lock).
-  `GET /embeddings/migration/status` carries `policy_skipped`. A plan PREVIEW (no
+  A plan PREVIEW (no
   `media_file_id`) is judged in the request's active organization; a real file in its own row's
   organization.
 - Page-level lists (`GET /files`, `GET /collections/{uuid}/media`) build ONE `PrivacyView` and

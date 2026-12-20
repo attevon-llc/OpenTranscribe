@@ -158,7 +158,7 @@ PLATFORM_OP_RULES: tuple[tuple[str, str, str], ...] = (
         r"imohash-recompute|media-duration-backfill|playback/pre-render|"
         r"profile-embeddings|engine-settings/metrics|settings/cache-config/clear|"
         r"settings/retention-config/(run|status))|search/(reindex|reembed-degraded|"
-        r"repair-indices|models)|embeddings/migration|speaker-attributes/migration)",
+        r"repair-indices|models)|speaker-attributes/migration)",
         "platform-ops",
         "deployment maintenance (indexes, migrations, recovery, metrics); counts and status only",
     ),

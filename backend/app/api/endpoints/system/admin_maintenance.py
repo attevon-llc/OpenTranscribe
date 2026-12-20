@@ -9,6 +9,9 @@ from fastapi import HTTPException
 from fastapi import Query
 from fastapi import Request
 from fastapi import status
+from pydantic import BaseModel
+from pydantic import ConfigDict
+from pydantic import Field
 from sqlalchemy.orm import Session
 
 from app.api.deps_context import get_current_context
@@ -213,11 +216,39 @@ def get_data_integrity_counts(
     return {**counts, "removable_docs": removable, "held_docs": held}
 
 
-@router.post("/media-duration-backfill")
+class MediaDurationBackfillStarted(BaseModel):
+    """The backfill task was queued; poll ``GET /api/tasks/{task_id}`` for its outcome."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "status": "started",
+                "task_id": "8d6b2f0e-5a41-4c7e-9d0a-2c1f6e0b7a33",
+                "dry_run": True,
+            }
+        }
+    )
+
+    status: str = Field(description="Always ``started``.")
+    task_id: str = Field(description="Celery task id of the queued backfill.")
+    dry_run: bool
+
+
+@router.post(
+    "/media-duration-backfill",
+    response_model=MediaDurationBackfillStarted,
+    summary="Start the media-duration backfill",
+    responses={
+        401: {"description": "No valid session or token."},
+        403: {"description": "The caller is not a super administrator."},
+    },
+)
 def start_media_duration_backfill(
-    dry_run: bool = True,
+    dry_run: bool = Query(
+        True, description="Report what would change without writing (the default)."
+    ),
     current_user: User = Depends(get_current_active_superuser),
-) -> dict:
+) -> MediaDurationBackfillStarted:
     """Start the issue #969 media-duration provenance backfill. Super-admin only.
 
     Restores the container duration on rows the pre-#969 pipeline overwrote with
@@ -229,7 +260,7 @@ def start_media_duration_backfill(
     from app.tasks.storage.recovery_tasks import media_duration_backfill
 
     result = media_duration_backfill.delay(user_id=None, dry_run=dry_run)
-    return {"status": "started", "task_id": str(result.id), "dry_run": dry_run}
+    return MediaDurationBackfillStarted(status="started", task_id=str(result.id), dry_run=dry_run)
 
 
 # =============================================================================

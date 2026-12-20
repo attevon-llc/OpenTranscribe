@@ -90,7 +90,7 @@ backend/app/api/endpoints/custom_vocabulary.py	backend/app/api/endpoints/asr/cus
 backend/app/api/endpoints/diarization/__init__.py	keep	keep	-	-	-	keep	package marker of a domain folder BE-6 made	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/api/endpoints/diarization_settings.py	backend/app/api/endpoints/diarization/diarization_settings.py	move	BE-6	C13	-	planned	flat module -> domain diarization	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/api/endpoints/directory_sync_settings.py	backend/app/api/endpoints/auth/directory_sync_settings.py	move	BE-6	C13	-	planned	flat module -> domain auth	confirmed (old path tracked, once in the ledger; new path unique and free)
-backend/app/api/endpoints/embedding_migration.py	backend/app/api/endpoints/embeddings/embedding_migration.py	move	BE-6	C13	-	planned	flat module -> domain embeddings	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/api/endpoints/embedding_migration.py	DELETE	DELETE	BE-6	-	-	applied	deleted after the move map was written (check_move_ledgers.py --write)	-
 backend/app/api/endpoints/embeddings/__init__.py	keep	keep	-	-	-	keep	package marker of a domain folder BE-6 made	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/api/endpoints/engine_roles/__init__.py	keep	keep	-	-	-	keep	package marker of a domain folder BE-6 made	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/api/endpoints/engine_settings.py	backend/app/api/endpoints/engine_roles/engine_settings.py	move	BE-6	C13	-	planned	flat module -> domain engine_roles	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1284,8 +1284,8 @@ backend/app/services/privacy/ledger.py	keep	keep	-	-	-	keep	added after the move
 backend/app/services/privacy/ledger_journal.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/services/privacy/ledger_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/services/privacy/measure.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-backend/app/services/privacy/migration_scope.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-backend/app/services/privacy/migration_scope_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-4: checked against git log on hardening/phase-2
+backend/app/services/privacy/migration_scope.py	DELETE	DELETE	-	-	-	applied	deleted after the move map was written (check_move_ledgers.py --write)	-
+backend/app/services/privacy/migration_scope_queries.py	DELETE	DELETE	-	-	-	applied	deleted after the move map was written (check_move_ledgers.py --write)	-
 backend/app/services/privacy/notices.py	keep	keep	-	-	yes	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/privacy/policy.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/privacy/policy_admin.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1407,6 +1407,7 @@ backend/app/services/search/hybrid_search_service.py	keep	keep	-	-	-	keep	-	conf
 backend/app/services/search/index_admin.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/search/index_health.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/search/index_inputs.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/services/search/index_repair.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 backend/app/services/search/index_retry.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/search/index_schema.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/search/index_tuning.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -2007,7 +2008,7 @@ backend/app/schemas/health.py	keep	keep	-	-	-	keep	-	wavefix-14: checked against
 backend/app/schemas/scim_responses.py	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
 backend/app/schemas/session_responses.py	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
 backend/app/schemas/speaker_list.py	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
-backend/app/tasks/embeddings/embedding_migration_v4_scope.py	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
+backend/app/tasks/embeddings/embedding_migration_v4_scope.py	DELETE	DELETE	-	-	-	applied	deleted after the move map was written (check_move_ledgers.py --write)	-
 backend/app/tasks/embeddings/speaker_embedding_migration.py	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
 backend/app/tasks/files/imohash_recompute.py	keep	keep	-	-	-	keep	-	wavefix-14: checked against git log on hardening/phase-2
 backend/app/scripts/__init__.py	keep	keep	-	-	-	keep	-	g0fix: new file, stays where it is

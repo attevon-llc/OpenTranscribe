@@ -224,3 +224,30 @@ def test_daily_usage_answers_its_shape(client, user_token_headers) -> None:
 def test_deleting_an_unknown_user_is_404(client, admin_token_headers) -> None:
     response = client.delete(f"/api/admin/users/{uuid.uuid4()}", headers=admin_token_headers)
     assert response.status_code == 404
+
+
+def test_a_stuck_listing_changes_no_row(
+    client, db_session, normal_user, user_token_headers, monkeypatch
+) -> None:
+    """A GET only reads: a file whose task succeeded stays as it was, however many times it is listed."""
+    from app.services.jobs import stuck_file_recovery
+
+    finished = _file(
+        db_session,
+        normal_user,
+        status="processing",
+        active_task_id="finished-task",
+        task_last_update=datetime.now(UTC) - timedelta(hours=9),
+    )
+    monkeypatch.setattr(stuck_file_recovery, "_celery_state", lambda _file: "SUCCESS")
+    monkeypatch.setattr(stuck_file_recovery, "_has_transcript", lambda _db, _id: True)
+
+    for _ in range(2):
+        response = client.get(_STUCK, params={"limit": 100}, headers=user_token_headers)
+        assert response.status_code == 200
+        assert str(finished.uuid) not in {row["uuid"] for row in response.json()["stuck_files"]}
+
+    db_session.expire_all()
+    db_session.refresh(finished)
+    assert finished.status == "processing"
+    assert finished.active_task_id == "finished-task"

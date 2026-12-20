@@ -34,7 +34,7 @@ def list_stuck_files(
     this module did not make.
     """
     after = int(decode_cursor(cursor)[0]) if cursor else 0
-    ids = sorted(i for i in check_for_stuck_files(db, threshold_hours) if i > after)
+    ids = sorted(i for i in check_for_stuck_files(db, threshold_hours, repair=False) if i > after)
 
     page: list[StuckFile] = []
     examined = 0

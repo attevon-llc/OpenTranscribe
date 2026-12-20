@@ -46,10 +46,6 @@ services:
     volumes:
       # Mount PKI nginx config (replaces default)
       - ./frontend/nginx-pki.conf:/etc/nginx/templates/default.conf.template:ro
-      # Mount certificates
-      - ./scripts/ops/pki/test-certs/nginx/server.crt:/etc/nginx/certs/server.crt:ro
-      - ./scripts/ops/pki/test-certs/nginx/server.key:/etc/nginx/certs/server.key:ro
-      - ./scripts/ops/pki/test-certs/ca/ca.crt:/etc/nginx/certs/ca.crt:ro
     ports:
       # Add HTTPS port for mTLS (in addition to existing ports)
       - "${PKI_HTTPS_PORT:-5182}:8443"

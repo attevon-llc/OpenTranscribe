@@ -1013,6 +1013,7 @@ scripts/test-matrix.sh	scripts/test/test-matrix.sh	move	ROOT-3	-	y	proposed	-	co
 scripts/test-playlist-recovery-fix.sh	DELETE	DELETE	ROOT-3	-	y	proposed	-	confirmed (git grep -lF basename and stem over all tracked files: only scripts/README.md, scripts/CLAUDE.md, guard baselines, dated plans, .gitleaksignore)
 scripts/test-search-indexing-recovery.sh	DELETE	DELETE	ROOT-3	-	y	proposed	-	confirmed (git grep -lF basename and stem over all tracked files: only scripts/README.md, scripts/CLAUDE.md, guard baselines, dated plans, .gitleaksignore)
 scripts/test-watch-e2e.sh	scripts/test/test-watch-e2e.sh	move	ROOT-3	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/test/smoke-on-built.sh	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/testrun-registry.sh	scripts/test/testrun-registry.sh	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/tests/fixtures/manifest-fixtures.py	scripts/test/selftests/fixtures/manifest-fixtures.py	move	ROOT-3	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/tests/test-publish-platforms.sh	scripts/test/selftests/test-publish-platforms.sh	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)

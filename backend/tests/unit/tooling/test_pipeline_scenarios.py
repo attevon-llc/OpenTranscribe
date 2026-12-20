@@ -115,3 +115,15 @@ def test_ordering_stock_exclusion_and_a_verdict_after_a_failed_scenario(tmp_path
     last = max(r.end for k, r in got.items() if k != "rh-verdict")
     assert got["rh-verdict"].start >= last
     assert got["rh-verdict"].verdict == V.PASS, "the verdict leg runs although a scenario failed"
+
+
+def test_b_legs_wait_for_prewarm_from_only_when_the_table_has_it(tmp_path: Path) -> None:
+    plain = scenarios.expand(_table(tmp_path), IDS)
+    assert all(leg.deps == () for leg in plain.legs.values() if leg.id.startswith("rh-"))
+    extra = SERIAL.replace("rehearse-serial", "prewarm-from").replace('"stock", "gpu"', "")
+    table = model.load(write_table(tmp_path / "withwarm.toml", SERIAL + extra))
+    legs = scenarios.expand(table, IDS).legs
+    assert legs["rh-B-stock"].deps == ("prewarm-from",)
+    assert legs["rh-B-v0.6.0"].deps == ("prewarm-from",)
+    for other in ("rh-D", "rh-A-std", "rh-C", "rh-O", "rh-H"):
+        assert legs[other].deps == (), other

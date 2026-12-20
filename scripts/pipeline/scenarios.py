@@ -19,6 +19,7 @@ from .model import Leg, Table, TableError
 
 SERIAL = 'rehearse-serial'
 VERDICT = 'rh-verdict'
+PREWARM = 'prewarm-from'
 _SCRIPT = 'scripts/release/65-rehearse.sh'
 _STATE_DIR = 'OT_REHEARSE_STATE_DIR="$OT_PIPELINE_OUT/rehearse"'
 _IDS_COMMAND = 'source scripts/release/rehearse-scenarios.sh; rh_scenario_ids'
@@ -78,8 +79,12 @@ def _after(scenario: str, ids: list[str]) -> tuple[str, ...]:
     return ()
 
 
-def scenario_legs(ids: list[str], template: Leg) -> list[Leg]:
-    """One leg per scenario id, then ``rh-verdict`` after all of them."""
+def scenario_legs(ids: list[str], template: Leg, *, prewarm: bool = False) -> list[Leg]:
+    """One leg per scenario id, then ``rh-verdict`` after all of them.
+
+    ``prewarm`` makes every Scenario B leg depend on ``prewarm-from`` (the pre-pull of the upgrade
+    sources' images); ``expand`` sets it only when the table has that leg.
+    """
     others = [s for s in ids if s.startswith('B-') and s != 'B-stock']
     old_blocks = {s: f'rh-b-{n}' for n, s in enumerate(others, start=1)}
 
@@ -91,10 +96,12 @@ def scenario_legs(ids: list[str], template: Leg) -> list[Leg]:
         resources: tuple[str, ...],
         expected_s: int,
         cpu: int,
+        deps: tuple[str, ...] = (),
     ) -> Leg:
         return dataclasses.replace(
             template,
             id=leg_key,
+            deps=deps,
             description=description,
             command=command,
             matrix=None,
@@ -116,6 +123,7 @@ def scenario_legs(ids: list[str], template: Leg) -> list[Leg]:
             _resources(s, old_blocks),
             _EXPECTED_S.get(s, _DEFAULT_EXPECTED_S),
             template.cpu,
+            (PREWARM,) if prewarm and s.startswith('B-') else (),
         )
         for s in ids
     ]
@@ -143,5 +151,7 @@ def expand(table: Table, ids: list[str], *, keep_serial: bool = False) -> Table:
             continue
         if keep_serial:
             legs[key] = leg
-        legs.update({new.id: new for new in scenario_legs(ids, serial)})
+        legs.update(
+            {new.id: new for new in scenario_legs(ids, serial, prewarm=PREWARM in table.legs)}
+        )
     return Table(legs, table.tracks)

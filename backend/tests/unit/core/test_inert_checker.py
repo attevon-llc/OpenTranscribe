@@ -52,7 +52,6 @@ GET_ROUTES_THAT_ENQUEUE: dict[str, str] = {
         "waveform.py: queue generate_waveform_data_task for a file with no stored waveform "
         "(at most once per 120 s window)"
     ),
-    "GET /api/system/stats": "admin_system_metrics.py: on-demand system.update_gpu_stats",
     "GET /api/auth/oidc/callback": "group_file_index_service.py: access reindex on group sync",
 }
 
@@ -201,7 +200,6 @@ class TestRouteModel:
             in flagged["GET /api/files/{file_uuid}/segments"].witness
         )
         assert "analyze_transcript_task" in flagged["GET /api/files/{file_uuid}"].witness
-        assert "send_task()" in flagged["GET /api/system/stats"].witness
 
     def test_the_real_app_enqueues_on_exactly_the_known_get_routes(self, live_findings):
         flagged = {key for f in live_findings if f.safe and f.witness for key in f.keys}
@@ -351,7 +349,7 @@ class TestVerdict:
         from app.scripts.assert_inert import run
 
         assert run(["--json"]) == inert.EXIT_NOT_INERT
-        assert '"path": "/api/system/stats"' in capsys.readouterr().out
+        assert '"path": "/api/files/{file_uuid}/waveform"' in capsys.readouterr().out
 
 
 class TestMeasurementFloors:

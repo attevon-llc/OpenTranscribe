@@ -9,4 +9,7 @@
 pub mod checkpoint;
 pub mod manifest;
 pub mod parity;
+pub mod shared_gpu_leg;
+pub mod shared_punkt;
+pub mod shared_wav;
 pub mod ws;

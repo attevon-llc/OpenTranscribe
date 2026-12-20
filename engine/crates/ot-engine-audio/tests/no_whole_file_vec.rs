@@ -15,12 +15,9 @@ use object_store::memory::InMemory;
 use object_store::path::Path as ObjectPath;
 use object_store::{ObjectStore, ObjectStoreExt as _, PutPayload};
 use ot_engine_audio::decoder::Decoder;
-use ot_engine_audio::ingest::{DecodeParams, Ingest, IngestConfig, JobHandle, SourceSpec};
+use ot_engine_audio::ingest::{DecodeParams, Ingest, JobHandle, SourceSpec};
 use ot_engine_audio::metrics::NoMetrics;
-use ot_engine_audio::source::HttpTimeouts;
 use ot_engine_audio::spool::{PcmFormat, SpoolDir};
-use ot_engine_audio::ssrf::SsrfPolicy;
-use ot_engine_core::AudioSeconds;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
@@ -86,23 +83,12 @@ async fn no_whole_file_vec() {
     let recorder = Arc::new(common::Recorder::default());
     let work = tempfile::tempdir().unwrap();
     let decoder: Arc<dyn Decoder> = Arc::new(common::decoder(work.path(), &recorder));
-    let cfg = IngestConfig {
-        scratch_root: scratch.path().to_path_buf(),
-        upload_root: None,
-        ssrf: Arc::new(SsrfPolicy::default()),
-        http: HttpTimeouts {
-            connect: Duration::from_secs(1),
-            read: Duration::from_secs(1),
-            total: Duration::from_secs(2),
-            max_retries: 0,
-        },
-        object_store: Some(store as Arc<dyn ObjectStore>),
-        min_rt_factor: 20.0,
-        unknown_duration: AudioSeconds(3600.0),
-        address_space_mib: 1024,
-        wall_clock: Duration::from_secs(600),
-        max_samples: u64::MAX,
-    };
+    let cfg = common::ingest_config(
+        scratch.path(),
+        None,
+        Some(store as Arc<dyn ObjectStore>),
+        Duration::from_secs(600),
+    );
     let spool = SpoolDir::new(
         spool_dir.path().to_path_buf(),
         8 << 30,

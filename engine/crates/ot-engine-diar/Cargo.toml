@@ -33,6 +33,7 @@ cudakit = { workspace = true, optional = true }
 ot-encoder = { workspace = true, optional = true }
 
 [dev-dependencies]
+ot-test-support.workspace = true
 ot-engine-diar = { path = ".", features = ["test-support"] }
 cargo_metadata.workspace = true
 clap.workspace = true

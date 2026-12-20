@@ -15,6 +15,7 @@ workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+ot-test-support.workspace = true
 proptest.workspace = true
 serde.workspace = true
 # `float_roundtrip`: the goldens are compared exactly, so every f64 must parse to the nearest

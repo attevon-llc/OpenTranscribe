@@ -3073,6 +3073,7 @@ dependencies = [
  "clap",
  "hound",
  "ot-encoder",
+ "ot-test-support",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -3109,6 +3110,7 @@ dependencies = [
 name = "ot-engine-assemble"
 version = "0.8.0"
 dependencies = [
+ "ot-test-support",
  "proptest",
  "serde",
  "serde_json",
@@ -3218,6 +3220,7 @@ dependencies = [
  "ot-engine-core",
  "ot-engine-diar",
  "ot-engine-gpu",
+ "ot-test-support",
  "proptest",
  "safetensors",
  "serde",
@@ -3433,6 +3436,7 @@ dependencies = [
  "ot-engine-audio",
  "ot-engine-vad",
  "ot-nn",
+ "ot-test-support",
  "prost",
  "realfft",
  "rten-simd",
@@ -3532,6 +3536,7 @@ name = "ot-test-support"
 version = "0.8.0"
 dependencies = [
  "futures-util",
+ "hound",
  "safetensors",
  "serde_json",
  "tokio",

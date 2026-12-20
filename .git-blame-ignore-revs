@@ -4,3 +4,6 @@
 
 # style(frontend): format svelte files with prettier-plugin-svelte
 bb8b65f4d40959a5e25fa95babcaa0adda501dac
+
+# style(yaml): format tracked YAML with the pinned prettier
+2eca6cc721a84ed31f69742d2cbfabe656a2a735

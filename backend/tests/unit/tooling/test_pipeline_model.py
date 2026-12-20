@@ -182,3 +182,22 @@ def test_legs_that_read_the_host_or_an_untracked_env_never_reuse_a_stale_pass() 
     table = model.load(PIPELINE / "legs.toml")
     assert table.legs["1.11"].env_class == "stack"
     assert not table.legs["1.6"].cacheable
+
+
+def test_every_declared_input_glob_of_the_real_table_matches_a_tracked_file() -> None:
+    """D-019: ``prep`` died on its first key because ``rust-toolchain*`` matched no file.
+
+    The key computation refuses a glob that matches nothing; this runs that same check on the
+    shipped table, so a typo or a moved file fails here and not on the first leg of a run.
+    """
+    cache = load("cache")
+    repo = PIPELINE.parents[1]
+    table = model.load(PIPELINE / "legs.toml")
+    l2 = [leg for leg in table.legs.values() if leg.inputs == "L2"]
+    digests = {leg.id: cache.l2_digest(repo, leg.input_globs) for leg in l2}
+    assert len(digests) >= 2, "the control: the table has L2 legs"
+    assert all(re.fullmatch(r"[0-9a-f]{64}", d) for d in digests.values()), digests
+    closure_globs = {
+        g for leg in table.legs.values() for g in re.findall(r'--glob="([^"]+)"', leg.command)
+    }
+    assert re.fullmatch(r"[0-9a-f]{64}", cache.l2_digest(repo, sorted(closure_globs)))

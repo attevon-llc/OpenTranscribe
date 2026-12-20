@@ -62,7 +62,7 @@ GLOBAL_INPUTS = (
     'backend/requirements*.txt',
     'frontend/package-lock.json',
     'engine/Cargo.lock',
-    'rust-toolchain*',
+    'engine/rust-toolchain.toml',
     'scripts/lib/**',
     'scripts/pipeline/**',
 )

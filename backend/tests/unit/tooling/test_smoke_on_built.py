@@ -15,7 +15,9 @@ OFFSETS = {
     "2d": ("smoke-d", 1000),
     "2e": ("smoke-e", 11500),
     "llm": ("llm", 2200),
+    "llm-local": ("llm", 2200),
 }
+FAKE_KEY = "sk-ant-fake-9f8e7d6c5b4a-not-a-real-key"
 
 
 def _clean_env() -> dict[str, str]:
@@ -261,13 +263,57 @@ def test_only_the_prod_chain_prepares_a_tree_and_the_dry_run_prints_no_secret() 
         assert "isolated tree" not in _run(mode, "v1", "--dry-run").stderr
 
 
-def test_llm_mode_starts_the_llm_overlay_on_two_cards() -> None:
-    out = _run("llm", "v1", "--dry-run", env={"OT_PIPELINE_GPU_CARDS": "1 2"}).stdout
-    start = out.splitlines()[0]
+def _key_file(tmp_path: Path, text: str | None = None) -> Path:
+    """An env file holding the FAKE key (and a line a bad parser would trip over)."""
+    path = tmp_path / "main.env"
+    path.write_text(
+        text if text is not None else f'OTHER=1\nANTHROPIC_API_KEY="{FAKE_KEY}"  # note\n',
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_llm_mode_runs_the_pipeline_smoke_on_one_engine_card_against_anthropic(
+    tmp_path: Path,
+) -> None:
+    out = _run(
+        "llm",
+        "v1",
+        "--dry-run",
+        env={"OT_PIPELINE_GPU_CARDS": "1 2", "OT_SMOKE_ENV_FILE": str(_key_file(tmp_path))},
+    ).stdout
+    start, smoke, _destroy = out.splitlines()
+    assert "ENGINE_GPU_DEVICE_ID=1" in start
+    assert "--with-llm-test" not in start and "LLM_TEST_GPU_DEVICE_ID" not in start
+    assert "--gpu-scale" not in start
+    assert "PIPELINE_SMOKE_LLM=anthropic" in smoke and "LLM_TEST_PORT" not in smoke
+    assert "test_full_pipeline_smoke.py" in smoke
+
+
+def test_llm_mode_needs_one_card_not_two(tmp_path: Path) -> None:
+    env = {"OT_PIPELINE_GPU_CARDS": "2", "OT_SMOKE_ENV_FILE": str(_key_file(tmp_path))}
+    out = _run("llm", "v1", "--dry-run", env=env)
+    assert out.returncode == 0, out.stderr
+    assert "ENGINE_GPU_DEVICE_ID=2" in out.stdout
+    none = {"OT_PIPELINE_GPU_CARDS": "", "OT_SMOKE_ENV_FILE": env["OT_SMOKE_ENV_FILE"]}
+    assert _run("llm", "v1", "--dry-run", env=none).returncode == 4
+
+
+def test_llm_local_mode_keeps_the_vllm_overlay_on_two_cards() -> None:
+    out = _run("llm-local", "v1", "--dry-run", env={"OT_PIPELINE_GPU_CARDS": "1 2"}).stdout
+    start, smoke, _destroy = out.splitlines()
     assert "--with-llm-test" in start
     assert "ENGINE_GPU_DEVICE_ID=1" in start and "LLM_TEST_GPU_DEVICE_ID=2" in start
-    assert "test_full_pipeline_smoke.py" in out
-    assert _run("llm", "v1", env={"OT_PIPELINE_GPU_CARDS": "1"}).returncode == 4
+    assert "PIPELINE_SMOKE_LLM" not in smoke and "LLM_TEST_PORT=7395" in smoke
+    assert "test_full_pipeline_smoke.py" in smoke
+    assert _run("llm-local", "v1", env={"OT_PIPELINE_GPU_CARDS": "1"}).returncode == 4
+
+
+def test_the_dry_run_of_the_anthropic_leg_never_prints_the_key(tmp_path: Path) -> None:
+    done = _run("llm", "v1", "--dry-run", env={"OT_SMOKE_ENV_FILE": str(_key_file(tmp_path))})
+    assert done.returncode == 0, done.stderr
+    assert FAKE_KEY not in done.stdout + done.stderr
+    assert "ANTHROPIC_API_KEY" in done.stderr, "the dry run says where the key will come from"
 
 
 def test_each_engine_takes_the_budget_of_its_own_card(tmp_path: Path) -> None:
@@ -291,18 +337,30 @@ def test_each_engine_takes_the_budget_of_its_own_card(tmp_path: Path) -> None:
         "OT_SMOKE_E2E": str(e2e),
         "OT_ENGINE__GPU__VRAM_BUDGET_MB": "11264",
     }
-    assert _run("llm", "v1", env=env).returncode == 0
+    assert _run("llm-local", "v1", env=env).returncode == 0
     assert log.read_text(encoding="utf-8").splitlines()[0] == "start unset"
 
 
-def _llm_run(tmp_path: Path, pytest_output: str, code: int) -> subprocess.CompletedProcess[str]:
+def _fakes(tmp_path: Path, e2e_body: str) -> dict[str, str]:
+    """A fake ``opentr.sh`` (logs the key it can see) and a fake e2e runner with ``e2e_body``."""
     opentr = tmp_path / "opentr.sh"
-    opentr.write_text("#!/bin/bash\n", encoding="utf-8")
+    opentr.write_text(
+        f'#!/bin/bash\necho "$1 key=${{ANTHROPIC_API_KEY:-none}}" >> {tmp_path / "opentr.log"}\n',
+        encoding="utf-8",
+    )
     opentr.chmod(0o755)
     e2e = tmp_path / "e2e.sh"
-    e2e.write_text(f"#!/bin/bash\necho '{pytest_output}'\nexit {code}\n", encoding="utf-8")
+    e2e.write_text(f"#!/bin/bash\n{e2e_body}\n", encoding="utf-8")
     e2e.chmod(0o755)
-    return _run("llm", "v1", env={"OT_SMOKE_OPENTR": str(opentr), "OT_SMOKE_E2E": str(e2e)})
+    return {"OT_SMOKE_OPENTR": str(opentr), "OT_SMOKE_E2E": str(e2e)}
+
+
+def _llm_run(
+    tmp_path: Path, pytest_output: str, code: int, mode: str = "llm"
+) -> subprocess.CompletedProcess[str]:
+    env = _fakes(tmp_path, f"echo '{pytest_output}'\nexit {code}")
+    env["OT_SMOKE_ENV_FILE"] = str(_key_file(tmp_path))
+    return _run(mode, "v1", env=env)
 
 
 def test_llm_mode_a_skipped_smoke_is_not_measured(tmp_path: Path) -> None:
@@ -313,3 +371,59 @@ def test_llm_mode_a_skipped_smoke_is_not_measured(tmp_path: Path) -> None:
 def test_llm_mode_a_passing_smoke_passes_and_a_failure_keeps_its_code(tmp_path: Path) -> None:
     assert _llm_run(tmp_path, "== 1 passed in 90s ==", 0).returncode == 0
     assert _llm_run(tmp_path, "== 1 failed in 90s ==", 1).returncode == 1
+
+
+def test_llm_local_mode_keeps_the_same_verdict_rules(tmp_path: Path) -> None:
+    assert _llm_run(tmp_path, "== 1 skipped in 0.5s ==", 0, "llm-local").returncode == 4
+    assert _llm_run(tmp_path, "== 1 passed in 90s ==", 0, "llm-local").returncode == 0
+    assert _llm_run(tmp_path, "== 1 failed in 90s ==", 1, "llm-local").returncode == 1
+
+
+def test_no_key_is_not_measured_with_a_reason_and_no_stack_is_started(tmp_path: Path) -> None:
+    env = _fakes(tmp_path, "echo '== 1 passed in 1s =='")
+    for text in ("OTHER=1\n", "ANTHROPIC_API_KEY=\n", "ANTHROPIC_API_KEY=   \n", None):
+        env_file = tmp_path / "missing.env" if text is None else _key_file(tmp_path, text)
+        done = _run("llm", "v1", env={**env, "OT_SMOKE_ENV_FILE": str(env_file)})
+        assert done.returncode == 4, (text, done.stdout, done.stderr)
+        assert "ANTHROPIC_API_KEY" in done.stderr and "not measured" in done.stderr.lower()
+        assert not (tmp_path / "opentr.log").exists(), "a stack was started without a key"
+
+
+def test_the_key_reaches_only_the_smoke_process_through_its_environment(tmp_path: Path) -> None:
+    probe = tmp_path / "probe.txt"
+    env = _fakes(
+        tmp_path,
+        f'echo "key=$ANTHROPIC_API_KEY sel=$PIPELINE_SMOKE_LLM" > {probe}\n'
+        f"ps -eww -o args= > {tmp_path / 'ps.txt'}\n"
+        "echo '== 1 passed in 1s =='",
+    )
+    env["OT_SMOKE_ENV_FILE"] = str(_key_file(tmp_path))
+    assert _run("llm", "v1", env=env).returncode == 0
+    assert probe.read_text(encoding="utf-8").strip() == f"key={FAKE_KEY} sel=anthropic"
+    assert FAKE_KEY not in (tmp_path / "ps.txt").read_text(encoding="utf-8"), "key is in argv"
+    started = (tmp_path / "opentr.log").read_text(encoding="utf-8")
+    assert FAKE_KEY not in started and "key=none" in started, "the stack must not see the key"
+
+
+def test_a_smoke_that_echoes_the_key_does_not_reach_the_leg_log(tmp_path: Path) -> None:
+    env = _fakes(
+        tmp_path,
+        'echo "boom $ANTHROPIC_API_KEY and again $ANTHROPIC_API_KEY"\n'
+        'echo "err $ANTHROPIC_API_KEY" >&2\n'
+        "echo '== 1 passed in 1s =='",
+    )
+    env["OT_SMOKE_ENV_FILE"] = str(_key_file(tmp_path))
+    done = _run("llm", "v1", env=env)
+    assert done.returncode == 0
+    assert FAKE_KEY not in done.stdout + done.stderr
+    assert "boom *** and again ***" in done.stdout
+
+
+def test_the_local_mode_does_not_read_or_pass_a_key(tmp_path: Path) -> None:
+    probe = tmp_path / "probe.txt"
+    env = _fakes(
+        tmp_path, f'echo "key=${{ANTHROPIC_API_KEY:-none}}" > {probe}\necho "== 1 passed in 1s =="'
+    )
+    env["OT_SMOKE_ENV_FILE"] = str(_key_file(tmp_path))
+    assert _run("llm-local", "v1", env=env).returncode == 0
+    assert probe.read_text(encoding="utf-8").strip() == "key=none"

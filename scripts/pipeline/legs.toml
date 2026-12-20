@@ -365,18 +365,19 @@ timeout_s = 3600
 
 [[leg]]
 id = "llm-real"
-description = "real-model LLM leg: full pipeline smoke against a local vLLM on its own fresh stack (engine on one card, LLM on the other)"
+description = "real-model LLM leg: full pipeline smoke on its own fresh stack with one engine card and the LLM provider = Anthropic (key read by name from the main .env; no key is NOT MEASURED; the local vLLM is the opt-in llm-local mode of smoke-on-built.sh)"
 command = 'scripts/test/smoke-on-built.sh llm {version}'
 modes = ["prep", "round"]
 deps = ["build", "pre"]
 cpu = 2
 track = "D"
-# The vLLM takes --gpu-memory-utilization 0.85 of its card (docker-compose.llm-test.yml): the whole card.
-resources = ["gpu:card+1", "ports:llm"]
+# One engine slot: the model runs at Anthropic, so no vLLM takes a card (the old gpu:card+1 shape).
+resources = ["gpu", "ports:llm"]
 contract = "smoke"
 inputs = "S"
 env_class = "stack"
-expected_s = 900
+# An estimate (stack up, one transcription, a few Haiku calls); no vLLM cold start any more. Re-measure.
+expected_s = 600
 timeout_s = 3600
 
 [[leg]]

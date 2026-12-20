@@ -26,9 +26,17 @@ Stages, all against the live dev stack, no mocks:
      provider was configured only for the chat test, after the upload had finished, so the
      summary and the topics ran against whatever was active earlier and nothing asserted on
      them.
-  5. Ask a REAL local LLM (``--with-llm-test``'s vLLM — not the deterministic
-     ``--with-mock-llm`` the rest of the chat suite uses) a question scoped to just this
-     file, through the actual chat UI, and assert on a genuine non-empty answer.
+  5. Ask a REAL LLM (not the deterministic ``--with-mock-llm`` the rest of the chat suite
+     uses) a question scoped to just this file, through the actual chat UI, and assert on a
+     genuine non-empty answer.
+
+Which model: ``PIPELINE_SMOKE_LLM=anthropic`` (leg ``llm-real``) registers Anthropic through the
+product's own LLM settings with the key from ``ANTHROPIC_API_KEY`` in this process's environment
+(``smoke-on-built.sh llm`` sets it for this one process, extracted by name from the owner's
+``.env``); the default ``local`` is ``--with-llm-test``'s vLLM (``smoke-on-built.sh llm-local``).
+Anthropic is a REMOTE provider, so the chat masking rules apply to every transcript this run
+sends; the run stays on the committed synthetic fixture and asserts the connection is classed
+``remote``. See ``pipeline_llm.py``.
 
 Strict opt-in, like the GPU-diarization and mutation-test phases in
 ``run-dev-tests.sh``: every test here self-skips unless ``RUN_PIPELINE_SMOKE=1`` is set.
@@ -39,6 +47,8 @@ the first time it needs to download.
 
 Run directly (stack + ``--with-llm-test`` already up):
     RUN_PIPELINE_SMOKE=1 pytest backend/tests/e2e/test_full_pipeline_smoke.py -v -s
+Against Anthropic (stack up, the key exported by you, never typed on a command line):
+    RUN_PIPELINE_SMOKE=1 PIPELINE_SMOKE_LLM=anthropic pytest backend/tests/e2e/test_full_pipeline_smoke.py -v -s
 """
 
 from __future__ import annotations
@@ -49,6 +59,7 @@ import time
 import uuid as uuid_pkg
 from collections.abc import Callable
 
+import pipeline_llm
 import pytest
 import requests
 from pipeline_upload import distinctive_word
@@ -59,13 +70,10 @@ from playwright.sync_api import expect
 pytestmark = pytest.mark.pipeline_smoke
 
 LLM_TEST_PORT = int(os.environ.get("LLM_TEST_PORT", "5195"))
-# The vLLM --served-model-name (deploy/compose/dev/docker-compose.llm-test.yml), NOT the HF repo id
-# (LLM_TEST_MODEL env var, if set, is that repo id — e.g. "Chunity/gemma-4-E4B-it-AWQ-4bit").
-# A config naming the repo id passes creation/set-active (both 200) but the live
-# /api/llm/status health check reports available: false against it — vLLM's
-# /v1/chat/completions only recognizes the served name.
-LLM_TEST_SERVED_MODEL_NAME = os.environ.get("LLM_TEST_SERVED_MODEL_NAME", "gemma-4-e4b")
-LLM_TEST_URL_FOR_BACKEND = "http://llm-test-vllm:8000/v1"
+LLM_KIND = pipeline_llm.llm_kind()
+# The model name the configuration carries and the summary's metadata must name. Locally it is
+# the vLLM --served-model-name, NOT the HF repo id (see pipeline_llm.py).
+SMOKE_MODEL_NAME = pipeline_llm.model_name(LLM_KIND)
 
 # Real inference, not a canned mock response: model load + retrieval + real generation
 # for a first message can genuinely take a couple of minutes on a cold vLLM.
@@ -91,7 +99,12 @@ def _require_opt_in():
             "Full-pipeline smoke requires RUN_PIPELINE_SMOKE=1 (strict opt-in — see this "
             "file's module docstring, or run-dev-tests.sh --with-pipeline-smoke)"
         )
-    if not _llm_test_running():
+    if LLM_KIND == pipeline_llm.ANTHROPIC:
+        if not pipeline_llm.anthropic_key():
+            pytest.skip(
+                f"PIPELINE_SMOKE_LLM=anthropic but {pipeline_llm.KEY_ENV} is not in the environment"
+            )
+    elif not _llm_test_running():
         pytest.skip(
             f"no LLM reachable on localhost:{LLM_TEST_PORT} — start it with "
             "'./opentr.sh start dev --with-llm-test'"
@@ -124,25 +137,33 @@ def auto_labelling_off(api_session: requests.Session, backend_url: str):
 
 @pytest.fixture(scope="module")
 def llm_config(api_session: requests.Session, backend_url: str):
-    """Register + activate a real local vLLM config; restore whatever was active before.
+    """Register + activate a real LLM config (Anthropic or the local vLLM); restore the prior one.
 
-    Same shape as test_chat_grounding.py's llm_config_factory, pointed at the real
-    --with-llm-test model instead of the deterministic mock — this suite exists
-    specifically to exercise real generation, not canned tokens.
+    Same shape as test_chat_grounding.py's llm_config_factory, pointed at a real model
+    instead of the deterministic mock — this suite exists specifically to exercise real
+    generation, not canned tokens. Anthropic goes through the same endpoint a user's settings
+    page uses; the key is sent once, in the body, and never put into a message.
     """
-    unique_name = f"Pipeline smoke vLLM {uuid_pkg.uuid4().hex[:8]}"
+    suffix = uuid_pkg.uuid4().hex[:8]
+    unique_name = (
+        f"Pipeline smoke Anthropic {suffix}"
+        if LLM_KIND == pipeline_llm.ANTHROPIC
+        else f"Pipeline smoke vLLM {suffix}"
+    )
+    key = pipeline_llm.anthropic_key() if LLM_KIND == pipeline_llm.ANTHROPIC else None
     response = api_session.post(
         f"{backend_url}/api/llm-settings",
-        json={
-            "name": unique_name,
-            "provider": "custom",
-            "model_name": LLM_TEST_SERVED_MODEL_NAME,
-            "base_url": LLM_TEST_URL_FOR_BACKEND,
-            "api_key": "not-needed-local",
-        },
+        json=pipeline_llm.config_body(LLM_KIND, unique_name),
         timeout=30,
     )
-    assert response.ok, f"Could not create LLM config: {response.status_code} {response.text}"
+    assert response.ok, pipeline_llm.create_failure(
+        "Could not create LLM config", response.status_code, response.text, key
+    )
+    if LLM_KIND == pipeline_llm.ANTHROPIC:
+        # The chat masking rules key on this classification: a remote provider gets masked text.
+        assert response.json()["egress"] == "remote", (
+            f"Anthropic is not classed remote: {response.json().get('egress')!r}"
+        )
     config_uuid = str(response.json()["uuid"])
 
     # Everything after the create sits inside the try: a failed status read or activation
@@ -304,7 +325,7 @@ def test_the_real_llm_summary_is_stored_and_schema_valid(
     assert isinstance(parsed.major_topics, list)
     assert "error" not in data, f"the summary is the parse-failure placeholder: {data.get('error')}"
     metadata = data["metadata"]
-    assert metadata["model"] == LLM_TEST_SERVED_MODEL_NAME, (
+    assert metadata["model"] == SMOKE_MODEL_NAME, (
         f"summarized by {metadata.get('model')!r}, not the model this run configured"
     )
 
@@ -381,7 +402,7 @@ def test_real_llm_answers_a_question_about_the_file(
     gallery_page: Page,
     base_url: str,
 ):
-    """A real local model, asked a real question, scoped to the file this run made."""
+    """A real model, asked a real question, scoped to the file this run made."""
     conversation_uuid = file_scoped_conversation
 
     page = gallery_page

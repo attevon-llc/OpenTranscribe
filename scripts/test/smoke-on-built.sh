@@ -1,11 +1,11 @@
 #!/bin/bash
 #
-# Run one of the smoke legs (2b, 2c, 2d, 2e, llm) of the test pipeline on its own fresh stack built from the
-# release images: start the stack on the leg's port block, run the existing smoke against it, and
-# always destroy the stack afterwards.
+# Run one of the smoke legs (2b, 2c, 2d, 2e, llm; llm-local is opt-in) of the test pipeline on its own
+# fresh stack built from the release images: start the stack on the leg's port block, run the existing
+# smoke against it, and always destroy the stack afterwards.
 #
 # Usage:
-#   scripts/test/smoke-on-built.sh <2b|2c|2d|2e|llm> <version> [--dry-run]
+#   scripts/test/smoke-on-built.sh <2b|2c|2d|2e|llm|llm-local> <version> [--dry-run]
 #   scripts/test/smoke-on-built.sh --help
 #
 #   2b  GPU scaling smoke     block smoke-b, --gpu-scale on the cards of OT_PIPELINE_GPU_CARDS
@@ -19,9 +19,22 @@
 #                             clip inside the card profile's VRAM budget, scripts/test/model-matrix-smoke.sh.
 #                             A model not provisioned in the host cache is NOT MEASURED (exit 4,
 #                             checked before the stack starts), never a pass
-#   llm real-model LLM leg    block llm, --with-llm-test: the engine on the first card of
-#                             OT_PIPELINE_GPU_CARDS, the vLLM (LLM_TEST_GPU_DEVICE_ID) on the second,
-#                             then the full pipeline smoke (test_full_pipeline_smoke.py)
+#   llm real-model LLM leg    block llm, ONE engine card (the first of OT_PIPELINE_GPU_CARDS; default 1),
+#                             no vLLM: the full pipeline smoke (test_full_pipeline_smoke.py) with the
+#                             LLM provider = Anthropic, registered through the stack's own LLM
+#                             settings. Anthropic is a remote provider, so the chat masking rules
+#                             apply; the smoke stays on the committed synthetic clip.
+#                             The key: ANTHROPIC_API_KEY, read BY NAME from the main checkout's .env
+#                             (OT_SMOKE_ENV_FILE overrides the file, for tests) at run time, after the
+#                             card check and before the stack starts. No key: exit 4 (not measured)
+#                             with the reason, never a skip or a pass. The key is exported only into
+#                             the environment of the one smoke process (never argv, never the stack
+#                             start, never a file) and any output that carries it is masked before it
+#                             reaches the log. A dry run never reads the file.
+#   llm-local                 opt-in, not a pipeline leg: the old shape. block llm, --with-llm-test:
+#                             the engine on the first card of OT_PIPELINE_GPU_CARDS, the vLLM
+#                             (LLM_TEST_GPU_DEVICE_ID) on the second (two distinct cards, else exit 4).
+#                             Needs no key.
 #
 # A prod chain (2d) runs hardened: the backend refuses to boot on a default or missing FLOWER_PASSWORD,
 # REDIS_PASSWORD, JWT_SECRET_KEY, ENCRYPTION_KEY or MinIO KMS key (backend/app/core/startup_validation.py),
@@ -35,7 +48,8 @@
 # of the pipeline need the built ones.
 #
 # Overrides, for tests only: OT_SMOKE_OPENTR (default ./opentr.sh), OT_SMOKE_E2E (default
-# scripts/test/e2e/run-e2e.sh, mode llm), OT_SMOKE_PREPARE (default the isolated-tree script).
+# scripts/test/e2e/run-e2e.sh, modes llm and llm-local), OT_SMOKE_PREPARE (default the isolated-tree script),
+# OT_SMOKE_ENV_FILE (the env file the key is read from).
 #
 # Exit codes: the smoke's (0 pass, 1 fail, 4 not measured); 2 for a misuse; the start's code when
 # the stack does not come up.
@@ -45,7 +59,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OPENTR="${OT_SMOKE_OPENTR:-./opentr.sh}"
 
-usage() { sed -n '3,41p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '3,/^$/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 MODE=""
 VERSION=""
@@ -73,6 +87,8 @@ done
 [[ -n "$MODE" && -n "$VERSION" ]] || {
     usage >&2; exit 2
 }
+# The key reaches the smoke process alone (see the header): nothing inherited may reach the stack.
+unset ANTHROPIC_API_KEY
 # Each engine takes its own card's profile budget (2b runs two cards); an inherited budget is wrong
 # on one card class or the other (scripts/lib/gpu_slots.py header).
 unset OT_ENGINE__GPU__VRAM_BUDGET_MB
@@ -131,16 +147,26 @@ case "$MODE" in
         ;;
     llm)
         BLOCK="llm"
+        read -r -a CARDS <<<"${OT_PIPELINE_GPU_CARDS-1}"
+        distinct_cards
+        ((${#CARDS[@]} >= 1)) || {
+            echo "mode llm needs one card in OT_PIPELINE_GPU_CARDS: not measured" >&2; exit 4
+        }
+        # One engine on one card; the LLM is the Anthropic API, so no vLLM overlay and no second card.
+        START_ENV=("ENGINE_GPU_DEVICE_ID=${CARDS[0]}")
+        ;;
+    llm-local)
+        BLOCK="llm"
         read -r -a CARDS <<<"${OT_PIPELINE_GPU_CARDS-1 2}"
         distinct_cards
         ((${#CARDS[@]} >= 2)) || {
-            echo "mode llm needs two distinct cards (engine, then LLM) in OT_PIPELINE_GPU_CARDS: not measured" >&2; exit 4
+            echo "mode llm-local needs two distinct cards (engine, then LLM) in OT_PIPELINE_GPU_CARDS: not measured" >&2; exit 4
         }
         START_FLAGS=(--with-llm-test)
         START_ENV=("ENGINE_GPU_DEVICE_ID=${CARDS[0]}" "LLM_TEST_GPU_DEVICE_ID=${CARDS[1]}")
         ;;
     *)
-        echo "unknown mode: $MODE (2b, 2c, 2d, 2e or llm)" >&2; exit 2
+        echo "unknown mode: $MODE (2b, 2c, 2d, 2e, llm or llm-local)" >&2; exit 2
         ;;
 esac
 
@@ -152,13 +178,21 @@ TREE=""
 PREPARE=("${OT_SMOKE_PREPARE:-scripts/release-tests/isolated-prod-env.sh}" prepare lite --name "$BLOCK")
 
 START=(env "${START_ENV[@]}" "$OPENTR" start "$START_MODE" --fresh "$BLOCK" --port-offset "$OFFSET" --local-images "$VERSION" "${START_FLAGS[@]}")
-if [[ "$MODE" == "llm" ]]; then
-    # run-e2e.sh --fresh resolves the stack's URLs; the vLLM port is offset like every fresh port.
-    SMOKE_CMD=(env RUN_PIPELINE_SMOKE=1 "LLM_TEST_PORT=$((5195 + OFFSET))"
-        "${OT_SMOKE_E2E:-scripts/test/e2e/run-e2e.sh}" --fresh "$BLOCK" backend/tests/e2e/test_full_pipeline_smoke.py -v -rs)
-else
-    SMOKE_CMD=("${SMOKE[@]}" --fresh "$BLOCK")
-fi
+E2E_RUNNER="${OT_SMOKE_E2E:-scripts/test/e2e/run-e2e.sh}"
+SMOKE_TEST=(backend/tests/e2e/test_full_pipeline_smoke.py -v -rs)
+case "$MODE" in
+    llm)
+        # The model is Anthropic; the key is added to this one process's environment at run time.
+        SMOKE_CMD=(env RUN_PIPELINE_SMOKE=1 PIPELINE_SMOKE_LLM=anthropic "$E2E_RUNNER" --fresh "$BLOCK" "${SMOKE_TEST[@]}")
+        ;;
+    llm-local)
+        # run-e2e.sh --fresh resolves the stack's URLs; the vLLM port is offset like every fresh port.
+        SMOKE_CMD=(env RUN_PIPELINE_SMOKE=1 "LLM_TEST_PORT=$((5195 + OFFSET))" "$E2E_RUNNER" --fresh "$BLOCK" "${SMOKE_TEST[@]}")
+        ;;
+    *)
+        SMOKE_CMD=("${SMOKE[@]}" --fresh "$BLOCK")
+        ;;
+esac
 DESTROY=("$OPENTR" fresh-destroy "$BLOCK" --yes --keep-images)
 
 if [[ "$MODE" == 2e ]] && ((! DRY_RUN)); then
@@ -167,13 +201,47 @@ if [[ "$MODE" == 2e ]] && ((! DRY_RUN)); then
     "${SMOKE[0]}" --preflight || exit $?
 fi
 
+# Where mode llm reads ANTHROPIC_API_KEY: the main checkout's .env (a worktree has none of its own).
+ENV_FILE=""
+if [[ "$MODE" == llm ]]; then
+    ENV_FILE="${OT_SMOKE_ENV_FILE:-}"
+    if [[ -z "$ENV_FILE" ]]; then
+        COMMON_DIR="$(git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+        ENV_FILE="${COMMON_DIR:+${COMMON_DIR%/.git}}"
+        ENV_FILE="${ENV_FILE:-$REPO_ROOT}/.env"
+    fi
+fi
+
 if ((DRY_RUN)); then
+    [[ "$MODE" != llm ]] || echo "ANTHROPIC_API_KEY: read by name from $ENV_FILE at run time, exported into the smoke process only" >&2
     [[ "$START_MODE" != prod ]] || echo "isolated tree: ${PREPARE[*]} --dir <fresh dir>" >&2
     echo "${START[*]}"
     echo "${SMOKE_CMD[*]}"
     echo "${DESTROY[*]}"
     exit 0
 fi
+
+# The key is read before a card or a container is spent. It stays in this shell variable and, later,
+# in the environment of the smoke process; it is never printed, never in an argument list.
+ANTHROPIC_KEY=""
+if [[ "$MODE" == llm ]]; then
+    ANTHROPIC_KEY="$(python3 scripts/lib/env_reader.py "$ENV_FILE" ANTHROPIC_API_KEY 2>/dev/null || true)"
+    ANTHROPIC_KEY="${ANTHROPIC_KEY//[[:space:]]/}"
+    if [[ -z "$ANTHROPIC_KEY" ]]; then
+        echo "mode llm: NOT MEASURED, ANTHROPIC_API_KEY is not set in $ENV_FILE (no stack was started)." >&2
+        echo "  Set it there, or run the opt-in local model instead: smoke-on-built.sh llm-local $VERSION" >&2
+        exit 4
+    fi
+fi
+
+# The smoke's output with every occurrence of the key masked (a failing assertion or a library may echo
+# a request body). The key travels in this awk process's environment, not its argument list.
+scrub() {
+    OT_SMOKE_SCRUB="$ANTHROPIC_KEY" awk 'BEGIN { k = ENVIRON["OT_SMOKE_SCRUB"] }
+        { out = ""; line = $0
+          while (k != "" && (i = index(line, k)) > 0) { out = out substr(line, 1, i - 1) "***"; line = substr(line, i + length(k)) }
+          print out line; fflush() }'
+}
 
 if [[ "$START_MODE" == prod ]]; then
     mkdir -p .claude/tmp
@@ -199,13 +267,18 @@ trap '[[ -z "$LOG" ]] || rm -f -- "$LOG"
 
 "${START[@]}"
 rc=0
-if [[ "$MODE" == "llm" ]]; then
+if [[ "$MODE" == llm || "$MODE" == llm-local ]]; then
     # pytest exits 0 when the smoke skips (opt-in missing, no LLM reachable); that is not a pass.
     LOG="$(mktemp)"
-    "${SMOKE_CMD[@]}" > >(tee "$LOG") 2>&1 || rc=$?
-    wait
+    set +e
+    (
+        [[ -z "$ANTHROPIC_KEY" ]] || export ANTHROPIC_API_KEY="$ANTHROPIC_KEY"
+        exec "${SMOKE_CMD[@]}"
+    ) 2>&1 | scrub | tee "$LOG"
+    rc=${PIPESTATUS[0]}
+    set -e
     if ((rc == 0)) && { grep -Eq '[0-9]+ skipped|no tests ran' "$LOG" || ! grep -Eq '[0-9]+ passed' "$LOG"; }; then
-        echo "llm smoke did not run to a pass (skipped or no tests ran): not measured" >&2
+        echo "$MODE smoke did not run to a pass (skipped or no tests ran): not measured" >&2
         rc=4
     fi
     exit "$rc"

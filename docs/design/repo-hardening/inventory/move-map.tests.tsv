@@ -1208,6 +1208,7 @@ backend/tests/integration/test_summary_plane_opensearch.py	keep	keep	-	-	-	keep	
 backend/tests/integration/test_synonyms_refresh_opensearch.py	keep	keep	-	-	-	keep	-
 backend/tests/integration/test_tenant_move_opensearch.py	keep	keep	-	-	-	keep	-
 backend/tests/integration/test_test_artifact_sweep_live.py	keep	keep	-	-	-	keep	-
+backend/tests/integration/test_throwaway_account_cleanup.py	keep	keep	-	-	-	keep	-
 backend/tests/integration/test_total_stable_across_pages_opensearch.py	keep	keep	-	-	-	keep	-
 backend/tests/integration/test_trace_propagation_engine_live.py	keep	keep	-	-	-	keep	-
 backend/tests/integration/test_trash_index_lifecycle_opensearch.py	keep	keep	-	-	-	keep	-
@@ -1218,6 +1219,7 @@ backend/tests/integration/test_voiceprint_backup_roundtrip.py	keep	keep	-	-	-	ke
 backend/tests/integration/test_voiceprint_erasure_opensearch.py	keep	keep	-	-	-	keep	-
 backend/tests/integration/test_voiceprint_file_purge.py	keep	keep	-	-	-	keep	-
 backend/tests/integration/test_voiceprint_upgrade_lease_redis.py	keep	keep	-	-	-	keep	-
+backend/tests/integration/throwaway_accounts.py	keep	keep	-	-	-	keep	-
 backend/tests/integration/throwaway_pg.py	keep	keep	-	-	-	keep	-
 backend/tests/jwt_compat.py	backend/tests/fixtures/jwt_compat.py	move	TST-8	-	no	applied	rule: helper of 4 folders across tiers (18 users)
 backend/tests/library_plan.py	keep	keep	-	-	-	keep	imported by bare name (from library_plan import); it refuses a second module object (ruling T1)

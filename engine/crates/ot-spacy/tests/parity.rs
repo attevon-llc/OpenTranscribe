@@ -159,14 +159,11 @@ fn tok_adv_matches_python_spacy() -> TestResult {
 /// TOK-E21W: 2,500 windows of Earnings-21 text (CC BY-SA 4.0, so never committed), read from
 /// the git-ignored benchmark tree and checked against the committed sha256 manifest first.
 #[test]
-#[ignore = "opt-in: Earnings-21 windows outside git (OT_SPACY_TOK_E21_DIR, default benchmark/model_parity/spacy)"]
+#[ignore = "opt-in: Earnings-21 windows outside git (OT_SPACY_TOK_E21_DIR, default <parity root>/spacy)"]
 fn tok_e21_windows_match_python_spacy() -> TestResult {
     let dir = data_dir(
         "OT_SPACY_TOK_E21_DIR",
-        concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../../benchmark/model_parity/spacy"
-        ),
+        ot_test_support::parity_root().join("spacy"),
     );
     assert_eq!(
         verify_manifest(&dir, &fixtures().join("tok_e21.sha256"))?,
@@ -193,14 +190,11 @@ fn tok_e21_windows_match_python_spacy() -> TestResult {
 /// Leg S-1: every column of the Earnings-21 and baseline-3 oracle dumps, read
 /// from outside git and checked against `tests/fixtures/s1_oracle.sha256` first.
 #[test]
-#[ignore = "opt-in: oracle dumps outside git (OT_SPACY_PARITY_DIR, default .claude/work/model-parity/spacy)"]
+#[ignore = "opt-in: oracle dumps outside git (OT_SPACY_PARITY_DIR, default <parity root>/spacy)"]
 fn earnings21_and_baseline3_tokens_match_python() -> TestResult {
     let dir = data_dir(
         "OT_SPACY_PARITY_DIR",
-        concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../../.claude/work/model-parity/spacy"
-        ),
+        ot_test_support::parity_root().join("spacy"),
     );
     assert_eq!(
         verify_manifest(&dir, &fixtures().join("s1_oracle.sha256"))?,

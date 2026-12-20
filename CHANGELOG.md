@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Developer tooling.** Oracle pytest wheels are pinned by hash, the engine VRAM sampler and the lane worktree helper ship as scripts, the port-block registry covers the ZAP, wizard, validator, capture, audit, real-model, offline and mutation stacks, and `release.sh bump` does nothing on a tree that already carries the version.
 - **Accessibility.** Search results and the live transcript no longer rely on suppressed accessibility warnings, the frontend check now fails on any warning, and every page has an automated axe scan in both themes.
 - **README badges and a Dockerfile check.** The README header shows badges generated from the pinned versions, and a push-stage check runs BuildKit's Dockerfile rules.
+- **Backend dependencies updated.** Backend pins moved to their latest patched releases, including yt-dlp 2026.11.23; cryptography 51 and pytest 9.2 stay held for stated reasons.
+- **Operator and integration routes are documented.** A new page lists the API routes the web app does not call, grouped by use, and a test keeps the page and the route list in step.
+- **The test pipeline gains a real-model leg and an exclusive mode.** `ot-pipeline prep` and `round` take `--exclusive` for a whole-host run, the host line states the cores a run can really pin, GPU 0 joins a run only when it is booked and idle, and a real-model leg runs the full pipeline smoke against a local LLM on a second card.
 - The scan setting `FAIL_ON_CRITICAL` is now `FAIL_ON_FIXABLE_HIGH`, which says what it gates on
   (HIGH and CRITICAL findings with a published fix). The old name is no longer read.
 

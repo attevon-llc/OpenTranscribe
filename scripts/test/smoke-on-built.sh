@@ -1,17 +1,20 @@
 #!/bin/bash
 #
-# Run one of the smoke legs (2b, 2c, 2d) of the test pipeline on its own fresh stack built from the
+# Run one of the smoke legs (2b, 2c, 2d, llm) of the test pipeline on its own fresh stack built from the
 # release images: start the stack on the leg's port block, run the existing smoke against it, and
 # always destroy the stack afterwards.
 #
 # Usage:
-#   scripts/test/smoke-on-built.sh <2b|2c|2d> <version> [--dry-run]
+#   scripts/test/smoke-on-built.sh <2b|2c|2d|llm> <version> [--dry-run]
 #   scripts/test/smoke-on-built.sh --help
 #
 #   2b  GPU scaling smoke     block smoke-b, --gpu-scale on the cards of OT_PIPELINE_GPU_CARDS
 #                             (space list; default 1 2), scripts/test/gpu-scale-smoke.sh
 #   2c  engine readiness      block smoke-c, scripts/engine/engine-smoke.sh
 #   2d  lite (CPU-only)       block smoke-d, --lite, scripts/test/lite-smoke.sh
+#   llm real-model LLM leg    block llm, --with-llm-test: the engine on the first card of
+#                             OT_PIPELINE_GPU_CARDS, the vLLM (LLM_TEST_GPU_DEVICE_ID) on the second,
+#                             then the full pipeline smoke (test_full_pipeline_smoke.py)
 #
 # The fresh name is the block name (scripts/cli/opentr-fresh.sh turns any name into a slug), the
 # port offset comes from scripts/lib/port_blocks.py. The destroy keeps the images: the later legs
@@ -27,7 +30,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OPENTR="${OT_SMOKE_OPENTR:-./opentr.sh}"
 
-usage() { sed -n '3,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '3,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 MODE=""
 VERSION=""
@@ -78,8 +81,17 @@ case "$MODE" in
         SMOKE=(scripts/test/lite-smoke.sh)
         START_FLAGS=(--lite)
         ;;
+    llm)
+        BLOCK="llm"
+        read -r -a CARDS <<<"${OT_PIPELINE_GPU_CARDS:-1 2}"
+        ((${#CARDS[@]} >= 2)) || {
+            echo "mode llm needs two cards (engine, then LLM) in OT_PIPELINE_GPU_CARDS" >&2; exit 2
+        }
+        START_FLAGS=(--with-llm-test)
+        START_ENV=("ENGINE_GPU_DEVICE_ID=${CARDS[0]}" "LLM_TEST_GPU_DEVICE_ID=${CARDS[1]}")
+        ;;
     *)
-        echo "unknown mode: $MODE (2b, 2c or 2d)" >&2; exit 2
+        echo "unknown mode: $MODE (2b, 2c, 2d or llm)" >&2; exit 2
         ;;
 esac
 
@@ -87,7 +99,13 @@ cd "$REPO_ROOT"
 OFFSET="$(python3 scripts/lib/port_blocks.py offset "$BLOCK")"
 
 START=(env "${START_ENV[@]}" "$OPENTR" start dev --fresh "$BLOCK" --port-offset "$OFFSET" --local-images "$VERSION" "${START_FLAGS[@]}")
-SMOKE_CMD=("${SMOKE[@]}" --fresh "$BLOCK")
+if [[ "$MODE" == "llm" ]]; then
+    # run-e2e.sh --fresh resolves the stack's URLs; the vLLM port is offset like every fresh port.
+    SMOKE_CMD=(env RUN_PIPELINE_SMOKE=1 "LLM_TEST_PORT=$((5195 + OFFSET))"
+        scripts/test/e2e/run-e2e.sh --fresh "$BLOCK" backend/tests/e2e/test_full_pipeline_smoke.py -v -rs)
+else
+    SMOKE_CMD=("${SMOKE[@]}" --fresh "$BLOCK")
+fi
 DESTROY=("$OPENTR" fresh-destroy "$BLOCK" --yes --keep-images)
 
 if ((DRY_RUN)); then

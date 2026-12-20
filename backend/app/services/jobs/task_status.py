@@ -10,6 +10,7 @@ moves; the media file's aggregate status follows from them. The statements are i
 from __future__ import annotations
 
 import logging
+from collections.abc import Collection
 from datetime import UTC
 from datetime import datetime
 from typing import Any
@@ -273,6 +274,28 @@ def update_task_status_with_duration(
         update_media_file_from_task_status(db, int(task_media_file_id))
 
     return task, duration_seconds
+
+
+def fail_stale_rows(db: Session, task_ids: Collection[str], reason: str) -> int:
+    """Fail the listed rows of earlier attempts that are still active; commit.
+
+    The ids are read BEFORE a replacement run is dispatched, so the replacement's own row (a
+    new id) is never failed here. Rows that finished or were already superseded since the read
+    are left as they are. Does not re-derive the file's status: the caller's dispatch owns it.
+    """
+    now = datetime.now(UTC)
+    changed = task_queries.fail_listed_if_active(
+        db,
+        task_ids,
+        {
+            "status": TASK_STATUS_FAILED,
+            "error_message": reason,
+            "completed_at": now,
+            "updated_at": now,
+        },
+    )
+    db.commit()
+    return changed
 
 
 def _apply_task_fields(

@@ -48,7 +48,6 @@ PREFIXES: dict[str, str] = {
     "/api/llm-settings": "LLM provider configuration; no tenant content",
     "/api/llm/": "LLM provider status/test; no tenant content",
     "/api/prompts": "summary prompt templates; no media content",
-    "/api/embeddings/": "admin embedding-model migration control plane",
     "/api/speaker-attributes/": "admin speaker-attribute migration control plane",
     "/api/tasks/system/": "admin recovery jobs (plan 3.3, class P)",
     "/api/tasks/recover-stuck-tasks": "admin recovery job (plan 3.3, class P)",

@@ -19,19 +19,6 @@ class AttributeMigrationCounts(NamedTuple):
     pending: int
 
 
-def completed_file_ids(db: Session) -> list[int]:
-    """Ids of every COMPLETED file."""
-    return [
-        int(row[0])
-        for row in db.query(MediaFile.id).filter(MediaFile.status == FileStatus.COMPLETED).all()
-    ]
-
-
-def completed_file_count(db: Session) -> int:
-    """Number of COMPLETED files."""
-    return db.query(MediaFile).filter(MediaFile.status == FileStatus.COMPLETED).count()
-
-
 def attribute_migration_counts(db: Session) -> AttributeMigrationCounts:
     """One aggregate over COMPLETED files that have speakers.
 

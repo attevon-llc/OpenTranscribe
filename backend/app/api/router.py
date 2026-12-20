@@ -34,7 +34,6 @@ from .endpoints.backup import backup_settings
 from .endpoints.backup import media_mirror_settings
 from .endpoints.clustering import speaker_clusters
 from .endpoints.diarization import diarization_settings
-from .endpoints.embeddings import embedding_migration
 from .endpoints.embeddings import speaker_attribute_migration
 from .endpoints.engine_roles import admin_engine_roles
 from .endpoints.engine_roles import engine_settings
@@ -243,6 +242,7 @@ include_router_with_consistency(
     prefix="/org-admin",
     tags=["org-admin"],
     capability="organizations",
+    platform_admin_bypass=False,
     refuse_under_grant=True,
 )
 
@@ -262,6 +262,7 @@ include_router_with_consistency(
     prefix="/org-admin",
     tags=["org-admin"],
     capability="organizations",
+    platform_admin_bypass=False,
     refuse_under_grant=True,
 )
 # Hand the organization to another administrator (v468): owner only, refused under a grant.
@@ -270,6 +271,7 @@ include_router_with_consistency(
     prefix="/org-admin",
     tags=["org-admin"],
     capability="organizations",
+    platform_admin_bypass=False,
     refuse_under_grant=True,
 )
 # Organization-scoped quarantine/release (issue #1253). Its own capability so a deployment
@@ -582,9 +584,6 @@ include_router_with_consistency(usage.router, prefix="/usage", tags=["usage"])
 include_router_with_consistency(admin_llm_budget.router, prefix="/admin/llm-budget", tags=["admin"])
 include_router_with_consistency(
     transcript_segments.router, prefix="/transcripts", tags=["transcript-segments"]
-)
-include_router_with_consistency(
-    embedding_migration.router, prefix="/embeddings/migration", tags=["embedding-migration"]
 )
 # A platform-wide job over every file; superusers are its only callers, so the
 # capability has no admin bypass or turning it off would change nothing.

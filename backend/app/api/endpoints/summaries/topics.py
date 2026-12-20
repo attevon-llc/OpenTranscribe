@@ -56,6 +56,15 @@ router = APIRouter()
     "/batch-extract",
     status_code=status.HTTP_202_ACCEPTED,
     dependencies=[Depends(refuse_under_support_grant)],
+    summary="Queue topic extraction for many files",
+    responses={
+        400: {
+            "description": "No file the caller may edit has a transcript, or no LLM is configured."
+        },
+        401: {"description": "No valid token."},
+        403: {"description": "A legal hold freezes every file asked for."},
+        503: {"description": "The LLM settings are unavailable."},
+    },
 )
 def batch_extract_topics(
     file_uuids: list[str] = Body(..., embed=True),

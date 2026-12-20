@@ -32,7 +32,7 @@ def test_admin_timing_redis_outage_is_503_not_404(monkeypatch, caplog):
     db.query.return_value.filter.return_value.first.return_value = None
     with caplog.at_level(logging.ERROR, logger=admin_timing.__name__):
         with pytest.raises(HTTPException) as exc:
-            admin_timing.get_timing("t-1", current_user=MagicMock(), db=db)
+            admin_timing.get_timing("t-1", current_user=MagicMock(), ctx=MagicMock(), db=db)
     assert exc.value.status_code == 503
     assert _traceback_logged(caplog, admin_timing.__name__)
 
@@ -49,7 +49,7 @@ def test_admin_timing_genuine_miss_is_still_404(monkeypatch):
     db = MagicMock()
     db.query.return_value.filter.return_value.first.return_value = None
     with pytest.raises(HTTPException) as exc:
-        admin_timing.get_timing("t-1", current_user=MagicMock(), db=db)
+        admin_timing.get_timing("t-1", current_user=MagicMock(), ctx=MagicMock(), db=db)
     assert exc.value.status_code == 404
 
 
@@ -87,41 +87,25 @@ def test_revoke_batch_tasks_bug_propagates():
         migration_stop.revoke_batch_tasks(_Bug(), "k")
 
 
-def test_ground_truth_status_outage_raises_instead_of_not_stalled(monkeypatch):
-    from opensearchpy.exceptions import ConnectionError as OSConnectionError
-
-    from app.api.endpoints.embeddings import embedding_migration
-    from app.tasks.embeddings import embedding_migration_v4_scope as scope
-
-    def _down(_ids, _db):
-        raise OSConnectionError("N/A", "down", Exception("down"))
-
-    monkeypatch.setattr(scope, "_count_embeddable_speakers_per_file", _down)
-    db = MagicMock()
-    db.query.return_value.filter.return_value.all.return_value = [(1,)]
-    with pytest.raises(OSConnectionError):
-        embedding_migration._compute_ground_truth_status(db)
-
-
 def test_index_health_probe_marks_unhealthy_and_logs_traceback(caplog):
     from opensearchpy.exceptions import ConnectionError as OSConnectionError
 
-    from app.api.endpoints.search import search_index_health
+    from app.services.search import index_repair
 
     client = MagicMock()
     client.indices.exists.side_effect = OSConnectionError("N/A", "down", Exception("down"))
-    with caplog.at_level(logging.WARNING, logger=search_index_health.__name__):
-        assert search_index_health._probe_index_health(client, ["idx"]) == {"idx": "unhealthy"}
-    assert _traceback_logged(caplog, search_index_health.__name__)
+    with caplog.at_level(logging.WARNING, logger=index_repair.__name__):
+        assert index_repair._probe_index_health(client, ["idx"]) == {"idx": "unhealthy"}
+    assert _traceback_logged(caplog, index_repair.__name__)
 
 
 def test_index_health_probe_bug_propagates():
-    from app.api.endpoints.search import search_index_health
+    from app.services.search import index_repair
 
     client = MagicMock()
     client.indices.exists.side_effect = AttributeError("bug")
     with pytest.raises(AttributeError):
-        search_index_health._probe_index_health(client, ["idx"])
+        index_repair._probe_index_health(client, ["idx"])
 
 
 def test_document_export_guard_redis_outage_logs_traceback_and_proceeds(monkeypatch, caplog):

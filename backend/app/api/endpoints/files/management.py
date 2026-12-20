@@ -15,12 +15,14 @@ from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_active_user
 from app.api.endpoints.files import bulk_actions
 from app.api.endpoints.files.crud import delete_media_file
+from app.api.endpoints.files.crud import get_media_file_by_id
 from app.api.endpoints.files.crud import get_media_file_by_uuid
 from app.api.hold_refusal import refuse_reprocess_if_held
 from app.core.enums import FileStatus
 from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.legal.processing_gate import require_processing_allowed_for_file
+from app.models.media import MediaFile
 from app.models.user import User
 from app.schemas.file_management import FileForceDeleteResponse
 from app.schemas.file_management import FileRecoveryResponse
@@ -28,6 +30,7 @@ from app.schemas.file_management import StuckFilesRecoveryResponse
 from app.schemas.file_management import StuckFilesResponse
 from app.schemas.media import CancelFileResponse
 from app.services.access.request_context import RequestContext
+from app.services.jobs.stuck_file_listing import list_stuck_files
 from app.services.jobs.stuck_file_recovery import check_for_stuck_files
 from app.services.jobs.stuck_file_recovery import recover_stuck_file
 from app.services.jobs.task_cancel import cancel_active_task
@@ -89,7 +92,16 @@ def cancel_file_processing(
         ) from e
 
 
-@router.post("/{file_uuid}/recover", response_model=FileRecoveryResponse)
+@router.post(
+    "/{file_uuid}/recover",
+    response_model=FileRecoveryResponse,
+    summary="Recover a stuck file",
+    responses={
+        401: {"description": "No valid token."},
+        403: {"description": "The caller may not edit the file, or a legal hold freezes it."},
+        404: {"description": "No such file, or it belongs to another account."},
+    },
+)
 def recover_file(
     file_uuid: str,
     db: Session = Depends(get_db),
@@ -137,7 +149,16 @@ def recover_file(
         ) from e
 
 
-@router.delete("/{file_uuid}/force", response_model=FileForceDeleteResponse)
+@router.delete(
+    "/{file_uuid}/force",
+    response_model=FileForceDeleteResponse,
+    summary="Move a file to the trash while a task runs (admin only)",
+    responses={
+        401: {"description": "No valid token."},
+        403: {"description": "The caller is not an administrator."},
+        404: {"description": "No such file, or it is outside the caller's tenant."},
+    },
+)
 def force_delete_file(
     file_uuid: str,
     request: Request,
@@ -178,66 +199,54 @@ def force_delete_file(
         ) from e
 
 
-@router.get("/management/stuck", response_model=StuckFilesResponse)
+@router.get(
+    "/management/stuck",
+    response_model=StuckFilesResponse,
+    summary="List files stuck in processing",
+    responses={
+        401: {"description": "No valid token."},
+        422: {"description": "A malformed `limit`, `threshold_hours` or `cursor`."},
+    },
+)
 def get_stuck_files(
-    threshold_hours: float = Query(2.0, description="Hours threshold for stuck detection"),
+    threshold_hours: float = Query(
+        2.0, gt=0, le=8760, description="Hours threshold for stuck detection"
+    ),
+    limit: int = Query(50, ge=1, le=100, description="Files per page"),
+    cursor: str | None = Query(
+        None, max_length=512, description="`next_cursor` of the previous page"
+    ),
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
-) -> dict[str, Any]:
-    """Get list of files that appear to be stuck in processing.
+) -> StuckFilesResponse:
+    """List files that appear stuck in processing, one page at a time.
 
-    Non-admins see only their own files in the ACTIVE tenant.
+    A caller sees only the files they may read in the active tenant; an administrator with
+    platform reach sees every file in scope. Another account's file is never listed. Pass the
+    returned `next_cursor` as `cursor` until it is null.
     """
-    current_user = ctx.user
-    try:
-        stuck_file_ids = check_for_stuck_files(db, threshold_hours)
 
-        stuck_files = []
+    def readable_file(file_id: int) -> MediaFile | None:
+        try:
+            return get_media_file_by_id(
+                db, file_id, ctx.user.id, bypass=ctx.bypass, organization_id=ctx.org_id
+            )
+        except (HTTPException, DomainError):
+            return None
 
-        for file_id in stuck_file_ids:
-            try:
-                # Use internal ID lookup for stuck files (file_id is int from check_for_stuck_files)
-                from app.api.endpoints.files.crud import get_media_file_by_id
-
-                db_file = get_media_file_by_id(
-                    db, file_id, current_user.id, bypass=ctx.bypass, organization_id=ctx.org_id
-                )
-                stuck_files.append(
-                    {
-                        "uuid": str(db_file.uuid),
-                        "filename": db_file.filename,
-                        "status": db_file.status,
-                        "active_task_id": db_file.active_task_id,
-                        "task_started_at": db_file.task_started_at.isoformat()
-                        if db_file.task_started_at
-                        else None,
-                        "task_last_update": db_file.task_last_update.isoformat()
-                        if db_file.task_last_update
-                        else None,
-                        "recovery_attempts": db_file.recovery_attempts,
-                    }
-                )
-            except (HTTPException, DomainError):
-                # User doesn't have access to this file, skip it
-                continue
-
-        return {
-            "stuck_files": stuck_files,
-            "total_count": len(stuck_files),
-            "threshold_hours": threshold_hours,
-        }
-
-    except (HTTPException, DomainError):
-        # Re-raise deliberate HTTP responses unchanged. The broad handler below turns
-        # anything it catches into a 500, which would report a deliberate 401/403/404/422
-        # raised inside this block as an internal server error (issue #431).
-        raise
-    except Exception as e:
-        logger.exception(f"Error getting stuck files: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Error retrieving stuck files",
-        ) from e
+    page, next_cursor = list_stuck_files(
+        db,
+        readable_file=readable_file,
+        threshold_hours=threshold_hours,
+        limit=limit,
+        cursor=cursor,
+    )
+    return StuckFilesResponse(
+        stuck_files=page,
+        total_count=len(page),
+        threshold_hours=threshold_hours,
+        next_cursor=next_cursor,
+    )
 
 
 # Included here, not at the top: route-matching order is registration order and the bulk
@@ -249,6 +258,10 @@ router.include_router(bulk_actions.router)
     "/management/cleanup-orphaned",
     summary="Recover stuck files in bulk (admin only)",
     response_model=StuckFilesRecoveryResponse,
+    responses={
+        401: {"description": "No valid token."},
+        403: {"description": "The caller is not an administrator."},
+    },
 )
 def recover_stuck_files_bulk(
     dry_run: bool = Query(False, description="Preview changes without applying them"),

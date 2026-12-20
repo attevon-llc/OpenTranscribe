@@ -619,7 +619,6 @@ GET	/api/admin/llm-budget	get_llm_budget
 GET	/api/admin/llm-budget/users	get_llm_spend_per_user
 PUT	/api/admin/llm-budget	update_llm_budget
 PUT	/api/transcripts/segments/{segment_uuid}/speaker	update_segment_speaker
-GET	/api/embeddings/migration/status	get_migration_status
 GET	/api/speaker-attributes/migration/status	get_attribute_migration_status
 POST	/api/speaker-attributes/migration/start	start_attribute_migration
 POST	/api/speaker-attributes/migration/stop	stop_attribute_migration

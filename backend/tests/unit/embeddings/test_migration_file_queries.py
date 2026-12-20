@@ -57,15 +57,6 @@ def _speaker(db, media, predicted, name="SPEAKER_00"):
     db.flush()
 
 
-def test_completed_file_queries_ignore_other_statuses(db_session, owner):
-    done = _file(db_session, owner, FileStatus.COMPLETED)
-    _file(db_session, owner, FileStatus.PENDING)
-    assert done.id in mfq.completed_file_ids(db_session)
-    before = mfq.completed_file_count(db_session)
-    _file(db_session, owner, FileStatus.COMPLETED)
-    assert mfq.completed_file_count(db_session) == before + 1
-
-
 def test_attribute_migration_counts_pending_is_files_with_unpredicted_speakers(db_session, owner):
     base = mfq.attribute_migration_counts(db_session)
     pending = _file(db_session, owner, FileStatus.COMPLETED)

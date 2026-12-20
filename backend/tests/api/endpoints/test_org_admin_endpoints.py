@@ -355,9 +355,13 @@ class TestEraseOrgMemberTargeting:
         assert response.status_code == 403, response.text
         assert erasure_recorder == []
 
-    def test_unknown_user_uuid_is_404(self, client, org_admin_request, erasure_recorder):
+    def test_unknown_user_uuid_is_the_same_403_as_a_user_of_another_org(
+        self, client, org_admin_request, erasure_recorder
+    ):
+        """An unknown uuid must not be told apart from another tenant's user (no uuid oracle)."""
         response = client.post(_erase_user_path(str(uuid_pkg.uuid4())), headers=org_admin_request)
-        assert response.status_code == 404, response.text
+        assert response.status_code == 403, response.text
+        assert response.json()["detail"] == "User is not a member of your organization"
         assert erasure_recorder == []
 
     def test_member_of_the_callers_org_is_scheduled_with_both_scopes_threaded(

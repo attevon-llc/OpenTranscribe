@@ -6601,6 +6601,72 @@
         "title": "CustomVocabularyUpdate",
         "type": "object"
       },
+      "DailyUsagePoint": {
+        "description": "One day of the caller's LLM token use.",
+        "properties": {
+          "by_event_type": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "The day's tokens split by feature",
+            "title": "By Event Type",
+            "type": "object"
+          },
+          "day": {
+            "description": "UTC date, YYYY-MM-DD",
+            "examples": [
+              "2026-12-01"
+            ],
+            "title": "Day",
+            "type": "string"
+          },
+          "events": {
+            "description": "LLM token events that day",
+            "title": "Events",
+            "type": "integer"
+          },
+          "messages": {
+            "description": "Chat exchanges that day",
+            "title": "Messages",
+            "type": "integer"
+          },
+          "total_tokens": {
+            "title": "Total Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "total_tokens",
+          "messages",
+          "events",
+          "by_event_type"
+        ],
+        "title": "DailyUsagePoint",
+        "type": "object"
+      },
+      "DailyUsageResponse": {
+        "description": "``GET /usage/me/daily``: the caller's daily token series.",
+        "properties": {
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/DailyUsagePoint"
+            },
+            "title": "Series",
+            "type": "array"
+          },
+          "window_days": {
+            "title": "Window Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "window_days",
+          "series"
+        ],
+        "title": "DailyUsageResponse",
+        "type": "object"
+      },
       "DecisionNoteBody": {
         "description": "Deny / revoke. The note goes to the audit event only, never to the grant row.",
         "properties": {
@@ -28143,6 +28209,18 @@
       "StuckFilesResponse": {
         "description": "``GET /files/management/stuck``.",
         "properties": {
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ``cursor`` for the next page; null on the last page",
+            "title": "Next Cursor"
+          },
           "stuck_files": {
             "items": {
               "$ref": "#/components/schemas/StuckFile"
@@ -28155,6 +28233,7 @@
             "type": "number"
           },
           "total_count": {
+            "description": "Files on this page",
             "title": "Total Count",
             "type": "integer"
           }
@@ -43997,6 +44076,21 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "description": "An administrator cannot delete their own account."
+          },
+          "401": {
+            "description": "No valid token."
+          },
+          "403": {
+            "description": "The caller is not an administrator, or may not delete this role."
+          },
+          "404": {
+            "description": "No such user."
+          },
+          "409": {
+            "description": "A legal hold freezes one of the user's files."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -44013,7 +44107,7 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Delete Admin User",
+        "summary": "Delete a user and all their data (admin only)",
         "tags": [
           "admin"
         ]
@@ -49681,35 +49775,6 @@
         ]
       }
     },
-    "/api/embeddings/migration/status": {
-      "get": {
-        "description": "Get the current speaker embedding migration status.\n\nReturns information about:\n- Current embedding mode (v3 or v4)\n- Whether migration is needed\n- Document counts in each index\n- Progress tracking (if migration is running)\n- Stalled migration detection (when Redis data expired)\n- ``policy_skipped``: how many files and scopes a migration would skip because their\n  voiceprint switch is off, so the admin is warned before starting\n\nDegrades gracefully when OpenSearch is unavailable: still 200, with\n``{\"status\": \"error\", \"message\": \"OpenSearch not available\"}`` in place of\nthe index fields; ``mode_info``/``progress``/``stalled`` are always present\n(mode defaults to v4, progress to the not-running envelope).",
-        "operationId": "get_migration_status_api_embeddings_migration_status_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Migration Status Api Embeddings Migration Status Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Migration Status",
-        "tags": [
-          "embedding-migration"
-        ]
-      }
-    },
     "/api/files": {
       "get": {
         "description": "List media files for the current user with optional filters, one keyset page at a time.\n\nUse ownership param to control scope:\n- 'mine': Only files owned by current user (default, preserves existing behavior)\n- 'shared': Only files accessible via shared collections\n- 'all': Both owned and shared files",
@@ -50187,6 +50252,15 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "description": "No file the caller may edit has a transcript, or no LLM is configured."
+          },
+          "401": {
+            "description": "No valid token."
+          },
+          "403": {
+            "description": "A legal hold freezes every file asked for."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -50196,6 +50270,9 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "description": "The LLM settings are unavailable."
           }
         },
         "security": [
@@ -50203,7 +50280,7 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Batch Extract Topics",
+        "summary": "Queue topic extraction for many files",
         "tags": [
           "topics"
         ]
@@ -50442,6 +50519,12 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "description": "No valid token."
+          },
+          "403": {
+            "description": "The caller is not an administrator."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -50466,7 +50549,7 @@
     },
     "/api/files/management/stuck": {
       "get": {
-        "description": "Get list of files that appear to be stuck in processing.\n\nNon-admins see only their own files in the ACTIVE tenant.",
+        "description": "List files that appear stuck in processing, one page at a time.\n\nA caller sees only the files they may read in the active tenant; an administrator with\nplatform reach sees every file in scope. Another account's file is never listed. Pass the\nreturned `next_cursor` as `cursor` until it is null.",
         "operationId": "get_stuck_files_api_files_management_stuck_get",
         "parameters": [
           {
@@ -50477,8 +50560,43 @@
             "schema": {
               "default": 2.0,
               "description": "Hours threshold for stuck detection",
+              "exclusiveMinimum": 0,
+              "maximum": 8760,
               "title": "Threshold Hours",
               "type": "number"
+            }
+          },
+          {
+            "description": "Files per page",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Files per page",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next_cursor` of the previous page",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous page",
+              "title": "Cursor"
             }
           }
         ],
@@ -50493,15 +50611,11 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "description": "No valid token."
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "A malformed `limit`, `threshold_hours` or `cursor`."
           }
         },
         "security": [
@@ -50509,7 +50623,7 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Get Stuck Files",
+        "summary": "List files stuck in processing",
         "tags": [
           "file-management"
         ]
@@ -51721,6 +51835,15 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "description": "No valid token."
+          },
+          "403": {
+            "description": "The caller is not an administrator."
+          },
+          "404": {
+            "description": "No such file, or it is outside the caller's tenant."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -51737,7 +51860,7 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Force Delete File",
+        "summary": "Move a file to the trash while a task runs (admin only)",
         "tags": [
           "file-management"
         ]
@@ -52364,6 +52487,15 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "description": "No valid token."
+          },
+          "403": {
+            "description": "The caller may not edit the file, or a legal hold freezes it."
+          },
+          "404": {
+            "description": "No such file, or it belongs to another account."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -52380,7 +52512,7 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Recover File",
+        "summary": "Recover a stuck file",
         "tags": [
           "file-management"
         ]
@@ -56515,7 +56647,7 @@
     },
     "/api/org-admin/gdpr/erase-user/{user_uuid}": {
       "post": {
-        "description": "Schedule the GDPR Art. 17 erasure of a member's data WITHIN the caller's organization.\n\nThe target must be a member of the caller's org (403 otherwise). When it runs, only the\ntarget's rows stamped with THIS org are destroyed; their account, personal-scope data and\nother organizations' data survive (an org admin has authority over the tenant's data, never\nover the person's account). Answers 202 with the request receipt; the erasure runs once\n``scheduled_for`` has passed unless an organization admin cancels it first.",
+        "description": "Schedule the GDPR Art. 17 erasure of a member's data WITHIN the caller's organization.\n\nThe target must be a member of the caller's org (403 otherwise, also for an unknown uuid). When it runs, only the\ntarget's rows stamped with THIS org are destroyed; their account, personal-scope data and\nother organizations' data survive (an org admin has authority over the tenant's data, never\nover the person's account). Answers 202 with the request receipt; the erasure runs once\n``scheduled_for`` has passed unless an organization admin cancels it first.",
         "operationId": "erase_org_member_api_org_admin_gdpr_erase_user__user_uuid__post",
         "parameters": [
           {
@@ -65865,6 +65997,15 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "description": "The id is neither a task id nor `task_<file uuid>`."
+          },
+          "401": {
+            "description": "No valid token."
+          },
+          "404": {
+            "description": "No such task, or its file belongs to another account or tenant."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -65881,7 +66022,7 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Get Task",
+        "summary": "Status of one task",
         "tags": [
           "tasks"
         ]
@@ -66021,23 +66162,17 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get My Daily Usage Api Usage Me Daily Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/DailyUsageResponse"
                 }
               }
             },
             "description": "Successful Response"
           },
+          "401": {
+            "description": "No valid token."
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "`days` is outside 1 to the maximum window."
           }
         },
         "security": [
@@ -66045,7 +66180,7 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Get My Daily Usage",
+        "summary": "Daily LLM token totals for the caller",
         "tags": [
           "usage"
         ]

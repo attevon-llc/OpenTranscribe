@@ -575,6 +575,12 @@ repos:
         language: system
         pass_filenames: false
         files: ^(backend/app/.*\.py|scripts/guards/(check_sql_layer|_baseline|_ast_scan)\.py|scripts/guards/(baselines|allowlists)/sql_layer\.txt)$
+      - id: guard-status-writes
+        name: a row status moves through a named transition, not x.status = ... (baselined)
+        entry: python3 scripts/guards/check_status_writes.py
+        language: system
+        pass_filenames: false
+        files: ^(backend/app/.*\.py|scripts/guards/(check_status_writes|_baseline|_ast_scan)\.py|scripts/guards/(baselines|allowlists)/status_writes\.txt)$
       - id: guard-query-bounds
         name: pages have a total order, reads a bound, no query per row (baselined)
         entry: python3 scripts/guards/check_query_bounds.py

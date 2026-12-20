@@ -329,25 +329,6 @@ class EmbeddingModeService:
             )
         logger.info("Embedding mode cache cleared")
 
-    @classmethod
-    def get_mode_info(cls) -> dict[str, str | int]:
-        """Get detailed information about the current embedding mode.
-
-        Returns:
-            Dictionary containing mode, dimension, and model name.
-        """
-        mode = cls.detect_mode()
-        return {
-            "mode": mode,
-            "dimension": cls.get_embedding_dimension(mode),
-            "model_name": cls.get_embedding_model_name(mode),
-            "description": (
-                "PyAnnote v3 (pyannote/embedding)"
-                if mode == MODE_V3
-                else "PyAnnote v4 (WeSpeaker ResNet34-LM)"
-            ),
-        }
-
 
 def voiceprint_model_id() -> str | None:
     """The identifier of the embedding model voiceprints are computed with right now.

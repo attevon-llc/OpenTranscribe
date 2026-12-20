@@ -22,7 +22,6 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
-from app.api.endpoints.embeddings import embedding_migration
 from app.api.endpoints.files import detail_response
 from app.api.endpoints.files import redaction_gate
 from app.api.endpoints.search import search_reindex
@@ -54,17 +53,6 @@ class _Session:
 
     def rollback(self) -> None:
         self.rollbacks += 1
-
-
-@pytest.mark.parametrize("error", OVERLOADS, ids=OVERLOAD_IDS)
-def test_the_migration_status_raises_an_overload(error):
-    with pytest.raises(type(error)):
-        embedding_migration._compute_ground_truth_status(cast(Any, _Session(error)))
-
-
-def test_the_migration_status_ground_truth_raises_on_an_ordinary_failure():
-    with pytest.raises(SQLAlchemyError):
-        embedding_migration._compute_ground_truth_status(cast(Any, _Session(ORDINARY)))
 
 
 def _collections_raise(monkeypatch, error: BaseException) -> None:

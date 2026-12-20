@@ -23,6 +23,8 @@ from typing import Any
 from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import Query
+from pydantic import BaseModel
+from pydantic import Field
 from sqlalchemy.orm import Session
 
 from app.api.deps_context import get_current_context
@@ -204,12 +206,37 @@ def get_my_usage(
     }
 
 
-@router.get("/me/daily")
+class DailyUsagePoint(BaseModel):
+    """One day of the caller's LLM token use."""
+
+    day: str = Field(description="UTC date, YYYY-MM-DD", examples=["2026-12-01"])
+    total_tokens: int
+    messages: int = Field(description="Chat exchanges that day")
+    events: int = Field(description="LLM token events that day")
+    by_event_type: dict[str, int] = Field(description="The day's tokens split by feature")
+
+
+class DailyUsageResponse(BaseModel):
+    """``GET /usage/me/daily``: the caller's daily token series."""
+
+    window_days: int
+    series: list[DailyUsagePoint]
+
+
+@router.get(
+    "/me/daily",
+    response_model=DailyUsageResponse,
+    summary="Daily LLM token totals for the caller",
+    responses={
+        401: {"description": "No valid token."},
+        422: {"description": "`days` is outside 1 to the maximum window."},
+    },
+)
 def get_my_daily_usage(
     days: int = Query(30, ge=1, le=MAX_WINDOW_DAYS),
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
-) -> dict[str, Any]:
+) -> DailyUsageResponse:
     """Daily LLM token totals for the caller, over every LLM feature — the series behind a chart.
 
     Grouped in SQL: this one only needs the date, the event type and the quantity, all
@@ -239,4 +266,6 @@ def get_my_daily_usage(
         if event_type == EVENT_TYPE_CHAT_TOKENS:
             point["messages"] += int(count or 0)
 
-    return {"window_days": days, "series": list(series.values())}
+    return DailyUsageResponse(
+        window_days=days, series=[DailyUsagePoint(**p) for p in series.values()]
+    )

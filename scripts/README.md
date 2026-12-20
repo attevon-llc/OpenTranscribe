@@ -205,6 +205,7 @@ fails when it is stale.
 | `scripts/guards/check_shell_helpers.py` | Ratchet guard: logging and exit helpers defined in shell files outside ``scripts/lib/``. |
 | `scripts/guards/check_sql_layer.py` | SQL-layer ratchet: statements, execution and connections live in the repository layer. |
 | `scripts/guards/check_sql_lint.py` | Ratchet guard: SQLFluff findings in the tracked ``.sql`` files may not grow. |
+| `scripts/guards/check_status_writes.py` | State-machine ratchet: a row's ``status`` is written by a named transition, not by ``x.status = ...``. |
 | `scripts/guards/check_style_literals.py` | Ratchet guard: stylesheet literals that belong in design tokens (frontend styling layer). |
 | `scripts/guards/check_stylelint_ratchet.py` | Ratchet for frontend Stylelint findings (global CSS and Svelte ``<style>`` blocks). |
 | `scripts/guards/check_suppressions.py` | Ratchet guard: every suppression names a rule and says why, in every language. |

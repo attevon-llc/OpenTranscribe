@@ -539,7 +539,7 @@
 
   /* Offset for classification banner (approx 28px) */
   .app.has-banner {
-    padding-top: 28px;
+    padding-top: var(--space-banner-offset);
   }
 
   /* A support-access banner sits fixed under the navbar; its measured height (it wraps on narrow

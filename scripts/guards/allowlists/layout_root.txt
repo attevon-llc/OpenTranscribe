@@ -1,1 +1,1 @@
-tools	1	needed by leg U of the paper benchmark (scripts/bench/paper_bench/programme_legs.py runs tools/engine-spikes spike-speakrs-diarize); remove after it
+tools	1	reasoned-exemption: tools/engine-spikes, the paper benchmark leg U runs its binary (scripts/bench/paper_bench/programme_legs.py:148); removed by RS-2 after that benchmark

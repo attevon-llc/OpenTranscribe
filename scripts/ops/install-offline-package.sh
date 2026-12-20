@@ -6,7 +6,7 @@ set -euo pipefail
 # Usage: sudo ./install.sh
 
 # Configuration
-INSTALL_DIR="/opt/opentranscribe"
+INSTALL_DIR="${OT_INSTALL_DIR:-/opt/opentranscribe}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # The UID:GID the backend image runs as (appuser: uid 1000, gid 999; issue #580); the same default as
 # CONTAINER_UID_GID in scripts/lib/common.sh.

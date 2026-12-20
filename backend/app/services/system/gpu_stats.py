@@ -1,141 +1,85 @@
-"""GPU statistics read from nvidia-smi (memory reported as N/A on unified-memory boards).
+"""GPU statistics for the admin panel, read from the engines' fleet registry records.
 
-The one parser behind both the periodic ``system.update_gpu_stats`` task and the admin
-dashboard's direct read.
+Each engine publishes the card it runs on (``gpu`` in its record, ``fleet.EngineGpu``); no Python
+service opens NVML or runs ``nvidia-smi``. A value the board does not report is
+``None``, never guessed. The one builder behind both the periodic ``system.update_gpu_stats``
+task and the admin dashboard's direct read.
 """
 
 import logging
-import subprocess
-from subprocess import SubprocessError
+from typing import Any
 
-from app.core.config import settings
-from app.core.env import env_int
-from app.core.env import env_is_set
+from app.engine_client import fleet
 from app.services.system.stats_helpers import format_bytes
+
+SHORT_TTL_S = 15
+FULL_TTL_S = 600
+CPU_FAMILY = "cpu"
 
 logger = logging.getLogger(__name__)
 
 
-def engine_gpu_device_id() -> int:
-    """The card the engine runs on: ``ENGINE_GPU_DEVICE_ID``, else ``GPU_DEVICE_ID``.
+def _entry_for(record: fleet.EngineRecord) -> dict[str, Any]:
+    """One panel entry for an engine.
 
-    The engine is the only service that loads models, so its card is the one the admin GPU panel
-    describes (``opentr.sh`` exports the same fallback to the engine overlay).
+    ``status`` is a code the frontend translates (``ok``, ``no_gpu``, ``waiting``); a value the board
+    does not report is ``None``, never English text. ``engine`` is the host name (``live_name``): the
+    record's own ``engine_id`` is a fresh uuid per process.
     """
-    if env_is_set("ENGINE_GPU_DEVICE_ID"):
-        return env_int("ENGINE_GPU_DEVICE_ID", int(settings.GPU_DEVICE_ID), minimum=0)
-    return int(settings.GPU_DEVICE_ID)
-
-
-def _safe_float(value: str | None) -> float | None:
-    """Parse a numeric string to float, returning None for non-numeric values.
-
-    Handles nvidia-smi reporting '[N/A]' or 'N/A' on systems with unified
-    memory (e.g. NVIDIA DGX Spark / Blackwell GB10).
-
-    Args:
-        value: String to parse, or None.
-
-    Returns:
-        Parsed float, or None if the value is not a valid number.
-    """
-    if value is None:
-        return None
-    value = value.strip()
-    if not value or value.upper() in ("[N/A]", "N/A", "N/A%"):
-        return None
-    try:
-        return float(value)
-    except (ValueError, TypeError):
-        return None
-
-
-def query_gpu_stats(device_id: int, *, timeout: float | None = 5) -> dict | None:
-    """Query GPU stats for one device, with unified-memory fallback.
-
-    Reads nvidia-smi. When memory values come back as '[N/A]' (unified memory systems like
-    DGX Spark), the memory fields say so.
-
-    Args:
-        device_id: NVIDIA device index to query.
-        timeout: Seconds to wait for nvidia-smi before giving up.
-
-    Returns:
-        Dict of GPU stats, or None if the query fails.
-    """
-    try:
-        result = subprocess.run(  # noqa: S603 - argv list, no shell  # nosec B603 B607 - fixed argv, no shell
-            [  # noqa: S607 - tool resolved from PATH inside the image
-                "nvidia-smi",
-                "--query-gpu=name,memory.used,memory.total,memory.free,"
-                "utilization.gpu,temperature.gpu",
-                "--format=csv,noheader,nounits",
-                f"--id={device_id}",
-            ],
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            check=True,
-        )
-        parts = result.stdout.strip().split(", ")
-        gpu_name = parts[0]
-        memory_used_mib = _safe_float(parts[1])
-        memory_total_mib = _safe_float(parts[2])
-        memory_free_mib = _safe_float(parts[3])
-        # int(float(...)), never int(raw) — issue #458. `_safe_float` was used as the
-        # GUARD while `int()` took the raw string, so nvidia-smi emitting "37.5" (which
-        # it does on some driver/board combinations) passed the guard and then raised
-        # ValueError inside int(). That was swallowed by the broad except below and the
-        # task reported "No GPU Available" for a perfectly healthy GPU.
-        _utilization = _safe_float(parts[4]) if len(parts) > 4 else None
-        utilization_percent = int(_utilization) if _utilization is not None else None
-        _temperature = _safe_float(parts[5]) if len(parts) > 5 else None
-        temperature_celsius = int(_temperature) if _temperature is not None else None
-
-        memory_source = "nvidia-smi"
-
-        # nvidia-smi reports N/A for memory on unified-memory boards (DGX Spark): report what
-        # it does give.
-        if memory_total_mib is None or memory_used_mib is None:
-            return {
-                "available": True,
-                "device_id": device_id,
-                "name": gpu_name,
-                "memory_total": "N/A (unified memory)",
-                "memory_used": "N/A",
-                "memory_free": "N/A",
-                "memory_percent": "N/A",
-                "utilization_percent": f"{utilization_percent}%"
-                if utilization_percent is not None
-                else "N/A",
-                "temperature_celsius": temperature_celsius,
-                "memory_source": "unavailable",
-                "memory_note": "Unified memory system: nvidia-smi reports no memory figures",
-            }
-        memory_used = memory_used_mib * 1024 * 1024
-        memory_total = memory_total_mib * 1024 * 1024
-        memory_free = (
-            memory_free_mib * 1024 * 1024
-            if memory_free_mib is not None
-            else memory_total - memory_used
-        )
-
-        memory_percent = (memory_used / memory_total * 100) if memory_total > 0 else 0
-
+    gpu = record.gpu
+    if gpu is None:
+        if record.family == CPU_FAMILY:
+            return {"available": False, "status": "no_gpu", "engine": record.live_name}
+        # A GPU engine publishes its card on its first sample; until then it is not a CPU engine.
         return {
-            "available": True,
-            "device_id": device_id,
-            "name": gpu_name,
-            "memory_total": format_bytes(memory_total),
-            "memory_used": format_bytes(memory_used),
-            "memory_free": format_bytes(memory_free),
-            "memory_percent": f"{memory_percent:.1f}%",
-            "utilization_percent": f"{utilization_percent}%"
-            if utilization_percent is not None
-            else "N/A",
-            "temperature_celsius": temperature_celsius,
-            "memory_source": memory_source,
+            "available": False,
+            "loading": True,
+            "status": "waiting",
+            "engine": record.live_name,
         }
-    except (SubprocessError, OSError, IndexError, ValueError) as e:
-        logger.warning(f"nvidia-smi query for device {device_id} failed: {e}", exc_info=True)
-        return None
+    total, used = gpu.memory_total_bytes, gpu.memory_used_bytes
+    free = percent = None
+    if total is not None and used is not None:
+        free = format_bytes(max(total - used, 0))
+        percent = f"{used / total * 100:.1f}%" if total > 0 else None
+    return {
+        "available": True,
+        "status": "ok",
+        "engine": record.live_name,
+        "device_id": gpu.index,
+        "name": gpu.name,
+        "memory_total": format_bytes(total) if total is not None else None,
+        "memory_used": format_bytes(used) if used is not None else None,
+        "memory_free": free,
+        "memory_percent": percent,
+        "utilization_percent": f"{gpu.utilization_percent}%"
+        if gpu.utilization_percent is not None
+        else None,
+        "temperature_celsius": gpu.temperature_c,
+    }
+
+
+def gpu_stats_from_records(
+    records: tuple[fleet.EngineRecord, ...] | list[fleet.EngineRecord],
+) -> list[dict[str, Any]]:
+    """One entry per engine, ordered by host name; with no engine, one entry saying so."""
+    if not records:
+        return [{"available": False, "status": "engine_not_reporting"}]
+    return [_entry_for(record) for record in sorted(records, key=lambda r: r.live_name)]
+
+
+def cache_ttl_s(entries: list[dict[str, Any]]) -> int:
+    """How long the list may be cached: an entry that is not available is re-read soon."""
+    return FULL_TTL_S if all(e.get("available") is True for e in entries) else SHORT_TTL_S
+
+
+def collect_gpu_stats() -> list[dict[str, Any]]:
+    """The panel's entries from the live registry (an unreadable registry reads as no engine)."""
+    from app.core.redis import get_request_redis
+
+    try:
+        records = fleet.read_registry(get_request_redis())
+    except fleet.RegistryUnavailableError:
+        logger.warning("GPU stats: the engine registry could not be read", exc_info=True)
+        records = ()
+    return gpu_stats_from_records(records)

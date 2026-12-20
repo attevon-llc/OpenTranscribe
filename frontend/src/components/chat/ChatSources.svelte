@@ -304,7 +304,7 @@
     text-transform: uppercase;
     letter-spacing: 0.03em;
     font-size: var(--font-size-2xs);
-    padding: 0.05rem var(--space-1-5);
+    padding: var(--space-hairline) var(--space-1-5);
     border-radius: var(--radius-sm);
     background: var(--background-secondary);
     border: 1px solid var(--border-color);
@@ -335,7 +335,8 @@
   .snippet-toggle {
     align-self: flex-start;
     margin-block: calc(-1 * var(--space-1)) var(--space-2-5);
-    margin-inline: calc(0.75rem + 0.6rem + 1.6rem) 0.75rem;
+    margin-inline: calc(var(--space-3) + var(--space-source-gap) + var(--space-source-index))
+      var(--space-3);
     padding: var(--space-0-5) var(--space-1-5);
     border: none;
     border-radius: var(--radius-sm);

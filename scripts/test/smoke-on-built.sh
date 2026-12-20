@@ -9,7 +9,8 @@
 #   scripts/test/smoke-on-built.sh --help
 #
 #   2b  GPU scaling smoke     block smoke-b, --gpu-scale on the cards of OT_PIPELINE_GPU_CARDS
-#                             (space list; default 1 2), scripts/test/gpu-scale-smoke.sh
+#                             (space list; default 1 2; fewer than two distinct cards: exit 4),
+#                             scripts/test/gpu-scale-smoke.sh
 #   2c  engine readiness      block smoke-c, scripts/engine/engine-smoke.sh
 #   2d  lite (CPU-only)       block smoke-d, --lite, scripts/test/lite-smoke.sh
 #   llm real-model LLM leg    block llm, --with-llm-test: the engine on the first card of
@@ -31,7 +32,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OPENTR="${OT_SMOKE_OPENTR:-./opentr.sh}"
 
-usage() { sed -n '3,28p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '3,29p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 MODE=""
 VERSION=""
@@ -60,13 +61,29 @@ done
     usage >&2; exit 2
 }
 
+# CARDS without repeats, first occurrence kept (a grant lists a card once per slot).
+distinct_cards() {
+    local card seen=" " out=()
+    for card in "${CARDS[@]}"; do
+        [[ "$seen" == *" $card "* ]] && continue
+        seen+="$card "
+        out+=("$card")
+    done
+    CARDS=("${out[@]}")
+}
+
 START_FLAGS=()
 START_ENV=()
 case "$MODE" in
     2b)
         BLOCK="smoke-b"
         SMOKE=(scripts/test/gpu-scale-smoke.sh)
-        read -r -a CARDS <<<"${OT_PIPELINE_GPU_CARDS:-1 2}"
+        read -r -a CARDS <<<"${OT_PIPELINE_GPU_CARDS-1 2}"
+        distinct_cards
+        # --gpu-scale on one card starts one engine and passes without testing a second card.
+        ((${#CARDS[@]} >= 2)) || {
+            echo "mode 2b needs two distinct cards in OT_PIPELINE_GPU_CARDS: not measured" >&2; exit 4
+        }
         START_FLAGS=(--gpu-scale)
         START_ENV=("ENGINE_GPU_DEVICE_IDS=$(
             IFS=,
@@ -84,7 +101,8 @@ case "$MODE" in
         ;;
     llm)
         BLOCK="llm"
-        read -r -a CARDS <<<"${OT_PIPELINE_GPU_CARDS:-1 2}"
+        read -r -a CARDS <<<"${OT_PIPELINE_GPU_CARDS-1 2}"
+        distinct_cards
         ((${#CARDS[@]} >= 2)) || {
             echo "mode llm needs two distinct cards (engine, then LLM) in OT_PIPELINE_GPU_CARDS: not measured" >&2; exit 4
         }

@@ -84,15 +84,15 @@ The scheduler starts each ready leg as soon as its resources are free, longest e
 | Resource | Meaning |
 |---|---|
 | `cpu` + `track` | cores taken from a CPU track (`[tracks]`: A 0-15, B 16-25, C 26-37, D 38-47); pinned tracks run the leg under `taskset -c` |
-| `gpu`, `gpu:N`, `gpu:shards` | one GPU slot, N slots on the booked cards, or as many slots (4, 2 or 1) as the pool holds. A leg's `after` list is ordering only (those legs must have ended, whatever their verdict) and holds no resource. The cards are `OT_GPU_BOOKED` (default `1,2`); `OT_PIPELINE_GPU_SLOTS` (`card:slots,...`) overrides cards and slots, for tests |
+| `gpu`, `gpu:N`, `gpu:shards` | one GPU slot, one slot on each of N distinct booked cards, or as many slots (4, 2 or 1) as the pool holds (several on one card allowed: each shard is its own stack). A leg's `after` list is ordering only (those legs must have ended, whatever their verdict) and holds no resource. The cards are `OT_GPU_BOOKED` (default `1,2`); `OT_PIPELINE_GPU_SLOTS` (`card:slots,...`) overrides cards and slots, for tests |
 | `stock` | the stock container names and ports; one leg at a time |
 | `docker-build` | one image build at a time |
 | `browser` | a Playwright phase (see below) |
 | `release-gate` | a `release.sh` stage that the fresh-stack competitor check refuses to run beside another |
 | `ports:<block>` | a port block; one leg at a time |
 
-A leg whose resources can never be met (for example `gpu:2` with one booked card) is NOT-RUN
-with the reason, never left waiting.
+A leg whose resources can never be met (for example `gpu:2` with one booked card, however many
+slots that card has) is NOT-RUN with the reason, never left waiting.
 
 ## Sharing the host
 
@@ -154,10 +154,12 @@ interrupt, running legs are recorded ABORT and legs that never started NOT-RUN.
 ### Exclusive mode and one card
 
 `release-gate` and `stock` legs run alone against the shared names. The default pool is GPU 1 and
-GPU 2 (`OT_GPU_BOOKED=1,2`), so a `gpu:2` leg such as `2b` has two cards to use. With one booked
-card (for example `OT_GPU_BOOKED=1`) it can never be placed: it is NOT-RUN with that reason and
-`prep` exits 5; the single-card legs still run. `OT_PIPELINE_GPU_SLOTS=1:1,2:1` overrides the
-cards and slots, for tests.
+GPU 2 (`OT_GPU_BOOKED=1,2`), so a `gpu:2` leg such as `2b` has two cards to use. `gpu:2` means two
+distinct cards: two slots of one A6000 never place it. With one booked card (for example
+`OT_GPU_BOOKED=1`) it can never be placed: it is NOT-RUN with that reason and `prep` exits 5; the
+single-card legs still run. `smoke-on-built.sh 2b` itself exits 4 (not measured) when it is given
+fewer than two distinct cards, so a hand run on one card never reads as a multi-GPU pass.
+`OT_PIPELINE_GPU_SLOTS=1:1,2:1` overrides the cards and slots, for tests.
 
 ### Environment of a leg
 

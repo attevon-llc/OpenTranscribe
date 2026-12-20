@@ -1,0 +1,2 @@
+# FIX-PIPE: the test pipeline review defects D-012..D-017.
+backend/tests/unit/tooling/test_pipeline_scheduler.py::test_gpu_n_takes_slots_on_any_cards	replaced by test_gpu_n_takes_one_slot_on_each_of_n_distinct_cards: the old test asserted gpu:2 on two slots of one card, the defect D-013 removes; the new one proves one slot on each of two cards, and test_a_two_card_leg_is_never_placed_on_two_slots_of_one_card proves the refusal

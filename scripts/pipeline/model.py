@@ -28,9 +28,10 @@ INPUT_CLASSES = ('L1', 'L2', 'S', 'none')
 ENV_CLASSES = ('python', 'node', 'rust', 'hooks', 'stack', 'none')
 #: Exclusive resources a leg may hold. ``ports:<block>`` is checked by pattern.
 SINGLETONS = ('stock', 'docker-build', 'browser', 'release-gate')
-#: ``gpu`` is one engine slot, ``gpu:N`` N slots on the booked cards (any cards, a card may give
-#: several), ``gpu:shards`` the largest of :data:`SHARD_COUNTS` the pool holds (the sharded
-#: ``test`` leg, scripts/release/test-shards.sh).
+#: ``gpu`` is one engine slot, ``gpu:N`` one slot on each of N distinct booked cards (a leg that
+#: tests N cards; never placed on fewer), ``gpu:shards`` the largest of :data:`SHARD_COUNTS` slots
+#: the pool holds, several on one card allowed (the sharded ``test`` leg,
+#: scripts/release/test-shards.sh).
 _GPU = re.compile(r'gpu(?::([1-9][0-9]*|shards))?')
 SHARD_COUNTS = (4, 2, 1)
 PLACEHOLDERS = ('version', 'head')

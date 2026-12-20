@@ -14,7 +14,7 @@
 #   deps         legs that must end PASS (or REUSED) first; otherwise this leg is NOT-RUN
 #   after        legs that must have ended first, whatever their verdict (ordering only)
 #   cpu, track   cores taken from a track ([tracks]); no track: the best-fitting one
-#   resources    gpu (one engine slot) | gpu:N (N slots on the booked cards) | gpu:shards (4, 2
+#   resources    gpu (one engine slot) | gpu:N (one slot on each of N distinct cards) | gpu:shards (4, 2
 #                or 1 slots, as many as the pool holds; ports:<x>-1 then holds <x>-1..<x>-N) |
 #                stock | docker-build | browser | release-gate | ports:<block>; all but the gpu
 #                forms are held by one leg at a time

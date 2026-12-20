@@ -120,14 +120,25 @@ class ResourcePool:
         """Why the leg could not start even on an idle pool, or None."""
         total = sum(self._gpu_total.values())
         need = self.slots_for(leg)
+        if not leg.sharded and need > 1:
+            cards = sum(1 for n in self._gpu_total.values() if n > 0)
+            if need > cards:
+                return f'needs {need} distinct GPU card(s); {cards} card(s) booked'
         if need > total:
             return f'needs {need} GPU slot(s); {total} slot(s) booked'
         return None
 
-    def _pick_cards(self, count: int) -> tuple[str, ...] | None:
-        """``count`` free slots, from the cards with the most free slots first, or None."""
+    def _pick_cards(self, leg: Leg, count: int) -> tuple[str, ...] | None:
+        """``count`` free slots, from the cards with the most free slots first, or None.
+
+        ``gpu:shards`` may take several slots of one card (each shard is its own stack); ``gpu:N``
+        takes one slot on each of N distinct cards, because it tests N cards, not N slots.
+        """
         free = sorted(self._gpu_free.items(), key=lambda cn: (-cn[1], cn[0]))
-        slots = [card for card, n in free for _ in range(n)]
+        if leg.sharded:
+            slots = [card for card, n in free for _ in range(n)]
+        else:
+            slots = [card for card, n in free if n > 0]
         return tuple(slots[:count]) if len(slots) >= count else None
 
     def try_acquire(self, leg: Leg) -> Grant | None:
@@ -136,7 +147,7 @@ class ResourcePool:
         if any(s in self._held for s in singletons):
             return None
         need = self.slots_for(leg)
-        taken = self._pick_cards(need) if need else ()
+        taken = self._pick_cards(leg, need) if need else ()
         if taken is None:
             return None
         candidates = [leg.track] if leg.track else list(self._tracks)

@@ -125,11 +125,40 @@ that way can wedge its GPU.
 Rows are appended as each leg ends, so an interrupted run still shows what finished. On an
 interrupt, running legs are recorded ABORT and legs that never started NOT-RUN.
 
-## Not yet wired
+## What is wired
+
+- The smoke legs `2b`, `2c` and `2d` each run `scripts/test/smoke-on-built.sh <leg> <version>`: it
+  starts a `--fresh` stack on the leg's own port block (`smoke-b`, `smoke-c`, `smoke-d`, offsets from
+  `scripts/lib/port_blocks.py`) from the built images (`--local-images`), runs the existing smoke
+  against it, and always removes the stack from an `EXIT` trap with `--keep-images`, so the later legs
+  still have the built images. The exit code is the smoke's (0 pass, 4 not measured). `2b` adds
+  `--gpu-scale` on the cards granted to the leg, `2d` starts the lite (CPU-only) profile.
+- `3-pki` runs on the `pki` port block of its own fresh stack and no longer holds the stock names.
+- `l2-closure` (prep, after `1.1e`) runs `cache.py closure` over the cargo dep-info files and
+  demotes the engine leg's result key from L2 to L1 when the build read a file outside its globs;
+  the failure shows in `verdict.txt`. The helm leg `1.11` has no closure check yet:
+  `deploy/helm/tests/static.sh` has no `--print-inputs` to take its inputs from.
+
+### Exclusive mode and one card
+
+`release-gate` and `stock` legs run alone against the shared names. With one booked card
+(`OT_PIPELINE_GPU_SLOTS=1:1`, the default) the `gpu2` leg `2b` can never be placed: it is NOT-RUN
+with that reason and `prep` exits 5; the single-card legs still run. Book two cards (for example
+`OT_PIPELINE_GPU_SLOTS=1:1,2:1`) to run it.
+
+### Environment of a leg
+
+| Variable | Meaning |
+|---|---|
+| `OT_PIPELINE_GPU_SLOTS` | input: booked cards and slots, `card:slots,...` |
+| `OT_PIPELINE_LEG`, `OT_PIPELINE_OUT` | set for every leg: its id and the run directory |
+| `OT_PIPELINE_GPU_CARDS` | read by `smoke-on-built.sh 2b`: the granted cards, a space list (default `1 2`) |
+| `OT_ARTIFACTS_DIR` | read by `scripts/lib/artifacts-dir.sh`: where a runner writes its artifacts |
+| `OT_SMOKE_OPENTR` | tests only: the `opentr.sh` that `smoke-on-built.sh` calls |
+
+## Still open
 
 - Result reuse: the scheduler calls a `ResultStore` (key, lookup, record); until the content
   keyed store is wired every leg runs, which is also what `--no-reuse` asks for.
-- Legs `2b`, `2c` and `2d` are `pending` until a step starts their fresh stacks on the built
-  images, so `prep` exits 5 until then.
 - `check` runs the cheap static legs marked `check`; selecting legs by changed paths is not
   wired yet.

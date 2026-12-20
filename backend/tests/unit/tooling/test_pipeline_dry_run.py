@@ -154,3 +154,11 @@ def test_the_shipped_prep_and_round_plans_name_no_command_twice(tmp_path: Path) 
         done = _cli(tmp_path, *mode, "--dry-run")
         assert done.returncode == 0, done.stderr
         assert "scripts/release/release.sh test" in done.stdout
+
+
+def test_the_shipped_prep_plan_has_no_pending_leg(tmp_path: Path) -> None:
+    head = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    result = _cli(tmp_path, "prep", "--dry-run", "--expect-head", head)
+    assert "PENDING" not in result.stdout, result.stdout

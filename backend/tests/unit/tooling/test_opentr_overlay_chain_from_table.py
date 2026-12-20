@@ -120,3 +120,42 @@ def test_a_missing_table_stops_the_start(tmp_path: Path) -> None:
     proc = _start(root, env)
     assert proc.returncode == 2, proc.stdout + proc.stderr
     assert "overlays.tsv not found" in proc.stderr
+
+
+CERTS = "deploy/compose/services/docker-compose.pki-certs.yml"
+CERT_PATH = "scripts/ops/pki/test-certs/"
+
+
+def test_every_pki_chain_carries_the_shared_certificate_overlay(tmp_path: Path) -> None:
+    root, env = _checkout(tmp_path)
+    assert CERTS in _chain(_start(root, env, "--with-pki")), "dev chain"
+    prod = subprocess.run(
+        ["bash", "opentr.sh", "start", "prod", "--with-pki", "--dry-run"],
+        cwd=root,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert CERTS in _chain(prod), "prod chain"
+
+
+def test_the_hand_written_pki_chains_carry_the_shared_certificate_overlay() -> None:
+    for script in (
+        "scripts/cli/opentr-lifecycle.sh",
+        "scripts/lib/fresh-prod.sh",
+        "scripts/cli/opentr-start.sh",
+    ):
+        assert "docker-compose.pki-certs.yml" in (REPO_ROOT / script).read_text(encoding="utf-8")
+
+
+def test_only_the_shared_overlay_names_the_certificate_files() -> None:
+    for overlay in (
+        "deploy/compose/docker-compose.pki.yml",
+        "deploy/compose/dev/docker-compose.pki-dev.yml",
+    ):
+        text = (REPO_ROOT / overlay).read_text(encoding="utf-8")
+        assert "/test-certs/" not in text.replace(CERT_PATH + "setup", ""), overlay
+    shared = (REPO_ROOT / CERTS).read_text(encoding="utf-8")
+    assert all(name in shared for name in ("server.crt", "server.key", "ca.crt"))

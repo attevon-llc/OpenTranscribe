@@ -88,4 +88,7 @@ override already publishes Vite on `:5173` and the docs site on `:5183`, the PKI
 nginx frontend's plain-HTTP port is published on a distinct host port
 (`PKI_HTTP_PORT`, default `5187`); the mTLS entrypoint is `PKI_HTTPS_PORT`
 (default `8443`).
+
+Both PKI chains add `deploy/compose/services/docker-compose.pki-certs.yml`, the one file that mounts the three
+certificate files, after the PKI overlay.
 :::

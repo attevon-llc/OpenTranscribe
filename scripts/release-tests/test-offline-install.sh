@@ -89,7 +89,8 @@ oi_compose_plugin() {
 #   Carries both ownership labels, so teardown by label finds it. The package is mounted read-only; the
 #   install directory at the same absolute path, so the bind mounts Compose writes resolve on the host.
 oi_helper_run() {
-    local docker_bin plugin image
+    local docker_bin plugin image kv port_env=()
+    for kv in "${SC_PORT_VARS[@]}"; do port_env+=(-e "${kv%%=*}"); done
     docker_bin="$(readlink -f "$(command -v docker)")"
     plugin="$(oi_compose_plugin)" || gr_die "no docker compose plugin found on the host to mount into the helper"
     image="${OT_OFFLINE_HELPER_IMAGE:-davidamacey/opentranscribe-backend:${OT_IMAGE_TAG:-latest}}"
@@ -102,7 +103,7 @@ oi_helper_run() {
         -v "$INSTALL_DIR:$INSTALL_DIR" \
         -v "$LIB_DIR:/ot-lib:ro" -v "$OI_OVERLAY:/ot-overlay.yml:ro" \
         -e OT_INSTALL_DIR="$INSTALL_DIR" -e OT_SCENARIO_NS="$OT_SCENARIO_NS" \
-        -e COMPOSE_PROJECT_NAME="$OT_SCENARIO_NS" -e OT_GPU="$USE_GPU" \
+        -e COMPOSE_PROJECT_NAME="$OT_SCENARIO_NS" -e OT_GPU="$USE_GPU" "${port_env[@]}" \
         --entrypoint bash "$image" -c "$1"
 }
 
@@ -114,36 +115,97 @@ oi_remove_install_dir() {
     oi_helper_run 'find "$OT_INSTALL_DIR" -mindepth 1 -delete'
 }
 
-# oi_cleanup -- remove ONLY this namespace's resources: the install tree (inside a helper), then the
-#   harness's labelled cleanup. Never `docker rmi`: the loaded images are the release's own build.
+# oi_cleanup -- remove ONLY this namespace's resources. Containers, volumes and networks first (the
+#   harness's labelled cleanup), then the install tree from inside a helper; a tree failure never stops
+#   the container removal and is reported through the exit code. Never `docker rmi`: the loaded images
+#   are the release's own build.
 oi_cleanup() {
-    local last
+    local last rc=0 built
     if ((TEST_ROOT_DEFAULTED == 1)) && last="$(gr_last_test_root)" && [[ -n "$last" && -d "$last" ]]; then
         TEST_ROOT="$last"
         INSTALL_DIR="$TEST_ROOT/install"
     fi
     OI_PACKAGE="${OI_PACKAGE:-$TEST_ROOT}"
-    oi_remove_install_dir
-    gr_cleanup 0
+    built="$(oi_built_package_dir)"
+    oi_events_stop >/dev/null 2>&1 || true
+    # Pass 1 stops and removes the containers, volumes and networks; its test-root removal may fail on the
+    # installer's root-owned files, and a gr_die there must not stop the rest (subshell). The tree is
+    # then emptied inside a helper and pass 2 removes the now-empty root (keeping evidence as asked).
+    (gr_cleanup 0) || rc=$?
+    oi_remove_install_dir || {
+        echo "WARNING: the install tree under $INSTALL_DIR could not be emptied" >&2
+        rc=1
+    }
+    (gr_cleanup 0) || rc=$?
+    [[ -z "$built" ]] || rm -rf -- "$built" || rc=1
+    return "$rc"
 }
 
-# oi_pull_events SINCE -- one line per image pull the daemon saw from SINCE (epoch) until now.
-oi_pull_events() {
-    docker events --since "$1" --until "$(date +%s)" --filter type=image --filter event=pull \
-        --format '{{.Time}} {{.Actor.Attributes.name}}'
+# oi_built_package_dir -- the package directory a --build run made, only if it is exactly one this script
+#   builds (below $REPO_ROOT/offline-package-build/linux); empty otherwise. It is the run's own non-root
+#   output, so a plain rm of that one directory is enough.
+oi_built_package_dir() {
+    local dir=""
+    [[ -f "$TEST_ROOT/package-path" ]] && dir="$(<"$TEST_ROOT/package-path")"
+    if [[ "$dir" == "$REPO_ROOT/offline-package-build/linux/opentranscribe-offline-v"* && -d "$dir" ]]; then
+        printf '%s\n' "$dir"
+    fi
 }
 
-# oi_check_no_pulls SINCE -- records PASS only with an empty event list. The window covers the whole
-#   run on a daemon this scenario has to itself, so any pull is a failure, not only a package image.
+# The daemon is shared and `docker events --since` replays only a small ring buffer, so a window query
+# can miss pulls. A stream started before the install and read after the run cannot.
+#   oi_events_start -- background stream of image pull and load events to $TEST_ROOT/image-events.log
+#   oi_events_stop  -- stop it; records 1 or 0 in $TEST_ROOT/events.alive (0: it died, nothing can be ruled out)
+oi_events_start() {
+    : >"$TEST_ROOT/image-events.log"
+    docker events --filter type=image --filter event=pull --filter event=load \
+        --format '{{.Action}} {{.Actor.ID}} {{.Actor.Attributes.name}}' >>"$TEST_ROOT/image-events.log" 2>>"$TEST_ROOT/image-events.err" &
+    echo "$!" >"$TEST_ROOT/events.pid"
+    sleep 1
+}
+
+oi_events_stop() {
+    local pid alive=0
+    [[ -f "$TEST_ROOT/events.pid" ]] || return 0
+    pid="$(<"$TEST_ROOT/events.pid")"
+    if kill -0 "$pid" 2>/dev/null; then
+        alive=1
+        kill "$pid" 2>/dev/null || true
+    fi
+    echo "$alive" >"$TEST_ROOT/events.alive"
+    rm -f "$TEST_ROOT/events.pid"
+}
+
+# oi_watched_repos DIR -- the repositories whose pulls count: the package's tags and every `image:` the
+#   installed compose files name (variables and tags dropped). Pulls of other projects' images on the
+#   shared daemon are not this scenario's.
+oi_watched_repos() {
+    {
+        oi_package_images "$1" | awk '{print $1}'
+        local f
+        for f in "$INSTALL_DIR/docker-compose.yml" "$INSTALL_DIR"/deploy/compose/docker-compose.offline.yml \
+            "$INSTALL_DIR"/deploy/compose/docker-compose.engine-gpu.yml; do
+            [[ -r "$f" ]] && sed -n 's/^[[:space:]]*image:[[:space:]]*//p' "$f"
+        done
+    } 2>/dev/null | sed -E 's/["'"'"']//g; s/\$\{[^}]*:-([^}]*)\}/\1/g; s/:[^/:]*$//; s/\$.*$//' | sed '/^$/d' | sort -u
+}
+
+# oi_check_no_pulls DIR -- PASS only when the stream ran for the whole install and run (events.alive=1)
+#   and saw no pull of a watched repository. A dead stream is a FAIL, never a pass.
 oi_check_no_pulls() {
-    local events
-    if ! events="$(oi_pull_events "$1")"; then
-        as_record FAIL "no image pulled during install and run" "docker events failed: pulls could not be ruled out"
+    local alive="" log="$TEST_ROOT/image-events.log" repos pulls=""
+    [[ -f "$TEST_ROOT/events.alive" ]] && alive="$(<"$TEST_ROOT/events.alive")"
+    if [[ "$alive" != 1 || ! -f "$log" ]]; then
+        as_record FAIL "no image pulled during install and run" "the docker events stream was not running at the end: pulls could not be ruled out"
         return 0
     fi
-    printf '%s\n' "$events" >"$TEST_ROOT/pull-events.log"
-    if [[ -n "$events" ]]; then
-        as_record FAIL "no image pulled during install and run" "$(printf '%s' "$events" | head -n 5 | tr '\n' ';')"
+    repos="$(oi_watched_repos "$1")"
+    while read -r action _ name; do
+        [[ "$action" == pull ]] || continue
+        if grep -qxF -- "${name%:*}" <<<"$repos"; then pulls+="$name;"; fi
+    done <"$log"
+    if [[ -n "$pulls" ]]; then
+        as_record FAIL "no image pulled during install and run" "$pulls"
     else
         as_record PASS "no image pulled during install and run"
     fi
@@ -166,23 +228,43 @@ for tar_path in sorted(Path(sys.argv[1]).glob("*.tar")):
 PY
 }
 
-# oi_check_image_ids DIR -- every image the package carries is loaded under the same id.
+# oi_containerd_store -- true when the daemon uses the containerd image store, where `docker image inspect`
+#   .Id is a manifest digest and not the config id the tar's manifest.json names.
+oi_containerd_store() {
+    local status
+    status="$(docker info --format '{{.DriverStatus}}' 2>/dev/null || true)"
+    [[ "$status" == *io.containerd.snapshotter* ]]
+}
+
+# oi_check_image_ids DIR -- every image the package carries was LOADED by the installer (a load event for its
+#   tag or id in the stream) and sits under the same id. On a containerd image store the id comparison is
+#   skipped with that reason, never failed.
 oi_check_image_ids() {
-    local rows tag want have bad=0 n=0
+    local rows tag want have bad=0 n=0 log="$TEST_ROOT/image-events.log" containerd=0
     rows="$(oi_package_images "$1")" || rows=""
     if [[ -z "$rows" ]]; then
         as_record FAIL "loaded image ids match the package manifest" "no image tags read from $1/docker-images"
         return 0
     fi
+    oi_containerd_store && containerd=1
     while read -r tag want; do
         n=$((n + 1))
+        if ! grep -qE "^load .*(${tag//./\\.}|${want#sha256:})" "$log" 2>/dev/null; then
+            bad=$((bad + 1))
+            as_record FAIL "install.sh loaded the package image: $tag" "no load event for $tag or $want"
+            continue
+        fi
+        ((containerd == 0)) || continue
         have="$(docker image inspect --format '{{.Id}}' "$tag" 2>/dev/null || true)"
         if [[ "$have" != "$want" ]]; then
             bad=$((bad + 1))
             as_record FAIL "image id matches the package: $tag" "package $want, daemon '${have:-missing}'"
         fi
     done <<<"$rows"
-    ((bad > 0)) || as_record PASS "loaded image ids match the package manifest" "$n images"
+    if ((containerd == 1)); then
+        as_record SKIP "image ids compared with the package manifest" "containerd image store: .Id is a manifest digest, load events were checked instead"
+    fi
+    ((bad > 0)) || as_record PASS "package images loaded by the installer" "$n images"
 }
 
 # oi_curl ARGS... -- curl from a client container on the stack's internal network (no host port exists).
@@ -205,13 +287,27 @@ phase_00_preflight() {
     [[ -f "$OI_SAMPLE" ]] || gr_die "test fixture missing: $OI_SAMPLE"
     [[ -f "$OI_OVERLAY" ]] || gr_die "overlay missing: $OI_OVERLAY"
     gr_preflight
-    date +%s >"$TEST_ROOT/.pull-window-start"
+}
+
+# oi_path_without_nvidia_smi -- PATH with every directory that holds nvidia-smi removed.
+oi_path_without_nvidia_smi() {
+    local dir out=""
+    local IFS=:
+    for dir in $PATH; do
+        [[ -x "$dir/nvidia-smi" ]] || out+="${out:+:}$dir"
+    done
+    printf '%s\n' "$out"
 }
 
 phase_01_build_package() {
     ((DO_BUILD == 1)) || return 0
     [[ -n "${OFFLINE_MODEL_CACHE_SOURCE:-}" ]] || gr_die "--build needs OFFLINE_MODEL_CACHE_SOURCE (a provisioned model cache): nothing is downloaded"
-    (cd "$REPO_ROOT" && printf 'n\n' | scripts/build/build-offline-package.sh --local "${OI_VERSION:-offline-rehearsal}") ||
+    # The build provisions a model cache: keep it inside this run (never the live ./models), and hide
+    # nvidia-smi so download-models.sh does not start its GPU tuning run on a card nobody booked.
+    local no_gpu_path
+    no_gpu_path="$(oi_path_without_nvidia_smi)"
+    (cd "$REPO_ROOT" && printf 'n\n' |
+        MODEL_CACHE_DIR="$TEST_ROOT/models" PATH="$no_gpu_path" scripts/build/build-offline-package.sh --local "${OI_VERSION:-offline-rehearsal}") ||
         gr_die "build-offline-package.sh failed"
     OI_PACKAGE="$REPO_ROOT/offline-package-build/linux/opentranscribe-offline-v${OI_VERSION:-offline-rehearsal}"
     printf '%s\n' "$OI_PACKAGE" >"$TEST_ROOT/package-path"
@@ -220,6 +316,7 @@ phase_01_build_package() {
 phase_02_install_no_network() {
     [[ -x "$OI_PACKAGE/install.sh" ]] || gr_die "no install.sh in package '$OI_PACKAGE'"
     mkdir -p "$INSTALL_DIR"
+    oi_events_start
     oi_helper_run 'yes y | /package/install.sh' ||
         as_record FAIL "install.sh ran to completion with no network" "see the installer output above"
 }
@@ -229,12 +326,14 @@ phase_03_image_ids() {
 }
 
 phase_04_start_internal_stack() {
+    [[ -n "${FRONTEND_PORT:-}" ]] || sc_export_port_block "$(python3 "$REPO_ROOT/scripts/lib/port_blocks.py" offset rh-o)"
     local files="-f docker-compose.yml -f deploy/compose/docker-compose.offline.yml"
     if ((USE_GPU == 1)); then files+=" -f deploy/compose/docker-compose.engine-gpu.yml"; fi
     files+=" -f deploy/compose/dev/docker-compose.offline-internal.yml"
     oi_helper_run "set -e; cd \"\$OT_INSTALL_DIR\"
 source /ot-lib/compose-patch.sh
-for f in docker-compose.yml deploy/compose/docker-compose.offline.yml; do cp_apply_name_patch \"\$f\" \"\$OT_SCENARIO_NS\"; done
+source /ot-lib/scenario-names.sh
+sc_apply_namespace \"\$OT_INSTALL_DIR\"
 mkdir -p deploy/compose/dev && cp /ot-overlay.yml deploy/compose/dev/docker-compose.offline-internal.yml
 grep -q '^COMPOSE_PROJECT_NAME=' .env && sed -i \"s|^COMPOSE_PROJECT_NAME=.*|COMPOSE_PROJECT_NAME=\$OT_SCENARIO_NS|\" .env || echo \"COMPOSE_PROJECT_NAME=\$OT_SCENARIO_NS\" >>.env
 docker compose -p \"\$OT_SCENARIO_NS\" $files up -d --pull never" ||
@@ -296,7 +395,8 @@ phase_07_feature_checks() {
 }
 
 phase_08_summary() {
-    oi_check_no_pulls "$(<"$TEST_ROOT/.pull-window-start")"
+    oi_events_stop
+    oi_check_no_pulls "$OI_PACKAGE"
     OI_EXIT=0
     as_summary | tee -a "$TEST_REPORT_FILE" || OI_EXIT=$?
 }
@@ -331,7 +431,7 @@ offline-install dry run (namespace $OT_SCENARIO_NS, nothing is touched)
   1. build    $([[ $DO_BUILD == 1 ]] && echo "scripts/build/build-offline-package.sh --local ${OI_VERSION:-offline-rehearsal} (OFFLINE_MODEL_CACHE_SOURCE=${OFFLINE_MODEL_CACHE_SOURCE:-<unset>})" || echo "skipped: package $OI_PACKAGE")
   2. install  helper container, --network none, socket mounted, package read-only,
               OT_INSTALL_DIR=$INSTALL_DIR, runs /package/install.sh
-  3. record   docker events --filter type=image --filter event=pull, compared with the package image ids
+  3. record   a docker events stream (pull and load) from the install to the end, compared with the package images
   4. start    docker compose -p $OT_SCENARIO_NS (base, offline, $(basename "$OI_OVERLAY")) up -d --pull never
   5. check    upload $(basename "$OI_SAMPLE"), COMPLETED, segments, search "$OI_SEARCH_TERM", schema, neural index
   6. cleanup  only $OT_SCENARIO_NS resources; install tree removed from inside a helper

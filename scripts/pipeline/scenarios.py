@@ -19,6 +19,7 @@ from .model import Leg, Table, TableError
 
 SERIAL = 'rehearse-serial'
 VERDICT = 'rh-verdict'
+PREWARM = 'prewarm-from'
 _SCRIPT = 'scripts/release/65-rehearse.sh'
 _STATE_DIR = 'OT_REHEARSE_STATE_DIR="$OT_PIPELINE_OUT/rehearse"'
 _IDS_COMMAND = 'source scripts/release/rehearse-scenarios.sh; rh_scenario_ids'
@@ -58,17 +59,18 @@ def _resources(scenario: str, old_blocks: dict[str, str]) -> tuple[str, ...]:
         return ()
     if scenario == 'H':
         return ('gpu',)
-    block = {'A-tiny': 'rh-a-tiny', 'A-small': 'rh-a-small', 'C': 'rh-c'}.get(
+    block = {'A-tiny': 'rh-a-tiny', 'A-small': 'rh-a-small', 'C': 'rh-c', 'O': 'rh-o'}.get(
         scenario
     ) or old_blocks[scenario]
-    # C is a lite stack: its block and no card.
-    return (f'ports:{block}',) if scenario == 'C' else ('gpu', f'ports:{block}')
+    # C is a lite stack and O runs CPU-only: their block and no card.
+    return (f'ports:{block}',) if scenario in ('C', 'O') else ('gpu', f'ports:{block}')
 
 
 def _after(scenario: str, ids: list[str]) -> tuple[str, ...]:
     if scenario == 'A-std':
         return tuple(leg_id(s) for s in ('D', 'B-stock') if s in ids)
-    if scenario in ('A-tiny', 'A-small') and 'D' in ids:
+    # O builds its package from the model cache D leaves.
+    if scenario in ('A-tiny', 'A-small', 'O') and 'D' in ids:
         return (leg_id('D'),)
     # H waits for the stock chain: the Helm GPU install then never shares a card with a stock
     # scenario (the scheduler hands out slots, not "a card other than that one").
@@ -77,8 +79,12 @@ def _after(scenario: str, ids: list[str]) -> tuple[str, ...]:
     return ()
 
 
-def scenario_legs(ids: list[str], template: Leg) -> list[Leg]:
-    """One leg per scenario id, then ``rh-verdict`` after all of them."""
+def scenario_legs(ids: list[str], template: Leg, *, prewarm: bool = False) -> list[Leg]:
+    """One leg per scenario id, then ``rh-verdict`` after all of them.
+
+    ``prewarm`` makes every Scenario B leg depend on ``prewarm-from`` (the pre-pull of the upgrade
+    sources' images); ``expand`` sets it only when the table has that leg.
+    """
     others = [s for s in ids if s.startswith('B-') and s != 'B-stock']
     old_blocks = {s: f'rh-b-{n}' for n, s in enumerate(others, start=1)}
 
@@ -90,10 +96,12 @@ def scenario_legs(ids: list[str], template: Leg) -> list[Leg]:
         resources: tuple[str, ...],
         expected_s: int,
         cpu: int,
+        deps: tuple[str, ...] = (),
     ) -> Leg:
         return dataclasses.replace(
             template,
             id=leg_key,
+            deps=deps,
             description=description,
             command=command,
             matrix=None,
@@ -115,6 +123,7 @@ def scenario_legs(ids: list[str], template: Leg) -> list[Leg]:
             _resources(s, old_blocks),
             _EXPECTED_S.get(s, _DEFAULT_EXPECTED_S),
             template.cpu,
+            (PREWARM,) if prewarm and s.startswith('B-') else (),
         )
         for s in ids
     ]
@@ -142,5 +151,7 @@ def expand(table: Table, ids: list[str], *, keep_serial: bool = False) -> Table:
             continue
         if keep_serial:
             legs[key] = leg
-        legs.update({new.id: new for new in scenario_legs(ids, serial)})
+        legs.update(
+            {new.id: new for new in scenario_legs(ids, serial, prewarm=PREWARM in table.legs)}
+        )
     return Table(legs, table.tracks)

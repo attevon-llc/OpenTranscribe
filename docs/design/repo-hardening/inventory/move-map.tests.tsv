@@ -1526,6 +1526,7 @@ backend/tests/unit/live/test_live_sweeper_tasks.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/llm/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/llm/test_llm_statement_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/llm/test_local_endpoint_probe_off_loop.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/llm/test_summary_failed_section_and_merge_input.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/local_models/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/local_models/test_v505_migration_consistency.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/manager_update_stub.py	backend/tests/unit/tooling/manager_update_stub.py	move	TST-8	-	no	applied	rule: helper of unit/tooling only (2 users)

@@ -200,7 +200,7 @@ if [[ "${OT_TEST_SHARDS:-1}" != 1 ]]; then
             [[ "$4" == backend-all ]] || return 0
             local fe_rc=0
             frontend_phase || fe_rc=$?
-            echo "frontend $fe_rc"
+            echo "frontend $fe_rc" >>"$5"
         }
     fi
     test_shards_main "$OT_TEST_SHARDS"

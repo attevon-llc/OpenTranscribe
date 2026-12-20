@@ -131,7 +131,9 @@ AUDITED_ROUTES: dict[tuple[str, str], Audited] = {
         ("CONTENT_HOLD_RELEASE",), pinned_by="api/test_admin_holds.py"
     ),
     # Exports (content.export is opt-in; the live cases switch content auditing on).
-    ("GET", "/api/files/{file_uuid}/export"): A(("CONTENT_EXPORT",), "transcript-export"),
+    ("GET", "/api/files/{file_uuid}/export"): A(
+        ("CONTENT_EXPORT",), ("transcript-export", "subtitles-export")
+    ),
     ("POST", "/api/files/{file_uuid}/export/document"): A(("CONTENT_EXPORT",), "document-export"),
     ("GET", "/api/files/{file_uuid}/summary/export"): A(
         ("CONTENT_EXPORT",), pinned_by="api/test_content_audit_events.py"
@@ -275,7 +277,7 @@ AUDITED_ROUTES: dict[tuple[str, str], Audited] = {
         ("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE
     ),
     ("POST", "/api/files/{file_uuid}/summarize"): A(("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE),
-    ("POST", "/api/my-files/{file_uuid}/retry"): A(("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE),
+    ("POST", "/api/my-files/{file_uuid}/retry"): A(("CONTENT_HOLD_REFUSED",), "hold-refused-retry"),
     ("POST", "/api/speakers"): A(("CONTENT_HOLD_REFUSED",), pinned_by=_FREEZE),
     ("POST", "/api/speaker-reviews/{review_uuid}/resolve"): A(
         ("CONTENT_HOLD_REFUSED",), pinned_by="api/test_speaker_reviews_api.py"

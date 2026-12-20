@@ -232,7 +232,29 @@ def _source_rows_of(db_session, message_id: int) -> list[int]:
 
 
 @pytest.fixture
+def deployment_that_ran_the_backfill(db_session):
+    """What a running stack holds: the backend dispatches the task at startup and it finishes."""
+    for key, value in ((backfill_task.FLAG_KEY, "true"), (backfill_task.CURSOR_KEY, "99999999")):
+        db_session.execute(
+            text(
+                "INSERT INTO system_settings (key, value, description) VALUES (:k, :v, 'live') "
+                "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
+            ),
+            {"k": key, "v": value},
+        )
+    db_session.commit()
+
+
+@pytest.fixture
 def task_world(monkeypatch, db_session):
+    # The task's own flag and cursor are state of the DEPLOYMENT, not of the test: a stack that
+    # started its backend has already run the backfill and set both (run 4, D-028: 9 failures).
+    # Gone inside this test's savepoint, back when it rolls back.
+    db_session.execute(
+        text("DELETE FROM system_settings WHERE key IN (:flag, :cursor)"),
+        {"flag": backfill_task.FLAG_KEY, "cursor": backfill_task.CURSOR_KEY},
+    )
+
     @contextmanager
     def scope():
         yield db_session
@@ -289,6 +311,18 @@ def test_the_task_resumes_from_the_stored_cursor_when_given_none(
     assert result["conversations"] == 1  # only the conversation after the cursor
     assert _source_rows_of(db_session, convs[0][3]) == []
     assert _source_rows_of(db_session, convs[2][3])
+
+
+def test_the_task_tests_start_clean_on_a_deployment_that_already_ran_the_backfill(
+    normal_user, db_session, deployment_that_ran_the_backfill, task_world
+):
+    gone, other = media_file(db_session, normal_user), media_file(db_session, normal_user)
+    _chain(db_session, normal_user, gone, other)
+
+    result = backfill_task.backfill_chat_sources.run(batch_size=500)
+
+    assert "stopped" not in result and result["conversations"] >= 1
+    assert _setting(db_session, backfill_task.FLAG_KEY) == "true"  # this run set it, not the stack
 
 
 def test_the_task_stops_when_the_flag_is_set(normal_user, db_session, task_world):

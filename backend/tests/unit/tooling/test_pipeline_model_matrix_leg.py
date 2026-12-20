@@ -23,7 +23,7 @@ def test_2e_is_a_smoke_leg_in_prep_and_round_on_its_own_port_block() -> None:
     assert "ports:smoke-e" in leg.resources and "gpu" in leg.resources
     assert "release-gate" not in leg.resources and "stock" not in leg.resources
     assert leg.command == "scripts/test/smoke-on-built.sh 2e {version}"
-    assert leg.deps == ("build",)
+    assert leg.deps == ("build", "pre")
     assert leg.matrix in (None, ""), "2e is pipeline-only: test-matrix.sh has no row for it"
 
 

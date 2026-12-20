@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/svelte';
 import CursorPager from './CursorPager.svelte';
+import { labelInNameMismatches } from '$testMocks/labelInName';
 
 function props(overrides: Record<string, unknown> = {}) {
   return {
@@ -32,6 +33,13 @@ describe('CursorPager', () => {
     const busy = render(CursorPager, { props: props({ loading: true }) });
     expect((busy.getByTestId('cursor-pager-next') as HTMLButtonElement).disabled).toBe(true);
     expect((busy.getByTestId('cursor-pager-previous') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('leaves each button named by its visible text (WCAG 2.5.3)', () => {
+    const { container, getByTestId } = render(CursorPager, { props: props() });
+    expect(getByTestId('cursor-pager-next').hasAttribute('aria-label')).toBe(false);
+    expect(getByTestId('cursor-pager-previous').hasAttribute('aria-label')).toBe(false);
+    expect(labelInNameMismatches(container)).toEqual([]);
   });
 
   it('renders nothing for a single page', () => {

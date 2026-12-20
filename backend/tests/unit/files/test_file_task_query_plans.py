@@ -15,8 +15,10 @@ from app_plan import capture
 from sqlalchemy import true
 
 from app.services.files import file_task_queries as q
+from tests.fixtures.chat_derived_rows import media_file
 from tests.fixtures.plan_asserts import assert_indexed
 from tests.fixtures.plan_asserts import assert_statements
+from tests.fixtures.speaker_cleanup_seams import make_speaker
 
 pytestmark = pytest.mark.unit
 
@@ -24,7 +26,7 @@ pytestmark = pytest.mark.unit
 _NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
 
-def test_keyed_reads_and_writes_use_an_index(db_session):
+def test_keyed_reads_and_writes_use_an_index(db_session, normal_user):
     assert_indexed(
         db_session,
         capture(
@@ -41,8 +43,15 @@ def test_keyed_reads_and_writes_use_an_index(db_session):
             lambda: q.file_ref_row(db_session, file_uuid="00000000-0000-0000-0000-000000000001"),
         ),
     )
+    # A file that exists, with two speakers: the speakers load in ONE more statement, not one per
+    # row. (File 1 read as one statement only while no file 1 existed, and as two on a deployment.)
+    own = media_file(db_session, normal_user)
+    make_speaker(db_session, normal_user, own, "SPEAKER_00")
+    make_speaker(db_session, normal_user, own, "SPEAKER_01")
     assert_indexed(
-        db_session, capture(db_session, lambda: q.file_with_speakers(db_session, 1)), statements=1
+        db_session,
+        capture(db_session, lambda: q.file_with_speakers(db_session, own.id)),
+        statements=2,
     )
     assert_indexed(
         db_session, capture(db_session, lambda: q.set_imohashes(db_session, {1: "a", 2: "b"}))

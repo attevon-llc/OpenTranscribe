@@ -449,6 +449,48 @@ def test_gpu_zero_is_refused_before_anything_is_built(tmp_path: Path) -> None:
     assert not (tmp_path / "docker.calls").exists()
 
 
+def _engine_stub(tmp_path: Path, device_ids: str, *, engine: bool = True) -> str:
+    """A docker that answers the lookups gc_engine_card makes: project label, engine, its cards."""
+    body = f"""case "$*" in
+*Labels*) echo otfresh-s2 ;;
+"ps -q"*) {"echo engine-1" if engine else "true"} ;;
+*DeviceRequests*) echo '{device_ids}' ;;
+*) exit 1 ;;
+esac"""
+    return _stub_docker(tmp_path, body)
+
+
+def test_the_gate_container_follows_the_card_of_the_stacks_engine(tmp_path: Path) -> None:
+    path = _engine_stub(tmp_path, "2")
+    proc = _lib("gc_engine_card backend-1", tmp_path, path)
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout.strip() == "2"
+    calls = (tmp_path / "docker.calls").read_text(encoding="utf-8")
+    assert "label=com.docker.compose.project=otfresh-s2" in calls
+    assert "label=com.docker.compose.service=ot-engine" in calls
+
+
+@pytest.mark.parametrize(("device_ids", "engine"), [("", True), ("2", False)])
+def test_no_engine_card_to_follow_is_reported_as_none(
+    tmp_path: Path, device_ids: str, engine: bool
+) -> None:
+    path = _engine_stub(tmp_path, device_ids, engine=engine)
+    proc = _lib("gc_engine_card backend-1", tmp_path, path)
+    assert proc.returncode == 1
+    assert proc.stdout.strip() == ""
+
+
+def test_setup_takes_the_engines_card_unless_the_operator_names_one() -> None:
+    body = _LIB.read_text(encoding="utf-8")
+    m = re.search(r"^gc_setup\(\) \{\n(.*?)^\}\n", body, re.M | re.S)
+    assert m
+    setup = m.group(1)
+    assert 'gpu="${GATE_GPU_DEVICE:-}"' in setup
+    assert 'gpu="$(gc_engine_card "$backend")" || gpu=1' in setup
+    # The engine's card passes the same never-GPU-0 check as an operator's.
+    assert setup.count('gc_valid_gpu "$gpu"') == 2
+
+
 # --- wiring in run-integration-tests.sh -----------------------------------------------------
 
 

@@ -50,7 +50,12 @@ def test_the_lookups_find_the_tag_by_form_name_and_file(db_session, world):
     assert carried_by(db_session, None, media_file.id, "tsf tag") == tag
     assert tags_by_uuid(db_session, [tag.uuid]) == {tag.uuid: tag}
     assert tag in tags_in_reach(db_session, scope)
-    assert [t.id for t in tags_in_reach_by_id(db_session, scope)] == [tag.id]
+    # The reach is the owner's tags plus the system's, and a deployment's database already holds
+    # the system ones (the default tags); the owner's own row is the only one this test made.
+    in_reach = tags_in_reach_by_id(db_session, scope)
+    assert [t.id for t in in_reach if t.user_id == owner.id] == [tag.id]
+    assert {t.user_id for t in in_reach} <= {owner.id, None}
+    assert [t.id for t in in_reach] == sorted(t.id for t in in_reach)
     assert file_owner_ids(db_session, [media_file.id]) == [owner.id]
     assert association(db_session, media_file.id, tag.id) is not None
     assert attached_tag_named(db_session, media_file.id, "tsf-tag") == tag

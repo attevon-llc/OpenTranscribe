@@ -22,6 +22,12 @@ A test whose DDL and assertions use only the connection it is handed takes `ddl_
   when the module's first clone test starts, dropped `WITH (FORCE)` in a `finally` after its last.
   Its `COMMENT` records when it was made; `./opentr.sh test-cleanup` sweeps one a killed worker left
   once it is an hour old and idle (Tier A, `scripts/lib/test_artifact_sweep.py`).
+  A `FILE_COPY` clone first takes one of `LARGE_CLONE_SLOTS` (8) session advisory locks in the `postgres`
+  database and keeps it until the drop, so at most 8 copies of the 392 MB seeded world exist at once
+  whatever the worker count (run 4, D-027: 16+ workers each held one and the stack's 4 GB Postgres
+  tmpfs filled, 126 setup errors "No space left on device"; the fresh stack's `postgres_data` is now 12g,
+  pinned by `test_release_test_fresh_stack.py`). A failed `CREATE DATABASE` carries a note naming
+  the live clones and their sizes.
 - **No lock.** An advisory lock is local to its database (PostgreSQL 17, `pg_locks`), and DDL in the
   clone locks nothing in the shared database, so the clone's engines are exempt from the connection
   hook below (`db_locks.register_private_engine`).

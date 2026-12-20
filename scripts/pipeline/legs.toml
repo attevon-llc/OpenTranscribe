@@ -61,37 +61,65 @@ timeout_s = 1
 [[leg]]
 id = "1.1b"
 matrix = "1.1b"
-description = "pre-commit, push stage, all files: every hook shard passed (engine hooks: 1.1e)"
+description = "pre-commit, push stage, all files: every hook shard passed (engine hooks: legs 1.1e-lint, 1.1e-test, 1.1e-doc)"
 group = "pre-push"
 modes = ["prep", "round"]
 expected_s = 1
 timeout_s = 1
 
 [[leg]]
-id = "1.1e"
-matrix = "1.1e"
-description = "engine Rust gates, push-stage arms"
-command = 'rc=0; for arm in clippy check patched test doc deny; do scripts/engine/engine-cargo-hook.sh "$arm" && continue; rc=1; echo "engine arm $arm failed" >&2; done; exit $rc'
+id = "1.1e-lint"
+matrix = "1.1e-lint"
+description = "engine Rust gates, lint arms: clippy, check, patched, deny"
+command = 'rc=0; for arm in clippy check patched deny; do scripts/engine/engine-cargo-hook.sh "$arm" && continue; rc=1; echo "engine arm $arm failed" >&2; done; exit $rc'
 modes = ["prep", "round"]
-cpu = 10
+cpu = 3
 track = "B"
 inputs = "L2"
 input_globs = ["engine/**", "scripts/engine/**", "scripts/release-tests/lib/main-checkout.sh", ".github/workflows/engine.yml", ".pre-commit-config.yaml"]
 env_class = "rust"
-expected_s = 900
+expected_s = 300
+timeout_s = 5400
+
+[[leg]]
+id = "1.1e-test"
+matrix = "1.1e-test"
+description = "engine Rust gates, test arm: nextest and doctests, workspace then the kernels crates"
+command = "scripts/engine/engine-cargo-hook.sh test"
+modes = ["prep", "round"]
+cpu = 4
+track = "B"
+inputs = "L2"
+input_globs = ["engine/**", "scripts/engine/**", "scripts/release-tests/lib/main-checkout.sh", ".github/workflows/engine.yml", ".pre-commit-config.yaml"]
+env_class = "rust"
+expected_s = 400
+timeout_s = 5400
+
+[[leg]]
+id = "1.1e-doc"
+matrix = "1.1e-doc"
+description = "engine Rust gates, doc arm: rustdoc with warnings denied, one target dir per feature leg"
+command = "scripts/engine/engine-cargo-hook.sh doc"
+modes = ["prep", "round"]
+cpu = 3
+track = "B"
+inputs = "L2"
+input_globs = ["engine/**", "scripts/engine/**", "scripts/release-tests/lib/main-checkout.sh", ".github/workflows/engine.yml", ".pre-commit-config.yaml"]
+env_class = "rust"
+expected_s = 600
 timeout_s = 5400
 
 [[leg]]
 id = "l2-closure"
-description = "dep-info closure of leg 1.1e: the cargo build reads nothing outside the L2 globs of its result key"
-command = 'python3 scripts/pipeline/cache.py closure --leg 1.1e --dep-info-dir "${CARGO_TARGET_DIR:-engine/target}" --glob="engine/**" --glob="scripts/engine/**" --glob=".github/workflows/engine.yml" --glob=".pre-commit-config.yaml"'
+description = "dep-info closure of the legs 1.1e-lint, 1.1e-test and 1.1e-doc: the cargo builds read nothing outside the L2 globs of their result keys"
+command = 'rc=0; for leg in 1.1e-lint 1.1e-test 1.1e-doc; do python3 scripts/pipeline/cache.py closure --leg "$leg" --dep-info-dir "${CARGO_TARGET_DIR:-engine/target}" --glob="engine/**" --glob="scripts/engine/**" --glob=".github/workflows/engine.yml" --glob=".pre-commit-config.yaml" || rc=1; done; exit $rc'
 modes = ["prep"]
-deps = ["1.1e"]
+deps = ["1.1e-lint", "1.1e-test", "1.1e-doc"]
 cpu = 1
 inputs = "none"
 cacheable = false
-expected_s = 5
-timeout_s = 120
+expected_s = 15
+timeout_s = 360
 
 [[leg]]
 id = "1.2"
@@ -325,7 +353,7 @@ id = "2e"
 description = "model matrix: the smaller Whisper models and Parakeet v2/v3 each transcribe a known clip inside the card profile's VRAM budget, on its own fresh stack (a model not provisioned in the host cache is NOT MEASURED)"
 command = 'scripts/test/smoke-on-built.sh 2e {version}'
 modes = ["prep", "round"]
-deps = ["build"]
+deps = ["build", "pre"]
 cpu = 2
 track = "D"
 resources = ["gpu", "ports:smoke-e"]

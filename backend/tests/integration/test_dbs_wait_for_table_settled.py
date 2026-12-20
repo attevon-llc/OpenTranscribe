@@ -51,6 +51,8 @@ pytestmark = [
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _DB_SNAPSHOT_SH = _REPO_ROOT / "scripts" / "release-tests" / "lib" / "db-snapshot.sh"
 _TEST_UPGRADE_SH = _REPO_ROOT / "scripts" / "release-tests" / "test-upgrade.sh"
+#: Phase 06b's body: test-upgrade.sh only registers the phase, the function lives in a lib file.
+_PHASE_06B_SH = _REPO_ROOT / "scripts" / "release-tests" / "lib" / "upgrade-phases-backup-swap.sh"
 _DB_USER = "postgres"
 _DB_NAME = "opentranscribe_test"
 
@@ -213,8 +215,9 @@ def test_phase_06b_waits_for_both_tables_before_the_first_dump() -> None:
     """Static shape check: both new waits must run BEFORE dbs_dump takes the shipped
     pg_dump snapshot -- waiting AFTER the first dump would defeat the point (issue #619).
     """
-    assert _TEST_UPGRADE_SH.exists(), "scripts/release-tests/test-upgrade.sh not present"
-    text = _TEST_UPGRADE_SH.read_text(encoding="utf-8")
+    assert "phase 06b phase_06b_pre_upgrade_backup" in _TEST_UPGRADE_SH.read_text(encoding="utf-8")
+    text = _PHASE_06B_SH.read_text(encoding="utf-8")
+    assert "phase_06b_pre_upgrade_backup()" in text, "the 06b body moved out of its lib file"
     media_file_idx = text.find("dbs_wait_for_media_file_settled")
     system_settings_idx = text.find("dbs_wait_for_system_settings_settled")
     first_dump_idx = text.find('dbs_dump "$pg" "$db_user" "$db_name" "$shipped_dump"')

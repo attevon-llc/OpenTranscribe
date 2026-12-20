@@ -53,7 +53,13 @@ def _workflow_list(name: str) -> set[str]:
 
 
 def _oracle_ids(stage: str) -> set[str]:
-    """Hook ids pre-commit itself selects for ``stage`` (its loader; clones into its store if needed)."""
+    """Hook ids pre-commit itself selects for ``stage`` (its loader; clones into its store if needed).
+
+    The tests that call this carry ``host_venv_only``: the gate image deliberately has no
+    ``pre-commit`` package, and the loader clones every hook repository into the user's store,
+    which a container run of the gate has neither the network nor the cache for. The host venv
+    and CI keep running them.
+    """
     from pre_commit.clientlib import load_config
     from pre_commit.repository import all_hooks
     from pre_commit.store import Store
@@ -63,6 +69,7 @@ def _oracle_ids(stage: str) -> set[str]:
     return {h.id for h in all_hooks(config, store) if stage in h.stages}
 
 
+@pytest.mark.host_venv_only
 def test_commit_legs_partition_leg_1_1(hooks: ModuleType) -> None:
     legs = {leg.hook_id for leg in hooks.hook_legs(stage="pre-commit")}
     skipped = _workflow_list("SUPERSEDED_COMMIT_HOOKS")
@@ -72,6 +79,7 @@ def test_commit_legs_partition_leg_1_1(hooks: ModuleType) -> None:
     assert skipped <= oracle, "a SKIP id that no commit-stage hook has would hide a rename"
 
 
+@pytest.mark.host_venv_only
 def test_push_legs_partition_leg_1_1b_and_exclude_engine_hooks(hooks: ModuleType) -> None:
     legs = {leg.hook_id for leg in hooks.hook_legs(stage="pre-push")}
     engine = _workflow_list("ENGINE_GATE_HOOKS")
@@ -82,6 +90,7 @@ def test_push_legs_partition_leg_1_1b_and_exclude_engine_hooks(hooks: ModuleType
     assert not {i for i in legs if i.startswith("engine-")}
 
 
+@pytest.mark.host_venv_only
 def test_the_chart_gate_runs_once_in_leg_1_11_not_again_as_a_push_shard(hooks: ModuleType) -> None:
     """D-016: hook helm-static runs deploy/helm/tests/static.sh, which leg 1.11 already runs."""
     legs = {leg.hook_id for leg in hooks.hook_legs(stage="pre-push")}

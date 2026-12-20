@@ -542,6 +542,28 @@ def test_gate_dev_tools_are_exactly_pinned_in_requirements_dev() -> None:
         assert len(re.findall(rf"^{re.escape(name)}==\S+", text, re.M)) == 1, (req, name)
 
 
+def _gate_pin_names() -> tuple[set[str], int]:
+    """The names the gate stage greps out of requirements-dev.txt, and the count it insists on."""
+    text = (_BACKEND / "Dockerfile.test").read_text(encoding="utf-8")
+    names = re.search(r"grep -E '\^\(([^)]+)\)==", text)
+    count = re.search(r'test "\$\(wc -l < /tmp/gate-pins\.txt\)" -eq (\d+)', text)
+    assert names and count, "the gate stage no longer installs its dev pins by name"
+    return set(names.group(1).split("|")), int(count.group(1))
+
+
+def test_the_gate_stage_installs_the_pins_that_tests_and_guards_import() -> None:
+    """D-025: the gate runs the suite in the shipped image, where only the pins named here exist.
+    `defusedxml` is imported by the junit readers (scripts/lib/junit_failed.py, the tier-matrix
+    and docs-live guards, the bench scorers) and `libcst` by the move tool, so tests of each failed
+    with ModuleNotFoundError there while passing in the venv. The count check must follow the list."""
+    names, count = _gate_pin_names()
+    assert {"defusedxml", "libcst"} <= names
+    assert count == len(names)
+    dev = (_BACKEND / "requirements-dev.txt").read_text(encoding="utf-8")
+    for name in names:
+        assert len(re.findall(rf"^{re.escape(name)}==\S+", dev, re.M)) == 1, name
+
+
 def test_the_base_image_probe_container_claims_no_compose_project(tmp_path: Path) -> None:
     """`gc_check_base` runs the STACK's image, which compose labelled; the probe container must
     blank those labels and carry a fixed name, or it counts as the stack's backend while it runs."""

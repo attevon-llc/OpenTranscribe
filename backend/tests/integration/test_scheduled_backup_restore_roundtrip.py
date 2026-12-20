@@ -45,6 +45,7 @@ tests/integration/test_scheduled_backup_restore_roundtrip.py -v``
 from __future__ import annotations
 
 import functools
+import importlib.util
 import shutil
 import subprocess
 import uuid
@@ -85,6 +86,8 @@ pytestmark = [
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _BACKEND_IMAGE = "opentranscribe-backend:latest"
+#: Dotted path the backend-image container imports; ``test_the_backup_service_module_exists`` pins it.
+_BACKUP_SERVICE = "app.services.backup.backup_service"
 _BACKEND_IMAGE_SKIP_REASON = (
     f"{_BACKEND_IMAGE} not found locally — build it first with './opentr.sh build' or "
     "'./opentr.sh start dev --build', then re-run this test. A silent skip here would be "
@@ -318,6 +321,13 @@ def _pg_dump_custom_bytes(container: str, dbname: str) -> bytes:
     return result.stdout
 
 
+def test_the_backup_service_module_exists() -> None:
+    """The container command imports it by name, so a move shows up here and not as an ImportError
+    from a docker run that the missing-image skip would otherwise hide."""
+    assert importlib.util.find_spec(_BACKUP_SERVICE) is not None
+    assert (_REPO_ROOT / "backend" / Path(*_BACKUP_SERVICE.split(".")).with_suffix(".py")).is_file()
+
+
 def _run_pg_dump_in_backend_container(
     network: str,
     pg_name: str,
@@ -333,7 +343,7 @@ def _run_pg_dump_in_backend_container(
     database_url = f"postgresql://{_DB_USER}:{password}@{pg_name}:5432/{dbname}"
     code = (
         "from pathlib import Path; "
-        "from app.services import backup_service as b; "
+        f"import {_BACKUP_SERVICE} as b; "
         f"b.run_pg_dump(Path('/out/{dump_filename}'), encrypt={encrypt!r}, "
         f"passphrase_file={passphrase_file!r}, database_url={database_url!r})"
     )

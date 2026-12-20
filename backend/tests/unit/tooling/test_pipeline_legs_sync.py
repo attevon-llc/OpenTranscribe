@@ -83,11 +83,13 @@ def test_every_command_names_an_existing_script() -> None:
     problems = [
         f"leg {leg.id}: names no repo script" for leg in legs if not _script_paths(leg.command)
     ]
+    # The host venv's interpreter is a symlink to a system python: in the gate's container it dangles
+    # (the target is not in the image), so it is the host's to provide, not a file of the tree.
     problems += [
         f"leg {leg.id}: {path} does not exist"
         for leg in legs
         for path in _script_paths(leg.command)
-        if not (ROOT / path).is_file()
+        if not path.startswith("backend/venv/bin/") and not (ROOT / path).is_file()
     ]
     assert problems == []
 

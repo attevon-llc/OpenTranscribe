@@ -19,6 +19,7 @@ from sqlalchemy import text
 from tests.fixtures.opensearch_test_index import TEST_INDEX_REQUEST_TIMEOUT_S
 from tests.integration.deletion_residue import TeardownIncompleteError
 from tests.integration.throwaway_accounts import delete_user_rows
+from tests.integration.throwaway_accounts import release_holds_of
 
 logger = logging.getLogger(__name__)
 
@@ -268,6 +269,17 @@ def _cleanup_database(world: World) -> None:
         db.rollback()
         logger.exception("erasure world cleanup: audit rows")
         failures.append(f"audit rows: {type(exc).__name__}: {exc}")
+    finally:
+        db.close()
+    # Both accounts' holds first: a comment on the other account's held file refuses this
+    # account's deletion, so the order of the two deletes must not matter.
+    db = _db()
+    try:
+        release_holds_of(db, ids)
+    except Exception as exc:
+        db.rollback()
+        logger.exception("erasure world cleanup: releasing holds")
+        failures.append(f"holds: {type(exc).__name__}: {exc}")
     finally:
         db.close()
     for user_id in ids:

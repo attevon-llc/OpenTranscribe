@@ -395,6 +395,14 @@ stages:
           frontend crash-looping on a Flower upstream scaled to 0).
         severity: blocking
 
+      - id: offline-install
+        description: >-
+          Scenario O: the offline package, built from a provisioned model cache, installs with no
+          network (installer in a `--network none` helper, stack on an `internal: true` network),
+          the daemon records no image pull during the run, every loaded image id equals the
+          package's, and one short file uploads, reaches COMPLETED and is found by search.
+        severity: blocking
+
       # ─── Scenario H: the Helm chart on throwaway k3d clusters ────────────
       # deploy/helm/tests/install-{cpu,gpu}.sh (plan 14 "Test leg", steps 2 and 3), CPU then GPU.
       # Both blocking: a release that ships the chart and has no green GPU install fails the stage.

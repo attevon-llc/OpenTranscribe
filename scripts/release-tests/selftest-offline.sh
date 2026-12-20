@@ -65,7 +65,7 @@ FAKE
 chmod +x "$SCRATCH/bin/docker"
 export PATH="$SCRATCH/bin:$PATH"
 
-printf 'c1|ot-reltest-o-backend|ot-reltest-o\nf1|opentranscribe-backend|opentranscribe\nf2|ot-reltest-fresh-backend|ot-reltest-fresh\n' >"$FAKE_CONTAINERS"
+printf 'c1|ot-reltest-o-backend|ot-reltest-o\nf1|ot-reltest-stock-backend|ot-reltest-stock\nf2|ot-reltest-fresh-backend|ot-reltest-fresh\n' >"$FAKE_CONTAINERS"
 python3 -I - "$SCRATCH/pkg/docker-images/b.tar" <<'PY'
 import io, json, sys, tarfile
 
@@ -112,7 +112,7 @@ echo "3. cleanup touches only ot-reltest-o resources"
 : >"$FAKE_LOG"
 INSTALL_DIR="$TEST_ROOT/install" TEST_ROOT_DEFAULTED=0 oi_cleanup >/dev/null 2>&1
 if grep -qE '^(rmi|image rm)' "$FAKE_LOG"; then bad "cleanup removed an image"; else ok "no docker rmi"; fi
-if grep -qE '^(stop|rm|volume rm|network rm).*(f1|f2|opentranscribe-backend|ot-reltest-fresh)' "$FAKE_LOG"; then
+if grep -qE '^(stop|rm|volume rm|network rm).*(f1|f2|ot-reltest-stock|ot-reltest-fresh)' "$FAKE_LOG"; then
     bad "cleanup acted on a foreign container" "$(grep -E '^(stop|rm)' "$FAKE_LOG")"
 else ok "no foreign container stopped or removed"; fi
 if grep -qE '^(stop|rm).*c1' "$FAKE_LOG"; then ok "the namespace's own container was removed"; else bad "cleanup left the namespace container"; fi

@@ -58,17 +58,18 @@ def _resources(scenario: str, old_blocks: dict[str, str]) -> tuple[str, ...]:
         return ()
     if scenario == 'H':
         return ('gpu',)
-    block = {'A-tiny': 'rh-a-tiny', 'A-small': 'rh-a-small', 'C': 'rh-c'}.get(
+    block = {'A-tiny': 'rh-a-tiny', 'A-small': 'rh-a-small', 'C': 'rh-c', 'O': 'rh-o'}.get(
         scenario
     ) or old_blocks[scenario]
-    # C is a lite stack: its block and no card.
-    return (f'ports:{block}',) if scenario == 'C' else ('gpu', f'ports:{block}')
+    # C is a lite stack and O runs CPU-only: their block and no card.
+    return (f'ports:{block}',) if scenario in ('C', 'O') else ('gpu', f'ports:{block}')
 
 
 def _after(scenario: str, ids: list[str]) -> tuple[str, ...]:
     if scenario == 'A-std':
         return tuple(leg_id(s) for s in ('D', 'B-stock') if s in ids)
-    if scenario in ('A-tiny', 'A-small') and 'D' in ids:
+    # O builds its package from the model cache D leaves.
+    if scenario in ('A-tiny', 'A-small', 'O') and 'D' in ids:
         return (leg_id('D'),)
     # H waits for the stock chain: the Helm GPU install then never shares a card with a stock
     # scenario (the scheduler hands out slots, not "a card other than that one").

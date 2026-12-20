@@ -36,7 +36,6 @@ from app.schemas.transcript import SegmentSpeakerUpdate
 from app.schemas.transcript import TranscriptSegmentUpdate
 from app.services.access.request_context import RequestContext
 from app.services.audit import audit_outbox
-from app.services.audit import content_audit
 from app.services.holds.hold_guard import FREEZE_REFUSAL
 from app.services.holds.hold_guard import LEGAL_HOLD_ERROR_CODE
 from app.services.holds.hold_guard import HoldState
@@ -62,13 +61,6 @@ def _file(**overrides: Any) -> Any:
 
 def _actor() -> Any:
     return SimpleNamespace(id=3, email="owner@example.com")
-
-
-@pytest.fixture
-def audit_log(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
-    log = MagicMock(name="audit_logger")
-    monkeypatch.setattr(content_audit, "audit_logger", log)
-    return log
 
 
 @pytest.fixture

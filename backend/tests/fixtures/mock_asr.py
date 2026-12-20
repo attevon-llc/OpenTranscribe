@@ -42,15 +42,11 @@ from __future__ import annotations
 
 import contextlib
 import os
-import subprocess
-import sys
 import time
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
-from tests.fixtures.net import free_port
 from tests.fixtures.net import tcp_reachable
 
 # Never a bare literal — the `readiness-probe-target` audit detector requires
@@ -77,42 +73,12 @@ def _wait_until_serving(port: int, deadline_s: float = 10.0) -> bool:
 
 
 @pytest.fixture(scope="session")
-def mock_asr_url() -> Iterator[str]:
-    """Base URL of a running mock ASR server, reachable from the TEST process.
-
-    Reuses the compose container when it is up, otherwise starts a subprocess
-    for the session. Never skips: one of the two always works.
-    """
-    if tcp_reachable("127.0.0.1", HOST_PORT):
-        yield f"http://127.0.0.1:{HOST_PORT}"
-        return
-
-    port = free_port()
-    proc = subprocess.Popen(  # fixed argv, no shell
-        [sys.executable, str(SERVER), "--port", str(port)],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    try:
-        if not _wait_until_serving(port):
-            proc.kill()
-            pytest.fail(f"mock ASR server did not start on port {port}")
-        yield f"http://127.0.0.1:{port}"
-    finally:
-        proc.terminate()
-        try:
-            proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-
-
-@pytest.fixture(scope="session")
 def mock_asr_base_url_for_backend() -> str:
     """Base URL the BACKEND CONTAINER can reach, or skip.
 
-    Deliberately not derived from :func:`mock_asr_url`: a subprocess on the
-    host is invisible to the backend container, and a test that configured the
-    app with a host ``localhost`` URL would fail confusingly rather than skip.
+    A subprocess on the host is invisible to the backend container, and a test
+    that configured the app with a host ``localhost`` URL would fail confusingly
+    rather than skip.
     """
     if not tcp_reachable("127.0.0.1", HOST_PORT):
         pytest.skip(

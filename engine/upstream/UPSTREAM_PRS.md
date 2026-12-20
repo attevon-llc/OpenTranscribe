@@ -17,8 +17,7 @@ them as they are.
   never pushed), by default `../<crate>` beside this repository (the `local_clone` of `pins.toml`,
   relative to `$OT_UPSTREAM_CLONES`), with one local branch per topic named `ot/v080-<topic>`.
   The crate's own fmt, clippy and tests run there, with `CARGO_TARGET_DIR` outside the clone and
-  `CARGO_INCREMENTAL=0`. Our engine and
-  the spikes consume the branch through a Cargo `[patch]` (below). The patch file here is the
+  `CARGO_INCREMENTAL=0`. The engine consumes the branch through a Cargo `[patch]`. The patch file here is the
   durable copy: the branch can always be rebuilt from it.
 - **cudakit is shared with OpenProcessor** (owner decision of 2026-12-09). Its `local_branch` is
   `shared/v080`, in the worktree `cudakit/.claude/worktrees/op-shared-v080` of the clone: cudakit
@@ -127,7 +126,8 @@ Against plain `v0.5.1` the new tests do not compile, because `CacheBudget` does 
 
 **What only the GPU test proves.** That the budget reaches both caches: the model's shape cache
 from `ModelBundle::with_cache_budget`, and the scheduler's encoder cache by inheritance or through
-`SchedulerConfig::cache_budget`. That test is `#[ignore]`. It runs in M0's S7 leg (below).
+`SchedulerConfig::cache_budget`. That test is `#[ignore]`. It runs by hand
+(section "U1: running the patch's GPU test").
 
 ### The host tests the patch adds
 
@@ -142,10 +142,10 @@ from `ModelBundle::with_cache_budget`, and the scheduler's encoder cache by inhe
 - `cuda::model::tests::eviction_without_a_kept_shape_may_empty_the_cache`
 - `cuda::model::tests::a_cache_under_budget_keeps_every_shape`
 
-## U1: how M0's S7 leg uses the patched branch
+## U1: running the patch's GPU test
 
-S7's third load order runs against U1 (`spike-residency`). It builds against the local branch in
-the scriptrs clone. If that clone does not exist yet, it is rebuilt from the patch file:
+The patch's GPU test runs against the local branch in the scriptrs clone. If that clone does not
+exist yet, it is rebuilt from the patch file:
 
 ```bash
 REPO=$(git rev-parse --show-toplevel)
@@ -155,48 +155,15 @@ export CARGO_TARGET_DIR=$REPO/.claude/tmp/cargo-target/<session> CARGO_INCREMENT
 git -C "$U1" switch -c ot/v080-explicit-cache-budget v0.5.1   # skip if the branch exists
 git -C "$U1" am "$REPO/engine/upstream/patches/scriptrs/0001-explicit-cache-budget.patch"
 
-# 1. The patch's own GPU test, on GPU 1 (CUDA_VISIBLE_DEVICES remaps it to ordinal 0;
+# The patch's own GPU test, on GPU 1 (CUDA_VISIBLE_DEVICES remaps it to ordinal 0;
 #    GPU 0 is never used). The index is nvidia-smi's only under CUDA_DEVICE_ORDER=PCI_BUS_ID:
 #    CUDA's default FASTEST_FIRST may number the cards differently.
-#    SCRIPTRS_NATIVE_MODELS is the Parakeet native-weights directory S2 uses.
+#    SCRIPTRS_NATIVE_MODELS is the Parakeet native-weights directory.
 (cd "$U1" && CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 \
   SCRIPTRS_NATIVE_MODELS=<native weights dir> \
   cargo test --release --features cuda,long-form --lib gpu_caches_keep_a_byte_budget \
   -- --ignored --nocapture)
-
-# 2. The spike, built against the patched crate. A command-line [patch] leaves the spike's
-#    Cargo.toml alone. The crate version stays 0.5.1, so the `=0.5.1` pin still matches.
-#    Without --locked: the patch changes the lock file's source for scriptrs.
-(cd "$REPO/tools/engine-spikes" && \
-  cargo build --release -p spike-asr --bin spike-residency \
-  --features cuda,ct2,speakrs,scriptrs-cache-budget \
-  --config "patch.crates-io.scriptrs.path=\"$U1\"")
 ```
-
-The command-line `[patch]` was checked on 2026-12-05 against a copy of `tools/engine-spikes`:
-`cargo tree --all-features -i scriptrs` resolved scriptrs to the local path for `spike-asr`,
-`spike-coresidency` and `spike-transfer`.
-
-**What the spike still needs (before S7's third order).**
-`spike-residency` (`crates/spike-asr/src/bin/spike_residency.rs`) today records "cache-budget
-patch order: not run, needs the U1 branch". It needs:
-
-- a `scriptrs-cache-budget` feature on `spike-asr`;
-- with that feature, the Parakeet load calls
-  `ModelBundle::with_cache_budget(CacheBudget::Bytes(cache_budget_mb << 20))`, and
-  `SchedulerConfig::cache_budget` stays `None`, so the encoder cache inherits the same budget.
-
-Without the feature, the spike builds against crates.io `0.5.1`. That covers load orders 1 and 2.
-
-That feature compiles **only** against the patched crate, so `--all-features` on the spike
-workspace against crates.io would fail. Its hooks must leave it out (for example, list features
-explicitly instead of `--all-features`), or build it only with the `[patch]` above.
-`cache_budget_mb` comes from the provisional `rtx3080ti-12g` profile. Until that
-profile exists, S7 passes it on the command line and records the value.
-
-**What S7 records for the PR.** For each load order, VRAM after each load and the peak in the
-30-minute mixed run. For the third order, also the two budgets the GPU test asserts. These fill
-the evidence table of the U1 PR text.
 
 ## The pin ledger and its checker
 

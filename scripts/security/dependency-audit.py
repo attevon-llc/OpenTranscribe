@@ -68,7 +68,6 @@ CARGO_DIRS = (
     'engine/kernels/ot-nn-kernels',
     'engine/kernels/ot-whisper-kernels',
     'tools/engine-spikes',
-    'tools/engine-spikes/whisper-native',
 )
 # Version pinned like the CI install (security-scan.yml); only used when no pip-audit is on PATH.
 PIP_AUDIT_PIN = 'pip-audit==2.10.1'

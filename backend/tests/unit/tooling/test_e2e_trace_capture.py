@@ -157,7 +157,6 @@ def test_conftest_registers_the_plugin_that_wires_recorder() -> None:
     assert "TRACE_RECORDER.install(browser)" in methods["browser"]
     assert "TRACE_RECORDER.begin_item" in methods["pytest_runtest_setup"]
     assert "TRACE_RECORDER.end_item" in methods["pytest_runtest_makereport"]
-    assert "screenshot_on_failure" not in conftest or "rep_call" in conftest  # reader still present
 
 
 def test_nothing_launches_a_browser_around_the_traced_fixture() -> None:

@@ -4,8 +4,7 @@ Both engines must decode identical windows (survey section 8), so the windows co
 faster-whisper 1.2.1 itself: Silero VAD (`get_speech_timestamps`), then `collect_chunks` to at
 most 30 s. A window's audio is the concatenation of `audio[a:b]` over its sample ranges; the
 ranges are read off `collect_chunks` applied to the sample indices, so they reproduce its output
-exactly. This module supersedes `tools/engine-spikes/whisper-native/py/fw_windows.py` (deleted
-with the spike at N1).
+exactly.
 
 `pick_evenly` is pure and importable without faster-whisper; everything that decodes or runs the
 VAD imports faster-whisper lazily.

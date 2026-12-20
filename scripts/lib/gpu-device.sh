@@ -9,7 +9,7 @@
 # the pre-export snapshot below, and the test that guards them cannot disagree
 # about the membership.
 GPU_DEVICE_VARS=(
-    GPU_DEVICE_ID        # default GPU worker          (deploy/compose/docker-compose.gpu.yml)
+    GPU_DEVICE_ID        # default card, the engine's unless ENGINE_GPU_DEVICE_ID is set
     GPU_SCALE_DEVICE_ID  # --gpu-scale workers         (deploy/compose/docker-compose.gpu-scale.yml)
     ENGINE_GPU_DEVICE_ID # the engine                  (deploy/compose/docker-compose.engine-gpu.yml)
 )

@@ -35,7 +35,7 @@ phase_13_stage_rollback_tree() {
     # `get_compose_files()` can only include an overlay that is present in this
     # directory, and `docker compose down` can only stop a service some file defines.
     #
-    # Measured 2026-09-07: this staged docker-compose.{yml,prod.yml,gpu.yml} only, so
+    # Measured 2026-09-07: this staged docker-compose.{yml,prod.yml} and one GPU overlay only, so
     # docker-compose.diar-native.yml was absent, `down` left
     # opentranscribe-diar-native-1 running, and `update --rollback` exited 1 with
     # "Teardown failed and 1 container(s) remain" — failing B-1 and cascading into
@@ -70,7 +70,7 @@ phase_13_stage_rollback_tree() {
     # REMOVED here in CPU mode rather than merely not copied — otherwise a --cpu
     # rehearsal would silently roll back onto a GPU stack.
     if [[ "$TEST_USE_GPU" != "true" ]]; then
-        rm -f "$stage_rollback/deploy/compose/docker-compose.gpu.yml"
+        rm -f "$stage_rollback/deploy/compose/docker-compose.engine-gpu.yml"
     fi
     cp "$REPO_ROOT/opentranscribe.sh" "$stage_rollback/opentranscribe.sh"
     chmod +x "$stage_rollback/opentranscribe.sh"

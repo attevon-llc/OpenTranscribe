@@ -11,7 +11,7 @@ tests gated off behind stale env vars, and a progress endpoint returning a hardc
 no test referenced.
 
 ```bash
-python3 scripts/guards/audit-tests.py backend/tests        # 21 AST detectors, exits 1 on new offenders
+python3 scripts/guards/audit-tests.py backend/tests        # 23 detectors (21 AST + tree-wide orphan-fixture / orphan-helper in `orphans.py`), exits 1 on new offenders
 cd frontend && npm run test:audit                   # the vitest sibling, 10 detectors
 npm run test:audit:selftest                         #   ...and ITS self-test (prints its case count; 32 when last counted)
 python3 scripts/test/analyze-test-timing.py <junit.xml> [--baseline baseline.xml]

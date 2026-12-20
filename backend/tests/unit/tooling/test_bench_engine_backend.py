@@ -32,11 +32,6 @@ def eb() -> Any:
     return _load("bench_parallel.engine_backend")
 
 
-@pytest.fixture
-def rb() -> Any:
-    return _load("run_benchmark")
-
-
 def test_selection_writes_the_engine_families_and_the_user_family(eb):
     sel = eb.Selection("parakeet", "parakeet-tdt-0.6b-v3")
     calls = sel.settings_payloads()

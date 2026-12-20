@@ -373,7 +373,7 @@ def _gpu_rows(*rows: str) -> str:
     ("other", "refused"),
     [
         ("transcribe-app|opentranscribe-backend:latest|1", True),
-        # the stats-only celery-cpu-worker reservation (deploy/compose/docker-compose.gpu.yml): no model
+        # a `count: all` reservation loads no model and is never counted as a holder
         ("transcribe-app|davidamacey/opentranscribe-backend:latest|all", False),
         ("transcribe-app|opentranscribe-backend:latest|0", False),
         ("transcribe-app|opentranscribe-backend:latest|", False),

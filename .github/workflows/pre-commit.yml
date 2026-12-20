@@ -80,7 +80,7 @@ env:
   # paths of the `changes` job, and the toolchain, cargo tools and cargo cache steps are skipped
   # with them, so a PR that touches no Rust pays for none of it (pipeline review row N7).
   # test_superseded_hook_skips.py fails if the list or the filter stops covering a hook's files.
-  RUST_HOOKS: engine-spikes-fmt,engine-spikes-clippy,engine-spikes-test,engine-spikes-doc,engine-spikes-deny,engine-spikes-shear,whisper-native-fmt,whisper-native-clippy,whisper-native-shear,whisper-native-test,whisper-native-doc-deny,guard-rust-unused-pub
+  RUST_HOOKS: engine-spikes-fmt,engine-spikes-clippy,engine-spikes-test,engine-spikes-doc,engine-spikes-deny,engine-spikes-shear,guard-rust-unused-pub
   # The two hooks that install docs-site (docs-build at the push stage, docs-typecheck at the commit
   # stage) are skipped unless the PR touches the `docs` paths: a backend-only PR no longer pays an
   # uncached `npm ci` of docs-site and a Docusaurus build (pipeline review row N8).
@@ -134,7 +134,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install pre-commit
 
-      # The spike workspace hooks (engine-spikes-*, whisper-native-*) run cargo. rustup does not
+      # The spike workspace hooks (engine-spikes-*) run cargo. rustup does not
       # install the toolchain a rust-toolchain.toml names on its own (rustup book, "Overrides"),
       # so install it, and cargo-deny and cargo-shear, which are not on the runner image: without
       # them the deny and shear hooks fail on any PR touching tools/engine-spikes/. Both stages
@@ -157,8 +157,8 @@ jobs:
         with:
           shear: "true"
 
-      # The registry and the hooks' build output (.claude/tmp/cargo-target: the spike workspace,
-      # whisper-native and unused-pub targets), as engine.yml caches its own. Keyed per stage
+      # The registry and the hooks' build output (.claude/tmp/cargo-target: the spike workspace
+      # and unused-pub targets), as engine.yml caches its own. Keyed per stage
       # (the legs build different targets) on the lock and toolchain files that decide the build
       # (actions/cache docs: https://github.com/actions/cache#creating-a-cache-key).
       - name: Cache cargo registry and the hook build output

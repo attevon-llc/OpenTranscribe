@@ -1285,6 +1285,7 @@ backend/tests/parity/ledger/release-journeys-once.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/rs-4.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/rs-4c.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/rs-5.tsv	keep	keep	-	-	-	keep	-
+backend/tests/parity/ledger/slot3.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/speed-l2b.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/sps.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/sql-final.tsv	keep	keep	-	-	-	keep	-

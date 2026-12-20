@@ -41,6 +41,7 @@ def _run(
     legs: str,
     *,
     gpu: dict[str, int] | None = None,
+    lazy: dict[str, int] | None = None,
     coord_dir: Path | None = None,
     **ctx: Any,
 ) -> dict[str, Any]:
@@ -54,7 +55,7 @@ def _run(
         gate_poll_s=0.05,
         **ctx,
     )
-    pool = scheduler.ResourcePool(table.tracks, gpu or {"1": 1})
+    pool = scheduler.ResourcePool(table.tracks, gpu or {"1": 1}, lazy_slots=lazy)
     sched = scheduler.Scheduler(
         table, list(table.legs), pool, context, coord=scheduler.HostCoord(coord_dir)
     )
@@ -128,7 +129,12 @@ def _dump(name: str, tmp_path: Path, *names: str) -> str:
     return 'echo "' + "|".join(f"${v}" for v in names) + f'" > {tmp_path}/{name}.env'
 
 
-SHARD_VARS = ("OT_TEST_SHARDS", "OT_TEST_SHARD_CARDS", "OT_TEST_DURATIONS_DIR")
+SHARD_VARS = (
+    "OT_TEST_SHARDS",
+    "OT_TEST_SHARD_CARDS",
+    "OT_TEST_DURATIONS_DIR",
+    "OT_TEST_SHARD_KINDS",
+)
 
 
 def test_gpu_n_takes_one_slot_on_each_of_n_distinct_cards(tmp_path: Path) -> None:
@@ -140,23 +146,34 @@ def test_gpu_n_takes_one_slot_on_each_of_n_distinct_cards(tmp_path: Path) -> Non
     assert gpus == ["gpu:1", "gpu:2"]
 
 
-def _sharded(tmp_path: Path, gpu: dict[str, int]) -> tuple[Any, list[str]]:
+def _sharded(
+    tmp_path: Path, gpu: dict[str, int], lazy: dict[str, int] | None = None
+) -> tuple[Any, list[str]]:
     leg = _leg(
         "test",
         _dump("test", tmp_path, *SHARD_VARS),
         resources=["gpu:shards", "ports:test-1"],
     )
-    got = _run(tmp_path, leg, gpu=gpu)
+    got = _run(tmp_path, leg, gpu=gpu, lazy=lazy)
     return got["test"], _env_of(tmp_path, "test", *SHARD_VARS)
 
 
 def test_the_sharded_leg_takes_four_slots_when_four_exist(tmp_path: Path) -> None:
-    result, (shards, cards, durations) = _sharded(tmp_path, {"1": 1, "2": 3})
+    result, (shards, cards, durations, kinds) = _sharded(tmp_path, {"1": 1, "2": 3})
     assert result.verdict == V.PASS
     assert shards == "4"
     assert sorted(cards.split()) == ["1", "2", "2", "2"]
+    assert kinds == "own own own own", "a pool with no lazy slot grants only own slots"
     assert durations == ".test-matrix/durations"
     assert {f"ports:test-{i}" for i in range(1, 5)} <= set(result.resources.split())
+
+
+def test_the_sharded_leg_takes_the_lazy_slot_last_and_names_it(tmp_path: Path) -> None:
+    """Owner decision 2026-12-20: GPU 2's third stack runs the lazy profile; the grant says which."""
+    result, (shards, cards, _, kinds) = _sharded(tmp_path, {"1": 1, "2": 3}, {"2": 1})
+    assert (result.verdict, shards) == (V.PASS, "4")
+    assert cards.split() == ["2", "2", "1", "2"]
+    assert kinds.split() == ["own", "own", "own", "lazy"]
 
 
 def test_the_sharded_leg_takes_two_then_one_and_never_more_than_the_pool(
@@ -164,9 +181,9 @@ def test_the_sharded_leg_takes_two_then_one_and_never_more_than_the_pool(
 ) -> None:
     (tmp_path / "a").mkdir()
     (tmp_path / "b").mkdir()
-    result, (shards, cards, _) = _sharded(tmp_path / "a", {"1": 1, "2": 2})
+    result, (shards, cards, _, _) = _sharded(tmp_path / "a", {"1": 1, "2": 2})
     assert (result.verdict, shards, len(cards.split())) == (V.PASS, "2", 2)
-    result, (shards, cards, _) = _sharded(tmp_path / "b", {"1": 1})
+    result, (shards, cards, _, _) = _sharded(tmp_path / "b", {"1": 1})
     assert (result.verdict, shards, cards) == (V.PASS, "1", "1")
     assert "ports:test-2" not in result.resources
 
@@ -381,8 +398,10 @@ def _pool(env: dict[str, str], apps: str = "") -> Any:
 
 def test_the_gpu_pool_defaults_to_cards_1_and_2_never_gpu_0() -> None:
     pool = _pool({})
-    # Each card's slot is what an engine on it commits: one on the 12 GB card, two on the A6000.
-    assert pool.gpu_total == {"1": 1, "2": 2}
+    # Each card's slot is what an engine on it commits: one on the 12 GB card, two pinned and one
+    # lazy on the A6000 (scripts/lib/gpu_slots.py header).
+    assert pool.gpu_total == {"1": 1, "2": 3}
+    assert pool.lazy_total == {"1": 0, "2": 1}
     assert pool.uuids == {"1": "GPU-b", "2": "GPU-c"}
     assert pool.env["OT_GPU_BOOKED"] == "1,2"
 
@@ -400,14 +419,51 @@ def test_the_pool_exports_no_engine_vram_budget(booked: str) -> None:
     assert _pool({"OT_ENGINE_SLOT_MIB": "6144"}).env["OT_ENGINE_SLOT_MIB"] == "6144"
 
 
-def test_this_hosts_cards_run_the_release_test_as_two_shards_on_the_a6000(tmp_path: Path) -> None:
-    """GPU 1 holds one stack and GPU 2 two: 3 slots, so 2 shards (SHARD_COUNTS is 4, 2, 1)."""
+def _test_leg_grant(tmp_path: Path, apps: str = "") -> Any:
     table = model.load(
         write_table(tmp_path / "legs.toml", _leg("test", resources=["gpu:shards", "ports:test-1"]))
     )
-    pool = cli.gpu_pool(table.tracks, {}, lambda: (GPUS, ""))
-    grant = pool.try_acquire(table.legs["test"])
-    assert grant is not None and grant.cards == ("2", "2")
+    pool = cli.gpu_pool(table.tracks, {}, lambda: (GPUS, apps))
+    return pool.try_acquire(table.legs["test"])
+
+
+def test_this_hosts_cards_run_the_release_test_as_four_shards(tmp_path: Path) -> None:
+    """GPU 1 holds one stack and GPU 2 two pinned and one lazy: 4 slots, so 4 shards.
+
+    The A6000's pinned profile stays in the test leg: its two own slots carry shards 1 and 2.
+    """
+    grant = _test_leg_grant(tmp_path)
+    assert grant is not None
+    assert grant.cards == ("2", "2", "1", "2")
+    assert grant.kinds == ("own", "own", "own", "lazy")
+    env = runner.leg_env({}, "test", tmp_path, "otp-x", grant.cards, {}, 4, grant.kinds)
+    assert env["OT_TEST_SHARD_CARDS"] == "2 2 1 2"
+    assert env["OT_TEST_SHARD_KINDS"] == "own own own lazy"
+
+
+def test_three_slots_fall_back_to_two_shards_that_carry_every_test(tmp_path: Path) -> None:
+    """16000 MiB of foreign use on GPU 2 leaves one pinned and one lazy slot: 3 in all, so k=2."""
+    grant = _test_leg_grant(tmp_path, "GPU-c, 77, 16000\n")
+    assert grant is not None
+    assert grant.cards == ("1", "2") and grant.kinds == ("own", "own")
+
+
+def test_a_one_slot_leg_never_takes_a_lazy_slot(tmp_path: Path) -> None:
+    """A leg that is not sharded runs the card's own profile, so it needs an own slot."""
+    table = model.load(write_table(tmp_path / "legs.toml", _leg("g", resources=["gpu"])))
+    pool = scheduler.ResourcePool(table.tracks, {"2": 3}, lazy_slots={"2": 1})
+    held = [pool.try_acquire(table.legs["g"]) for _ in range(3)]
+    assert [g.cards if g else None for g in held] == [("2",), ("2",), None]
+    assert pool.never_fits(table.legs["g"]) is None
+    pool.release(held[0])
+    again = pool.try_acquire(table.legs["g"])
+    assert again is not None and again.kinds == ("own",)
+
+
+def test_a_card_with_only_a_lazy_slot_never_fits_a_one_slot_leg(tmp_path: Path) -> None:
+    table = model.load(write_table(tmp_path / "legs.toml", _leg("g", resources=["gpu"])))
+    pool = scheduler.ResourcePool(table.tracks, {"2": 1}, lazy_slots={"2": 1})
+    assert "own slot" in (pool.never_fits(table.legs["g"]) or "")
 
 
 def test_the_gpu_pool_counts_foreign_use_and_refuses_gpu_0_without_a_relay() -> None:
@@ -416,11 +472,13 @@ def test_the_gpu_pool_counts_foreign_use_and_refuses_gpu_0_without_a_relay() -> 
     lib = cli._gpu_slots_lib()
     with pytest.raises(lib.CardRefusedError, match="OT_GPU0_RELAY_REF"):
         _pool({"OT_GPU_BOOKED": "0,1"})
-    assert _pool({"OT_GPU_BOOKED": "0", "OT_GPU0_RELAY_REF": "m-1"}).gpu_total == {"0": 2}
+    assert _pool({"OT_GPU_BOOKED": "0", "OT_GPU0_RELAY_REF": "m-1"}).gpu_total == {"0": 3}
 
 
 def test_gpu_pool_slots_override_wins_and_one_card_legs_get_the_helm_uuid(tmp_path: Path) -> None:
     assert _pool({"OT_PIPELINE_GPU_SLOTS": "1:2,2:1"}).gpu_total == {"1": 2, "2": 1}
+    planned = _pool({"OT_PIPELINE_GPU_SLOTS": "1:1,2:2+1"})
+    assert (planned.gpu_total, planned.lazy_total) == ({"1": 1, "2": 3}, {"1": 0, "2": 1})
     env = runner.leg_env({}, "rehearse", tmp_path, "otp-x", ("2",), {"2": "GPU-c"}, 0)
     assert env["OT_HELM_GPU_UUID"] == "GPU-c"
     assert "OT_TEST_SHARDS" not in env
@@ -432,10 +490,11 @@ def test_a_whole_card_leg_takes_every_slot_of_one_card_and_one_slot_of_another(
     """D-015: vLLM takes 0.85 of its card, so the LLM leg must hold every slot of that card."""
     table = model.load(write_table(tmp_path / "legs.toml", _leg("llm", resources=["gpu:card+1"])))
     leg = table.legs["llm"]
-    pool = scheduler.ResourcePool(table.tracks, {"1": 1, "2": 3})
+    pool = scheduler.ResourcePool(table.tracks, {"1": 1, "2": 3}, lazy_slots={"2": 1})
     grant = pool.try_acquire(leg)
     assert grant is not None
     assert grant.cards == ("1", "2", "2", "2"), "the one-slot card first, then the whole card"
+    assert grant.kinds == ("own", "own", "own", "lazy"), "the whole card includes its lazy slot"
     other = model.Leg("g", "", "true", ("check",), 10, 1, resources=("gpu",))
     assert pool.try_acquire(other) is None, "no slot of either card is left for another leg"
     env = runner.leg_env({}, "llm", tmp_path, "otp-x", grant.cards, {}, 0)

@@ -11,9 +11,10 @@ repeated, in full, by the leg that owns it, so nothing is skipped by passing:
   error (an import, a fixture, a marker) fails the run at minute 12 or later otherwise. The e2e
   suite refuses to start without a stack, so its URLs are a matching pair of closed local ports:
   collection never connects.
-* ``gpu``: ``scripts/lib/gpu_slots.py check`` for the cards and shard count this leg was granted
-  (``OT_TEST_SHARD_CARDS``, the same grant the ``test`` leg gets): foreign GPU use that arrived since
-  the run began shows here, not 33 minutes into the ``test`` leg.
+* ``gpu``: ``scripts/lib/gpu_slots.py check`` for the cards, shard count and lazy slots this leg
+  was granted (``OT_TEST_SHARD_CARDS`` and ``OT_TEST_SHARD_KINDS``, the same grant the ``test`` leg
+  gets): foreign GPU use that arrived since the run began shows here, not 33 minutes into the
+  ``test`` leg.
 * ``ports``: every host-port block the stack legs hold is free, and no two blocks overlap.
 * ``images``: the third-party images of the base compose file and the test overlays are local (a
   missing one is pulled now, off the critical path).
@@ -133,27 +134,41 @@ def collect(repo: Path, env: Mapping[str, str], run: Runner) -> Outcome:
 
 
 def gpu(repo: Path, env: Mapping[str, str], run: Runner) -> Outcome:
-    """The granted cards hold the shards planned on them (``gpu_slots.py check``)."""
+    """The granted cards hold the shards planned on them, lazy ones included (``gpu_slots.py check``)."""
     cards = env.get('OT_TEST_SHARD_CARDS', '').split()
     if not cards:
         return Outcome('gpu', False, 'no OT_TEST_SHARD_CARDS: this leg was not granted shard slots')
+    kinds = env.get('OT_TEST_SHARD_KINDS', '').split() or ['own'] * len(cards)
+    if len(kinds) != len(cards):
+        return Outcome(
+            'gpu',
+            False,
+            f'OT_TEST_SHARD_KINDS names {len(kinds)} slot(s) for {len(cards)} card(s): {" ".join(kinds)}',
+        )
+    holders = collections.Counter(cards)
+    lazy = collections.Counter(c for c, k in zip(cards, kinds, strict=True) if k == 'lazy')
     red: list[str] = []
-    for card, holders in sorted(collections.Counter(cards).items()):
+    for card, count in sorted(holders.items()):
         argv = [
             sys.executable,
             'scripts/lib/gpu_slots.py',
             'check',
             card,
             '--holders',
-            str(holders),
+            str(count),
+            '--lazy',
+            str(lazy[card]),
         ]
         code, out = run(argv, repo, env)
         if code != 0:
-            red.append(f'GPU {card} cannot hold {holders} stack(s) (exit {code}): {_tail(out)}')
+            red.append(f'GPU {card} cannot hold {count} stack(s) (exit {code}): {_tail(out)}')
     if red:
         return _fail('gpu', red)
     return Outcome(
-        'gpu', True, f'{len(cards)} shard stack(s) fit on cards {" ".join(sorted(set(cards)))}'
+        'gpu',
+        True,
+        f'{len(cards)} shard stack(s), {sum(lazy.values())} lazy, fit on cards '
+        f'{" ".join(sorted(set(cards)))}',
     )
 
 

@@ -186,12 +186,29 @@ def test_gpu_checks_each_granted_card_with_the_shards_planned_on_it() -> None:
     fake = Fake()
     done = preflight.gpu(REPO, {"OT_TEST_SHARD_CARDS": "2 2 1"}, fake)
     assert done.ok, done
-    calls = sorted(" ".join(a[-4:]) for a, _ in fake.calls)
-    assert calls == ["check 1 --holders 1", "check 2 --holders 2"]
+    calls = sorted(" ".join(a[-6:]) for a, _ in fake.calls)
+    assert calls == ["check 1 --holders 1 --lazy 0", "check 2 --holders 2 --lazy 0"]
+
+
+def test_gpu_checks_the_lazy_shards_the_grant_names() -> None:
+    """Three stacks on the A6000 fit only when the grant puts one on the lazy profile."""
+    fake = Fake()
+    env = {"OT_TEST_SHARD_CARDS": "2 2 1 2", "OT_TEST_SHARD_KINDS": "own own own lazy"}
+    done = preflight.gpu(REPO, env, fake)
+    assert done.ok, done
+    calls = sorted(" ".join(a[-6:]) for a, _ in fake.calls)
+    assert calls == ["check 1 --holders 1 --lazy 0", "check 2 --holders 3 --lazy 1"]
+    assert "1 lazy" in done.detail
+
+
+def test_gpu_fails_when_the_kinds_do_not_match_the_cards() -> None:
+    env = {"OT_TEST_SHARD_CARDS": "2 2 1 2", "OT_TEST_SHARD_KINDS": "own lazy"}
+    done = preflight.gpu(REPO, env, Fake())
+    assert not done.ok and "OT_TEST_SHARD_KINDS" in done.detail
 
 
 def test_gpu_fails_when_a_card_cannot_hold_its_shards() -> None:
-    fake = Fake(("check 2 --holders 2", 1, "GPU 2 holds 1 stack(s), 2 asked"))
+    fake = Fake(("check 2 --holders 2 --lazy 0", 1, "GPU 2 holds 1 stack(s), 2 asked"))
     done = preflight.gpu(REPO, {"OT_TEST_SHARD_CARDS": "2 2"}, fake)
     assert not done.ok and "GPU 2 cannot hold 2 stack(s) (exit 1)" in done.detail
 

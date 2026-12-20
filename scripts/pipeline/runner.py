@@ -72,10 +72,12 @@ def leg_env(
     cards: tuple[str, ...],
     uuids: dict[str, str],
     shards: int,
+    kinds: tuple[str, ...] = (),
 ) -> dict[str, str]:
     """The environment one leg runs with: the run's identity, its artefact dir, its GPU grant.
 
-    ``cards`` has one entry per granted slot. ``OT_ARTIFACTS_DIR`` is the root
+    ``cards`` has one entry per granted slot and ``kinds`` its kind (``own`` or ``lazy``; empty
+    means every slot is own). ``OT_ARTIFACTS_DIR`` is the root
     ``scripts/lib/artifacts-dir.sh`` reads, so the runners write JUnit and logs under the run
     dir instead of ``/tmp`` (KR-P002). CUDA numbers cards by speed unless told otherwise, so
     ``CUDA_DEVICE_ORDER=PCI_BUS_ID`` keeps an index meaning the card ``nvidia-smi`` shows.
@@ -97,6 +99,7 @@ def leg_env(
         env.update(
             OT_TEST_SHARDS=str(shards),
             OT_TEST_SHARD_CARDS=' '.join(cards),
+            OT_TEST_SHARD_KINDS=' '.join(kinds or ('own',) * len(cards)),
             OT_TEST_DURATIONS_DIR=DURATIONS_DIR,
         )
     return env

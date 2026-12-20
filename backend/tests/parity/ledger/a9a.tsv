@@ -1,0 +1,2 @@
+# A9a: the strict-xfail list of unverified routes was emptied; every route now has a verdict.
+backend/tests/unit/startup/test_route_has_a_caller.py::test_not_yet_verified_entries_are_real_routes	replaced by test_no_frontend_caller_entries_are_real_routes and test_declared_api_only_routes_have_no_frontend_caller: _NOT_YET_VERIFIED no longer exists, its 36 routes are declared in NO_FRONTEND_CALLER (B, M or C) or seen by the scanner (the CSV export link)

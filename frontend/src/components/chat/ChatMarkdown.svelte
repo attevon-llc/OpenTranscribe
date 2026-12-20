@@ -235,7 +235,7 @@
     border: 1px solid var(--border-color);
     border-radius: var(--radius-sm);
     padding: 0.1em 0.35em;
-    font-size: 0.875em;
+    font-size: var(--font-size-inline-code);
     font-family: var(--font-mono);
   }
 
@@ -350,7 +350,7 @@
   /* Math is native MathML (KaTeX `output: 'mathml'`), so no KaTeX stylesheet is needed. */
   .chat-markdown :global(math) {
     font-family: 'Latin Modern Math', 'STIX Two Math', 'Cambria Math', math;
-    font-size: 1.05em;
+    font-size: var(--font-size-inline-math);
   }
 
   .chat-markdown :global(.chat-math-display) {

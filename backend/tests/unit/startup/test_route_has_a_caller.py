@@ -37,7 +37,6 @@ from __future__ import annotations
 import re
 from functools import cache
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -128,122 +127,113 @@ NO_FRONTEND_CALLER: dict[str, str] = {
     "/api/admin/privacy-policy/purge-reverify": "API-only operator command (#1334): runs the scheduled privacy.purge_reverify now; documented in docs-site/docs/operations/upgrading-to-0-7-0.md, pinned by api/privacy_purge/test_privacy_purge_reverify_command.py",
     "/api/admin/data-integrity/storage/keys": "API-only: operator probe paired with `python -m app.scripts.split_shared_storage_paths`; documented as an API read in docs-site/docs/operations/object-storage.md",
     # v400 (#362 lane C5). CommentSection.svelte serves BOTH planes from one
-}
-
-#: Routes this scanner found no frontend call site for, after the axios/fetch/
-#: EventSource scan AND a manual full-route-suffix grep across frontend/src.
-#: Tracked as **strict** xfails, not silently allow-listed — mirrors
-#: `_NOT_YET_BRIDGED` in `test_auth_config_has_readers.py`: the moment a real
-#: caller is wired (or found), this test starts passing, which XPASSes the
-#: strict xfail and fails the suite, forcing the entry to be deleted rather
-#: than rot. Grouped by what the manual investigation actually turned up —
-#: several apparent near-matches during triage were false positives (see
-#: reasons below), which is itself evidence these are unreached rather than
-#: reached through a pattern the scanner can't parse.
-_MAINTENANCE_OPS_REASON = (
-    "No frontend call site found (axios/fetch/EventSource scan + manual grep). "
-    "Named/shaped like a one-time admin maintenance or migration trigger "
-    "(repair/recompute/cleanup/migration/debug) — plausibly curl/API-doc invoked "
-    "by an operator, not the SPA. Needs product review: wire an admin-UI panel, "
-    "or confirm intentionally API-only and move to NO_FRONTEND_CALLER with that reason."
-)
-_NO_ADMIN_PANEL_REASON = (
-    "No frontend call site found. Matches this codebase's documented "
-    "no-admin-UI-yet precedent (see backend/app/auth/CLAUDE.md: IdP group "
-    "mappings, directory sync) — a real capability with no SPA panel over it, "
-    "not confirmed dead. Needs product review to decide UI vs formal "
-    "NO_FRONTEND_CALLER disposition."
-)
-_UNVERIFIED_REASON = (
-    "No frontend call site found (axios/fetch/EventSource scan + manual grep "
-    "for the route's distinguishing path segments — a few plausible-looking "
-    "text matches were checked and turned out to be unrelated UI strings, e.g. "
-    "a CSS class or an unrelated word, not a call to this route). Needs product "
-    "review."
-)
-_USAGE_REASON = (
-    "Issue #790: the self-host AI usage panel (components/settings/LLMUsagePanel.svelte) "
-    "calls GET /usage/me; this per-day series behind a usage chart has no chart yet. "
-    "The chart is the follow-up usage-UI lane's to build, or this route's to delete."
-)
-
-_SUPPORT_ACCESS_REASON = (
-    "Issue #1122 backend phase 3: the support-access API ships before its UI (a separate "
-    "frontend change builds the request, approval and use-log screens against this contract). "
-    "Strict xfail so the entry is deleted the moment the SPA calls the route."
-)
-
-_VOICEPRINT_UPGRADE_REASON = (
-    "v0.8.0 Wave E LE-C1: the voiceprint upgrade admin, banner and review-queue API ships "
-    "before its UI, which is lane LE-C2's (the v0.8.0 speaker-embedding cutover design notes). Strict "
-    "xfail so the entry is deleted the moment the SPA calls the route."
-)
-
-_V3_V4_EMBEDDING_REASON = (
-    "v0.8.0 Wave E: the voiceprint upgrade tab replaced EmbeddingMigrationSettings and "
-    "EmbeddingConsistencySettings, and 1182d1bea deleted both panels, so these v3/v4 routes lost "
-    "their only caller. They are LE-E's to delete (the v0.8.0 speaker-embedding cutover design notes, "
-    "'Endpoints'); test_not_yet_verified_entries_are_real_routes then fails until this entry goes."
-)
-
-_NOT_YET_VERIFIED: dict[str, str] = {
-    # --- voiceprint upgrade (v0.8.0 Wave E): LE-C2's lib/api/voiceprintUpgrade.ts now calls
-    # the status, pause/resume/stop/throttle, banner and review-queue routes, so their entries
-    # are gone. The CSV export is an href (UPGRADE_EXPORT_URLS), which this scanner cannot see.
-    "/api/admin/voiceprint-upgrade/export.csv": _VOICEPRINT_UPGRADE_REASON,
-    # --- v3/v4 embedding migration: SPA panels deleted ahead of LE-E ---
-    "/api/embeddings/migration/status": _V3_V4_EMBEDDING_REASON,
-    # --- support-access grants (#1122): backend lands first, the SPA follows ---
-    "/api/support-access/grants/{grant_uuid}/uses": _SUPPORT_ACCESS_REASON,
-    "/api/org-admin/support-access": _SUPPORT_ACCESS_REASON,
-    "/api/org-admin/support-access/{grant_uuid}/uses": _SUPPORT_ACCESS_REASON,
-    "/api/org-admin/support-access/{grant_uuid}/approve": _SUPPORT_ACCESS_REASON,
-    "/api/org-admin/support-access/{grant_uuid}/deny": _SUPPORT_ACCESS_REASON,
-    "/api/users/me/support-access": _SUPPORT_ACCESS_REASON,
-    "/api/users/me/support-access/{grant_uuid}/uses": _SUPPORT_ACCESS_REASON,
-    "/api/users/me/support-access/{grant_uuid}/approve": _SUPPORT_ACCESS_REASON,
-    "/api/users/me/support-access/{grant_uuid}/deny": _SUPPORT_ACCESS_REASON,
-    # --- admin maintenance / migration / repair triggers ---
-    "/api/admin/engine-settings/metrics": _MAINTENANCE_OPS_REASON,
-    "/api/admin/media-duration-backfill": _MAINTENANCE_OPS_REASON,
-    "/api/admin/timing": _MAINTENANCE_OPS_REASON,
-    "/api/admin/timing/{task_id}": _MAINTENANCE_OPS_REASON,
-    "/api/admin/timing-summary/recent": _MAINTENANCE_OPS_REASON,
-    "/api/search/repair-indices": _MAINTENANCE_OPS_REASON,
-    "/api/search/models/neural/{model_name:path}/register": _MAINTENANCE_OPS_REASON,
-    # "/api/search/models/neural/status" removed (issue #625): SearchSettings.svelte now
-    # calls it (~line 160), with vitest coverage in SearchSettings.bootstrap.test.ts and
-    # SearchSettings.reembed.test.ts asserting the exact call.
-    "/api/files/management/stuck": _MAINTENANCE_OPS_REASON,
-    "/api/files/management/cleanup-orphaned": _MAINTENANCE_OPS_REASON,
-    # --- exists, no admin UI panel over it yet (documented pattern) ---
-    "/api/admin/gdpr/erase-user/{user_uuid}": _NO_ADMIN_PANEL_REASON,
-    "/api/org-admin/gdpr/erase-organization": _NO_ADMIN_PANEL_REASON,
-    "/api/org-admin/gdpr/erase-user/{user_uuid}": _NO_ADMIN_PANEL_REASON,
-    # issue #1353: erasure is driven by curl and receipts are API-only on purpose (decision 10);
-    # AdminApi must not name gdpr|erase methods (admin.lockedAccountsQuarantine.test.ts).
-    "/api/admin/gdpr/erase-file/{file_uuid}": _NO_ADMIN_PANEL_REASON,
-    "/api/admin/gdpr/erasures": _NO_ADMIN_PANEL_REASON,
-    "/api/admin/gdpr/erasures/{ledger_uuid}/receipts": _NO_ADMIN_PANEL_REASON,
-    "/api/admin/gdpr/erasure-receipt/ignored-indices": _NO_ADMIN_PANEL_REASON,
-    "/api/org-admin/gdpr/erase-file/{file_uuid}": _NO_ADMIN_PANEL_REASON,
-    # issue #1105: GET /org-admin/gdpr/erasures and its /cancel now have a caller
-    # (OrgAdminApi.listScheduledErasures / cancelScheduledErasure, OrgScheduledErasuresPanel).
-    # Handing the organization to another administrator is API-only, like requesting an erasure:
-    # a rare, deliberate act of the owner that the plan does not put behind a button.
-    "/api/org-admin/ownership/transfer": _NO_ADMIN_PANEL_REASON,
-    "/api/org-admin/gdpr/erasures/{ledger_uuid}/receipts": _NO_ADMIN_PANEL_REASON,
-    # issue #576: /admin/files/{file_uuid}/quarantine, /release and /files/quarantined
-    # now have a caller (AdminApi.quarantineFile / releaseFile / listQuarantinedFiles),
-    # so these three xfail entries were removed — leaving them would make the test
-    # XPASS(strict) and fail every commit in the worktree.
-    # --- unverified: no call site found, no specific alternate explanation ---
-    "/api/tasks/{task_id}": _UNVERIFIED_REASON,
-    "/api/admin/users/{user_uuid}": _UNVERIFIED_REASON,
-    "/api/files/batch-extract": _UNVERIFIED_REASON,
-    "/api/files/{file_uuid}/force": _UNVERIFIED_REASON,
-    "/api/files/{file_uuid}/recover": _UNVERIFIED_REASON,
-    "/api/usage/me/daily": _USAGE_REASON,
+    # --- Verdicts of the 36 former _NOT_YET_VERIFIED routes (class A is the CSV export, seen by the
+    # scanner below). B: kept operator API, M: organizations only, C: dead, deleted by a later lane. ---
+    "/api/admin/gdpr/erase-user/{user_uuid}": (
+        "B: operator or integration API of this build, GDPR erasure driven by curl (decision 10 of issue #1353, AdminApi must not name erase methods); documented in docs-site/docs/configuration/api-operator-routes.md (section erasure-and-receipts)"
+    ),
+    "/api/admin/gdpr/erase-file/{file_uuid}": (
+        "B: operator or integration API of this build, GDPR file erasure driven by curl; documented in docs-site/docs/configuration/api-operator-routes.md (section erasure-and-receipts)"
+    ),
+    "/api/admin/gdpr/erasures": (
+        "B: operator or integration API of this build, lists the erasure ledger; documented in docs-site/docs/configuration/api-operator-routes.md (section erasure-and-receipts)"
+    ),
+    "/api/admin/gdpr/erasures/{ledger_uuid}/receipts": (
+        "B: operator or integration API of this build, erasure receipts, API-only on purpose; documented in docs-site/docs/configuration/api-operator-routes.md (section erasure-and-receipts)"
+    ),
+    "/api/admin/gdpr/erasure-receipt/ignored-indices": (
+        "B: operator or integration API of this build, receipt probe setting, documented in docs-site/docs/operations/gdpr-erasure.md; documented in docs-site/docs/configuration/api-operator-routes.md (section erasure-and-receipts)"
+    ),
+    "/api/admin/engine-settings/metrics": (
+        "B: operator or integration API of this build, engine metrics read, named in docs-site/docs/operations/upgrading-to-0-7-0-api.md; documented in docs-site/docs/configuration/api-operator-routes.md (section maintenance-and-timing)"
+    ),
+    "/api/admin/media-duration-backfill": (
+        "B: operator or integration API of this build, one-time maintenance trigger, documented in docs-site/docs/operations/storage-recovery.md; documented in docs-site/docs/configuration/api-operator-routes.md (section maintenance-and-timing)"
+    ),
+    "/api/admin/timing": (
+        "B: operator or integration API of this build, pipeline timing read, documented in docs-site/docs/developer-guide/pipeline-timing.md; documented in docs-site/docs/configuration/api-operator-routes.md (section maintenance-and-timing)"
+    ),
+    "/api/admin/timing/{task_id}": (
+        "B: operator or integration API of this build, per-task pipeline timing read, documented in docs-site/docs/developer-guide/pipeline-timing.md; documented in docs-site/docs/configuration/api-operator-routes.md (section maintenance-and-timing)"
+    ),
+    "/api/admin/timing-summary/recent": (
+        "B: operator or integration API of this build, recent timing summary, documented in docs-site/docs/developer-guide/pipeline-timing.md; documented in docs-site/docs/configuration/api-operator-routes.md (section maintenance-and-timing)"
+    ),
+    "/api/search/repair-indices": (
+        "B: operator or integration API of this build, search index repair trigger, documented in docs-site/docs/operations/restore.md; documented in docs-site/docs/configuration/api-operator-routes.md (section maintenance-and-timing)"
+    ),
+    "/api/search/models/neural/{model_name:path}/register": (
+        "B: operator or integration API of this build, neural model registration, documented in docs-site/docs/configuration/neural-search-hybrid.md; documented in docs-site/docs/configuration/api-operator-routes.md (section maintenance-and-timing)"
+    ),
+    "/api/files/management/stuck": (
+        "B: operator or integration API of this build, stuck-file listing for cron jobs, documented in docs-site/docs/operations/runbooks-processing.md; documented in docs-site/docs/configuration/api-operator-routes.md (section maintenance-and-timing)"
+    ),
+    "/api/files/management/cleanup-orphaned": (
+        "B: operator or integration API of this build, stuck-file recovery for cron jobs, documented in docs-site/docs/operations/runbooks-processing.md; documented in docs-site/docs/configuration/api-operator-routes.md (section maintenance-and-timing)"
+    ),
+    "/api/tasks/{task_id}": (
+        "B: operator or integration API of this build, per-task status for scripts that poll a task; documented in docs-site/docs/configuration/api-operator-routes.md (section task-file-and-account-operations)"
+    ),
+    "/api/admin/users/{user_uuid}": (
+        "B: operator or integration API of this build, account deletion by an administrator, documented in docs-site/docs/operations/upgrading-to-0-7-0-api.md; documented in docs-site/docs/configuration/api-operator-routes.md (section task-file-and-account-operations)"
+    ),
+    "/api/files/batch-extract": (
+        "B: operator or integration API of this build, bulk topic extraction, documented in docs-site/docs/operations/upgrading-to-0-7-0-api.md; documented in docs-site/docs/configuration/api-operator-routes.md (section task-file-and-account-operations)"
+    ),
+    "/api/files/{file_uuid}/force": (
+        "B: operator or integration API of this build, administrator force delete, documented in docs-site/docs/operations/upgrading-to-0-7-0-api.md; documented in docs-site/docs/configuration/api-operator-routes.md (section task-file-and-account-operations)"
+    ),
+    "/api/files/{file_uuid}/recover": (
+        "B: operator or integration API of this build, file recovery, documented in docs-site/docs/operations/upgrading-to-0-7-0-api.md; documented in docs-site/docs/configuration/api-operator-routes.md (section task-file-and-account-operations)"
+    ),
+    "/api/usage/me/daily": (
+        "B: operator or integration API of this build, daily usage series, documented in docs-site/docs/features/usage-tracking.md; documented in docs-site/docs/configuration/api-operator-routes.md (section usage)"
+    ),
+    "/api/embeddings/migration/status": (
+        "C: dead: no caller and no documented use; deleted by lane A9c1 or A9c2 (step 6)"
+    ),
+    "/api/support-access/grants/{grant_uuid}/uses": (
+        "M: served only where the organizations capability is on; 404 in this build (listed in docs-site/docs/configuration/api-operator-routes.md, section Not served by this build)"
+    ),
+    "/api/org-admin/support-access": (
+        "M: served only where the organizations capability is on; 404 in this build (listed in docs-site/docs/configuration/api-operator-routes.md, section Not served by this build)"
+    ),
+    "/api/org-admin/support-access/{grant_uuid}/uses": (
+        "M: served only where the organizations capability is on; 404 in this build (listed in docs-site/docs/configuration/api-operator-routes.md, section Not served by this build)"
+    ),
+    "/api/org-admin/support-access/{grant_uuid}/approve": (
+        "M: served only where the organizations capability is on; 404 in this build (listed in docs-site/docs/configuration/api-operator-routes.md, section Not served by this build)"
+    ),
+    "/api/org-admin/support-access/{grant_uuid}/deny": (
+        "M: served only where the organizations capability is on; 404 in this build (listed in docs-site/docs/configuration/api-operator-routes.md, section Not served by this build)"
+    ),
+    "/api/users/me/support-access": (
+        "M: served only where the organizations capability is on; 404 in this build (listed in docs-site/docs/configuration/api-operator-routes.md, section Not served by this build)"
+    ),
+    "/api/users/me/support-access/{grant_uuid}/uses": (
+        "M: served only where the organizations capability is on; 404 in this build (listed in docs-site/docs/configuration/api-operator-routes.md, section Not served by this build)"
+    ),
+    "/api/users/me/support-access/{grant_uuid}/approve": (
+        "M: served only where the organizations capability is on; 404 in this build (listed in docs-site/docs/configuration/api-operator-routes.md, section Not served by this build)"
+    ),
+    "/api/users/me/support-access/{grant_uuid}/deny": (
+        "M: served only where the organizations capability is on; 404 in this build (listed in docs-site/docs/configuration/api-operator-routes.md, section Not served by this build)"
+    ),
+    "/api/org-admin/gdpr/erase-organization": (
+        "M: served only where the organizations capability is on; 404 in this build (listed in docs-site/docs/configuration/api-operator-routes.md, section Not served by this build)"
+    ),
+    "/api/org-admin/gdpr/erase-user/{user_uuid}": (
+        "M: served only where the organizations capability is on; 404 in this build (listed in docs-site/docs/configuration/api-operator-routes.md, section Not served by this build)"
+    ),
+    "/api/org-admin/gdpr/erase-file/{file_uuid}": (
+        "M: served only where the organizations capability is on; 404 in this build (listed in docs-site/docs/configuration/api-operator-routes.md, section Not served by this build)"
+    ),
+    "/api/org-admin/gdpr/erasures/{ledger_uuid}/receipts": (
+        "M: served only where the organizations capability is on; 404 in this build (listed in docs-site/docs/configuration/api-operator-routes.md, section Not served by this build)"
+    ),
+    "/api/org-admin/ownership/transfer": (
+        "M: served only where the organizations capability is on; 404 in this build (listed in docs-site/docs/configuration/api-operator-routes.md, section Not served by this build)"
+    ),
 }
 
 
@@ -278,6 +268,11 @@ _AXIOS_CALL_RE = re.compile(
 #: `fetch('/api/path')` / `new EventSource(\`/api/path/${x}\`)` — full path, already
 #: `/api`-prefixed, unlike the axios form.
 _ABSOLUTE_CALL_RE = re.compile(r"(?:\bfetch|new EventSource)\(\s*[`'\"](/api/[^`'\"]*)[`'\"]")
+
+#: A CSV export linked rather than fetched: a full ``/api/...csv`` path in a string
+#: (``window.location.assign(UPGRADE_EXPORT_URLS[kind])`` or an ``href``), which the browser
+#: downloads with the session cookie. No axios call spells it, so the call scan above never sees it.
+_CSV_LINK_RE = re.compile(r"[`'\"](/api/[^`'\"?]*\.csv)(?:\?[^`'\"]*)?[`'\"]")
 
 #: `${expr}` template interpolation, or a `+ variable +` string-concat segment —
 #: either becomes a wildcard segment, same as a FastAPI `{param}`.
@@ -383,6 +378,8 @@ def _scan_frontend_paths() -> set[tuple[str, ...]]:
         for match in _ABSOLUTE_CALL_RE.finditer(text):
             resolved = _resolve_template_literal(match.group(1), match.start(), consts)
             used.add(_normalize_frontend_path(resolved))
+        for match in _CSV_LINK_RE.finditer(text):
+            used.add(_normalize_frontend_path(match.group(1)))
 
     return used
 
@@ -419,15 +416,7 @@ def _api_route_paths() -> list[str]:
     return sorted({r.path for r in _mounted_routes() if r.path.startswith("/api/")})
 
 
-def _case(route_path: str) -> Any:
-    """Build the parametrize entry for *route_path*, xfailing the known-unverified ones."""
-    reason = _NOT_YET_VERIFIED.get(route_path)
-    if reason is None:
-        return route_path
-    return pytest.param(route_path, marks=pytest.mark.xfail(strict=True, reason=reason))
-
-
-@pytest.mark.parametrize("route_path", [_case(p) for p in _api_route_paths()])
+@pytest.mark.parametrize("route_path", _api_route_paths())
 def test_route_has_a_caller(route_path: str) -> None:
     assert _has_a_caller(route_path), (
         f"{route_path} has no frontend call site, is not a documented external-"
@@ -442,10 +431,14 @@ def test_no_frontend_caller_entries_are_real_routes() -> None:
     assert not unknown, f"NO_FRONTEND_CALLER names routes that no longer exist: {unknown}"
 
 
-def test_not_yet_verified_entries_are_real_routes() -> None:
-    """A tracked xfail for a route that no longer exists is a stale entry."""
-    unknown = set(_NOT_YET_VERIFIED) - _all_route_paths()
-    assert not unknown, f"_NOT_YET_VERIFIED names routes that no longer exist: {unknown}"
+def test_declared_api_only_routes_have_no_frontend_caller() -> None:
+    """A route declared B, M or C (no caller) that the SPA now calls has a stale entry."""
+    declared = {k for k, v in NO_FRONTEND_CALLER.items() if v.startswith(("B:", "M:", "C:"))}
+    assert declared, "no B/M/C declarations found: the verdict prefixes were renamed"
+    called = sorted(k for k in declared if _normalize_backend_path(k) in _scan_frontend_paths())
+    assert not called, (
+        f"the frontend now calls these declared API-only routes; delete the entry: {called}"
+    )
 
 
 def test_scanner_finds_a_known_frontend_call() -> None:
@@ -470,6 +463,23 @@ def test_scanner_reads_a_call_whatever_the_line_breaks(source: str) -> None:
     """Prettier puts a promise chain's method on its own line; that call is still a caller."""
     paths = [m.group(1) for m in _AXIOS_CALL_RE.finditer(source)]
     assert paths == ["/system/config/x"]
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        (
+            "export const U = { a: '/api/admin/x/export.csv?kind=a' } as const;",
+            ["/api/admin/x/export.csv"],
+        ),
+        ('<a href="/api/admin/x/export.csv">csv</a>', ["/api/admin/x/export.csv"]),
+        ("const u = '/api/admin/x/export.json';", []),
+    ],
+    ids=["constant-with-query", "href", "not-a-csv"],
+)
+def test_scanner_reads_a_linked_csv_export(source: str, expected: list[str]) -> None:
+    """A CSV export the browser downloads by link is a caller even though no axios call names it."""
+    assert [m.group(1) for m in _CSV_LINK_RE.finditer(source)] == expected
 
 
 def test_scanner_finds_a_known_backend_route() -> None:

@@ -2,7 +2,8 @@
 """Pre-commit guard: a file belongs in the folder the layout standard names for it.
 
 One script, five rules (``--rule``), each with its own baseline ``baselines/layout_<rule>.txt``
-that only shrinks and ends empty. A baseline line is ``path<TAB>1<TAB>reason``. The guard reads
+that only shrinks and ends empty; an accepted exception is a reasoned line in
+``allowlists/layout_<rule>.txt``. A baseline line is ``path<TAB>1<TAB>reason``. The guard reads
 ``git ls-files`` and nothing else. Standards: ``docs/design/repo-hardening/00-layout-standards.md``
 (L1 to L4, L6) and ``00-structural-decisions.md`` (D1).
 
@@ -39,7 +40,7 @@ BASELINE_DIR = REPO_ROOT / 'scripts' / 'guards' / 'baselines'
 
 GUIDES = frozenset({'CLAUDE.md', 'README.md'})
 
-#: D1: the 33 entries a tracked repo root may hold.
+#: D1: the entries a tracked repo root may hold.
 ROOT_ALLOWED = frozenset(
     {
         # directories
@@ -78,7 +79,6 @@ ROOT_ALLOWED = frozenset(
         '.markdownlint-cli2.jsonc',
         '.pre-commit-config.yaml',
         '.shellcheckrc',
-        '.dockleignore',
         '.git-blame-ignore-revs',
     }
 )
@@ -411,6 +411,9 @@ def main(argv: list[str] | None = None) -> int:
             args.root / 'scripts' / 'guards' / 'baselines' / f'layout_{args.rule}.txt'
         )
         findings = RULES[args.rule](tracked_files(args.root))
+        allowlist = _baseline.load_allowlist(
+            args.root / 'scripts' / 'guards' / 'allowlists' / f'layout_{args.rule}.txt'
+        )
         if args.write_baseline:
             return _baseline.run_write_baseline(args, baseline_path, findings)
         baseline = _baseline.load_baseline(args, baseline_path)
@@ -425,6 +428,7 @@ def main(argv: list[str] | None = None) -> int:
         unit='entry',
         heading=HEADINGS[args.rule],
         ok_message=f'layout ({args.rule}): ok, {len(findings)} baselined entries',
+        allowlist=allowlist,
     )
 
 

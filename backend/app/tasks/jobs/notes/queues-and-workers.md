@@ -105,8 +105,9 @@ Moved from `backend/app/tasks/CLAUDE.md`.
   `deploy/compose/docker-compose.engine-scale.yml`). `celery-worker-gpu-scaled` only hands `gpu`-queue jobs to
   the engine `engine_client/dispatch.py` picks from the fleet registry (`--concurrency` =
   `GPU_SCALE_WORKERS`, default engines x `OT_ENGINE_MAX_INFLIGHT`); live sessions go to an engine
-  with free slots (`services/live/engine_pick.py`); `system.update_gpu_stats` reports each
-  engine's card from `ENGINE_GPU_CARDS`. Nothing reads `GPU_SCALE_ENABLED`.
+  with free slots (`services/live/engine_pick.py`); `system.update_gpu_stats` builds the
+  admin panel's list from the fleet registry (each engine's record carries its card); the cpu
+  worker holds no GPU reservation and runs no `nvidia-smi`. Nothing reads `GPU_SCALE_ENABLED`.
 
 - **Flower's workers endpoint is a boot-time snapshot, not a live roster (issue #609).**
   `Flower.start()` issues exactly ONE `celery inspect` broadcast at process startup with a 1 s

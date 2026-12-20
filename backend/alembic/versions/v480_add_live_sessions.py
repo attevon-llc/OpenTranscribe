@@ -50,11 +50,11 @@ UPGRADE_SQL = """
 ALTER TABLE media_file ADD COLUMN IF NOT EXISTS live BOOLEAN NOT NULL DEFAULT false;
 
 CREATE TABLE IF NOT EXISTS live_session (
-    id SERIAL PRIMARY KEY,
-    uuid UUID NOT NULL UNIQUE,
-    media_file_id INTEGER NOT NULL UNIQUE REFERENCES media_file(id) ON DELETE CASCADE,
-    user_id INTEGER NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
-    organization_id INTEGER REFERENCES organization(id) ON DELETE CASCADE,
+    id SERIAL CONSTRAINT live_session_pkey PRIMARY KEY,
+    uuid UUID NOT NULL CONSTRAINT live_session_uuid_key UNIQUE,
+    media_file_id INTEGER NOT NULL CONSTRAINT live_session_media_file_id_key UNIQUE CONSTRAINT live_session_media_file_id_fkey REFERENCES media_file(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL CONSTRAINT live_session_user_id_fkey REFERENCES "user"(id) ON DELETE CASCADE,
+    organization_id INTEGER CONSTRAINT live_session_organization_id_fkey REFERENCES organization(id) ON DELETE CASCADE,
     engine_id VARCHAR(128) NOT NULL,
     state VARCHAR(16) NOT NULL DEFAULT 'minted',
     language VARCHAR(16) NOT NULL,
@@ -78,8 +78,8 @@ CREATE INDEX IF NOT EXISTS ix_live_session_organization
     ON live_session (organization_id) WHERE organization_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS live_session_checkpoint (
-    id SERIAL PRIMARY KEY,
-    live_session_id INTEGER NOT NULL REFERENCES live_session(id) ON DELETE CASCADE,
+    id SERIAL CONSTRAINT live_session_checkpoint_pkey PRIMARY KEY,
+    live_session_id INTEGER NOT NULL CONSTRAINT live_session_checkpoint_live_session_id_fkey REFERENCES live_session(id) ON DELETE CASCADE,
     seq INTEGER NOT NULL,
     payload JSONB NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),

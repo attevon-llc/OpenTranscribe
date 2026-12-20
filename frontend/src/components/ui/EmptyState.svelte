@@ -54,7 +54,7 @@
   }
 
   .empty-icon {
-    font-size: 2.5rem;
+    font-size: var(--font-size-icon-xl);
     line-height: 1;
     margin-bottom: var(--space-3);
     color: var(--text-secondary);

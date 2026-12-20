@@ -6,6 +6,7 @@
 # up with the watch overlay:  ./opentr.sh start dev --with-watch
 #
 # Usage: ./scripts/test/test-watch-e2e.sh
+# Then runs the browser watch phase (E2E_PHASES=watch of scripts/test/e2e/run-e2e.sh).
 set -euo pipefail
 
 CONTAINER="${WATCH_E2E_CONTAINER:-opentranscribe-backend}"
@@ -20,4 +21,8 @@ if [ "$(docker ps --format '{{.Names}}' | grep -c "^${CONTAINER}$")" -eq 0 ]; th
     exit 1
 fi
 
-exec docker exec -w /app -e PYTHONPATH=/app "${CONTAINER}" python scripts/e2e_watch_sources.py
+docker exec -w /app -e PYTHONPATH=/app "${CONTAINER}" python scripts/e2e_watch_sources.py
+
+# The browser tests (panel, Files modal, and the credentialed S3 import test) are the runner's
+# watch phase: the same files the `test` leg reaches through phase 1.
+cd "$(dirname "${BASH_SOURCE[0]}")/../.." && E2E_PHASES=watch exec ./scripts/test/e2e/run-e2e.sh

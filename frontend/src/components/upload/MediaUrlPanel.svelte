@@ -389,7 +389,7 @@
   }
 
   .url-label svg {
-    color: #ff0000;
+    color: var(--brand-youtube);
   }
 
   .url-input-wrapper {

@@ -169,21 +169,12 @@ pub(crate) fn load(path: &Path) -> Result<Vec<Chunk>, Box<dyn std::error::Error>
     Ok(serde_json::from_slice(&std::fs::read(path)?)?)
 }
 
-/// The third-party sets' directory: `$OT_PII_PARITY_DIR`, else the main checkout's git-ignored
-/// `.claude/work/model-parity/pii-patterns/`, whichever worktree runs this.
+/// The third-party sets' directory: `$OT_PII_PARITY_DIR`, else `pii-patterns` under the parity root.
 pub(crate) fn third_party_dir() -> Result<PathBuf, Box<dyn std::error::Error>> {
-    if let Some(dir) = std::env::var_os("OT_PII_PARITY_DIR") {
-        return Ok(PathBuf::from(dir));
-    }
-    let out = std::process::Command::new("git")
-        .args(["rev-parse", "--path-format=absolute", "--git-common-dir"])
-        .current_dir(env!("CARGO_MANIFEST_DIR"))
-        .output()?;
-    let common = PathBuf::from(String::from_utf8(out.stdout)?.trim());
-    Ok(common
-        .parent()
-        .ok_or("no main checkout")?
-        .join(".claude/work/model-parity/pii-patterns"))
+    Ok(std::env::var_os("OT_PII_PARITY_DIR").map_or_else(
+        || ot_test_support::parity_root().join("pii-patterns"),
+        PathBuf::from,
+    ))
 }
 
 /// A parity set: its file name and chunks.

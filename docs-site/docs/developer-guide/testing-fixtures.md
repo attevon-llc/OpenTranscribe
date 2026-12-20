@@ -87,11 +87,10 @@ Nothing here was invented; every key exists in the pipeline or the ORM.
   `confidence`, `is_overlap`, and on the overlap pair `overlap_group_id` / `overlap_confidence`
   (set by `mark_overlapping_segments`). A test can pass this list to `save_transcript_segments`
   directly, or map it onto `app/models/media.py:TranscriptSegment` columns itself.
-- **`words[]`** uses `{"word", "start", "end", "score"}` — the normalisation
-  `save_transcript_segments` in `storage.py` applies (`score` falls back to faster-whisper's `probability`). Word text keeps
-  the leading space faster-whisper emits, and `"".join(w["word"] for w in words).strip() == text`
-  holds for every segment, matching the frozen real inference in
-  `../boundary/karpathy_10m.rawinfer.json`.
+- **`words[]`** uses `{"word", "start", "end", "score"}`, the shape the engine returns and
+  `save_transcript_segments` in `storage.py` stores. Word text keeps the leading space the engine emits
+  between words, and `"".join(w["word"] for w in words).strip() == text` holds for every segment,
+  matching the frozen real inference in `../boundary/karpathy_10m.rawinfer.json`.
 - **`speakers[]`** mirrors the `Speaker` rows `speaker_processor.create_or_get_speaker` inserts
   (the `Speaker` model in `app/models/speaker.py`): `name` is the raw diarization label, plus `display_name`,
   `suggested_name`, `suggestion_source`, `verified`, `confidence`. The two speakers are
@@ -146,3 +145,33 @@ calls, so 3 to 4 is the useful range there; higher only queues (see
   patched module global. Each finished row is appended to `replay.jsonl` immediately and a rerun
   skips rows already there, so an interrupted replay keeps its work; `replay_summary.json` is
   computed from that file at the end.
+
+## Reference outputs (not in git)
+
+The model-parity reference outputs (the frozen results of the pinned v0.7.0 image that the Rust engine is
+compared with) live outside git, in one folder of the main checkout: `benchmark/model_parity/`. The variable
+`MODEL_PARITY_WORK` overrides the folder; every script reads it and stops with one line naming it when the
+folder does not exist (create it once with `mkdir -p`). The Rust tests read the same variable and the same
+default. Engine models come from `MODEL_CACHE_DIR/engine`.
+
+Every file is rebuilt from the pinned v0.7.0 image by one committed command per sub-folder. The oracle,
+encoder, spaCy and PII commands run through `scripts/bench/run-in-v070.sh` (CPU, no network); `inputs` and
+`hf-home` are built on the host (the model fetch needs the network):
+
+| Sub-folder | Rebuild command |
+|---|---|
+| `inputs` | `python3 scripts/bench/model_parity/build_sets.py` |
+| `hf-home` | `HF_HUB_OFFLINE= python3 scripts/bench/model_parity/fetch_models.py` |
+| `oracle` | `scripts/bench/model_parity/run-model-parity.sh --all --side oracle` (runs `scripts/bench/model_parity/oracle_*.py` in the image) |
+| `encoder-real` | `scripts/bench/encoder_oracle/real_refs.py` and `wav2vec2_refs.py` (`real`, `real-ctc`), `--out $MODEL_PARITY_WORK/encoder-real[/gender or /align-en]` |
+| `encoder-relpos` | `scripts/bench/encoder_oracle/relpos_refs.py real --out $MODEL_PARITY_WORK/encoder-relpos` |
+| `gliner-refs` | `scripts/bench/encoder_oracle/gliner_refs.py --out $MODEL_PARITY_WORK/gliner-refs` |
+| `spacy` | `scripts/bench/spacy_oracle/dump_tokens.py` and `dump_pipeline.py` (the commands are in their headers) |
+| `pii-patterns` | `scripts/bench/pii_oracle/dump_patterns.py` |
+| `gliner-real` | `scripts/bench/pii_oracle/dump_patterns.py --gliner real` |
+
+Each script's header gives the exact arguments; `--help` prints them.
+
+The demo seed bundle used by the visual baselines has its own home, `benchmark/demo-seed-bundle` in the main
+checkout (it holds `manifest.json`). `DEMO_SEED_BUNDLE` overrides it; with the variable unset and no bundle
+there, `scripts/test/e2e/update-visual-baselines.sh` stops before it starts a stack.

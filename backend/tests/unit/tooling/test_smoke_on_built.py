@@ -9,7 +9,12 @@ from pathlib import Path
 from tests.unit.tooling._pipeline_pkg import ROOT
 
 SCRIPT = ROOT / "scripts/test/smoke-on-built.sh"
-OFFSETS = {"2b": ("smoke-b", 800), "2c": ("smoke-c", 900), "2d": ("smoke-d", 1000)}
+OFFSETS = {
+    "2b": ("smoke-b", 800),
+    "2c": ("smoke-c", 900),
+    "2d": ("smoke-d", 1000),
+    "llm": ("llm", 2200),
+}
 
 
 def _run(*args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
@@ -67,3 +72,32 @@ def test_a_failing_smoke_still_destroys_and_its_code_is_returned(tmp_path: Path)
     assert calls[0].startswith("start dev --fresh smoke-d")
     assert calls[-1] == "fresh-destroy smoke-d --yes --keep-images"
     assert result.returncode != 0
+
+
+def test_llm_mode_starts_the_llm_overlay_on_two_cards() -> None:
+    out = _run("llm", "v1", "--dry-run", env={"OT_PIPELINE_GPU_CARDS": "1 2"}).stdout
+    start = out.splitlines()[0]
+    assert "--with-llm-test" in start
+    assert "ENGINE_GPU_DEVICE_ID=1" in start and "LLM_TEST_GPU_DEVICE_ID=2" in start
+    assert "test_full_pipeline_smoke.py" in out
+    assert _run("llm", "v1", env={"OT_PIPELINE_GPU_CARDS": "1"}).returncode == 4
+
+
+def _llm_run(tmp_path: Path, pytest_output: str, code: int) -> subprocess.CompletedProcess[str]:
+    opentr = tmp_path / "opentr.sh"
+    opentr.write_text("#!/bin/bash\n", encoding="utf-8")
+    opentr.chmod(0o755)
+    e2e = tmp_path / "e2e.sh"
+    e2e.write_text(f"#!/bin/bash\necho '{pytest_output}'\nexit {code}\n", encoding="utf-8")
+    e2e.chmod(0o755)
+    return _run("llm", "v1", env={"OT_SMOKE_OPENTR": str(opentr), "OT_SMOKE_E2E": str(e2e)})
+
+
+def test_llm_mode_a_skipped_smoke_is_not_measured(tmp_path: Path) -> None:
+    assert _llm_run(tmp_path, "== 1 skipped in 0.5s ==", 0).returncode == 4
+    assert _llm_run(tmp_path, "== no tests ran in 0.1s ==", 0).returncode == 4
+
+
+def test_llm_mode_a_passing_smoke_passes_and_a_failure_keeps_its_code(tmp_path: Path) -> None:
+    assert _llm_run(tmp_path, "== 1 passed in 90s ==", 0).returncode == 0
+    assert _llm_run(tmp_path, "== 1 failed in 90s ==", 1).returncode == 1

@@ -10,3 +10,5 @@ pub mod checkpoint;
 pub mod manifest;
 pub mod parity;
 pub mod ws;
+
+pub use parity::parity_root;

@@ -6,7 +6,7 @@
 //! release), so the test is ignored by default:
 //!
 //! ```text
-//! OT_GLINER_REFS_DIR=<main checkout>/.claude/work/model-parity/gliner-refs \
+//! OT_GLINER_REFS_DIR=<main checkout>/benchmark/model_parity/gliner-refs \
 //!     cargo test --release -p ot-encoder --test span_real -- --ignored --nocapture
 //! ```
 

@@ -80,21 +80,21 @@ ALTER TABLE "user" VALIDATE CONSTRAINT ck_user_service_account_shape;
 -- built CONCURRENTLY by the runner after the upgrade (app.db.service_account_indexes), not here.
 
 CREATE TABLE IF NOT EXISTS service_token (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id BIGINT GENERATED ALWAYS AS IDENTITY CONSTRAINT service_token_pkey PRIMARY KEY,
     uuid UUID NOT NULL,
-    owner_user_id INTEGER NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+    owner_user_id INTEGER NOT NULL CONSTRAINT service_token_owner_user_id_fkey REFERENCES "user"(id) ON DELETE CASCADE,
     name VARCHAR(255) NOT NULL,
     secret_hash CHAR(64) NOT NULL,
     scopes TEXT[] NOT NULL,
     rate_limit_per_minute INTEGER NOT NULL,
     max_concurrent_jobs INTEGER NOT NULL,
-    created_by INTEGER REFERENCES "user"(id) ON DELETE SET NULL,
+    created_by INTEGER CONSTRAINT service_token_created_by_fkey REFERENCES "user"(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     expires_at TIMESTAMPTZ NOT NULL,
     last_used_at TIMESTAMPTZ,
     revoked_at TIMESTAMPTZ,
-    revoked_by INTEGER REFERENCES "user"(id) ON DELETE SET NULL,
-    replaced_by_id BIGINT REFERENCES service_token(id) ON DELETE SET NULL,
+    revoked_by INTEGER CONSTRAINT service_token_revoked_by_fkey REFERENCES "user"(id) ON DELETE SET NULL,
+    replaced_by_id BIGINT CONSTRAINT service_token_replaced_by_id_fkey REFERENCES service_token(id) ON DELETE SET NULL,
     CONSTRAINT ck_service_token_secret_hash CHECK (secret_hash ~ '^[0-9a-f]{64}$'),
     CONSTRAINT ck_service_token_scopes CHECK (cardinality(scopes) >= 1
         AND scopes <@ ARRAY['media:submit','media:read','media:delete']::text[]),

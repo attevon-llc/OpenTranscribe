@@ -21,6 +21,7 @@ backup.mirror_check_schedule	utility
 backup.mirror_run	download
 backup.run	utility
 chat.retention_sweep	utility
+chat.source_backfill	utility
 cleanup.orphan_upload_sweeper	utility
 cleanup.scratch_janitor	cpu
 cleanup_expired_files	utility

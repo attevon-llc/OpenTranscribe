@@ -5353,6 +5353,8 @@
   "chat.scopeUnavailable.message": "Aucun des enregistrements consultés par cette conversation n'est plus disponible. Choisissez d'autres enregistrements ou recherchez dans tous vos enregistrements.",
   "chat.scopeUnavailable.choose": "Choisir des enregistrements",
   "chat.scopeUnavailable.searchAll": "Rechercher dans tous mes enregistrements",
+  "chat.scopeUnavailable.projectMessage": "Aucun des enregistrements que le projet de cette conversation explore n'est encore disponible. Choisissez des enregistrements pour cette conversation ou modifiez ceux du projet.",
+  "chat.scopeUnavailable.editProject": "Modifier la portée du projet",
   "chat.errors.unavailable": "La discussion n'est pas disponible sur cette installation.",
   "chat.groups.last30Days": "30 derniers jours",
   "chat.groups.last7Days": "7 derniers jours",

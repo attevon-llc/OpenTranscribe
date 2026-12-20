@@ -7,6 +7,7 @@ HTTP status for a missing row.
 
 from collections.abc import Collection
 from typing import Any
+from typing import NamedTuple
 
 from sqlalchemy import func
 from sqlalchemy import select
@@ -25,6 +26,8 @@ from app.models.chat import ChatMessage
 from app.models.chat import ChatProject
 from app.models.user_llm_settings import UserLLMSettings
 from app.services.access.tenant_sharing import shared_visible_in_tenant
+from app.services.chat.derived_message_policy import history_view
+from app.services.chat.message_source_queries import quarantined_source_message_ids
 from app.utils.db_helpers import org_stamp_is
 from app.utils.sql_like import escape_like
 
@@ -192,6 +195,42 @@ def recent_history(db: Session, conversation_id: int, max_turns: int) -> list[Ch
         .order_by(ChatMessage.id.desc())
         .limit(max_turns * 2)
         .all()
+    )
+
+
+class PromptHistory(NamedTuple):
+    """The turns replayed to the model, and which stored messages they are."""
+
+    #: ``{"role", "content"}`` per turn, oldest first.
+    messages: list[dict[str, str]]
+    #: The ids of those messages, same order. The new answer inherits their sources.
+    message_ids: list[int]
+
+
+def history_for_prompt(db: Session, conversation_id: int, max_turns: int) -> PromptHistory:
+    """Recent completed turns, oldest first, as the model may be shown them.
+
+    ``max_turns`` counts **turn pairs** (a question and its answer), matching the
+    ``chat.history_max_turns`` setting name and its admin-UI label, hence the ``* 2`` row limit
+    in :func:`recent_history`; ``build_messages`` slices to the same unit (issue #386).
+    Superseded and errored turns are skipped. An answer that was withdrawn, or that drew on a
+    recording now under takedown, is left out (``derived_message_policy.history_view``; one
+    query for the whole window, issue #1213), so the model is not handed text the reader can no
+    longer see.
+
+    ⚠️ Deliberately carries ``role``/``content`` ONLY: a row's ``citations`` are never read here
+    and never replayed to the LLM provider (issue #817). A citation's ``snippet`` is unmasked
+    transcript text on a local-model deployment (``redaction/llm_guard.is_local_provider``),
+    but ``content`` is the model's own previously generated, already display-masked answer
+    (``chat/output_redactor``). Keep it that way if this function ever grows a reason to read
+    more of the row.
+    """
+    rows = list(reversed(recent_history(db, conversation_id, max_turns)))
+    hidden = quarantined_source_message_ids(db, [int(row.id) for row in rows])
+    shown = history_view(rows, hidden_ids=hidden)
+    return PromptHistory(
+        messages=[{"role": row.role, "content": row.content} for row in shown],
+        message_ids=[int(row.id) for row in shown],
     )
 
 

@@ -1,4 +1,4 @@
-"""Schema detection, v498 onward: privacy rights (#1132), v500's trigram extension, v501-v523.
+"""Schema detection, v498 onward: privacy rights (#1132), v500's trigram extension, v501-v524.
 
 v498 adds the voiceprint consent record and the speaker profile's consent state; v499 the data
 subject request log and the privacy export job table; v500 the ``pg_trgm`` extension; v501 drops
@@ -6,7 +6,7 @@ two redundant ``media_file`` indexes; v502 lower-cases stored account emails (au
 seeded default rows that would hide a ``.env`` value (settings registry); v505 drops the unused
 ``ix_model_licence_acceptance_recent``; v523 adds the two partial indexes of the erasure ledger's
 finished-row reads; v504 (chained after v523) adds the custom vocabulary uuid and three list paging
-indexes (BE-10). This era
+indexes (BE-10); v524 adds the withdrawn marker of a chat scope an erasure emptied (#1213). This era
 builds on the top rung of ``data_safety.py`` (``matches_v497``), which outgrew its size cap.
 ``probe()`` issues this era's queries after every older era's; ``ARMS`` is this era's slice of the
 newest-first ladder (``ladder.py``), and its first arm is the top of it.
@@ -38,6 +38,7 @@ class PrivacyRightsFacts:
     has_licence_recent_index: bool
     has_ledger_complete_indexes: bool
     has_list_paging_indexes: bool
+    has_chat_scope_withdrawn: bool
 
 
 def probe(cat: Catalog, tables: list[str]) -> PrivacyRightsFacts:
@@ -79,6 +80,8 @@ def probe(cat: Catalog, tables: list[str]) -> PrivacyRightsFacts:
         has_list_paging_indexes=cat.has_index(
             "ix_email_notification_config_name_id", table="email_notification_config"
         ),
+        # v524: the withdrawn marker on both chat tables; the project's is created last.
+        has_chat_scope_withdrawn=cat.has_column("chat_project", "scope_withdrawn_at"),
     )
 
 
@@ -127,7 +130,13 @@ def matches_v504(f: SchemaFacts) -> bool:
     return matches_v523(f) and f.privacy.has_list_paging_indexes
 
 
+def matches_v524(f: SchemaFacts) -> bool:
+    """v504 plus the withdrawn marker on the chat scopes, the last column v524 creates."""
+    return matches_v504(f) and f.privacy.has_chat_scope_withdrawn
+
+
 ARMS: tuple[Arm, ...] = (
+    (matches_v524, "v524_chat_scope_withdrawn"),
     (matches_v504, "v504_public_ids_and_list_paging"),
     (matches_v523, "v523_erasure_ledger_complete_indexes"),
     (matches_v505, "v505_drop_model_licence_acceptance_recent_index"),

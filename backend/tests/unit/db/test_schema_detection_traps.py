@@ -120,9 +120,10 @@ def test_a_head_schema_and_an_empty_one_are_asked_the_documented_number_of_probe
     # (``settings.registry_seed_check``) the same way: one more for a head schema. v523 asks for
     # its two erasure-ledger indexes (after v505, which asks for one more index in every schema); the second is asked only once the first exists (the ``and``
     # short-circuits), so a head schema gets two more probes and an empty one gets one. v504
-    # keys on its email config paging index: one more index probe, asked of every schema.
-    assert len(head.calls) == 149
-    assert len(empty.calls) == 128
+    # keys on its email config paging index: one more index probe, asked of every schema. v524
+    # keys on ``chat_project.scope_withdrawn_at``: one more column probe, asked of every schema.
+    assert len(head.calls) == 150
+    assert len(empty.calls) == 129
 
 
 def test_the_retired_provider_spelling_survives_in_two_detection_modules_only():

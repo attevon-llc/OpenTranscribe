@@ -136,7 +136,7 @@ def _retry_concurrent_indexes() -> None:
     """Build the post-upgrade indexes (once per process) without ever blocking startup.
 
     v458's ``speaker`` index, v463's ``media_file`` trash index, v467's ``content_hold``
-    platform index, v473's service-account index on ``user``, v480's live-file index, v492's per-connection usage index and v494's imported-file index: their revisions build nothing themselves; this is where the indexes come
+    platform index, v473's service-account index on ``user``, v480's live-file index, v492's per-connection usage index and v494's imported-file index, v524's two chat scope indexes: their revisions build nothing themselves; this is where the indexes come
     from. The keyset list indexes (``list_indexes.py``) and the account lookup indexes
     (``lookup_indexes.py``) have no revision at all, nor do the trigram substring-search indexes
     (``trigram_indexes.py``; v500 only installs ``pg_trgm``). A build that cannot get its locks
@@ -148,6 +148,8 @@ def _retry_concurrent_indexes() -> None:
     _concurrent_index_retry_done = True
     from app.db import concurrent_indexes
     from app.db.chat_indexes import CHAT_INDEXES
+    from app.db.chat_indexes import CONVERSATION_SCOPE_GIN
+    from app.db.chat_indexes import PROJECT_SCOPE_GIN
     from app.db.hold_indexes import HOLD_INDEXES
     from app.db.list_indexes import CHAT_CONVERSATION_RECENCY
     from app.db.list_indexes import COLLECTION_SHARE_RECENT
@@ -182,6 +184,8 @@ def _retry_concurrent_indexes() -> None:
                 ("usage_event", LLM_USAGE_INDEXES, "llm_config_id"),
                 ("content_hold", HOLD_INDEXES, "authority"),
                 ("chat_message", CHAT_INDEXES, "citations"),
+                ("chat_conversation", (CONVERSATION_SCOPE_GIN,), "scope_withdrawn_at"),
+                ("chat_project", (PROJECT_SCOPE_GIN,), "scope_withdrawn_at"),
                 ("user", SERVICE_ACCOUNT_INDEXES, "auth_type"),
                 ("media_file", MEDIA_FILE_LIST_INDEXES, "deleted_at"),
                 ("chat_conversation", (CHAT_CONVERSATION_RECENCY,), "last_message_at"),

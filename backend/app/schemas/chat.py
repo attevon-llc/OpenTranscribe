@@ -37,11 +37,15 @@ _UUID_RE = re.compile(
 
 
 def _validate_uuid_list(values: list[str]) -> list[str]:
-    """Reject anything that is not a canonical UUID before it reaches a query."""
+    """Reject anything that is not a canonical UUID, and store the rest lower case.
+
+    One spelling, because an erasure finds the scopes that name a recording by an exact match on
+    the lower-case text (``message_source_queries.strip_scope_files``).
+    """
     for value in values:
         if not _UUID_RE.match(value):
             raise ValueError(f"Invalid UUID: {value!r}")
-    return values
+    return [value.lower() for value in values]
 
 
 class ChatWarningCode(StrEnum):
@@ -295,6 +299,10 @@ class ConversationDetail(ConversationSummary):
     # (destroyed, or no longer shared) and nothing else (collection, tag) keeps it alive: the
     # next turn would answer 409 chat_scope_unavailable.
     scope_unavailable: bool = False
+    # Whose scope is the unavailable one: the conversation's own picks, or the project's that it
+    # inherits (choosing "search all" clears the conversation's own scope, which then falls back
+    # to the project's, so the UI must send the user to the project). None when available.
+    scope_unavailable_reason: Literal["conversation", "project"] | None = None
     # Of ``scope.file_uuids``, how many the caller can still reach (same rule as
     # ``scope_unavailable``): the context bar's source count, so a deleted pick stops counting.
     scope_files_available: int = 0

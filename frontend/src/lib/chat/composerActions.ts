@@ -60,6 +60,7 @@ export function createComposerActions({ store, session }: ChatStoreContext) {
               ...s.activeConversation,
               scope: updated.scope,
               scope_unavailable: updated.scope_unavailable,
+              scope_unavailable_reason: updated.scope_unavailable_reason,
               scope_files_available: updated.scope_files_available,
             }
           : s.activeConversation,

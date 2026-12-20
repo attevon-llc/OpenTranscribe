@@ -55,11 +55,11 @@ from app.services.chat import limits
 from app.services.chat.context_resolver import resolve_scope_file_uuids
 from app.services.chat.context_resolver import unscoped_hidden_file_uuids
 from app.services.chat.conversation_queries import find_user_message
+from app.services.chat.conversation_queries import history_for_prompt
 from app.services.chat.conversation_queries import last_user_message
 from app.services.chat.conversation_queries import message_owned_in_tenant
 from app.services.chat.conversation_queries import message_page
 from app.services.chat.conversation_queries import newest_message_id
-from app.services.chat.conversation_queries import recent_history
 from app.services.chat.conversation_queries import supersede_assistant_replies_after
 from app.services.chat.conversation_queries import supersede_message_range
 from app.services.chat.derived_message_policy import read_view
@@ -118,31 +118,6 @@ def _serialize_message(message: ChatMessage) -> dict:
     }
 
 
-def _history_for_prompt(db: Session, conversation_id: int, max_turns: int) -> list[dict[str, str]]:
-    """Recent completed turns, oldest first. Superseded/errored turns are skipped.
-
-    ``max_turns`` counts **turn pairs** (a question and its answer), matching the
-    ``chat.history_max_turns`` setting name and its admin-UI label — hence the
-    ``* 2`` row limit. ``build_messages`` slices to the same unit; when it read
-    the value as individual messages instead, half of what was fetched here was
-    thrown away every turn and the setting delivered half the depth it promised
-    (issue #386).
-
-    ⚠️ Deliberately carries ``role``/``content`` ONLY — a row's ``citations`` are
-    never read here and never replayed to the LLM provider (checked against
-    issue #817's citation-replay concern: this function has no such bug to fix).
-    A citation's ``snippet`` is unmasked transcript text on a local-model
-    deployment (``redaction/llm_guard.is_local_provider``), but ``content`` —
-    the only field this function forwards — is already the model's own
-    previously-generated, already-masked-at-persist-time answer
-    (``chat/output_redactor``), so there is nothing here for a takedown to
-    leak. Keep it that way if this function ever grows a reason to read more
-    of the row.
-    """
-    rows = recent_history(db, conversation_id, max_turns)
-    return [{"role": row.role, "content": row.content} for row in reversed(rows) if row.content]
-
-
 @router.get("/conversations/{conversation_uuid}/messages", response_model=MessageList)
 def list_messages(
     conversation_uuid: str,
@@ -192,10 +167,16 @@ def _apply_source_policy(
     """
     hidden = set() if reviewer else quarantined_source_message_ids(db, [row.id for row in rows])
     for row, message in zip(rows, serialized, strict=True):
-        message["content"], message["reasoning_content"], message["source_state"] = read_view(
+        (
             message["content"],
             message["reasoning_content"],
             message["source_state"],
+            message["msg_metadata"],
+        ) = read_view(
+            message["content"],
+            message["reasoning_content"],
+            message["source_state"],
+            message["msg_metadata"],
             hidden_by_takedown=row.id in hidden,
         )
 
@@ -360,8 +341,8 @@ def _prepare_turn(
             )
         )
 
-        history = _history_for_prompt(db, conversation.id, chat_settings.history_max_turns)
-        is_first_exchange = not history
+        history = history_for_prompt(db, conversation.id, chat_settings.history_max_turns)
+        is_first_exchange = not history.messages
 
         user_message = ChatMessage(
             conversation_id=conversation.id,
@@ -408,7 +389,8 @@ def _prepare_turn(
             "user_id": ctx.user.id,
             "organization_id": ctx.org_id,
             "question": content,
-            "history": history,
+            "history": history.messages,
+            "history_message_ids": history.message_ids,
             "file_uuids": file_uuids,
             "hidden_file_uuids": hidden_file_uuids,
             "speakers": speakers,

@@ -140,6 +140,7 @@ celery_app = DemoAwareCelery(
         "app.tasks.redaction.redaction_task",
         "app.tasks.redaction.redaction_media_task",
         "app.tasks.chat.chat_retention",
+        "app.tasks.chat.source_backfill",
         "app.tasks.privacy.privacy_export_task",
         "app.tasks.accounts.legal_retention",
         "app.tasks.audit.audit_retention",

@@ -304,6 +304,8 @@ export interface Conversation extends ConversationSummary {
   use_context: boolean;
   /** Every recording the scope picks was destroyed; the next turn is refused (409). #1213 */
   scope_unavailable?: boolean;
+  /** Whose scope is the unavailable one: the chat's own picks, or the project's it inherits. #1213 */
+  scope_unavailable_reason?: 'conversation' | 'project' | null;
   /** Of `scope.file_uuids`, how many the caller can still reach (deleted picks drop out). #1213 */
   scope_files_available?: number;
 }

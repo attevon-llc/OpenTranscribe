@@ -191,6 +191,8 @@ def update_project(
         project.system_prompt = body.system_prompt or None
     if body.scope is not None:
         project.scope = body.scope.model_dump()
+        # Choosing a scope ends a withdrawal: the user picked recordings again.
+        project.scope_withdrawn_at = None
     if body.llm_config_uuid is not None:
         project.llm_config_id = resolve_llm_config_id(db, ctx, body.llm_config_uuid)
     if body.is_archived is not None:

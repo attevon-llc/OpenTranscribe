@@ -29,6 +29,26 @@ one archive).
 | Restriction (Art. 18) | A speaker profile can be restricted from the profile screen; a person can switch their own voice identification off in their privacy settings | A restricted profile is kept but is not matched against new recordings and is not updated. Switching voice identification off for an account stops new voiceprints without deleting old ones | Restricting other processing of a recording (the software has no per-recording freeze; the legal hold freezes deletion only) |
 | Objection (Art. 21) | Logged as a request | The matching controls: a recording can be declined for voice identification, a person can switch it off, a profile's consent can be withdrawn (which deletes its voiceprints) | Weighing a legitimate-interests objection |
 
+**What an erasure reaches in chat.** Chat answers are derived from the recordings they drew on, so
+an erasure treats them as derived data. For every erased recording, in the same transaction as the
+file row: each answer that used it (cited or only offered to the model) is emptied together with
+its reasoning, and its diagnostics are cut to counts and timings (the speaker names it resolved,
+its rewritten query and its plan go); an answer that only replayed such an answer as history is
+emptied too, because every reply is linked to the recordings of the answers it replayed. Answers
+written before that was recorded are linked once by a one-time backfill that runs at the first
+start after the upgrade, and it is deliberately broader than the live rule: it links every later
+answer of a conversation to the recordings of ALL earlier answers there, and it withdraws every
+later answer of a conversation that already holds an erased answer, whether or not that answer was
+replayed. It errs toward removing too much, never too little; the recording is removed from the pinned
+recordings of every conversation and project that named it, and a scope left with nothing is marked
+withdrawn so chat refuses it instead of searching everything; the cached search results are
+invalidated. This applies to other users' conversations as well, because a shared recording is
+quoted in their history. The person's own questions stay. A takedown hides the same answers
+reversibly (in the list, in the model's history and in the subject-access export) without rewriting
+them. An ordinary delete, trash, a purge from the trash, or retention changes none of it: the answer
+stays, marked as based on a deleted recording. The written policy is in
+[chat after a recording is deleted](../features/rag-chat.md#when-a-recording-is-deleted).
+
 Withdrawing consent for a speaker profile is not a request kind. It is an action with the same
 screen as granting, and it deletes the profile's voiceprints. See the
 [user guide](./user-guide.md#speaker-profiles).

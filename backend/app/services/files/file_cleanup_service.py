@@ -380,7 +380,7 @@ def purge_media_file(
 
     ``trigger``: why the file is destroyed, for the chat answers derived from it
     (``chat/derived_message_policy``). ``None`` is an ordinary delete (answers kept, marked);
-    the GDPR erasure path passes ``DestroyTrigger.ERASURE`` (answers withdrawn). The policy runs
+    the GDPR erasure path passes ``DestroyTrigger.ERASURE`` (answers withdrawn, scopes stripped). The policy runs
     in the row delete's own transaction, per file even for a batch caller: the delete NULLs the
     link it reads. ``chat_messages_marked`` / ``chat_messages_withdrawn`` report the counts.
 
@@ -478,7 +478,7 @@ def purge_media_file(
             return _stopped(file_uuid, stop, residual, after_destroy=True)
         if defer_citation_scrub is None:
             citation_scrub.scrub_chat_citations(db, [file_uuid])
-        derived = _apply_chat_policy(db, file_id, trigger)
+        derived = _apply_chat_policy(db, file_id, file_uuid, trigger)
         db.delete(file)
         db.commit()
         logger.info(f"purge_media_file: deleted file {file_uuid} from database")
@@ -519,12 +519,19 @@ def purge_media_file(
         }
 
 
-def _apply_chat_policy(db: Session, file_id: int, trigger: "DestroyTrigger | None") -> Any:
-    """Mark or withdraw the chat answers derived from the file, before its row goes."""
+def _apply_chat_policy(
+    db: Session, file_id: int, file_uuid: str, trigger: "DestroyTrigger | None"
+) -> Any:
+    """Mark or withdraw the chat answers derived from the file, before its row goes.
+
+    The legal tier also takes the file out of the chat scopes that name it (by ``file_uuid``).
+    """
     from app.services.chat.derived_message_policy import DestroyTrigger
     from app.services.chat.derived_message_policy import apply_on_destroy
 
-    return apply_on_destroy(db, [file_id], trigger=trigger or DestroyTrigger.ORDINARY)
+    return apply_on_destroy(
+        db, [file_id], trigger=trigger or DestroyTrigger.ORDINARY, file_uuids=[file_uuid]
+    )
 
 
 def _stopped(

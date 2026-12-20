@@ -5290,6 +5290,8 @@
   "chat.scopeUnavailable.message": "Keine der Aufnahmen, die diese Unterhaltung durchsucht, ist mehr verfügbar. Wählen Sie andere Aufnahmen aus oder durchsuchen Sie alle Ihre Aufnahmen.",
   "chat.scopeUnavailable.choose": "Aufnahmen auswählen",
   "chat.scopeUnavailable.searchAll": "Alle meine Aufnahmen durchsuchen",
+  "chat.scopeUnavailable.projectMessage": "Keine der Aufnahmen, die das Projekt dieses Chats durchsucht, ist noch verfügbar. Wählen Sie Aufnahmen für diesen Chat oder bearbeiten Sie die Aufnahmen des Projekts.",
+  "chat.scopeUnavailable.editProject": "Projektumfang bearbeiten",
   "chat.errors.unavailable": "Chat ist in dieser Installation nicht verfügbar.",
   "chat.groups.last30Days": "Letzte 30 Tage",
   "chat.groups.last7Days": "Letzte 7 Tage",

@@ -15,6 +15,8 @@ from contextlib import contextmanager
 from types import SimpleNamespace
 from typing import cast
 
+import pytest
+
 from app.services.chat import persistence
 from app.services.chat.citations import provenance_pairs
 from app.services.chat.turn import ChatTurn
@@ -60,6 +62,14 @@ def test_no_evidence_means_no_pairs():
 
 
 # --- the write path -------------------------------------------------------------------------
+
+
+@pytest.fixture(autouse=True)
+def _nothing_erased_meanwhile(monkeypatch):
+    """The fake session runs no SQL; the erased-meanwhile check has its own DB test."""
+    monkeypatch.setattr(
+        persistence.message_source_queries, "sources_erased_meanwhile", lambda *a: False
+    )
 
 
 class _FakeSession:
@@ -126,3 +136,109 @@ def test_a_turn_with_no_evidence_writes_no_source_rows(monkeypatch):
 
     assert len(fake.added) == 1
     assert recorded == []
+
+
+def test_the_replayed_history_is_inherited_in_the_same_session(monkeypatch):
+    """An answer that replayed an earlier answer inherits that answer's sources (issue #1213)."""
+    fake = _FakeSession()
+    inherited: list[tuple] = []
+
+    @contextmanager
+    def scope():
+        yield fake
+
+    monkeypatch.setattr("app.db.session_utils.session_scope", scope)
+    monkeypatch.setattr(
+        persistence.message_source_queries, "insert_message_sources", lambda *args: None
+    )
+    monkeypatch.setattr(
+        persistence.message_source_queries,
+        "inherit_message_sources",
+        lambda db, message_id, history_ids: inherited.append((db, message_id, list(history_ids))),
+    )
+    turn = ChatTurn()
+    turn.history_message_ids = (11, 12)
+    llm = SimpleNamespace(config=SimpleNamespace(provider=SimpleNamespace(value="x"), model="m"))
+
+    persistence._persist_reply(5, str(uuid_pkg.uuid4()), turn, [], 0, llm, False, "q")
+
+    assert inherited == [(fake, 4242, [11, 12])]
+
+
+def test_a_turn_that_replayed_nothing_inherits_nothing(monkeypatch):
+    fake = _FakeSession()
+    inherited: list[tuple] = []
+
+    @contextmanager
+    def scope():
+        yield fake
+
+    monkeypatch.setattr("app.db.session_utils.session_scope", scope)
+    monkeypatch.setattr(
+        persistence.message_source_queries,
+        "inherit_message_sources",
+        lambda db, message_id, history_ids: inherited.append(message_id),
+    )
+    llm = SimpleNamespace(config=SimpleNamespace(provider=SimpleNamespace(value="x"), model="m"))
+
+    persistence._persist_reply(5, str(uuid_pkg.uuid4()), ChatTurn(), [], 0, llm, False, "q")
+
+    assert inherited == []
+
+
+def test_a_reply_whose_inputs_were_erased_meanwhile_is_withdrawn_by_id(monkeypatch):
+    fake = _FakeSession()
+    withdrawn: list[int] = []
+
+    @contextmanager
+    def scope():
+        yield fake
+
+    monkeypatch.setattr("app.db.session_utils.session_scope", scope)
+    monkeypatch.setattr(
+        persistence.message_source_queries, "insert_message_sources", lambda *args: None
+    )
+    monkeypatch.setattr(
+        persistence.message_source_queries, "sources_erased_meanwhile", lambda *a: True
+    )
+    monkeypatch.setattr(
+        persistence.message_source_queries,
+        "withdraw_message",
+        lambda db, message_id: withdrawn.append(message_id),
+    )
+    turn = ChatTurn()
+    turn.offered_citations = [{"id": 1, "file_uuid": A}]
+    llm = SimpleNamespace(config=SimpleNamespace(provider=SimpleNamespace(value="x"), model="m"))
+
+    persistence._persist_reply(5, str(uuid_pkg.uuid4()), turn, [], 0, llm, False, "q")
+
+    assert withdrawn == [4242]
+
+
+def test_a_reply_dropped_because_its_source_was_erased_says_so_in_the_log(monkeypatch, caplog):
+    """The FK check fails when an erasure deleted the recording first; that is not a deleted
+    conversation, and the log line must not say it was."""
+    from sqlalchemy.exc import IntegrityError
+
+    constraint = "chat_message_source_media_file_id_fkey"
+    orig = SimpleNamespace(diag=SimpleNamespace(constraint_name=constraint))
+
+    class _Failing(_FakeSession):
+        def flush(self) -> None:
+            raise IntegrityError("INSERT", {}, cast(BaseException, orig))
+
+    @contextmanager
+    def scope():
+        yield _Failing()
+
+    monkeypatch.setattr("app.db.session_utils.session_scope", scope)
+    turn = ChatTurn()
+    turn.offered_citations = [{"id": 1, "file_uuid": A}]
+    llm = SimpleNamespace(config=SimpleNamespace(provider=SimpleNamespace(value="x"), model="m"))
+
+    with caplog.at_level("INFO"):
+        result = persistence._persist_reply(5, str(uuid_pkg.uuid4()), turn, [], 0, llm, False, "q")
+
+    assert result is None
+    assert "recording it used was erased" in caplog.text
+    assert "was deleted mid-persist" not in caplog.text

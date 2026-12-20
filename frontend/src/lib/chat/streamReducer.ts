@@ -12,6 +12,7 @@ import type {
 } from '$lib/types/chat';
 import { foldTraceFrame, markTruncated } from './traceTree';
 import type { ChatState } from './chatState';
+import { deadScopeOwner } from './scopeAvailability';
 
 type Frame<T extends ChatStreamEvent['type']> = Extract<ChatStreamEvent, { type: T }>;
 
@@ -212,7 +213,12 @@ function onError(s: ChatState, event: Frame<'error'>): ChatState {
     // after a reload re-reads the conversation.
     activeConversation:
       event.code === 'chat_scope_unavailable' && s.activeConversation
-        ? { ...s.activeConversation, scope_unavailable: true, scope_files_available: 0 }
+        ? {
+            ...s.activeConversation,
+            scope_unavailable: true,
+            scope_unavailable_reason: deadScopeOwner(s.activeConversation),
+            scope_files_available: 0,
+          }
         : s.activeConversation,
     error: event.code,
     rateLimitedUntil:

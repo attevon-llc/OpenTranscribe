@@ -357,7 +357,16 @@ def _get_media_file_by_id(
     return media_file
 
 
-@router.get("/{task_id}", response_model=Task)
+@router.get(
+    "/{task_id}",
+    response_model=Task,
+    summary="Status of one task",
+    responses={
+        400: {"description": "The id is neither a task id nor `task_<file uuid>`."},
+        401: {"description": "No valid token."},
+        404: {"description": "No such task, or its file belongs to another account or tenant."},
+    },
+)
 def get_task(
     task_id: str,
     db: Session = Depends(get_db),

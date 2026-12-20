@@ -38,8 +38,11 @@ class StuckFilesResponse(BaseModel):
     """``GET /files/management/stuck``."""
 
     stuck_files: list[StuckFile]
-    total_count: int
+    total_count: int = Field(description="Files on this page")
     threshold_hours: float
+    next_cursor: str | None = Field(
+        default=None, description="Pass as ``cursor`` for the next page; null on the last page"
+    )
 
 
 class StuckFilesRecoveryResponse(BaseModel):

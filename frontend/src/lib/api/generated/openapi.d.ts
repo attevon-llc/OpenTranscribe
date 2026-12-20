@@ -2916,7 +2916,7 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Delete Admin User
+         * Delete a user and all their data (admin only)
          * @description Delete a user and all their data (admin only).
          *
          *     **Phase boundary (issue #695).** The three cascade helpers that
@@ -5696,7 +5696,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Batch Extract Topics
+         * Queue topic extraction for many files
          * @description Extract AI suggestions for multiple files in batch.
          *
          *     Args:
@@ -5875,10 +5875,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Stuck Files
-         * @description Get list of files that appear to be stuck in processing.
+         * List files stuck in processing
+         * @description List files that appear stuck in processing, one page at a time.
          *
-         *     Non-admins see only their own files in the ACTIVE tenant.
+         *     A caller sees only the files they may read in the active tenant; an administrator with
+         *     platform reach sees every file in scope. Another account's file is never listed. Pass the
+         *     returned `next_cursor` as `cursor` until it is null.
          */
         get: operations["get_stuck_files_api_files_management_stuck_get"];
         put?: never;
@@ -6358,7 +6360,7 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Force Delete File
+         * Move a file to the trash while a task runs (admin only)
          * @description Move a file to the trash even while a task is running on it (admin only).
          *
          *     Since issue #1101 every delete is reversible, so this is the same move to the trash as
@@ -6587,7 +6589,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Recover File
+         * Recover a stuck file
          * @description Attempt to recover a stuck file.
          */
         post: operations["recover_file_api_files__file_uuid__recover_post"];
@@ -11537,7 +11539,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Task
+         * Status of one task
          * @description Get a specific task by its ID.
          *
          *     Accepts either form of id this API issues: a real Celery task id (what the
@@ -11638,7 +11640,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get My Daily Usage
+         * Daily LLM token totals for the caller
          * @description Daily LLM token totals for the caller, over every LLM feature — the series behind a chart.
          *
          *     Grouped in SQL: this one only needs the date, the event type and the quantity, all
@@ -16359,6 +16361,47 @@ export interface components {
             is_active?: boolean | null;
             /** Term */
             term?: string | null;
+        };
+        /**
+         * DailyUsagePoint
+         * @description One day of the caller's LLM token use.
+         */
+        DailyUsagePoint: {
+            /**
+             * By Event Type
+             * @description The day's tokens split by feature
+             */
+            by_event_type: {
+                [key: string]: number;
+            };
+            /**
+             * Day
+             * @description UTC date, YYYY-MM-DD
+             * @example 2026-12-01
+             */
+            day: string;
+            /**
+             * Events
+             * @description LLM token events that day
+             */
+            events: number;
+            /**
+             * Messages
+             * @description Chat exchanges that day
+             */
+            messages: number;
+            /** Total Tokens */
+            total_tokens: number;
+        };
+        /**
+         * DailyUsageResponse
+         * @description ``GET /usage/me/daily``: the caller's daily token series.
+         */
+        DailyUsageResponse: {
+            /** Series */
+            series: components["schemas"]["DailyUsagePoint"][];
+            /** Window Days */
+            window_days: number;
         };
         /**
          * DecisionNoteBody
@@ -25342,11 +25385,19 @@ export interface components {
          * @description ``GET /files/management/stuck``.
          */
         StuckFilesResponse: {
+            /**
+             * Next Cursor
+             * @description Pass as ``cursor`` for the next page; null on the last page
+             */
+            next_cursor?: string | null;
             /** Stuck Files */
             stuck_files: components["schemas"]["StuckFile"][];
             /** Threshold Hours */
             threshold_hours: number;
-            /** Total Count */
+            /**
+             * Total Count
+             * @description Files on this page
+             */
             total_count: number;
         };
         /**
@@ -33346,6 +33397,41 @@ export interface operations {
                     };
                 };
             };
+            /** @description An administrator cannot delete their own account. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller is not an administrator, or may not delete this role. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A legal hold freezes one of the user's files. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -37044,6 +37130,27 @@ export interface operations {
                     };
                 };
             };
+            /** @description No file the caller may edit has a transcript, or no LLM is configured. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A legal hold freezes every file asked for. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -37052,6 +37159,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description The LLM settings are unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -37211,6 +37325,20 @@ export interface operations {
                     "application/json": components["schemas"]["StuckFilesRecoveryResponse"];
                 };
             };
+            /** @description No valid token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller is not an administrator. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -37227,6 +37355,10 @@ export interface operations {
             query?: {
                 /** @description Hours threshold for stuck detection */
                 threshold_hours?: number;
+                /** @description Files per page */
+                limit?: number;
+                /** @description `next_cursor` of the previous page */
+                cursor?: string | null;
             };
             header?: never;
             path?: never;
@@ -37243,14 +37375,19 @@ export interface operations {
                     "application/json": components["schemas"]["StuckFilesResponse"];
                 };
             };
-            /** @description Validation Error */
+            /** @description No valid token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A malformed `limit`, `threshold_hours` or `cursor`. */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
+                content?: never;
             };
         };
     };
@@ -37897,6 +38034,27 @@ export interface operations {
                     "application/json": components["schemas"]["FileForceDeleteResponse"];
                 };
             };
+            /** @description No valid token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller is not an administrator. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such file, or it is outside the caller's tenant. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -38288,6 +38446,27 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FileRecoveryResponse"];
                 };
+            };
+            /** @description No valid token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller may not edit the file, or a legal hold freezes it. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such file, or it belongs to another account. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -45720,6 +45899,27 @@ export interface operations {
                     "application/json": components["schemas"]["Task"];
                 };
             };
+            /** @description The id is neither a task id nor `task_<file uuid>`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such task, or its file belongs to another account or tenant. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -45816,19 +46016,22 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["DailyUsageResponse"];
                 };
             };
-            /** @description Validation Error */
+            /** @description No valid token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `days` is outside 1 to the maximum window. */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
+                content?: never;
             };
         };
     };

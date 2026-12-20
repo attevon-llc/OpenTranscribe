@@ -139,7 +139,18 @@ def create_admin_user(
         ) from e
 
 
-@router.delete("/users/{user_uuid}", response_model=dict[str, Any])
+@router.delete(
+    "/users/{user_uuid}",
+    response_model=dict[str, Any],
+    summary="Delete a user and all their data (admin only)",
+    responses={
+        400: {"description": "An administrator cannot delete their own account."},
+        401: {"description": "No valid token."},
+        403: {"description": "The caller is not an administrator, or may not delete this role."},
+        404: {"description": "No such user."},
+        409: {"description": "A legal hold freezes one of the user's files."},
+    },
+)
 def delete_admin_user(
     user_uuid: str,
     request: Request,

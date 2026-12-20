@@ -133,7 +133,7 @@ def test_readiness_body_matches_its_model(monkeypatch, ready, status_code):
 def test_stuck_and_bulk_recovery_keep_every_key(client, admin_token_headers):
     stuck = client.get("/api/files/management/stuck", headers=admin_token_headers)
     assert stuck.status_code == 200
-    assert set(stuck.json()) == {"stuck_files", "total_count", "threshold_hours"}
+    assert set(stuck.json()) == {"stuck_files", "total_count", "threshold_hours", "next_cursor"}
 
     recovery = client.post(
         "/api/files/management/cleanup-orphaned",

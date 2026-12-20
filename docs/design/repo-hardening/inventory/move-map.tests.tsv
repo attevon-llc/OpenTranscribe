@@ -1257,6 +1257,7 @@ backend/tests/parity/ledger/be-9a-7.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/be-9b-5.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/ctr-3.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/ctr-4.tsv	keep	keep	-	-	-	keep	-
+backend/tests/parity/ledger/d-007.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/d009.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/db-defaults.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/dep-2.tsv	keep	keep	-	-	-	keep	-
@@ -4160,6 +4161,7 @@ backend/tests/unit/watch_sources/test_address_pinning.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/watch_sources/test_fs_events_status.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/watch_sources/test_ingest_upload_holds_no_transaction.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/watch_sources/test_scan_tracking_statements.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/watch_sources/test_watch_file_row_status.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/watch_sources/test_watch_source_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/watch_sources/test_watch_source_task_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/user_owned_rows.py	backend/tests/fixtures/user_owned_rows.py	move	TST-8	-	no	applied	rule: helper of 8 folders across tiers (18 users)

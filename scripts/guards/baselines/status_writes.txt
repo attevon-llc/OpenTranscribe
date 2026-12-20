@@ -1,5 +1,4 @@
 backend/app/api/endpoints/chat/messages.py	1	pre-existing direct row-status write outside a named transition function; each file moves to one in the D-007 follow-up
-backend/app/api/endpoints/watch_sources/watch_sources_files.py	1	pre-existing direct row-status write outside a named transition function; each file moves to one in the D-007 follow-up
 backend/app/services/privacy/dsr_service.py	2	pre-existing direct row-status write outside a named transition function; each file moves to one in the D-007 follow-up
 backend/app/services/privacy/ledger.py	5	pre-existing direct row-status write outside a named transition function; each file moves to one in the D-007 follow-up
 backend/app/services/privacy/scheduled_erasure_service.py	1	pre-existing direct row-status write outside a named transition function; each file moves to one in the D-007 follow-up
@@ -7,5 +6,3 @@ backend/app/services/summaries/topic_extraction_service.py	1	pre-existing direct
 backend/app/services/takedown/takedown_notice_service.py	2	pre-existing direct row-status write outside a named transition function; each file moves to one in the D-007 follow-up
 backend/app/services/takedown/takedown_notification_service.py	1	pre-existing direct row-status write outside a named transition function; each file moves to one in the D-007 follow-up
 backend/app/services/takedown/takedown_service.py	5	pre-existing direct row-status write outside a named transition function; each file moves to one in the D-007 follow-up
-backend/app/services/watch_sources/processing.py	7	pre-existing direct row-status write outside a named transition function; each file moves to one in the D-007 follow-up
-backend/app/tasks/watch_sources/watch_source_tasks.py	2	pre-existing direct row-status write outside a named transition function; each file moves to one in the D-007 follow-up

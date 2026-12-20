@@ -122,11 +122,20 @@ def test_unparseable_file_fails_closed(tmp_path: Path) -> None:
     assert run_guard(guard, root, tmp_path / "b.txt") == 2
 
 
+#: The row-type state machines: the only modules that may assign a row's ``status``. Adding one
+#: is a reviewed decision (a new row type with its own lifecycle), never a way around the guard.
+STATE_MACHINES = [
+    "backend/app/services/jobs/task_status.py",
+    "backend/app/services/watch_sources/file_row_status.py",
+]
+
+
 @pytest.mark.unit
-def test_the_task_row_state_machine_is_allowlisted_and_no_other_file_is() -> None:
+def test_only_the_row_state_machines_are_allowlisted() -> None:
     allowlist = (REPO / "scripts/guards/allowlists/status_writes.txt").read_text(encoding="utf-8")
-    keys = [ln.split("\t")[0] for ln in allowlist.splitlines() if ln and not ln.startswith("#")]
-    assert keys == ["backend/app/services/jobs/task_status.py"]
+    rows = [ln.split("\t") for ln in allowlist.splitlines() if ln and not ln.startswith("#")]
+    assert [row[0] for row in rows] == STATE_MACHINES
+    assert all("state machine" in row[2] for row in rows)
 
 
 @pytest.mark.unit

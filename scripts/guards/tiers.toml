@@ -93,6 +93,13 @@ paths = [
 ]
 markers = ["gpu", "multi_gpu"]
 
+[tier.model-matrix]
+description = "Each small Whisper and Parakeet model transcribes a known clip on the card of a dedicated fresh stack, inside the profile's VRAM budget; every gate phase deselects it."
+runs = "leg 2e (scripts/test/smoke-on-built.sh 2e: scripts/test/model-matrix-smoke.sh)"
+needs = ["gpu", "stack"]
+paths = ["backend/tests/integration/test_engine_model_matrix.py"]
+markers = ["model_matrix"]
+
 [tier.engine]
 description = "Rust engine crate and xtask tests; the ignored GPU ones run only through the script named here."
 runs = "CI job gates in engine.yml (scripts/engine/engine-cargo-hook.sh test); ignored tests: scripts/test/run-diarization-gpu-tests.sh"

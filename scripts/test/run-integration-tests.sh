@@ -459,6 +459,8 @@ fi
 #: `opt_in_gate` tests are always deselected here (not counted as skips): RUN_INDEX_AUDIT's
 #: audit is driven by hand (`-m "integration and opt_in_gate"`).
 OPT_IN_FILTER=" and not opt_in_gate"
+#: `model_matrix` tests belong to pipeline leg 2e alone (scripts/test/model-matrix-smoke.sh): deselected here.
+MODEL_MATRIX_FILTER=" and not model_matrix"
 #: `host_venv_only` tests need a package the gate image deliberately lacks (the eval-only metric
 #: engine, a licence boundary: backend/requirements-eval.txt), so the container runtime deselects
 #: them here as the unit phase does. Left selected, test_rag_eval_harness's scoring test skipped
@@ -467,7 +469,7 @@ HOST_VENV_ONLY_FILTER=""
 if [ "$PYTEST_RUNTIME" = container ]; then
     HOST_VENV_ONLY_FILTER=" and not host_venv_only"
 fi
-INTEGRATION_SELECTION="${INTEGRATION_SELECTION:-integration$MULTI_GPU_FILTER$OPT_IN_FILTER$HOST_VENV_ONLY_FILTER}"
+INTEGRATION_SELECTION="${INTEGRATION_SELECTION:-integration$MULTI_GPU_FILTER$OPT_IN_FILTER$MODEL_MATRIX_FILTER$HOST_VENV_ONLY_FILTER}"
 GPU_SELECTION="${GPU_SELECTION:-gpu and not integration$MULTI_GPU_FILTER$HOST_VENV_ONLY_FILTER}"
 
 # Like run_phase, but a phase that SKIPPED more than the ceiling is NOT MEASURED.

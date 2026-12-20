@@ -747,6 +747,7 @@ backend/app/scripts/demo_seed/processing.py	keep	keep	-	-	-	keep	-	confirmed (ol
 backend/app/scripts/demo_seed/queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/scripts/demo_seed/relabel.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/scripts/demo_seed/subset.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/scripts/engine_model_probe.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 backend/app/scripts/engine_role_calls.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/scripts/engine_role_probe.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/scripts/fetch_backup.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)

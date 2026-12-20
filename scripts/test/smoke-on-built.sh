@@ -1,11 +1,11 @@
 #!/bin/bash
 #
-# Run one of the smoke legs (2b, 2c, 2d, llm) of the test pipeline on its own fresh stack built from the
+# Run one of the smoke legs (2b, 2c, 2d, 2e, llm) of the test pipeline on its own fresh stack built from the
 # release images: start the stack on the leg's port block, run the existing smoke against it, and
 # always destroy the stack afterwards.
 #
 # Usage:
-#   scripts/test/smoke-on-built.sh <2b|2c|2d|llm> <version> [--dry-run]
+#   scripts/test/smoke-on-built.sh <2b|2c|2d|2e|llm> <version> [--dry-run]
 #   scripts/test/smoke-on-built.sh --help
 #
 #   2b  GPU scaling smoke     block smoke-b, --gpu-scale on the cards of OT_PIPELINE_GPU_CARDS
@@ -13,6 +13,11 @@
 #                             scripts/test/gpu-scale-smoke.sh
 #   2c  engine readiness      block smoke-c, scripts/engine/engine-smoke.sh
 #   2d  lite (CPU-only)       block smoke-d, --lite, scripts/test/lite-smoke.sh
+#   2e  model matrix          block smoke-e, one card (the first of OT_PIPELINE_GPU_CARDS; default 1):
+#                             the smaller Whisper models and Parakeet v2/v3 each transcribe a known
+#                             clip inside the card profile's VRAM budget, scripts/test/model-matrix-smoke.sh.
+#                             A model not provisioned in the host cache is NOT MEASURED (exit 4,
+#                             checked before the stack starts), never a pass
 #   llm real-model LLM leg    block llm, --with-llm-test: the engine on the first card of
 #                             OT_PIPELINE_GPU_CARDS, the vLLM (LLM_TEST_GPU_DEVICE_ID) on the second,
 #                             then the full pipeline smoke (test_full_pipeline_smoke.py)
@@ -32,7 +37,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OPENTR="${OT_SMOKE_OPENTR:-./opentr.sh}"
 
-usage() { sed -n '3,29p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '3,34p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 MODE=""
 VERSION=""
@@ -105,6 +110,17 @@ case "$MODE" in
         START_MODE=prod
         START_FLAGS=(--lite)
         ;;
+    2e)
+        BLOCK="smoke-e"
+        SMOKE=(scripts/test/model-matrix-smoke.sh)
+        read -r -a CARDS <<<"${OT_PIPELINE_GPU_CARDS-1}"
+        distinct_cards
+        ((${#CARDS[@]} >= 1)) || {
+            echo "mode 2e needs one card in OT_PIPELINE_GPU_CARDS: not measured" >&2; exit 4
+        }
+        # The engine takes its card's own profile budget (header of scripts/lib/gpu_slots.py).
+        START_ENV=("ENGINE_GPU_DEVICE_ID=${CARDS[0]}")
+        ;;
     llm)
         BLOCK="llm"
         read -r -a CARDS <<<"${OT_PIPELINE_GPU_CARDS-1 2}"
@@ -116,7 +132,7 @@ case "$MODE" in
         START_ENV=("ENGINE_GPU_DEVICE_ID=${CARDS[0]}" "LLM_TEST_GPU_DEVICE_ID=${CARDS[1]}")
         ;;
     *)
-        echo "unknown mode: $MODE (2b, 2c, 2d or llm)" >&2; exit 2
+        echo "unknown mode: $MODE (2b, 2c, 2d, 2e or llm)" >&2; exit 2
         ;;
 esac
 
@@ -132,6 +148,12 @@ else
     SMOKE_CMD=("${SMOKE[@]}" --fresh "$BLOCK")
 fi
 DESTROY=("$OPENTR" fresh-destroy "$BLOCK" --yes --keep-images)
+
+if [[ "$MODE" == 2e ]] && ((! DRY_RUN)); then
+    # Before a card is spent: a cache that holds none of the matrix, or a card with no profile, is
+    # NOT MEASURED, and the report names the sets and the provisioning command.
+    "${SMOKE[0]}" --preflight || exit $?
+fi
 
 if ((DRY_RUN)); then
     echo "${START[*]}"

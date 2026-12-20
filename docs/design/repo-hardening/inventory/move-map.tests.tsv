@@ -1010,6 +1010,7 @@ backend/tests/fixtures/mediacms_host_vectors.json	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/migration_state_store.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/mock_asr.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/mock_llm.py	keep	keep	-	-	-	keep	-
+backend/tests/fixtures/model_matrix_checks.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/model_parity/embed_queries.json	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/model_parity/pii_synthetic.json	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/model_parity/rerank_queries.json	keep	keep	-	-	-	keep	-
@@ -1141,6 +1142,7 @@ backend/tests/integration/test_embedding_provider_contract.py	keep	keep	-	-	-	ke
 backend/tests/integration/test_embedding_window_truncation.py	keep	keep	-	-	-	keep	-
 backend/tests/integration/test_engine_fleet_live.py	keep	keep	-	-	-	keep	-
 backend/tests/integration/test_engine_live.py	keep	keep	-	-	-	keep	-
+backend/tests/integration/test_engine_model_matrix.py	keep	keep	-	-	-	keep	-
 backend/tests/integration/test_erasure_receipt_e2e.py	keep	keep	-	-	-	keep	-
 backend/tests/integration/test_external_asr_engine_diarization.py	keep	keep	-	-	-	keep	-
 backend/tests/integration/test_file_facts_generation.py	keep	keep	-	-	-	keep	-
@@ -1501,6 +1503,7 @@ backend/tests/unit/diarization/test_diarization_settings_query_plans.py	keep	kee
 backend/tests/unit/diarization/test_rediarize_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/embeddings/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/embeddings/test_embeddings_opensearch_adapter.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/embeddings/test_engine_model_probe.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/embeddings/test_migration_file_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/embeddings/test_migration_task_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/engine_assembly_goldens.py	backend/tests/unit/engine_client/engine_assembly_goldens.py	move	TST-8	-	yes:parents	applied	rule: helper of unit/engine_client only (2 users); self-paths: parents x1
@@ -4041,6 +4044,7 @@ backend/tests/unit/tooling/test_lite_dockerfile_parity.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_lite_requirements_parity.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_manager_layout_migration.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_manager_verifier_bootstrap.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_model_matrix.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_monitoring_tracing_chain.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_no_integer_ids_on_wire.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_offline_build_model_cache_source.py	keep	keep	-	-	-	keep	-
@@ -4062,6 +4066,7 @@ backend/tests/unit/tooling/test_pipeline_key_coverage.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_legs_sync.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_llm_leg.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_model.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_pipeline_model_matrix_leg.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_prewarm.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_runner.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_scenarios.py	keep	keep	-	-	-	keep	-

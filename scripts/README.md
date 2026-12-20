@@ -343,6 +343,7 @@ fails when it is stale.
 | `scripts/test/mock-asr-server.py` | A fake Gladia (cloud ASR) API v2 endpoint, for exercising cloud ASR without a vendor. |
 | `scripts/test/mock-llm-server.py` | A fake OpenAI-compatible LLM, for exercising chat and the JSON-shaped LLM tasks without a model. |
 | `scripts/test/mock_http.py` | Shared JSON request handler base for the mock ASR and mock LLM servers. |
+| `scripts/test/model-matrix-smoke.sh` | Smoke check of the engine's model matrix on an already-running stack (pipeline leg 2e). |
 | `scripts/test/mutation-verify-apply.py` | Apply one mutmut diff (read from stdin, `mutmut show <id>` format) to live source. |
 | `scripts/test/rerun-failed.sh` | Re-run ONLY the failed tests of a gate run, for the fix loop. |
 | `scripts/test/run-auth-e2e.sh` | Master Auth E2E Test Runner |
@@ -353,7 +354,7 @@ fails when it is stale.
 | `scripts/test/run-mutation-tests.sh` | Mutation-test the security-critical modules — OPT-IN, never part of any gate. |
 | `scripts/test/setup-watch-source-test-data.sh` | Seed Watch Source test data (issue #26). |
 | `scripts/test/smoke-container-free.sh` | Container-free smoke check: the cheap structural checks that must stay green across moves and splits, without starting any container. |
-| `scripts/test/smoke-on-built.sh` | Run one of the smoke legs (2b, 2c, 2d, llm) of the test pipeline on its own fresh stack built from the release images: start the stack on the leg's port block, run the existing smoke against it, and always destroy the stack afterwards. |
+| `scripts/test/smoke-on-built.sh` | Run one of the smoke legs (2b, 2c, 2d, 2e, llm) of the test pipeline on its own fresh stack built from the release images: start the stack on the leg's port block, run the existing smoke against it, and always destroy the stack afterwards. |
 | `scripts/test/stack-images.py` | Record the image every service of a running stack runs, and later assert a stack runs the same. |
 | `scripts/test/test-all-auth.sh` | Comprehensive Authentication & Security Testing Suite Tests PKI, LDAP, OIDC (Keycloak), and FedRAMP security features |
 | `scripts/test/test-fedramp.sh` | FedRAMP Compliance Testing Script Tests all authentication and security features |

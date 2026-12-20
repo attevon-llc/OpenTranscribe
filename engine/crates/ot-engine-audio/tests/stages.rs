@@ -10,17 +10,15 @@ use std::time::Duration;
 use object_store::memory::InMemory;
 use object_store::path::Path as ObjectPath;
 use object_store::{ObjectStore, ObjectStoreExt as _, PutPayload};
-use ot_engine_audio::ingest::{DecodeParams, Ingest, IngestConfig, SourceSpec};
+use ot_engine_audio::ingest::{DecodeParams, Ingest, SourceSpec};
 use ot_engine_audio::metrics::NoMetrics;
-use ot_engine_audio::source::HttpTimeouts;
 use ot_engine_audio::spool::{PcmFormat, SpoolDir};
-use ot_engine_audio::ssrf::SsrfPolicy;
 use ot_engine_audio::stage::{DecodeStage, FetchInput, FetchStage};
 use ot_engine_core::admission::NoDeviceArena;
 use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_core::{
-    Admission, AdmissionLimits, AudioSeconds, Class, EngineError, FairnessKey, JobCtx, JobId,
-    JobSpec, Readiness, Stage, StageName,
+    Admission, AdmissionLimits, Class, EngineError, FairnessKey, JobCtx, JobId, JobSpec, Readiness,
+    Stage, StageName,
 };
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
@@ -64,23 +62,12 @@ async fn env(valid: bool) -> Env {
         .unwrap();
     let recorder = Arc::new(common::Recorder::default());
     let work = tempfile::tempdir().unwrap();
-    let cfg = IngestConfig {
-        scratch_root: scratch.path().to_path_buf(),
-        upload_root: None,
-        ssrf: Arc::new(SsrfPolicy::default()),
-        http: HttpTimeouts {
-            connect: Duration::from_secs(1),
-            read: Duration::from_secs(1),
-            total: Duration::from_secs(2),
-            max_retries: 0,
-        },
-        object_store: Some(store as Arc<dyn ObjectStore>),
-        min_rt_factor: 20.0,
-        unknown_duration: AudioSeconds(3600.0),
-        address_space_mib: 1024,
-        wall_clock: Duration::from_secs(60),
-        max_samples: u64::MAX,
-    };
+    let cfg = common::ingest_config(
+        scratch.path(),
+        None,
+        Some(store as Arc<dyn ObjectStore>),
+        Duration::from_secs(60),
+    );
     let spool = SpoolDir::new(
         spool_dir.path().to_path_buf(),
         1 << 30,

@@ -5,9 +5,13 @@
 use std::os::unix::fs::symlink;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use ot_engine_asr::whisper::native::TOKENIZER_FILE;
-use ot_engine_gpu::{CudaDevice, DeviceSelection};
+use ot_engine_gpu::{
+    CudaDevice, DeviceSelection, EvictingGovernor, ModelRegistry, RegistrySettings, SystemClock,
+    VramBudget, VramProbe,
+};
 
 use crate::native_support::Res;
 
@@ -61,4 +65,23 @@ pub(crate) fn open_card() -> Res<Arc<CudaDevice>> {
     let selected = selection.resolve_system_refusing(&forbidden)?;
     eprintln!("card: {}", selected.card());
     Ok(Arc::new(CudaDevice::open(&selected)?))
+}
+
+/// A registry over the card's governor, budgeted by `OT_ENGINE_TEST_BUDGET_MB` (default 5120).
+pub(crate) fn registry_on(probe: Arc<dyn VramProbe>) -> Res<ModelRegistry> {
+    let budget = VramBudget {
+        vram_budget_mb: number("OT_ENGINE_TEST_BUDGET_MB", 5120)?,
+        headroom_mb: 256,
+        reserved_external_mb: 0,
+        pcm_arena_mb: 0,
+    };
+    Ok(ModelRegistry::new(
+        Arc::new(EvictingGovernor::new(budget, probe)?),
+        Arc::new(SystemClock),
+        RegistrySettings {
+            min_residency: Duration::ZERO,
+            load_wait: Duration::from_secs(60),
+            load_order: Vec::new(),
+        },
+    ))
 }

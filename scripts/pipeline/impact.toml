@@ -1,0 +1,97 @@
+# Which `check` legs a changed path selects (read only by scripts/pipeline/impact.py).
+#
+# The model is Turborepo's inputs: a task runs when a file in its inputs changed. A path selects the
+# union of the legs of every [[rule]] it matches. A path that matches no rule selects the full leg
+# set of its top folder ([folders] -> [areas]); a path in a [[global]] glob (lock files, conftest.py,
+# Dockerfiles, compose files, shared shell helpers, the hook config) selects the full set of its
+# area ("*" selects every area). `check-hooks` runs for any change at all.
+#
+# A rule with `legs = []` says "covered by the hooks alone": it stops the top-folder fallback.
+
+# Area -> its full leg set.
+[areas]
+backend = ["check-backend", "1.8"]
+frontend = ["check-vitest"]
+engine = ["check-engine"]
+deploy = ["1.6", "1.11"]
+scripts = ["check-backend", "1.6"]
+docs = []
+
+# Top folder -> area, for the fallback and for [[global]] paths.
+[folders]
+backend = "backend"
+frontend = "frontend"
+engine = "engine"
+deploy = "deploy"
+scripts = "scripts"
+docs-site = "docs"
+docs = "docs"
+
+[[global]]
+glob = "**/conftest.py"
+
+[[global]]
+glob = "backend/requirements*.txt"
+
+[[global]]
+glob = "backend/pyproject.toml"
+
+[[global]]
+glob = "frontend/package.json"
+
+[[global]]
+glob = "frontend/package-lock.json"
+
+[[global]]
+glob = "engine/Cargo.lock"
+
+[[global]]
+glob = "engine/Cargo.toml"
+
+[[global]]
+glob = "**/Dockerfile*"
+
+[[global]]
+glob = "**/docker-compose*.yml"
+area = "*"
+
+[[global]]
+glob = "scripts/lib/**"
+area = "*"
+
+[[global]]
+glob = ".pre-commit-config.yaml"
+area = "*"
+
+# Specific rules.
+[[rule]]
+globs = ["backend/app/api/**", "backend/openapi.json"]
+legs = ["check-backend", "1.8"]
+
+[[rule]]
+globs = ["backend/app/**", "backend/tests/**", "backend/alembic/**", "backend/scripts/**"]
+legs = ["check-backend"]
+
+[[rule]]
+globs = ["frontend/src/**", "frontend/tests/**", "frontend/static/**"]
+legs = ["check-vitest"]
+
+[[rule]]
+globs = ["engine/**"]
+legs = ["check-engine"]
+
+[[rule]]
+globs = ["deploy/helm/**"]
+legs = ["1.11"]
+
+[[rule]]
+globs = ["deploy/compose/**", "docker-compose*.yml", "scripts/guards/validate-deployments.sh"]
+legs = ["1.6"]
+
+[[rule]]
+globs = ["scripts/pipeline/**", "scripts/test/**", "scripts/guards/**", "scripts/release/**", "scripts/release-tests/**"]
+legs = ["check-backend"]
+
+[[rule]]
+globs = ["docs-site/**", "docs/**", "*.md"]
+legs = []

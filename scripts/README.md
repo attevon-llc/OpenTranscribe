@@ -146,7 +146,7 @@ fails when it is stale.
 | `scripts/engine/engine-cargo-hook.sh` | Rust gates for the engine workspace (engine/): fmt, clippy, test, doc, deny, shear. |
 | `scripts/engine/engine-image-build.sh` | Build the engine image (engine/Dockerfile.prod). |
 | `scripts/engine/engine-smoke.sh` | Smoke check for the Rust engine (`ot-engine`) of an already-running stack (full-test-matrix.md, Stage 2, Cycle 2C). |
-| `scripts/engine/engine-spikes-gate.sh` | Rust gates for the engine spike workspace (tools/engine-spikes/): fmt, clippy, test, doc, deny, shear. |
+| `scripts/engine/engine-spikes-gate.sh` | Rust gates for the one remaining spike (tools/engine-spikes/, spike-diar): fmt, clippy, test, doc, deny, shear. |
 | `scripts/engine/engine-test-ffmpeg.sh` | Builds (once) and prints the path of the pinned FFmpeg the engine's tests run against. |
 | `scripts/engine/engine_probe_rss.py` | Host memory per in-flight engine job, sampled from ``/proc`` of the engine's container. |
 | `scripts/engine/engine_probes.py` | Probes of a running ot-engine: cancel latency, reattach, host memory per job, shadow diff. |
@@ -249,9 +249,12 @@ fails when it is stale.
 |---|---|
 | `scripts/pipeline/cache.py` | Content keys and the PASS-only result store of the test pipeline. |
 | `scripts/pipeline/cli.py` | The command line of ``scripts/pipeline/ot-pipeline`` (its usage text is in that file). |
+| `scripts/pipeline/durations.py` | Measured leg walls: ``.test-matrix/pipeline/durations.json``, the median of each leg's last runs. |
 | `scripts/pipeline/hooks.py` | Shard the two pre-commit legs of test-matrix.sh into one pipeline leg per hook id. |
+| `scripts/pipeline/impact.py` | Changed paths to ``check`` legs, from ``impact.toml``. |
 | `scripts/pipeline/model.py` | The leg table of the pipeline: dataclasses, the ``legs.toml`` loader and its validator. |
 | `scripts/pipeline/ot-pipeline` | One entry point for the test and release pipeline: check, prep and round, run as one DAG. |
+| `scripts/pipeline/prewarm.py` | Make the upgrade-source images local before the rehearsal's B scenarios start. |
 | `scripts/pipeline/runner.py` | Run one leg as a subprocess and record what happened: its log, its verdict, the timeline rows. |
 | `scripts/pipeline/scenarios.py` | The rehearsal as one leg per scenario: ``legs.toml``'s serial ``rehearse-serial`` leg, expanded. |
 | `scripts/pipeline/scheduler.py` | Run the legs as a DAG under a resource pool: CPU tracks, GPU slots, singletons, a load gate. |
@@ -267,7 +270,7 @@ fails when it is stale.
 | `scripts/release/40-build.sh` | Build the release candidate LOCALLY. |
 | `scripts/release/50-scan.sh` | Scan the LOCALLY BUILT images. |
 | `scripts/release/60-test.sh` | The existing pre-merge gates, run against the release candidate. |
-| `scripts/release/65-rehearse.sh` | The five release scenarios: D the model downloader from a cold cache, then A fresh install, B upgrade from the previous release, C the lite (CPU-only, cloud-ASR) deployment, and H the Helm chart on throwaway k3d clusters (CPU, then GPU). |
+| `scripts/release/65-rehearse.sh` | The six release scenarios: D the model downloader from a cold cache, then A fresh install, B upgrade from the previous release, C the lite (CPU-only, cloud-ASR) deployment, O the offline package with no network, and H the Helm chart on throwaway k3d clusters (CPU, then GPU). |
 | `scripts/release/70-tag.sh` | Create and push the annotated release tag. |
 | `scripts/release/80-publish.sh` | Push of the ALREADY-BUILT :vX.Y.Z legs and assembly of the :vX.Y.Z indexes. |
 | `scripts/release/85-smoke.sh` | Install from Docker Hub and verify capability, post-publish. |
@@ -302,12 +305,15 @@ fails when it is stale.
 | `scripts/release-tests/provision-test-media.sh` | Provision the small real-speech clips both release scenarios upload. |
 | `scripts/release-tests/reap-abandoned-stacks.sh` | Tear down every release-test compose project whose recorded owner is no longer alive. |
 | `scripts/release-tests/rehearse-preflight.sh` | Refuse a rehearsal before it starts when the host holds residue every scenario's preflight refuses. |
+| `scripts/release-tests/selftest-backup-checks.sh` | Self-test for lib/backup-checks.sh: proves the encrypted-artifact check can FAIL. |
 | `scripts/release-tests/selftest-cleanup.sh` | Self-test for the release harness's own cleanup logic (issue #408). |
 | `scripts/release-tests/selftest-feature-checks.sh` | Self-test for lib/feature-checks.sh: proves each v0.6.0 rehearsal check can FAIL (task #14). |
+| `scripts/release-tests/selftest-offline.sh` | Self-test for scripts/release-tests/test-offline-install.sh (Scenario O), with a fake docker: no daemon, no network, no image. |
 | `scripts/release-tests/selftest-rollback-fault-injection.sh` | Self-test for the rollback tail's own failure detection (issue #598 §9.3). |
 | `scripts/release-tests/test-cold-model-download.sh` | test-cold-model-download.sh — Scenario D: model provisioning, from an EMPTY cache, on CPU, with the images being released. |
 | `scripts/release-tests/test-fresh-install.sh` | Scenario A — fresh-install via the one-liner setup script. |
 | `scripts/release-tests/test-lite-mode.sh` | Scenario C — lite-mode full pipeline rehearsal (mocked cloud ASR + mocked LLM). |
+| `scripts/release-tests/test-offline-install.sh` | Scenario O: install the offline package with no network and prove it runs (namespace ot-reltest-o). |
 | `scripts/release-tests/test-upgrade.sh` | Scenario B — in-place upgrade from the previous published release to this one. |
 
 ### `scripts/security/`

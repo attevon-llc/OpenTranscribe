@@ -152,7 +152,7 @@ docker run --rm --gpus all nvidia/cuda:12.8.0-base-ubuntu24.04 nvidia-smi
 - Reinstall NVIDIA drivers
 - Install NVIDIA Container Toolkit
 - Restart Docker daemon: `sudo systemctl restart docker`
-- Check `./opentranscribe.sh compose-files` lists `deploy/compose/docker-compose.gpu.yml` and that `FORCE_CPU_MODE` in `.env` is not `true`
+- Check `./opentranscribe.sh compose-files` lists `deploy/compose/docker-compose.engine-gpu.yml` and that `FORCE_CPU_MODE` in `.env` is not `true`
 
 ### Out of Memory or Refused Jobs
 

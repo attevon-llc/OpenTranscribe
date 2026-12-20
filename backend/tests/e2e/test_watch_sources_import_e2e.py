@@ -27,9 +27,9 @@ from form_login import authenticated_app_page
 from form_login import logged_in_storage_state
 from playwright.sync_api import Page
 from playwright.sync_api import expect
-from test_watch_sources_e2e import _open_watch_sources
 from watch_seed import SEED_FILES
 from watch_seed import _delete_library_file
+from watch_seed import open_watch_sources
 from watch_seed import remove_imports
 from watch_seed import s3_credentials
 from watch_seed import s3_endpoint_for_stack
@@ -109,7 +109,7 @@ def _scan_and_wait(backend_url: str, headers: dict[str, str], source_uuid: str) 
 
 def _add_s3_source_through_ui(page: Page, name: str, bucket: str) -> None:
     access_key, secret_key = s3_credentials()
-    _open_watch_sources(page)
+    open_watch_sources(page)
     page.get_by_role("button", name="Add Watch Source").click()
     dialog = page.locator(".modal-container")
     page.fill("#ws-name", name)
@@ -173,7 +173,7 @@ def test_s3_source_imports_files_once(
         )
 
         # The history modal lists both files.
-        _open_watch_sources(app_page)
+        open_watch_sources(app_page)
         card = app_page.locator(".source-card", has_text=name).first
         card.get_by_role("button", name="Files").click()
         dialog = app_page.locator(".modal-container")

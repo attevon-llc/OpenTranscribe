@@ -10,9 +10,8 @@
 //! `WhisperAlignmentResult` shape: the native runtime (`ot_whisper::align`) and the CTranslate2
 //! bridge both produce it, and no runtime type appears here.
 //!
-//! Lifted from the S11 spike (`tools/engine-spikes/whisper-native/src/words.rs`), whose fixtures
-//! `tests/fixtures/fw_words/` were written by its `py/make_fixtures.py` from faster-whisper's own
-//! functions with `align` and the tokenizer replaced by planted values.
+//! The fixtures `tests/fixtures/fw_words/` were written from faster-whisper's own functions with
+//! `align` and the tokenizer replaced by planted values.
 //!
 //! Rounding follows numpy, which faster-whisper's values are: `round(np.float64, 2)` is
 //! `rint(x * 100) / 100` (ties to even on the scaled value), not Python's decimal `round`.

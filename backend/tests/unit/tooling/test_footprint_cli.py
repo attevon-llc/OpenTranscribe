@@ -27,7 +27,6 @@ HOME = "deploy/compose/docker-compose.home.yml"
 
 BASE = "docker-compose.yml"
 PROD = "deploy/compose/docker-compose.prod.yml"
-GPU = "deploy/compose/docker-compose.gpu.yml"
 ENGINE_GPU = "deploy/compose/docker-compose.engine-gpu.yml"
 LITE = "deploy/compose/docker-compose.lite.yml"
 DEMO = "deploy/compose/docker-compose.demo.yml"
@@ -123,27 +122,27 @@ def opentr_chain(root: Path, env: dict[str, str], mode: str, *flags: str) -> lis
 TODAY = {
     "plain": (
         ["REDIS_PASSWORD=x"],
-        [BASE, PROD, GPU, ENGINE_GPU],
-        [BASE, DEV, GPU, ENGINE_GPU],
-        [BASE, PROD, GPU, ENGINE_GPU],
+        [BASE, PROD, ENGINE_GPU],
+        [BASE, DEV, ENGINE_GPU],
+        [BASE, PROD, ENGINE_GPU],
     ),
     "lite": (
         ["DEPLOYMENT_MODE=lite"],
         [BASE, PROD, LITE],
-        [BASE, DEV, GPU, ENGINE_GPU],
-        [BASE, PROD, GPU, ENGINE_GPU],
+        [BASE, DEV, ENGINE_GPU],
+        [BASE, PROD, ENGINE_GPU],
     ),
     "demo": (
         ["DEMO_MODE=true"],
-        [BASE, PROD, GPU, ENGINE_GPU, DEMO],
-        [BASE, DEV, GPU, ENGINE_GPU],
-        [BASE, PROD, GPU, ENGINE_GPU],
+        [BASE, PROD, ENGINE_GPU, DEMO],
+        [BASE, DEV, ENGINE_GPU],
+        [BASE, PROD, ENGINE_GPU],
     ),
     "backup-db-roles": (
         ["BACKUP_OVERLAY_ENABLED=true", "POSTGRES_APP_USER=app"],
-        [BASE, PROD, GPU, ENGINE_GPU, DB_ROLES, BACKUP],
-        [BASE, DEV, GPU, DB_ROLES, ENGINE_GPU],
-        [BASE, PROD, GPU, DB_ROLES, ENGINE_GPU],
+        [BASE, PROD, ENGINE_GPU, DB_ROLES, BACKUP],
+        [BASE, DEV, DB_ROLES, ENGINE_GPU],
+        [BASE, PROD, DB_ROLES, ENGINE_GPU],
     ),
 }
 

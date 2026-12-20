@@ -1,5 +1,5 @@
 # One engine per card -- ADDITIVE, loaded by `./opentr.sh start|reset ... --gpu-scale` next to
-# deploy/compose/docker-compose.gpu.yml and deploy/compose/docker-compose.engine-gpu.yml (scripts/lib/engine-scale.sh).
+# deploy/compose/docker-compose.engine-gpu.yml (scripts/lib/engine-scale.sh).
 #
 # The cards are ENGINE_GPU_DEVICE_IDS (host indexes, comma-separated; default: ENGINE_GPU_DEVICE_ID
 # then GPU_SCALE_DEVICE_ID). The first is the `ot-engine` service of docker-compose.yml, on
@@ -144,8 +144,6 @@ services:
   celery-cpu-worker:
     environment:
       OT_ENGINE_FLEET: "true"
-      # Every engine's card, in engine order, for the admin GPU panel (engine-scale.sh sets it).
-      ENGINE_GPU_CARDS: ${ENGINE_GPU_CARDS:-}
   celery-nlp-worker:
     environment:
       OT_ENGINE_FLEET: "true"

@@ -6,7 +6,7 @@ set -euo pipefail
 # Usage: sudo ./install.sh
 
 # Configuration
-INSTALL_DIR="/opt/opentranscribe"
+INSTALL_DIR="${OT_INSTALL_DIR:-/opt/opentranscribe}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # The UID:GID the backend image runs as (appuser: uid 1000, gid 999; issue #580); the same default as
 # CONTAINER_UID_GID in scripts/lib/common.sh.
@@ -427,7 +427,7 @@ accept_engine_licences() {
         done < <(docker images --format '{{.Repository}}:{{.Tag}}')
     fi
     [ -n "$image" ] || return 0
-    local run=(docker run --rm -u "$CONTAINER_UID_GID" -v "$(realpath "$INSTALL_DIR/models/engine"):/models/engine"
+    local run=(docker run --rm --network none -u "$CONTAINER_UID_GID" -v "$(realpath "$INSTALL_DIR/models/engine"):/models/engine"
         -e "OT_OPERATOR=$(id -un)" -e "OT_OPERATOR_HOST=$(hostname)")
     [ -t 0 ] && [ -t 1 ] && tty=(-it)
     while IFS=$'\t' read -r name token state present; do

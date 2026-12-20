@@ -17,7 +17,7 @@ use ot_engine_core::{
     JobId, JobSpec, Permit, Readiness, ReadyState, Stage,
 };
 use ot_engine_diar::embed::WindowRule;
-use ot_engine_diar::fake::{FakeBackend, FakeLog, FakeScript};
+use ot_engine_diar::fake::{FakeLog, FakeScript};
 use ot_engine_diar::gender::Probabilities;
 use ot_engine_diar::{
     DiarError, DiarOptions, DiarRequest, EmbedItemSpec, EmbedJob, EmbedStage, GenderClassifier,
@@ -25,6 +25,10 @@ use ot_engine_diar::{
 };
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
+
+mod runner_support;
+
+use runner_support::spawn_runner;
 
 struct Harness {
     runner: Option<Runner>,
@@ -53,18 +57,7 @@ fn config() -> RunnerConfig {
 
 impl Harness {
     fn new(script: FakeScript, cfg: RunnerConfig) -> Self {
-        let log = FakeLog::new();
-        let metrics = Arc::new(EngineMetrics::default());
-        let readiness = Readiness::new();
-        readiness.set_ready();
-        let runner = Runner::spawn(
-            FakeBackend::new(script, Arc::clone(&log)),
-            cfg,
-            Arc::clone(&metrics),
-            readiness.fault_latch(),
-            tokio::runtime::Handle::current(),
-        )
-        .unwrap();
+        let (runner, log, metrics, readiness) = spawn_runner(script, cfg);
         let admission = Admission::new(
             AdmissionLimits {
                 max_audio_seconds_in_flight: 100_000.0,
@@ -628,15 +621,23 @@ fn diar_job(request_gender: bool) -> ot_engine_diar::DiarJob {
     }
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn request_gender_false_never_runs_the_model() {
-    use ot_engine_diar::DiarizationStage;
-    let h = Harness::new(FakeScript::default(), config());
+/// One diarization job through the stage with the by-first-sample gender model loaded.
+async fn run_with_gender(
+    h: &Harness,
+    request_gender: bool,
+) -> (ot_engine_diar::DiarDone, Arc<ByFirstSample>) {
     let (ctx, _p, _c) = h.job(Class::Bulk, 1, 10.0);
     let model = Arc::new(ByFirstSample::default());
-    let stage = DiarizationStage::new(h.handle.clone(), Arc::clone(&h.metrics))
+    let stage = ot_engine_diar::DiarizationStage::new(h.handle.clone(), Arc::clone(&h.metrics))
         .with_gender(speaker_gender(&model));
-    let done = stage.run(&ctx, diar_job(false)).await.unwrap();
+    let done = stage.run(&ctx, diar_job(request_gender)).await.unwrap();
+    (done, model)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn request_gender_false_never_runs_the_model() {
+    let h = Harness::new(FakeScript::default(), config());
+    let (done, model) = run_with_gender(&h, false).await;
     assert_eq!(done.diarization.gender, None);
     assert_eq!(model.calls(), 0);
     h.stop().await;
@@ -644,13 +645,8 @@ async fn request_gender_false_never_runs_the_model() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn requested_gender_is_one_verdict_per_speaker_from_its_own_turns() {
-    use ot_engine_diar::DiarizationStage;
     let h = Harness::new(FakeScript::default(), config());
-    let (ctx, _p, _c) = h.job(Class::Bulk, 1, 10.0);
-    let model = Arc::new(ByFirstSample::default());
-    let stage = DiarizationStage::new(h.handle.clone(), Arc::clone(&h.metrics))
-        .with_gender(speaker_gender(&model));
-    let done = stage.run(&ctx, diar_job(true)).await.unwrap();
+    let (done, model) = run_with_gender(&h, true).await;
     let verdicts: Vec<(String, String, u32)> = done
         .diarization
         .gender

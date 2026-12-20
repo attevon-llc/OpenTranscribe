@@ -48,7 +48,12 @@ exit 0
 def _repo(tmp_path: Path) -> tuple[Path, Path]:
     repo, _ = _scratch(tmp_path, _WRITE_EVIDENCE.format(run_rc=0, rc=0))
     log = tmp_path / "calls.log"
-    for name in ("test-fresh-install.sh", "test-upgrade.sh", "test-lite-mode.sh"):
+    for name in (
+        "test-fresh-install.sh",
+        "test-upgrade.sh",
+        "test-lite-mode.sh",
+        "test-offline-install.sh",
+    ):
         script = repo / "scripts" / "release-tests" / name
         script.write_text(_SCENARIO_STUB.format(log=log))
         script.chmod(0o755)
@@ -76,6 +81,7 @@ def _stage(repo: Path, *args: str, **env_extra: str) -> subprocess.CompletedProc
         "OT_REHEARSE_STATE_DIR": str(repo.parent / "state"),
         "TEST_GPU_DEVICE_ID": "1",
         "OT_GPU_BOOKED": "1",
+        "OFFLINE_MODEL_CACHE_SOURCE": str(repo.parent / "model-cache"),
         **env_extra,
     }
     return subprocess.run(
@@ -119,6 +125,7 @@ def test_scenario_ids_put_the_stock_chain_first_and_namespace_the_rest(tmp_path:
         "A-small|ot-reltest-a-small|rh-a-small",
         "B-v9.8.0|ot-reltest-b-v980|rh-b-1",
         "C|ot-reltest-c|rh-c",
+        "O|ot-reltest-o|rh-o",
         "H||",
     ]
 
@@ -138,6 +145,33 @@ def test_one_namespaced_scenario_runs_alone_on_its_block(tmp_path: Path) -> None
     rc_line = (tmp_path / "state" / "A-tiny.rc").read_text().split("\t")
     assert rc_line[0] == "0"
     assert not (tmp_path / "state" / "A-std.rc").exists(), "one scenario ran, not the stage"
+
+
+@pytest.mark.unit
+def test_scenario_o_runs_in_its_namespace_without_a_gpu_and_tears_down_only_it(
+    tmp_path: Path,
+) -> None:
+    repo, log = _repo(tmp_path)
+    proc = _stage(repo, "--scenario", "O")
+    assert proc.returncode == 0, proc.stderr
+    calls = [c for c in _calls(log).splitlines() if "--list-sources" not in c]
+    run = [c for c in calls if "--cleanup" not in c]
+    assert run == [
+        "test-offline-install.sh ns=ot-reltest-o port=7473 gpu=false from= args=--build --yes"
+    ], calls
+    teardown = [c for c in calls if "--cleanup" in c]
+    assert teardown and all("ns=ot-reltest-o" in c for c in teardown), calls
+
+
+@pytest.mark.unit
+def test_scenario_o_without_a_model_cache_is_not_measured_and_builds_nothing(
+    tmp_path: Path,
+) -> None:
+    repo, log = _repo(tmp_path)
+    proc = _stage(repo, "--scenario", "O", OFFLINE_MODEL_CACHE_SOURCE="")
+    assert proc.returncode == 3, proc.stderr
+    assert not [c for c in _calls(log).splitlines() if "--build" in c]
+    assert (tmp_path / "state" / "O.rc").read_text().split("\t")[0] == "3"
 
 
 @pytest.mark.unit
@@ -210,12 +244,18 @@ def _verdict(repo: Path) -> tuple[int, dict[str, str], str]:
 @pytest.mark.unit
 def test_verdict_only_records_what_the_scheduled_scenarios_left(tmp_path: Path) -> None:
     repo, log = _repo(tmp_path)
-    for sid in ("D", "B-stock", "A-std", "A-tiny", "A-small", "B-v9.8.0", "C", "H"):
+    for sid in ("D", "B-stock", "A-std", "A-tiny", "A-small", "B-v9.8.0", "C", "O", "H"):
         assert _stage(repo, "--scenario", sid).returncode == 0, sid
     calls_before = _calls(log)
     rc, outcomes, err = _verdict(repo)
     assert _calls(log) == calls_before, "the verdict ran a scenario"
-    for cid in ("live-stack-stopped", "fresh-install", "upgrade-from-previous", "lite-mode"):
+    for cid in (
+        "live-stack-stopped",
+        "fresh-install",
+        "upgrade-from-previous",
+        "lite-mode",
+        "offline-install",
+    ):
         assert outcomes[cid] == "pass", (cid, outcomes, err)
     assert outcomes["helm-cpu-install"] == "pass", outcomes
 
@@ -223,7 +263,7 @@ def test_verdict_only_records_what_the_scheduled_scenarios_left(tmp_path: Path) 
 @pytest.mark.unit
 def test_verdict_only_reads_a_missing_scenario_as_not_measured(tmp_path: Path) -> None:
     repo, _ = _repo(tmp_path)
-    for sid in ("D", "B-stock", "A-std", "A-tiny", "A-small", "C", "H"):  # B-v9.8.0 never ran
+    for sid in ("D", "B-stock", "A-std", "A-tiny", "A-small", "C", "O", "H"):  # B-v9.8.0 never ran
         _stage(repo, "--scenario", sid)
     rc, outcomes, _ = _verdict(repo)
     assert outcomes["upgrade-from-previous"] == "not-measured", outcomes
@@ -233,7 +273,7 @@ def test_verdict_only_reads_a_missing_scenario_as_not_measured(tmp_path: Path) -
 @pytest.mark.unit
 def test_verdict_only_rolls_hops_up_with_failure_over_not_measured(tmp_path: Path) -> None:
     repo, _ = _repo(tmp_path)
-    for sid in ("D", "B-stock", "A-std", "A-tiny", "A-small", "C", "H"):
+    for sid in ("D", "B-stock", "A-std", "A-tiny", "A-small", "C", "O", "H"):
         _stage(repo, "--scenario", sid)
     _stage(repo, "--scenario", "B-v9.8.0", STUB_RC="1")
     rc, outcomes, _ = _verdict(repo)

@@ -311,22 +311,7 @@ pub(crate) fn assert_stage(case: &Case, stage: &str, got: &[Segment], margins: b
 /// The NLTK `punkt_tab` English model: `OT_PUNKT_PARAMS_DIR`, else `tokenizers/punkt_tab/english`
 /// under an `NLTK_DATA` entry or `~/nltk_data`, the places NLTK looks. Fails loudly when absent.
 pub(crate) fn punkt() -> PunktTokenizer {
-    let model = |root: PathBuf| root.join("tokenizers/punkt_tab/english");
-    let mut candidates: Vec<PathBuf> = std::env::var_os("OT_PUNKT_PARAMS_DIR")
-        .map(PathBuf::from)
-        .into_iter()
-        .collect();
-    if let Some(paths) = std::env::var_os("NLTK_DATA") {
-        candidates.extend(std::env::split_paths(&paths).map(model));
-    }
-    if let Some(home) = std::env::var_os("HOME") {
-        candidates.push(model(Path::new(&home).join("nltk_data")));
-    }
-    let dir = candidates
-        .iter()
-        .find(|dir| dir.join("ortho_context.tab").is_file())
-        .unwrap_or_else(|| {
-            panic!("the NLTK punkt_tab English model is not installed; looked in {candidates:?}")
-        });
-    PunktTokenizer::from_dir(dir).expect("the Punkt model loads")
+    let dir =
+        ot_test_support::shared_punkt::punkt_model_dir().expect("the punkt model is installed");
+    PunktTokenizer::from_dir(&dir).expect("the Punkt model loads")
 }

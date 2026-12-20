@@ -126,12 +126,10 @@ fn a_load_that_runs_out_of_memory_evicts_idle_models_and_loads() {
     assert!(unload < load, "{log:?}");
 }
 
-/// Nothing on the card can be evicted (a pinned model, and another process holding 3 000 MiB):
-/// the answer is a retryable wait, then `RESOURCE_EXHAUSTED` with a retry hint, never a sticky
-/// load failure; once the other process frees its memory the next request loads.
-#[test]
-fn a_load_that_cannot_fit_waits_and_loads_once_memory_frees() {
-    let w = World::new(&[]).unwrap();
+/// A pinned 4 000 MiB diarizer, a lazy embedder that needs 4 000 MiB more, and another process
+/// holding 3 000 MiB: the embedder cannot be loaded.
+fn pinned_diar_and_blocked_embed() -> Result<World, Box<dyn std::error::Error>> {
+    let w = World::new(&[])?;
     w.model_as("diar", Class::Bulk, Residency::Pinned, (4_000, 1));
     w.register(
         "embed",
@@ -139,8 +137,17 @@ fn a_load_that_cannot_fit_waits_and_loads_once_memory_frees() {
         Residency::Lazy,
         Arc::new(ArenaLoader::new(&w, 4_000)),
     );
-    w.reg.load_pinned().unwrap();
+    w.reg.load_pinned()?;
     w.gov.observe_external(3_000 * MIB);
+    Ok(w)
+}
+
+/// Nothing on the card can be evicted (a pinned model, and another process holding 3 000 MiB):
+/// the answer is a retryable wait, then `RESOURCE_EXHAUSTED` with a retry hint, never a sticky
+/// load failure; once the other process frees its memory the next request loads.
+#[test]
+fn a_load_that_cannot_fit_waits_and_loads_once_memory_frees() {
+    let w = pinned_diar_and_blocked_embed().unwrap();
     let since = w.clock.now();
     match w.reg.acquire(&ModelId::new("embed"), since) {
         Err(RegistryError::Wait { retry_after, .. }) => assert!(retry_after > Duration::ZERO),
@@ -193,16 +200,7 @@ fn the_registry_makes_room_for_what_a_load_leases_beyond_its_weights() {
 /// A load that did not succeed is in the registry's health (and its events) until one does.
 #[test]
 fn a_load_that_did_not_succeed_is_reported_until_one_does() {
-    let w = World::new(&[]).unwrap();
-    w.model_as("diar", Class::Bulk, Residency::Pinned, (4_000, 1));
-    w.register(
-        "embed",
-        Class::Interactive,
-        Residency::Lazy,
-        Arc::new(ArenaLoader::new(&w, 4_000)),
-    );
-    w.reg.load_pinned().unwrap();
-    w.gov.observe_external(3_000 * MIB);
+    let w = pinned_diar_and_blocked_embed().unwrap();
     let embed = ModelId::new("embed");
     let health = |w: &World| {
         w.reg

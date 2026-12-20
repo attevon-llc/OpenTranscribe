@@ -9,7 +9,7 @@
 #
 # Phase 3 (gpu-scale):
 #   COMPOSE_PROFILES=gpu-scale docker compose \
-#     -f docker-compose.yml -f deploy/compose/docker-compose.gpu.yml -f deploy/compose/dev/docker-compose.bench.yml \
+#     -f docker-compose.yml -f deploy/compose/dev/docker-compose.bench.yml \
 #     -f deploy/compose/docker-compose.gpu-scale.yml -f deploy/compose/dev/docker-compose.bench-gpu.yml up -d
 
 ---

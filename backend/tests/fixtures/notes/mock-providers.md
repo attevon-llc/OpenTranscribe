@@ -81,7 +81,6 @@ Fixtures live in `tests/fixtures/mock_asr.py`:
 
 | Fixture | Use |
 |---|---|
-| `mock_asr_url` | URL the TEST process can reach (`http://127.0.0.1:5198`) |
 | `mock_asr_base_url_for_backend` | URL the BACKEND CONTAINER can reach (`http://mock-asr:5198`) |
 | `register_mock_gladia_asr_config` | Configure the app's `gladia` provider at the mock, deleted on teardown |
 

@@ -113,7 +113,7 @@ def scratch_repo(tmp_path: Path) -> tuple[Path, Path]:
 
     marker_dir = tmp_path / "markers"
     marker_dir.mkdir()
-    for name in ("test-fresh-install.sh", "test-lite-mode.sh"):
+    for name in ("test-fresh-install.sh", "test-lite-mode.sh", "test-offline-install.sh"):
         _stub_scenario(tests_dir / name, marker_dir / f"{name}.log")
     _stub_upgrade_scenario(tests_dir / "test-upgrade.sh", marker_dir / "test-upgrade.sh.log")
     _stub_cold_scenario(

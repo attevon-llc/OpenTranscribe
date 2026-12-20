@@ -15,6 +15,7 @@ use std::time::Instant;
 
 use clap::Parser;
 use ot_engine_align::{AlignDevice, AlignProvenance, AlignSegment, AlignWord, load_aligner};
+use ot_test_support::shared_wav::read_mono_16k_wav;
 use serde_json::{Value, json};
 
 type Result<T = (), E = Box<dyn std::error::Error>> = std::result::Result<T, E>;
@@ -38,18 +39,6 @@ struct Args {
     repository: String,
     #[arg(long, default_value = "22aad52d435eb6dbaf354bdad9b0da84ce7d6156")]
     revision: String,
-}
-
-fn read_wav(path: &PathBuf) -> Result<Vec<f32>> {
-    let mut reader = hound::WavReader::open(path)?;
-    let spec = reader.spec();
-    if spec.sample_rate != 16_000 || spec.channels != 1 || spec.bits_per_sample != 16 {
-        return Err(format!("{}: expected 16 kHz mono s16, got {spec:?}", path.display()).into());
-    }
-    Ok(reader
-        .samples::<i16>()
-        .map(|s| s.map(|v| f32::from(v) / 32768.0))
-        .collect::<Result<Vec<f32>, _>>()?)
 }
 
 fn number(v: &Value, key: &str) -> Result<f64> {
@@ -94,7 +83,7 @@ fn main() -> Result {
         args.max_chunk_seconds,
     )?;
     let load_s = started.elapsed().as_secs_f64();
-    let pcm = read_wav(&args.wav)?;
+    let pcm = read_mono_16k_wav(&args.wav)?;
     let mut segments = read_segments(&args.segments)?;
     let started = Instant::now();
     let report = aligner.align(&pcm, &mut segments)?;

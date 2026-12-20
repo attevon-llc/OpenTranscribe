@@ -427,7 +427,7 @@ accept_engine_licences() {
         done < <(docker images --format '{{.Repository}}:{{.Tag}}')
     fi
     [ -n "$image" ] || return 0
-    local run=(docker run --rm -u "$CONTAINER_UID_GID" -v "$(realpath "$INSTALL_DIR/models/engine"):/models/engine"
+    local run=(docker run --rm --network none -u "$CONTAINER_UID_GID" -v "$(realpath "$INSTALL_DIR/models/engine"):/models/engine"
         -e "OT_OPERATOR=$(id -un)" -e "OT_OPERATOR_HOST=$(hostname)")
     [ -t 0 ] && [ -t 1 ] && tty=(-it)
     while IFS=$'\t' read -r name token state present; do

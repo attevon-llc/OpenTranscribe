@@ -32,6 +32,7 @@ from fastapi import status
 from sqlalchemy.orm import Session
 
 from app.api.deps_context import require_org_admin
+from app.api.endpoints.takedown.admin_takedown_notices import takedown_refusal_http_error
 from app.api.rate_limit import limiter
 from app.api.rate_limit import user_or_ip_key
 from app.auth.audit_events import AuditEventType
@@ -126,13 +127,6 @@ def _resolve_or_audit(
                 user_agent=user_agent,
             )
         raise
-
-
-def _refusal_to_http(refusal: TakedownRefusedError) -> HTTPException:
-    return HTTPException(
-        status_code=refusal.status_code,
-        detail={"code": refusal.code, "message": refusal.message},
-    )
 
 
 def _display(user: User | None, is_member: bool) -> str:
@@ -230,7 +224,7 @@ def quarantine_org_file(
             user_agent=user_agent,
         )
     except TakedownRefusedError as refusal:
-        raise _refusal_to_http(refusal) from None
+        raise takedown_refusal_http_error(refusal) from None
     return OrgQuarantineActionResponse.from_action(file)
 
 
@@ -268,5 +262,5 @@ def release_org_file(
             user_agent=user_agent,
         )
     except TakedownRefusedError as refusal:
-        raise _refusal_to_http(refusal) from None
+        raise takedown_refusal_http_error(refusal) from None
     return OrgQuarantineActionResponse.from_action(file)

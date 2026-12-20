@@ -24,6 +24,8 @@ from app.schemas.takedown_removal import RemoveActionResponse
 from app.schemas.takedown_removal import RemoveRequest
 from app.services.access.platform_bypass import audit_metadata_access
 from app.services.files.admin_file_queries import list_quarantined_files as query_quarantined_files
+from app.services.holds.hold_guard import HoldRefusedError
+from app.services.holds.hold_guard import refusal_detail
 from app.utils.client_ip import known_client_ip
 
 # No basicConfig here — this module is imported via the API router before
@@ -207,6 +209,21 @@ def release_media_file(
     return QuarantineActionResponse.from_action(file)
 
 
+def _removal_hold_refusal(refused: HoldRefusedError) -> HTTPException:
+    """The 409 for a removal another hold blocks: the holds' kinds and the platform's own uuids."""
+    from app.services.takedown.takedown_removal import REMOVAL_HOLD_REFUSAL
+
+    return HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail=refusal_detail(
+            refused.merged(),
+            reveal_uuids=False,
+            reveal_platform_uuids=True,
+            message=REMOVAL_HOLD_REFUSAL,
+        ),
+    )
+
+
 @router.post("/files/{file_uuid}/remove", response_model=RemoveActionResponse)
 def remove_media_file(
     file_uuid: str,
@@ -225,11 +242,9 @@ def remove_media_file(
     afterwards is an ordinary delete and keeps the chat.
     """
     from app.api.endpoints.takedown.admin_takedown_notices import takedown_notice_http_error
+    from app.api.endpoints.takedown.admin_takedown_notices import takedown_refusal_http_error
     from app.services.access.uuid_helpers import get_file_by_uuid
-    from app.services.holds.hold_guard import HoldRefusedError
-    from app.services.holds.hold_guard import refusal_detail
     from app.services.takedown.takedown_notice_service import TakedownNoticeError
-    from app.services.takedown.takedown_removal import REMOVAL_HOLD_REFUSAL
     from app.services.takedown.takedown_removal import remove_file
     from app.services.takedown.takedown_service import TakedownActor
     from app.services.takedown.takedown_service import TakedownRefusedError
@@ -248,20 +263,9 @@ def remove_media_file(
     except TakedownNoticeError as error:
         raise takedown_notice_http_error(error) from None
     except TakedownRefusedError as refusal:
-        raise HTTPException(
-            status_code=refusal.status_code,
-            detail={"code": refusal.code, "message": refusal.message},
-        ) from None
+        raise takedown_refusal_http_error(refusal) from None
     except HoldRefusedError as refused:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=refusal_detail(
-                refused.merged(),
-                reveal_uuids=False,
-                reveal_platform_uuids=True,
-                message=REMOVAL_HOLD_REFUSAL,
-            ),
-        ) from None
+        raise _removal_hold_refusal(refused) from None
     return RemoveActionResponse(
         uuid=result.file_uuid,
         removed=result.removed,

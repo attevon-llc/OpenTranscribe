@@ -322,6 +322,17 @@ repos:
         # pattern but is not a Dockerfile.
         exclude: \.dockerignore$
         types: [file]
+      # BuildKit's own Dockerfile rules (docker buildx bake --call=check): undefined variables,
+      # stage-name casing, secrets in ARG or ENV, invalid platform flags. hadolint lints instruction
+      # text and resolves none of these. Exits 3 (not measured) when Docker is absent.
+      - id: dockerfile-build-check
+        name: Dockerfile build checks (BuildKit rules via buildx bake)
+        language: system
+        entry: scripts/guards/dockerfile-build-check.sh
+        pass_filenames: false
+        files: (^|/)Dockerfile[^/]*$|^scripts/build/docker-bake\.hcl$
+        exclude: \.dockerignore$
+        stages: [pre-push]
 
   # Helm chart lint: `helm lint --strict` with the CI values, in the digest-pinned chart-testing
   # image (Helm 3; the host's Helm 4 must also lint it, checked by the K8S test leg). Replaces the

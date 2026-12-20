@@ -215,6 +215,7 @@ fails when it is stale.
 | `scripts/guards/check_usage.py` | Ratchet guard: endpoints nothing calls or tests, and Celery tasks nothing dispatches. |
 | `scripts/guards/check_vulture.py` | Guard: no new unused code (vulture, min confidence 60) in production sources. |
 | `scripts/guards/check_yaml_lint.py` | Ratchet guard: yamllint findings in the tracked YAML may not grow. |
+| `scripts/guards/dockerfile-build-check.sh` | Build-check every published Dockerfile with BuildKit's own rules, without building anything. |
 | `scripts/guards/mypy-hook-negative-control.sh` | Negative control for the mypy pre-commit hook (issue #1271). |
 | `scripts/guards/size_report.py` | Report file-size distribution, suggested limits and remaining split work, per group. |
 | `scripts/guards/validate-deployments.sh` | Validate that every documented deployment permutation produces a compose configuration Docker will actually accept. |

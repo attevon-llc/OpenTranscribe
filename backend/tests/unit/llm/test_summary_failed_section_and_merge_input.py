@@ -1,7 +1,7 @@
 """Characterization of the failed-section placeholder and the labelled merge input.
 
-Pins behaviour that must survive the RA3 S2/S3 rewrite (one placeholder helper, one merge
-input helper), asserted through the public-ish seams ``_process_multiple_chunks``,
+Pins the contract of the failed-section placeholder (one shape at every call site) and of the
+labelled merge input, asserted through the seams ``_process_multiple_chunks``,
 ``_summarize_section`` and ``_combine_sections`` so the tests do not depend on helper names.
 """
 

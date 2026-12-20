@@ -146,12 +146,12 @@ phase_03_prepare_v033_compose() {
         cp_pin_image_tag "$stage/$prod" "$svc" "$FROM_VERSION" 2>/dev/null || true
     done
 
-    # GPU overlay (use the FROM worktree's copy if present, else current head's)
-    if [[ "$TEST_USE_GPU" == "true" ]]; then
-        local src_gpu="$worktree/$overlay_dir/docker-compose.gpu.yml" # move-map: keep
-        [[ -f "$src_gpu" ]] || src_gpu="$REPO_ROOT/deploy/compose/docker-compose.gpu.yml"
+    # The FROM release's own GPU overlay, when it shipped one (this release retired it, so there is no
+    # fallback to the current tree).
+    local src_gpu="$worktree/$overlay_dir/docker-compose.gpu.yml" # move-map: keep
+    if [[ "$TEST_USE_GPU" == "true" && -f "$src_gpu" ]]; then
         cp "$src_gpu" "$stage/$overlay_dir/docker-compose.gpu.yml" # move-map: keep
-        gr_ok "GPU overlay copied from $(basename "$(dirname "$src_gpu")")"
+        gr_ok "GPU overlay copied from the $FROM_VERSION worktree"
     fi
 
     # Stage the FROM release's OWN management script, plus whatever else that release
@@ -290,7 +290,7 @@ phase_04_start_from_stack() {
     # this replaces, both of which were second implementations of shipped logic:
     #
     #   * a hand-built `-f docker-compose.yml -f deploy/compose/docker-compose.prod.yml [-f
-    #     deploy/compose/docker-compose.gpu.yml]` chain keyed on the harness's own TEST_USE_GPU, which
+    #     <gpu overlay>]` chain keyed on the harness's own TEST_USE_GPU, which
     #     left FROM's get_compose_files() — GPU vs CPU-only, nginx — never
     #     executed by a release gate; and
     #   * an explicit `compose pull`. Phase 03 sets pull_policy (missing: the host's copy when it

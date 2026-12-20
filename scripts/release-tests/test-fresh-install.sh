@@ -246,7 +246,7 @@ phase_02_run_one_liner() {
     # .env, which is the signal opentranscribe.sh's get_compose_files() reads to skip
     # the GPU overlay even where docker advertises an nvidia runtime. Before this, that
     # whole path had zero rehearsal coverage: the harness simply omitted
-    # deploy/compose/docker-compose.gpu.yml from a list it built itself, which exercises nothing.
+    # the engine's GPU reservation from a list it built itself, which exercises nothing.
     local installer_args=()
     if [[ -n "$FOOTPRINT_ARG" ]]; then
         installer_args+=(--footprint "$FOOTPRINT_ARG")

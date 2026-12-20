@@ -258,7 +258,7 @@ start_app() {
     # backend image when the cache is cold, which a validation loop must never do.
     # detect_and_configure_hardware above is deliberately NOT skipped: it is read-only
     # and exports DOCKER_RUNTIME, which add_gpu_overlay() below uses to decide whether
-    # deploy/compose/docker-compose.gpu.yml gets added to COMPOSE_FILES —
+    # the engine's GPU reservation (deploy/compose/docker-compose.engine-gpu.yml) gets added to COMPOSE_FILES —
     # skipping it would validate a different overlay set than we run.
     if [ -z "$DRY_RUN_FLAG" ]; then
         # See require_env_file_or_die's own comment: a real (non-dry) start is

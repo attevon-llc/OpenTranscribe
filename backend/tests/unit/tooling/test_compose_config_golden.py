@@ -2,7 +2,7 @@
 
 For each chain in ``CHAINS`` the test runs ``docker compose <chain> config`` and compares the
 result with ``compose_config_golden.json``, which was captured before any compose file moved.
-A chain names its files by short name (``gpu`` for the ``gpu`` overlay, ``base`` for the
+A chain names its files by short name (``prod`` for the ``prod`` overlay, ``base`` for the
 root file); ``compose_files`` finds each one wherever it now lives, so the same matrix proves
 the tree before and after the move, and no path here goes stale when a file moves again.
 
@@ -54,10 +54,9 @@ PROD = (BASE, "prod")
 #: Every chain starts with the base file, as both CLIs build it.
 CHAINS: dict[str, tuple[str, ...]] = {
     "dev": DEV,
-    "dev-gpu": (*DEV, "gpu", "engine-gpu"),
+    "dev-gpu": (*DEV, "engine-gpu"),
     "dev-gpu-scale": (
         *DEV,
-        "gpu",
         "gpu-scale",
         "engine-scale",
     ),
@@ -90,7 +89,6 @@ CHAINS: dict[str, tuple[str, ...]] = {
     "dev-pki-dev": (*DEV, "pki-dev", "pki-certs"),
     "bench": (
         BASE,
-        "gpu",
         "bench",
         "engine-gpu",
         "bench-gpu",
@@ -118,7 +116,7 @@ CHAINS: dict[str, tuple[str, ...]] = {
     "dev-home": (*DEV, "home"),
     "prod-home": (*PROD, "home"),
     "prod-lite-home": (*PROD, "lite", "home"),
-    "prod-gpu-home": (*PROD, "gpu", "engine-gpu", "home"),
+    "prod-gpu-home": (*PROD, "engine-gpu", "home"),
     "prod-backup-home": (*PROD, "backup", "home"),
 }
 

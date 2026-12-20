@@ -103,7 +103,7 @@ services:
       HF_HUB_DISABLE_TELEMETRY: "1"
       # No CUDA_VISIBLE_DEVICES here: the `deploy.reservations.devices` block below
       # already restricts the container to one physical GPU, which then appears as
-      # device 0 *inside* the container (matching deploy/compose/docker-compose.gpu.yml's pattern).
+      # device 0 *inside* the container (matching deploy/compose/docker-compose.engine-gpu.yml's pattern).
       # Also setting CUDA_VISIBLE_DEVICES to the physical index causes NVML to look
       # for a device index that doesn't exist in the already-restricted container
       # (NVMLError_InvalidArgument -> vLLM crash-loops with zero log output).

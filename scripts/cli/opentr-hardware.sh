@@ -23,7 +23,7 @@
 #
 # What it cost on 2026-09-07 (`/tmp/ot-run-dev-tests.ahnET0/overlay-bringup.log`):
 # `./opentr.sh start dev` printed "NVIDIA GPU detected but Container Toolkit not
-# available", dropped BOTH deploy/compose/docker-compose.gpu.yml and the sidecar's GPU file
+# available", dropped the GPU reservation files
 # from the chain, and the whole dev stack — celery-worker included — came up with
 # `HostConfig.DeviceRequests: null`. The sidecar served ~68 real /diarize requests with
 # `device="cpu"` and nothing surfaced it, which is precisely the silent degradation

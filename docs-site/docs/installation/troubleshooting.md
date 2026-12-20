@@ -54,7 +54,7 @@ FRONTEND_PORT=5274  # Different port (see the *_PORT variables in .env.example)
 
 ## GPU Issues
 
-GPU not detected, CUDA out-of-memory errors and slow GPU performance are covered in [GPU Setup](./gpu-setup.md#troubleshooting). A quick first check is `nvidia-smi`, then `./opentranscribe.sh compose-files` (it should list `deploy/compose/docker-compose.gpu.yml`) and `FORCE_CPU_MODE` in `.env` (it must not be `true`).
+GPU not detected, CUDA out-of-memory errors and slow GPU performance are covered in [GPU Setup](./gpu-setup.md#troubleshooting). A quick first check is `nvidia-smi`, then `./opentranscribe.sh compose-files` (it should list `deploy/compose/docker-compose.engine-gpu.yml`) and `FORCE_CPU_MODE` in `.env` (it must not be `true`).
 
 ## Models / Speaker Diarization Issues
 

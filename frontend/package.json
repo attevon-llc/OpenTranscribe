@@ -18,7 +18,7 @@
     "duplicates": "jscpd",
     "cycles": "madge --circular --extensions ts,js,svelte src",
     "preview": "vite preview",
-    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "setup-fonts": "node scripts/download-fonts.js",
     "setup-ffmpeg": "node scripts/build-ffmpeg.js",
     "check:ffmpeg": "node scripts/build-ffmpeg.js --check",

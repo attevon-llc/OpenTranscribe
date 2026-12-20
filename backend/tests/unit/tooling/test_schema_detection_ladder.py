@@ -632,6 +632,10 @@ _MODERN_CHAIN: list[Step] = [
         "v524_chat_scope_withdrawn",
         markers={col("chat_project", "scope_withdrawn_at")},
     ),
+    step(
+        "v525_takedown_link_removed",
+        markers={("constraint_def", "ck_takedown_notice_file_status_valid", "removed")},
+    ),
 ]
 
 
@@ -732,8 +736,8 @@ def test_every_ladder_revision_is_pinned_by_a_test_above():
     assert {s.expected for s in _LEGACY_CHAIN} <= pinned
     # 43 pre-v367 arms plus the v010 fallback, and one arm per revision from v367 on.
     assert len(_LEGACY_ARMS) == 44
-    assert len(_MODERN_CHAIN) == 103
-    assert len(pinned) == 147
+    assert len(_MODERN_CHAIN) == 104
+    assert len(pinned) == 148
 
 
 def test_on_the_full_image_the_lite_only_rows_are_ignored(monkeypatch):
@@ -867,6 +871,7 @@ def test_every_probe_runs_oldest_era_first_before_any_verdict(lite):
         ("has_index", "ix_erasure_ledger_index_check", "erasure_ledger"),  # v523
         ("has_index", "ix_email_notification_config_name_id", "email_notification_config"),  # v504
         ("has_column", "chat_project", "scope_withdrawn_at"),  # v524
+        ("has_constraint", "ck_takedown_notice_file_status_valid", "removed", False),  # v525
     ]
     positions = [head.calls.index(anchor) for anchor in anchors]
     assert positions == sorted(positions), f"probe eras ran out of order: {positions}"

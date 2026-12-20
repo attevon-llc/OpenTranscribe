@@ -1,4 +1,4 @@
-"""Schema detection, v498 onward: privacy rights (#1132), v500's trigram extension, v501-v524.
+"""Schema detection, v498 onward: privacy rights (#1132), v500's trigram extension, v501-v525.
 
 v498 adds the voiceprint consent record and the speaker profile's consent state; v499 the data
 subject request log and the privacy export job table; v500 the ``pg_trgm`` extension; v501 drops
@@ -6,7 +6,8 @@ two redundant ``media_file`` indexes; v502 lower-cases stored account emails (au
 seeded default rows that would hide a ``.env`` value (settings registry); v505 drops the unused
 ``ix_model_licence_acceptance_recent``; v523 adds the two partial indexes of the erasure ledger's
 finished-row reads; v504 (chained after v523) adds the custom vocabulary uuid and three list paging
-indexes (BE-10); v524 adds the withdrawn marker of a chat scope an erasure emptied (#1213). This era
+indexes (BE-10); v524 adds the withdrawn marker of a chat scope an erasure emptied (#1213); v525
+widens the takedown link status with ``removed`` (#1213). This era
 builds on the top rung of ``data_safety.py`` (``matches_v497``), which outgrew its size cap.
 ``probe()`` issues this era's queries after every older era's; ``ARMS`` is this era's slice of the
 newest-first ladder (``ladder.py``), and its first arm is the top of it.
@@ -39,6 +40,7 @@ class PrivacyRightsFacts:
     has_ledger_complete_indexes: bool
     has_list_paging_indexes: bool
     has_chat_scope_withdrawn: bool
+    has_takedown_link_removed: bool
 
 
 def probe(cat: Catalog, tables: list[str]) -> PrivacyRightsFacts:
@@ -82,6 +84,11 @@ def probe(cat: Catalog, tables: list[str]) -> PrivacyRightsFacts:
         ),
         # v524: the withdrawn marker on both chat tables; the project's is created last.
         has_chat_scope_withdrawn=cat.has_column("chat_project", "scope_withdrawn_at"),
+        # v525: the status check is rewritten in place, so the marker is its definition naming
+        # ``removed`` (the shape of v383's ``ck_user_auth_type_valid`` arm).
+        has_takedown_link_removed=cat.has_constraint(
+            "ck_takedown_notice_file_status_valid", definition_contains="removed"
+        ),
     )
 
 
@@ -135,7 +142,13 @@ def matches_v524(f: SchemaFacts) -> bool:
     return matches_v504(f) and f.privacy.has_chat_scope_withdrawn
 
 
+def matches_v525(f: SchemaFacts) -> bool:
+    """v524 plus the takedown link status check that lists ``removed``."""
+    return matches_v524(f) and f.privacy.has_takedown_link_removed
+
+
 ARMS: tuple[Arm, ...] = (
+    (matches_v525, "v525_takedown_link_removed"),
     (matches_v524, "v524_chat_scope_withdrawn"),
     (matches_v504, "v504_public_ids_and_list_paging"),
     (matches_v523, "v523_erasure_ledger_complete_indexes"),

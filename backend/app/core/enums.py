@@ -230,13 +230,16 @@ class TakedownLinkStatus(enum.StrEnum):
     """Where one file stands under one takedown notice (issue #1254).
 
     ``RELEASED`` is set only by the release action, so the record can never say a file
-    was restored while it is still hidden.
+    was restored while it is still hidden. ``REMOVED`` is set only by the removal action
+    (``takedown_removal.remove_file``), after the file was destroyed under an upheld takedown.
+    Both end the link.
     """
 
     OPEN = "open"
     COUNTER_NOTICE = "counter_notice"
     UPHELD = "upheld"
     RELEASED = "released"
+    REMOVED = "removed"
 
 
 class TakedownNotifyEvent(enum.StrEnum):

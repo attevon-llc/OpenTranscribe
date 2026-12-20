@@ -68,7 +68,7 @@ OPERATOR_ACTION_NO_REFERENCE_SQL = (
 COUNTER_NOTICE_TIMESTAMP_SQL = (
     "status <> 'counter_notice' OR counter_notice_received_at IS NOT NULL"
 )
-OUTCOME_TIMESTAMP_SQL = "status NOT IN ('upheld', 'released') OR outcome_at IS NOT NULL"
+OUTCOME_TIMESTAMP_SQL = "status NOT IN ('upheld', 'released', 'removed') OR outcome_at IS NOT NULL"
 
 
 class TakedownNotice(Base):

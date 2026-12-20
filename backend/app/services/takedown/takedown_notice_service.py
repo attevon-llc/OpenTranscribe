@@ -42,9 +42,9 @@ CODE_NOT_IN_FORCE = "takedown_not_in_force"
 CODE_ILLEGAL_TRANSITION = "takedown_illegal_transition"
 CODE_NOTICE_REQUIRED = "takedown_notice_required"
 
-#: from -> the states a PATCH may move a link to. ``released`` is deliberately absent:
-#: only the release action sets it, so the record can never claim a file was restored
-#: while it is still hidden.
+#: from -> the states a PATCH may move a link to. ``released`` and ``removed`` are
+#: deliberately absent: only the release and removal actions set them, so the record can never
+#: claim a file was restored while it is still hidden, or destroyed while it still exists.
 _PATCH_TRANSITIONS: dict[TakedownLinkStatus, frozenset[TakedownLinkStatus]] = {
     TakedownLinkStatus.OPEN: frozenset(
         {TakedownLinkStatus.COUNTER_NOTICE, TakedownLinkStatus.UPHELD}
@@ -52,6 +52,7 @@ _PATCH_TRANSITIONS: dict[TakedownLinkStatus, frozenset[TakedownLinkStatus]] = {
     TakedownLinkStatus.COUNTER_NOTICE: frozenset({TakedownLinkStatus.UPHELD}),
     TakedownLinkStatus.UPHELD: frozenset({TakedownLinkStatus.COUNTER_NOTICE}),
     TakedownLinkStatus.RELEASED: frozenset(),
+    TakedownLinkStatus.REMOVED: frozenset(),
 }
 
 
@@ -211,6 +212,10 @@ def transition_link(
     current = TakedownLinkStatus(link.status)
     if current is TakedownLinkStatus.RELEASED:
         raise TakedownNoticeError(CODE_LINK_CLOSED, 409, "This takedown has already been released")
+    if current is TakedownLinkStatus.REMOVED:
+        raise TakedownNoticeError(
+            CODE_LINK_CLOSED, 409, "The file of this takedown has already been removed"
+        )
     if to not in _PATCH_TRANSITIONS[current]:
         raise TakedownNoticeError(
             CODE_ILLEGAL_TRANSITION,

@@ -147,12 +147,15 @@
   });
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-<!-- One keyboard-operable group (the plan's slider-free group): the arrow keys act only on focus. -->
+<!-- One keyboard-operable slider (WAI-ARIA slider): the arrow keys jump between turns, only on focus. -->
 <div
   class="speaker-timeline"
-  role="group"
+  role="slider"
   tabindex="0"
+  aria-valuemin={0}
+  aria-valuemax={duration}
+  aria-valuenow={Math.min(currentTime, duration)}
+  aria-valuetext={formatDuration(currentTime)}
   aria-label={$t('speakerTimeline.label')}
   aria-describedby="speaker-timeline-hint"
   on:keydown={onKeydown}

@@ -391,11 +391,9 @@
               {$t('legal.viewer.enterFullscreen')}
             </button>
           </div>
-          <!-- A focusable region, so the panel scrolls from the keyboard. -->
-          <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+          <!-- A scrolling region: browsers make scroll containers keyboard-focusable themselves. -->
           <div
             class="terms-panel"
-            tabindex="0"
             role="region"
             aria-label={termsDoc.title}
             data-testid="terms-panel"

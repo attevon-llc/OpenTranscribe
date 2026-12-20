@@ -340,16 +340,6 @@
     flex: 1;
   }
 
-  .model-engine-row {
-    padding-inline-start: var(--space-4);
-    padding-top: var(--space-1-5);
-    padding-bottom: var(--space-1-5);
-  }
-
-  .model-engine-row .detail-label {
-    font-size: var(--font-size-xs);
-  }
-
   .not-ready-row {
     display: flex;
     align-items: flex-start;

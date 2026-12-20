@@ -28,7 +28,11 @@ INPUT_CLASSES = ('L1', 'L2', 'S', 'none')
 ENV_CLASSES = ('python', 'node', 'rust', 'hooks', 'stack', 'none')
 #: Exclusive resources a leg may hold. ``ports:<block>`` is checked by pattern.
 SINGLETONS = ('stock', 'docker-build', 'browser', 'release-gate')
-GPU_RESOURCES = ('gpu', 'gpu2')
+#: ``gpu`` is one engine slot, ``gpu:N`` N slots on the booked cards (any cards, a card may give
+#: several), ``gpu:shards`` the largest of :data:`SHARD_COUNTS` the pool holds (the sharded
+#: ``test`` leg, scripts/release/test-shards.sh).
+_GPU = re.compile(r'gpu(?::([1-9][0-9]*|shards))?')
+SHARD_COUNTS = (4, 2, 1)
 PLACEHOLDERS = ('version', 'head')
 #: A group leg runs no command: it passes when every pre-commit hook shard of its stage passed.
 GROUPS = ('pre-commit', 'pre-push')
@@ -80,6 +84,8 @@ class Leg:
     timeout_s: int
     expected_s: int
     deps: tuple[str, ...] = ()
+    #: Legs that must have ended first, whatever their verdict (ordering only, never a gate).
+    after: tuple[str, ...] = ()
     cpu: int = 1
     track: str | None = None
     resources: tuple[str, ...] = ()
@@ -100,14 +106,27 @@ class Leg:
     @property
     def singletons(self) -> tuple[str, ...]:
         """The exclusive resources (stock, ports, browser ...) this leg holds."""
-        return tuple(r for r in self.resources if r not in GPU_RESOURCES)
+        return tuple(r for r in self.resources if not _GPU.fullmatch(r))
 
     @property
-    def gpu_cards(self) -> int:
-        """How many distinct GPU cards the leg takes one slot on (0, 1 or 2)."""
-        return {'gpu': 1, 'gpu2': 2}.get(
-            next((r for r in self.resources if r.startswith('gpu')), ''), 0
-        )
+    def sharded(self) -> bool:
+        """True for ``gpu:shards``: the pool decides the slot count (4, 2 or 1)."""
+        return 'gpu:shards' in self.resources
+
+    @property
+    def gpu_slots(self) -> int:
+        """The GPU slots the leg asks for (``gpu:shards`` asks for the most it can use)."""
+        for res in self.resources:
+            found = _GPU.fullmatch(res)
+            if found:
+                count = found.group(1)
+                return max(SHARD_COUNTS) if count == 'shards' else int(count or 1)
+        return 0
+
+    @property
+    def order_deps(self) -> tuple[str, ...]:
+        """Everything the leg waits for: its deps and its ``after`` legs."""
+        return (*self.deps, *(a for a in self.after if a not in self.deps))
 
 
 @dataclass(frozen=True)
@@ -161,6 +180,7 @@ def _leg(raw: dict[str, Any]) -> Leg:
         timeout_s=int(raw['timeout_s']),
         expected_s=int(raw['expected_s']),
         deps=_tuple(raw, 'deps'),
+        after=_tuple(raw, 'after'),
         cpu=int(raw.get('cpu', 1)),
         track=raw.get('track'),
         resources=_tuple(raw, 'resources'),
@@ -237,6 +257,7 @@ def _leg_problems(leg: Leg, table: Table) -> list[str]:
 def _dep_problems(leg: Leg, table: Table) -> list[str]:
     where = f'leg {leg.id}'
     found = [f'{where}: unknown dependency {d!r}' for d in leg.deps if d not in table.legs]
+    found += [f'{where}: unknown after leg {a!r}' for a in leg.after if a not in table.legs]
     for dep in (table.legs[d] for d in leg.deps if d in table.legs):
         missing = [m for m in leg.modes if m not in dep.modes]
         if missing:
@@ -259,10 +280,10 @@ def _resource_problems(leg: Leg, table: Table) -> list[str]:
     found = [
         f'{where}: unknown resource {res!r}'
         for res in leg.resources
-        if res not in SINGLETONS and res not in GPU_RESOURCES and not _PORTS.fullmatch(res)
+        if res not in SINGLETONS and not _GPU.fullmatch(res) and not _PORTS.fullmatch(res)
     ]
-    if sum(r in GPU_RESOURCES for r in leg.resources) > 1:
-        found.append(f'{where}: name one of gpu, gpu2')
+    if sum(bool(_GPU.fullmatch(r)) for r in leg.resources) > 1:
+        found.append(f'{where}: name one GPU resource (gpu, gpu:N or gpu:shards)')
     if leg.track is not None:
         track = table.tracks.get(leg.track)
         if track is None:
@@ -281,7 +302,7 @@ def validate(table: Table) -> None:
         problems += _leg_problems(leg, table)
     if not problems:
         try:
-            graphlib.TopologicalSorter({k: v.deps for k, v in table.legs.items()}).prepare()
+            graphlib.TopologicalSorter({k: v.order_deps for k, v in table.legs.items()}).prepare()
         except graphlib.CycleError as exc:
             problems.append(f'dependency cycle: {" -> ".join(exc.args[1])}')
     if problems:

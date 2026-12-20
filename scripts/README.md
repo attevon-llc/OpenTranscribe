@@ -127,6 +127,7 @@ fails when it is stale.
 | `scripts/dev/frontend-check-selftest.sh` | Self-test for scripts/dev/frontend-check.sh (speed plan H-5: parallel steps). |
 | `scripts/dev/frontend-check.sh` | Frontend Build Verification Script Runs eslint, i18n parity, svelte-check, vitest, the test-quality auditors, and vite build, with optional Claude Code auto-fix |
 | `scripts/dev/lane-check.sh` | lane-check.sh: the fast whole-tree guards, in one command, before a change is handed in. |
+| `scripts/dev/lane-worktree.sh` | Create, inspect and remove lane worktrees (.claude/worktrees/<lane>) that share the main checkout's dependencies. |
 | `scripts/dev/link-shared-node-modules.sh` | Gives a worktree's frontend (or docs-site) the packages of another checkout's node_modules without `npm ci`. |
 | `scripts/dev/orphan-check.sh` | orphan-check.sh: list orphaned or stuck processes and forgotten throwaway containers of this repo. |
 | `scripts/dev/orphan_check.py` | Report (never kill) orphaned or stuck processes and throwaway containers of this repo. |

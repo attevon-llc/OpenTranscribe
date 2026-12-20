@@ -57,12 +57,7 @@ class Gap:
 
 #: Known gaps. Add nothing without a reason and a closing work item; remove an entry when its
 #: work item widens the hook pattern (the test then fails until the entry is deleted).
-_SPIKES = (
-    "the Python half of the engine spikes, which RS-2 deletes once the paper benchmark has run"
-)
-
 GAPS: list[Gap] = [
-    Gap("mypy", "tools/engine-spikes/", _SPIKES, "RS-2"),
     Gap(
         "bandit",
         "scripts/",
@@ -78,7 +73,6 @@ GAPS: list[Gap] = [
         "test directories (`exclude_dirs` in the root pyproject.toml), as it does backend/tests/",
         "none: by design",
     ),
-    Gap("bandit", "tools/engine-spikes/", _SPIKES, "RS-2"),
     Gap(
         "vulture",
         "backend/alembic/",
@@ -94,7 +88,6 @@ GAPS: list[Gap] = [
         "(check_vulture.py docstring); a test-only helper is a test-integrity finding, not dead code",
         "none: by design",
     ),
-    Gap("vulture", "tools/engine-spikes/", _SPIKES, "RS-2"),
 ]
 _HELM_TESTS = (
     "deploy/helm/tests/check_parity.py, the chart's compose parity checker: one standalone "

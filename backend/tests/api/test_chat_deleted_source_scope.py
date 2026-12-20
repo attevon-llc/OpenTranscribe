@@ -140,6 +140,45 @@ def test_i_an_inherited_project_scope_that_was_erased_is_unavailable_too(
     assert detail.json()["scope_unavailable"] is True
 
 
+def test_i_the_detail_says_whose_scope_is_unavailable(
+    client, user_token_headers, normal_user, db_session, quiet_stores
+):
+    """ "Search all my recordings" clears the conversation's own scope, which then inherits the
+    project's: if the project's scope is the dead one, the banner must send the user there."""
+    gone, kept = media_file(db_session, normal_user), media_file(db_session, normal_user)
+    dead_project = project(db_session, normal_user, scope={"file_uuids": [str(gone.uuid)]})
+    live_project = project(db_session, normal_user, scope={"file_uuids": [str(kept.uuid)]})
+    inheriting = conversation(db_session, normal_user, scope={}, project=dead_project)
+    own = conversation(
+        db_session, normal_user, scope={"file_uuids": [str(gone.uuid)]}, project=live_project
+    )
+    healthy = conversation(db_session, normal_user, scope={}, project=live_project)
+    _erase(db_session, gone)
+
+    def reason(conv):
+        response = client.get(f"/api/chat/conversations/{conv.uuid}", headers=user_token_headers)
+        assert response.status_code == status.HTTP_200_OK, response.text
+        return response.json()["scope_unavailable"], response.json()["scope_unavailable_reason"]
+
+    assert reason(inheriting) == (True, "project")
+    assert reason(own) == (True, "conversation")
+    assert reason(healthy) == (False, None)
+
+
+def test_i_a_project_scope_that_died_by_an_ordinary_delete_is_also_the_projects(
+    client, user_token_headers, normal_user, db_session, quiet_stores
+):
+    gone = media_file(db_session, normal_user)
+    proj = project(db_session, normal_user, scope={"file_uuids": [str(gone.uuid)]})
+    inheriting = conversation(db_session, normal_user, scope={}, project=proj)
+    assert fcs.purge_media_file(db_session, gone)["deleted"] is True
+
+    response = client.get(f"/api/chat/conversations/{inheriting.uuid}", headers=user_token_headers)
+
+    assert response.json()["scope_unavailable"] is True
+    assert response.json()["scope_unavailable_reason"] == "project"
+
+
 def test_i_choosing_a_new_scope_makes_the_conversation_usable_again(
     client, user_token_headers, normal_user, db_session, quiet_stores
 ):

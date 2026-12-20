@@ -5977,6 +5977,21 @@
             "title": "Scope Unavailable",
             "type": "boolean"
           },
+          "scope_unavailable_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "conversation",
+                  "project"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope Unavailable Reason"
+          },
           "settings": {
             "$ref": "#/components/schemas/ConversationSettings",
             "default": {}

@@ -12,6 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.api.endpoints.chat.common import effective_scope_origin
 from app.api.endpoints.chat.common import effective_scope_withdrawn
 from app.api.endpoints.chat.common import resolve_effective_scope
 from app.services.chat.context_resolver import ChatScopeUnavailableError
@@ -157,3 +158,30 @@ def test_a_conversation_with_its_own_scope_ignores_a_withdrawn_project_scope():
 def test_nothing_withdrawn_is_unchanged():
     assert not effective_scope_withdrawn(conversation(), project(file_uuids=[FILE_A]))
     assert not effective_scope_withdrawn(conversation(), None)
+
+
+# --- whose scope is in force (issue #1213) -----------------------------------------------------
+
+
+def test_the_scope_comes_from_the_conversation_when_it_pins_recordings():
+    assert effective_scope_origin(
+        conversation(file_uuids=[FILE_A]), project(file_uuids=[FILE_B])
+    ) == ("conversation")
+
+
+def test_the_scope_comes_from_the_project_when_the_conversation_pins_nothing():
+    assert effective_scope_origin(conversation(), project(file_uuids=[FILE_B])) == "project"
+
+
+def test_a_withdrawn_project_scope_is_the_projects_even_though_it_has_no_recordings_left():
+    assert effective_scope_origin(conversation(), project(scope_withdrawn_at=WITHDRAWN)) == (
+        "project"
+    )
+
+
+def test_an_ungrouped_or_project_without_scope_conversation_owns_its_scope():
+    assert effective_scope_origin(conversation(), None) == "conversation"
+    assert effective_scope_origin(conversation(), project()) == "conversation"
+    assert effective_scope_origin(conversation(scope_withdrawn_at=WITHDRAWN), project()) == (
+        "conversation"
+    )

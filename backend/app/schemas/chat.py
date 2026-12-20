@@ -299,6 +299,10 @@ class ConversationDetail(ConversationSummary):
     # (destroyed, or no longer shared) and nothing else (collection, tag) keeps it alive: the
     # next turn would answer 409 chat_scope_unavailable.
     scope_unavailable: bool = False
+    # Whose scope is the unavailable one: the conversation's own picks, or the project's that it
+    # inherits (choosing "search all" clears the conversation's own scope, which then falls back
+    # to the project's, so the UI must send the user to the project). None when available.
+    scope_unavailable_reason: Literal["conversation", "project"] | None = None
     # Of ``scope.file_uuids``, how many the caller can still reach (same rule as
     # ``scope_unavailable``): the context bar's source count, so a deleted pick stops counting.
     scope_files_available: int = 0

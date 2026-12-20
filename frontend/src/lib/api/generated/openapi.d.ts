@@ -16108,6 +16108,8 @@ export interface components {
              * @default false
              */
             scope_unavailable: boolean;
+            /** Scope Unavailable Reason */
+            scope_unavailable_reason?: ("conversation" | "project") | null;
             /** @default {} */
             settings: components["schemas"]["ConversationSettings"];
             /** Title */

@@ -378,6 +378,12 @@ def test_the_gpu_pool_defaults_to_cards_1_and_2_never_gpu_0() -> None:
     assert pool.gpu_total == {"1": 1, "2": 3}
     assert pool.uuids == {"1": "GPU-b", "2": "GPU-c"}
     assert pool.env["OT_GPU_BOOKED"] == "1,2"
+    # D-021: the 12 GB card cannot hold a 12720 MB budget; the engine refuses to start with it.
+    assert pool.env["OT_ENGINE__GPU__VRAM_BUDGET_MB"] == "11264"
+
+
+def test_the_engine_vram_budget_is_one_slot_when_every_booked_card_can_hold_it() -> None:
+    pool = _pool({"OT_ENGINE_SLOT_MIB": "12720", "OT_GPU_BOOKED": "2"})
     assert pool.env["OT_ENGINE__GPU__VRAM_BUDGET_MB"] == "12720"
 
 

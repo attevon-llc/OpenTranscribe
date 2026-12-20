@@ -139,6 +139,11 @@ def gpu_pool(
     cards = [lib.require_allowed(lib.find_gpu(gpus, card), env) for card in booked]
     slots = {str(g.index): lib.slots(g, foreign.get(g.uuid, 0), env) for g in cards}
     uuids = {str(g.index): g.uuid for g in cards}
+    # Every stack gets the same budget, so it must fit the smallest booked card: the engine
+    # refuses a gpu.vram_budget_mb above the card's total memory (the 12 GB card, D-021).
+    reserve = int(env.get('OT_GPU_RESERVE_MIB') or lib.DEFAULT_RESERVE_MIB)
+    smallest = min((g.total_mib - reserve for g in cards), default=int(slot_mib))
+    leg_env['OT_ENGINE__GPU__VRAM_BUDGET_MB'] = str(min(int(slot_mib), smallest))
     return scheduler.ResourcePool(tracks, slots, uuids=uuids, env=leg_env)
 
 

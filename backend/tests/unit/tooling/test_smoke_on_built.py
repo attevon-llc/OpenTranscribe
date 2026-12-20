@@ -43,7 +43,8 @@ def test_dry_run_prints_start_smoke_and_destroy_with_the_registry_offset() -> No
         out = _run(mode, "v9.9.9", "--dry-run").stdout.splitlines()
         assert len(out) == 3, out
         start, smoke, destroy = out
-        assert f"start dev --fresh {block} --port-offset {offset} --local-images v9.9.9" in start
+        mode = "prod" if block == "smoke-d" else "dev"
+        assert f"start {mode} --fresh {block} --port-offset {offset} --local-images v9.9.9" in start
         assert f"--fresh {block}" in smoke
         assert destroy.endswith(f"fresh-destroy {block} --yes --keep-images")
 
@@ -54,6 +55,8 @@ def test_each_mode_runs_its_own_smoke_and_profile() -> None:
     assert "engine-smoke.sh" in _run("2c", "v1", "--dry-run").stdout
     lite = _run("2d", "v1", "--dry-run").stdout
     assert "lite-smoke.sh" in lite and "--lite" in lite
+    # D-021: `start dev --lite --local-images` is refused by opentr.sh; lite runs the prod chain.
+    assert " start prod " in lite and " start dev " not in lite, lite
 
 
 def test_the_granted_cards_reach_the_gpu_scale_stack() -> None:
@@ -87,7 +90,7 @@ def test_a_failing_smoke_still_destroys_and_its_code_is_returned(tmp_path: Path)
         env={"OT_SMOKE_OPENTR": str(fake), "COMPOSE_PROJECT_NAME": "does-not-exist"},
     )
     calls = log.read_text(encoding="utf-8").splitlines()
-    assert calls[0].startswith("start dev --fresh smoke-d")
+    assert calls[0].startswith("start prod --fresh smoke-d")
     assert calls[-1] == "fresh-destroy smoke-d --yes --keep-images"
     assert result.returncode != 0
 

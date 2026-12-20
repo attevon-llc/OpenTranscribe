@@ -13,6 +13,8 @@
 FROM --platform=$BUILDPLATFORM emscripten/emsdk:6.0.13@sha256:fb7864e398acfda863dfcea78b8bc8adad359fa60c6a0bbeb845931de64aa68a AS emsdk-base
 ENV INSTALL_DIR=/opt
 ENV FFMPEG_VERSION=n5.1.4
+# The emsdk base image sets none of these; declare them empty so the appends below start from a defined value.
+ENV CFLAGS="" LDFLAGS="" EM_PKG_CONFIG_PATH="" PKG_CONFIG_PATH=""
 ENV CFLAGS="-I$INSTALL_DIR/include $CFLAGS"
 ENV CXXFLAGS="$CFLAGS"
 ENV LDFLAGS="-L$INSTALL_DIR/lib $LDFLAGS $CFLAGS"

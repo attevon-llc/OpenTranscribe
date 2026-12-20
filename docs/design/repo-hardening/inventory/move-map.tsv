@@ -157,6 +157,7 @@ scripts/build-elitr-question-set.py	DELETE	DELETE	ROOT-3	-	y	proposed	-	confirme
 scripts/build-offline-package.sh	scripts/build/build-offline-package.sh	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/build-windows-installer.sh	scripts/build/build-windows-installer.sh	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/build/generate-queue-map.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+scripts/build/generate-readme-badges.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/build_probe_question_set.py	scripts/bench/build_probe_question_set.py	move	ROOT-3	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/bulk-processing-cheatsheet.sh	scripts/dev/bulk-processing-cheatsheet.sh	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/chat_probe/__init__.py	scripts/bench/chat_probe/__init__.py	move	ROOT-3	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -410,6 +411,7 @@ scripts/guards/check_vulture.py	keep	keep	-	-	y	keep	-	confirmed (old path track
 scripts/guards/check_yaml_lint.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/config/sqlfluff.cfg	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/config/yamllint.yaml	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/guards/dockerfile-build-check.sh	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/guards/guards.toml	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/size_report.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/tiers.toml	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)

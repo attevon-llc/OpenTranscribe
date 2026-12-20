@@ -263,6 +263,12 @@ class TestAccessibility:
         expect(settings_item.first).to_be_visible(timeout=5000)
         settings_item.first.click()
         expect(page.locator(".settings-modal")).to_be_visible(timeout=10000)
+        # The default section (System Statistics) loads its numbers after the modal opens and
+        # keeps its Refresh button disabled (opacity 0.6) until they arrive; the button then
+        # fades back to full opacity. Scanning during that fade reads a washed-out colour
+        # (4.04:1 in the run-7 trace) that does not exist once it settles, so wait for the
+        # data first, then for the fade.
+        expect(page.locator(".settings-modal .btn-refresh")).to_be_enabled(timeout=15000)
         # Kept deliberately: the modal's open transition must finish before axe reads
         # computed styles — scanning mid-animation reports contrast/visibility findings
         # that do not exist once it settles. run_axe is an evaluate(), not a locator, so

@@ -3955,6 +3955,7 @@ backend/tests/unit/tooling/test_dockerfile_rules.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_docs_folder_layout.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_docs_heading_id_syntax.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_docs_screenshots.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_docs_screenshots_manifest.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_doctor.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_e2e_chat_lanes.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_deny_gate.py	keep	keep	-	-	-	keep	-

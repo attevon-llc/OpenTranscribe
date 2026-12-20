@@ -16,6 +16,16 @@ Steps run in order after login and navigation, before the shot:
     wait-for:SELECTOR (visible)            upload:SELECTOR:FILE (set a file input)
     eval:JS (run a JavaScript expression in the page, e.g. lift a modal's max-height)
 
+Manifest mode captures one requirement group of docs-site/static/img/screenshots/shots.toml;
+one group per call (capture-group.sh runs the group's setup script around this):
+
+    ... capture.py --manifest docs-site/static/img/screenshots/shots.toml \\
+        --seed-bundle <bundle id> --commit $(git rev-parse --short HEAD) [--only id,id] [--requires none,llm]
+
+Every written shot is stamped in provenance.tsv (commit, seed bundle id, UTC). A non-PNG asset
+such as the hero GIF is stamped with: capture.py --stamp ../opentranscribe-workflow.gif
+--shot-id hero-workflow --seed-bundle <id>.
+
 The PNG is written to docs-site/static/img/screenshots/<category>/<name>.png (or --out-dir),
 quantized and shrunk to stay under --max-kb (default 200).
 """
@@ -23,6 +33,8 @@ quantized and shrunk to stay under --max-kb (default 200).
 from __future__ import annotations
 
 import argparse
+import copy
+import datetime
 import io
 import os
 import re
@@ -30,6 +42,7 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import manifest
 from PIL import Image
 
 if TYPE_CHECKING:
@@ -62,8 +75,10 @@ def parse_step(step: str) -> tuple[str, list[str]]:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    parser.add_argument('category', help='subfolder, e.g. gallery, chat, settings')
-    parser.add_argument('name', help='file stem, NN-kebab-case (no .png)')
+    parser.add_argument(
+        'category', nargs='?', help='subfolder, e.g. gallery, chat, settings (single shot)'
+    )
+    parser.add_argument('name', nargs='?', help='file stem, NN-kebab-case (no .png)')
     parser.add_argument('steps', nargs='*', help='steps, see module docstring')
     parser.add_argument('--path', default='/', help='route to open after login (default /)')
     parser.add_argument('--viewport', type=parse_viewport, default=(1280, 800))
@@ -77,6 +92,19 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument('--no-login', action='store_true', help='skip login (auth screens)')
     parser.add_argument('--headed', action='store_true', help='show the browser (needs DISPLAY)')
     parser.add_argument('--dry-run', action='store_true', help='print the plan, launch nothing')
+    parser.add_argument('--manifest', type=Path, help='capture the set listed in this shots.toml')
+    parser.add_argument('--only', default='', help='manifest mode: comma-separated shot ids')
+    parser.add_argument('--requires', default='', help='manifest mode: comma-separated groups')
+    parser.add_argument('--seed-bundle', default=os.environ.get('DOCS_SEED_BUNDLE_ID', ''))
+    parser.add_argument(
+        '--commit',
+        default=os.environ.get('DOCS_CAPTURE_COMMIT', ''),
+        help='git rev-parse --short HEAD',
+    )
+    parser.add_argument('--stack', default=os.environ.get('DOCS_STACK', ''), help='stack label')
+    parser.add_argument('--stamp', metavar='PATH', help='only stamp provenance for this file')
+    parser.add_argument('--shot-id', default='-', help='with --stamp: the shot id')
+    parser.add_argument('--pages', default='-', help='with --stamp: pages that show it')
     return parser
 
 
@@ -175,8 +203,82 @@ def capture(args: argparse.Namespace, steps: list[tuple[str, list[str]]], target
     print(f'-> {target} ({len(data) // 1024} KB)')
 
 
+def split_csv(value: str) -> set[str]:
+    return {v.strip() for v in value.split(',') if v.strip()}
+
+
+def stamp_row(args: argparse.Namespace, rel: str, shot_id: str, pages: str, vt: str) -> None:
+    """Record commit, seed bundle id and UTC for one image in provenance.tsv."""
+    commit = args.commit
+    now = datetime.datetime.now(datetime.UTC)
+    manifest.stamp(
+        args.out_dir / 'provenance.tsv',
+        {
+            'path': rel,
+            'shot_id': shot_id,
+            'pages': pages,
+            'source_commit': commit,
+            'stack': args.stack or '-',
+            'date': now.strftime('%Y-%m-%d'),
+            'viewport_theme': vt,
+            'commit': commit,
+            'seed_bundle': args.seed_bundle,
+            'utc': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
+        },
+    )
+
+
+def run_manifest(args: argparse.Namespace) -> int:
+    try:
+        shots = manifest.load_manifest(args.manifest)
+        groups = manifest.select(shots, split_csv(args.only), split_csv(args.requires))
+    except (ValueError, OSError) as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    if not args.dry_run and not (args.seed_bundle and args.commit):
+        print('manifest mode needs --seed-bundle and --commit (or the env vars)', file=sys.stderr)
+        return 2
+    os.environ.setdefault('APP_URL', 'http://localhost:5173')
+    for group, members in groups.items():
+        print(f'== group {group}: {len(members)} shot(s)')
+        if args.dry_run:
+            for shot in members:
+                shot_args = shot_namespace(args, shot)
+                print(f'shot:     {shot.id} -> {args.out_dir / shot.file}')
+                print(f'          path {shot_args.path} theme {shot.theme} crop {shot.crop}')
+            continue
+        for shot in members:
+            shot_args = shot_namespace(args, shot)
+            steps = [parse_step(a) for a in shot.actions]
+            capture(shot_args, steps, args.out_dir / shot.file)
+            stamp_row(
+                args, shot.file, shot.id, ';'.join(shot.pages), f'{shot.viewport} {shot.theme}'
+            )
+    return 0
+
+
+def shot_namespace(args: argparse.Namespace, shot: manifest.Shot) -> argparse.Namespace:
+    shot_args = copy.copy(args)
+    shot_args.path = shot.route
+    shot_args.theme = shot.theme
+    shot_args.crop = shot.crop
+    shot_args.viewport = parse_viewport(shot.viewport)
+    return shot_args
+
+
 def main() -> int:
     args = build_parser().parse_intermixed_args()
+    if args.stamp:
+        if not (args.seed_bundle and args.commit):
+            print('--stamp needs --seed-bundle and --commit', file=sys.stderr)
+            return 2
+        stamp_row(args, args.stamp, args.shot_id, args.pages, 'gif')
+        return 0
+    if args.manifest:
+        return run_manifest(args)
+    if not args.category or not args.name:
+        print('give <category> <name>, or --manifest', file=sys.stderr)
+        return 2
     try:
         steps = [parse_step(s) for s in args.steps]
     except ValueError as exc:
@@ -193,6 +295,14 @@ def main() -> int:
             print(f'step:     {kind} {a}')
         return 0
     capture(args, steps, target)
+    if args.seed_bundle and args.commit:
+        stamp_row(
+            args,
+            f'{args.category}/{args.name}.png',
+            args.name,
+            '-',
+            f'{args.viewport[0]}x{args.viewport[1]} {args.theme}',
+        )
     return 0
 
 

@@ -526,19 +526,21 @@ mod tests {
         }
     }
 
-    fn sample_with(status: Result<NvmlStatus, ()>) -> GpuSample {
-        let inner = FakeNvml::new(vec![NvmlDeviceInfo {
+    fn card() -> NvmlDeviceInfo {
+        NvmlDeviceInfo {
             name: "Test card".to_owned(),
             uuid: UUID.to_owned(),
             total_bytes: 12_288 * MIB,
             compute_capability: (8, 6),
-        }]);
-        inner.set_reading(NvmlReading {
-            used_bytes: 4_000 * MIB,
-            total_bytes: 12_288 * MIB,
-            utilization_percent: 37,
-            own_bytes: None,
-        });
+        }
+    }
+
+    fn sampler_over(
+        inner: FakeNvml,
+        status: Result<NvmlStatus, ()>,
+        sink: Arc<dyn GpuMetricsSink>,
+        period: Duration,
+    ) -> NvmlSampler {
         let nvml: Arc<dyn NvmlSource> = Arc::new(WithStatus { inner, status });
         let identity = GpuIdentity::query(Some(nvml.as_ref()), UUID)
             .unwrap()
@@ -551,8 +553,19 @@ mod tests {
         };
         let probe = Arc::new(FakeProbe::new(8_000 * MIB, 12_288 * MIB));
         let governor: Arc<dyn Governor> = Arc::new(EvictingGovernor::new(budget, probe).unwrap());
+        NvmlSampler::new(nvml, &identity, governor, sink, period)
+    }
+
+    fn sample_with(status: Result<NvmlStatus, ()>) -> GpuSample {
+        let inner = FakeNvml::new(vec![card()]);
+        inner.set_reading(NvmlReading {
+            used_bytes: 4_000 * MIB,
+            total_bytes: 12_288 * MIB,
+            utilization_percent: 37,
+            own_bytes: None,
+        });
         let sink = Arc::new(Sink(Mutex::new(Vec::new())));
-        NvmlSampler::new(nvml, &identity, governor, sink, Duration::from_secs(1))
+        sampler_over(inner, status, sink, Duration::from_secs(1))
             .sample_once()
             .unwrap()
     }
@@ -601,30 +614,11 @@ mod tests {
 
     #[tokio::test]
     async fn the_run_loop_reports_consecutive_failures() {
-        let inner = FakeNvml::new(vec![NvmlDeviceInfo {
-            name: "Test card".to_owned(),
-            uuid: UUID.to_owned(),
-            total_bytes: 12_288 * MIB,
-            compute_capability: (8, 6),
-        }]);
         // No reading set: every sample fails.
-        let nvml: Arc<dyn NvmlSource> = Arc::new(inner);
-        let identity = GpuIdentity::query(Some(nvml.as_ref()), UUID)
-            .unwrap()
-            .unwrap();
-        let budget = VramBudget {
-            vram_budget_mb: 11_200,
-            headroom_mb: 1_000,
-            reserved_external_mb: 0,
-            pcm_arena_mb: 0,
-        };
-        let probe = Arc::new(FakeProbe::new(8_000 * MIB, 12_288 * MIB));
-        let governor: Arc<dyn Governor> = Arc::new(EvictingGovernor::new(budget, probe).unwrap());
         let sink = Arc::new(Failures::default());
-        let sampler = Arc::new(NvmlSampler::new(
-            nvml,
-            &identity,
-            governor,
+        let sampler = Arc::new(sampler_over(
+            FakeNvml::new(vec![card()]),
+            Ok(NvmlStatus::default()),
             Arc::clone(&sink) as Arc<dyn GpuMetricsSink>,
             Duration::from_millis(5),
         ));

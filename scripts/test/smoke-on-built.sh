@@ -97,8 +97,7 @@ if ((DRY_RUN)); then
     exit 0
 fi
 
-cleanup() { "${DESTROY[@]}" || echo "warning: fresh-destroy $BLOCK failed; remove it by hand" >&2; }
-trap cleanup EXIT
+trap '"${DESTROY[@]}" || echo "warning: fresh-destroy $BLOCK failed; remove it by hand" >&2' EXIT
 
 "${START[@]}"
 rc=0

@@ -731,6 +731,7 @@ scripts/pipeline/model.py	keep	keep	-	-	-	keep	added after the move map was writ
 scripts/pipeline/ot-pipeline	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pipeline/runner.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pipeline/scheduler.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+scripts/pipeline/store.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pki/CLAUDE.md	scripts/ops/pki/CLAUDE.md	move	ROOT-3	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/pki/generate-test-env.sh	scripts/ops/pki/generate-test-env.sh	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/pki/issue-test-server-cert.sh	scripts/ops/pki/issue-test-server-cert.sh	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)

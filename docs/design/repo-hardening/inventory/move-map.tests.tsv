@@ -524,6 +524,7 @@ backend/tests/e2e/notes/stack-preflight.md	keep	keep	-	-	-	keep	-
 backend/tests/e2e/owned_corpus.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/owned_profiles.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/page_state.py	keep	keep	-	-	-	keep	-
+backend/tests/e2e/pipeline_llm.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/pipeline_upload.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/privacy_fixtures.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/privacy_ui.py	keep	keep	-	-	-	keep	-
@@ -4086,6 +4087,7 @@ backend/tests/unit/tooling/test_pipeline_prewarm.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_runner.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_scenarios.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_scheduler.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_pipeline_smoke_llm.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_start_order.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_store.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_verify_proof.py	keep	keep	-	-	-	keep	-

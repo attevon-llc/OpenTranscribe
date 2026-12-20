@@ -18,6 +18,7 @@ from unittest.mock import patch
 
 import pytest
 from fastapi import status
+from sqlalchemy import text
 
 from app.api.endpoints.engine_roles.engine_settings import EngineMetricsStatus
 from app.api.endpoints.search.search_index_health import RepairIndicesResult
@@ -162,7 +163,9 @@ def _rows(db_session, owner, count: int, *, same_instant: bool = False) -> list[
     return ids
 
 
-def _walk(client, headers, path: str, owner_uuid, limit: int) -> list[list[str]]:
+def _walk(
+    client, headers, path: str, owner_uuid, limit: int, max_pages: int = 20
+) -> list[list[str]]:
     pages, cursor = [], None
     while True:
         params = {"limit": limit, "user_uuid": str(owner_uuid)}
@@ -173,7 +176,7 @@ def _walk(client, headers, path: str, owner_uuid, limit: int) -> list[list[str]]
         body = response.json()
         pages.append([i["task_id"] for i in body["items"]])
         cursor = body["next_cursor"]
-        if cursor is None or len(pages) > 20:
+        if cursor is None or len(pages) > max_pages:
             return pages
 
 
@@ -192,14 +195,23 @@ def test_timing_list_pages_without_repeating_or_skipping(
 def test_timing_summary_pages_without_repeating_or_skipping(
     client, admin_token_headers, admin_user, db_session
 ):
+    # The summary lists every user's rows (it has no owner filter), so on a deployment it also
+    # pages over the timings the library's own uploads left (run 4, D-028). Count them first.
+    existing = db_session.execute(text("SELECT count(*) FROM file_pipeline_timing")).scalar_one()
     created = _rows(db_session, admin_user, 5)
+    total = existing + len(created)
     pages = _walk(
-        client, admin_token_headers, "/api/admin/timing-summary/recent", admin_user.uuid, 2
+        client,
+        admin_token_headers,
+        "/api/admin/timing-summary/recent",
+        admin_user.uuid,
+        2,
+        max_pages=total,
     )
-    assert [len(p) for p in pages] == [2, 2, 1]
+    assert [len(p) for p in pages] == [2] * (total // 2) + [1] * (total % 2)
     flat = [t for p in pages for t in p]
-    assert len(flat) == len(set(flat)) == 5
-    assert set(flat) == set(created)
+    assert len(flat) == len(set(flat)) == total
+    assert set(created) <= set(flat)
 
 
 @pytest.mark.parametrize("path", ["/api/admin/timing", "/api/admin/timing-summary/recent"])

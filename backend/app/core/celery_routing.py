@@ -228,6 +228,7 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     "auth.cleanup_expired_refresh_tokens": {"queue": CeleryQueues.UTILITY},
     # Chat retention: one settings read, then bounded deletes. Utility — never gpu.
     "chat.retention_sweep": {"queue": CeleryQueues.UTILITY},
+    "chat.source_backfill": {"queue": CeleryQueues.UTILITY},
     # Legal record / voiceprint retention: bounded selection + delete or dispatch. Utility.
     "legal.acceptance_retention_sweep": {"queue": CeleryQueues.UTILITY},
     "audit.retention_sweep": {"queue": CeleryQueues.UTILITY},

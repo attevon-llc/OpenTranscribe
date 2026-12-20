@@ -126,6 +126,21 @@ def test_imohash_recompute_dispatch_is_elected(election, monkeypatch, win):
 
 
 @pytest.mark.parametrize("win", [True, False])
+def test_chat_source_backfill_dispatch_is_elected(election, monkeypatch, win):
+    sent: list[str] = []
+    monkeypatch.setattr("app.db.base.SessionLocal", _NoFlagSession)
+    monkeypatch.setattr(
+        "app.tasks.chat.source_backfill.backfill_chat_sources", _Task(sent, "chat-backfill")
+    )
+    election.state["win"] = win
+
+    asyncio.run(maintenance._run_chat_source_backfill())
+
+    assert "chat_source_backfill_dispatch" in election.asked
+    assert sent == (["chat-backfill"] if win else [])
+
+
+@pytest.mark.parametrize("win", [True, False])
 def test_shared_bucket_setup_is_elected_but_the_presign_identity_is_not(election, monkeypatch, win):
     ran: list[str] = []
     monkeypatch.setattr("app.services.storage.storage_backend.is_native_s3", lambda: False)

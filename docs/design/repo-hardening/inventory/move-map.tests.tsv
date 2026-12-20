@@ -149,7 +149,9 @@ backend/tests/api/test_chat_deleted_source_scope.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_chat_export_redaction.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_chat_keyset_paging.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_chat_malformed_citation.py	keep	keep	-	-	-	keep	-
+backend/tests/api/test_chat_persist_after_erasure.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_chat_scope_unavailable.py	keep	keep	-	-	-	keep	-
+backend/tests/api/test_chat_source_backfill.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_chat_transaction_boundaries.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_check_then_insert_races.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_cleanup_failed_duplicates_guarded.py	keep	keep	-	-	-	keep	-
@@ -1465,6 +1467,7 @@ backend/tests/unit/chat/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/chat/test_chat_evidence_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/chat/test_chat_history_ids_reach_the_turn.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/chat/test_chat_message_stream_frames.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/chat/test_chat_metadata_policy.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/chat/test_chat_scope_uuid_case.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/chat/test_chat_scope_withdraw_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/chat/test_destroy_trigger_call_sites.py	keep	keep	-	-	-	keep	-

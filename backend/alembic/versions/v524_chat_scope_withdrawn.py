@@ -17,9 +17,11 @@ and keep their spelling.
 
 What
 ----
-Two ``ADD COLUMN IF NOT EXISTS`` (nullable, no default: a metadata-only change on PostgreSQL) and
-one ``UPDATE`` per table, restricted to the rows whose stored recording list holds an upper-case
-letter (a re-run touches nothing). The two GIN expression indexes the erasure reads through are
+One ``UPDATE`` per table, restricted to the rows whose stored recording list holds an upper-case
+letter (a re-run touches nothing), then two ``ADD COLUMN IF NOT EXISTS`` (nullable, no default: a
+metadata-only change on PostgreSQL). The updates come FIRST on purpose: ``ALTER TABLE`` holds
+ACCESS EXCLUSIVE until the migration commits, so a full-scan update after it would block every
+chat read for the length of the scan. The two GIN expression indexes the erasure reads through are
 NOT built here: ``app.db.chat_indexes.CHAT_SCOPE_INDEXES`` lists them and the startup runner
 builds them with ``CREATE INDEX CONCURRENTLY`` after the upgrade, the way ``list_indexes.py``
 does, so a build never blocks chat writes.
@@ -47,7 +49,6 @@ depends_on = None
 #: Module-level so the consistency test can replay the real statements.
 UPGRADE_SQL = """
 SET LOCAL lock_timeout = '30s';
-ALTER TABLE chat_conversation ADD COLUMN IF NOT EXISTS scope_withdrawn_at TIMESTAMPTZ;
 UPDATE chat_conversation
 SET context = jsonb_set(
     context,
@@ -57,7 +58,6 @@ SET context = jsonb_set(
 )
 WHERE jsonb_typeof(context->'file_uuids') = 'array'
   AND (context->'file_uuids')::text ~ '[A-F]';
-ALTER TABLE chat_project ADD COLUMN IF NOT EXISTS scope_withdrawn_at TIMESTAMPTZ;
 UPDATE chat_project
 SET scope = jsonb_set(
     scope,
@@ -67,6 +67,8 @@ SET scope = jsonb_set(
 )
 WHERE jsonb_typeof(scope->'file_uuids') = 'array'
   AND (scope->'file_uuids')::text ~ '[A-F]';
+ALTER TABLE chat_conversation ADD COLUMN IF NOT EXISTS scope_withdrawn_at TIMESTAMPTZ;
+ALTER TABLE chat_project ADD COLUMN IF NOT EXISTS scope_withdrawn_at TIMESTAMPTZ;
 """
 
 DOWNGRADE_SQL = """

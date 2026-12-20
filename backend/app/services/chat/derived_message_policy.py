@@ -7,16 +7,16 @@ The written policy (owner decision, 2026-12; GDPR Art. 17(1)-(2) for the erasure
   own record; the UI says the source is gone.
 * **GDPR erasure** (the legal tier): everything derived from the recording goes in the same
   transaction as the file row delete, so a derived copy of the erased personal data does not
-  outlive it. The answer is WITHDRAWN: ``content``, ``reasoning_content`` and the speaker names
-  the turn resolved (``msg_metadata.speaker_resolution``) are emptied, and so is an answer that
-  only REPLAYED a withdrawn one as history (it inherits the earlier answer's sources,
+  outlive it. The answer is WITHDRAWN: ``content`` and ``reasoning_content`` are emptied and
+  ``msg_metadata`` is cut to the count and timing keys of ``metadata_policy`` (the speaker names,
+  rewritten query and plan go), and so is an answer that only REPLAYED a withdrawn one as history (it inherits the earlier answer's sources,
   ``message_source_queries.inherit_message_sources``). The recording is removed from every
   conversation and project scope that named it, and a scope left with nothing is stamped
   ``scope_withdrawn_at`` so it is refused (409) rather than widened to "all accessible". The
   retrieval cache is invalidated (an entry unreachable within 300 s otherwise). The user's own
   question stays. Nothing can weaken this tier.
 * **Takedown (quarantine)**: reversible, so nothing is rewritten. A message that drew on a
-  quarantined recording reads as withdrawn (text, reasoning and speaker names) for every reader
+  quarantined recording reads as withdrawn (text, reasoning and derived diagnostics) for every reader
   except a takedown reviewer, is never replayed to the model as history, is never exported, and
   reads normally again once the takedown is lifted.
 * A conversation whose whole scope was destroyed by an ordinary delete is refused with 409
@@ -42,13 +42,12 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.models.chat import ROLE_ASSISTANT
+from app.models.chat import ROLE_USER
 from app.models.chat import SOURCE_STATE_DELETED
 from app.models.chat import SOURCE_STATE_WITHDRAWN
 from app.services.chat import message_source_queries as queries
-
-#: The ``msg_metadata`` key that holds real speaker names (permission-scoped), derived from the
-#: recordings an answer drew on.
-SPEAKER_RESOLUTION_KEY = "speaker_resolution"
+from app.services.chat.metadata_policy import without_derived_text
 
 
 class DestroyTrigger(StrEnum):
@@ -129,30 +128,31 @@ def read_view(
     """``(content, reasoning_content, source_state, msg_metadata)`` as a reader may see them.
 
     A withdrawn message reads empty even if text survived in the row; a message whose source is
-    under takedown reads as withdrawn without the row being touched. Either way the speaker
-    names the turn resolved (``speaker_resolution``) are dropped from the metadata, a copy: the
-    stored dict is never changed.
+    under takedown reads as withdrawn without the row being touched. Either way the metadata keeps
+    only the count and timing keys (``metadata_policy``), a copy: the stored dict is never changed.
     """
     if hidden_by_takedown or source_state == SOURCE_STATE_WITHDRAWN:
-        shown = (
-            {k: v for k, v in msg_metadata.items() if k != SPEAKER_RESOLUTION_KEY}
-            if msg_metadata is not None
-            else None
-        )
-        return "", None, SOURCE_STATE_WITHDRAWN, shown
+        return "", None, SOURCE_STATE_WITHDRAWN, without_derived_text(msg_metadata)
     return content, reasoning_content, source_state, msg_metadata
 
 
 def history_view(rows: Sequence[Any], *, hidden_ids: Collection[int]) -> list[Any]:
-    """The rows of a conversation's history that may be replayed to the model.
+    """The rows of a conversation's history that may be replayed to the model, oldest first.
 
     Drops an answer that was withdrawn, one that drew on a recording now under takedown
     (``hidden_ids``) and any row with no text: the model must not be handed text the reader
-    can no longer see. Takedown reviewers get no exemption here, because a reviewer is not who
-    the replay is for.
+    can no longer see. The question a dropped answer replied to goes with it, so the replay
+    never carries two user turns in a row. Takedown reviewers get no exemption, because a
+    reviewer is not who the replay is for.
     """
-    return [
-        row
-        for row in rows
-        if row.content and row.source_state != SOURCE_STATE_WITHDRAWN and row.id not in hidden_ids
-    ]
+    kept: list[Any] = []
+    for row in rows:
+        withheld = (
+            not row.content or row.source_state == SOURCE_STATE_WITHDRAWN or row.id in hidden_ids
+        )
+        if row.role == ROLE_ASSISTANT and withheld:
+            if kept and kept[-1].role == ROLE_USER:
+                kept.pop()
+        elif not withheld:
+            kept.append(row)
+    return kept

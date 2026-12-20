@@ -66,6 +66,16 @@ def test_vendor_neutral_and_idempotent_sql():
     assert "CREATE INDEX" not in module.UPGRADE_SQL, "the runner builds indexes concurrently"
 
 
+def test_the_data_updates_run_before_either_table_is_altered():
+    """ALTER TABLE takes ACCESS EXCLUSIVE until the migration commits; a full-scan UPDATE after it
+    would keep chat reads waiting for the whole scan. The updates go first (ROW EXCLUSIVE)."""
+    module = load_revision_module(REVISION)
+    sql = module.UPGRADE_SQL
+    last_update = max(m.start() for m in re.finditer(r"^UPDATE ", sql, re.MULTILINE))
+    first_alter = min(m.start() for m in re.finditer(r"^ALTER TABLE ", sql, re.MULTILINE))
+    assert last_update < first_alter
+
+
 def test_a_migrated_database_has_the_columns_and_the_scope_indexes(db_session):
     from app.db.chat_indexes import CHAT_SCOPE_INDEXES
 

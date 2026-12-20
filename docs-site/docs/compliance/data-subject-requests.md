@@ -32,8 +32,11 @@ one archive).
 **What an erasure reaches in chat.** Chat answers are derived from the recordings they drew on, so
 an erasure treats them as derived data. For every erased recording, in the same transaction as the
 file row: each answer that used it (cited or only offered to the model) is emptied together with
-its reasoning and the speaker names it resolved; an answer that only replayed such an answer as
-history inherits the same sources and is emptied too; the recording is removed from the pinned
+its reasoning, and its diagnostics are cut to counts and timings (the speaker names it resolved,
+its rewritten query and its plan go); an answer that only replayed such an answer as history is
+emptied too, because every reply is linked to the recordings of the answers it replayed (answers
+written before that was recorded are linked once by a one-time backfill that runs at the first
+start after the upgrade); the recording is removed from the pinned
 recordings of every conversation and project that named it, and a scope left with nothing is marked
 withdrawn so chat refuses it instead of searching everything; the cached search results are
 invalidated. This applies to other users' conversations as well, because a shared recording is

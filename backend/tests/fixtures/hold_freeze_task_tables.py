@@ -121,6 +121,7 @@ TASK_EXEMPT: dict[str, str] = {
         (
             "tasks/files/analytics.py::analyze_transcript_task",
             "tasks/files/imohash_recompute.py::recompute_all",
+            "tasks/chat/source_backfill.py::backfill_chat_sources",
             "tasks/ingest_artifacts/ingest_artifacts_task.py::generate_file_facts_task",
             "tasks/search/opensearch_integrity_task.py::opensearch_orphan_cleanup_task",
             "tasks/playback/playback_migration.py::retire_legacy_playback_renditions",

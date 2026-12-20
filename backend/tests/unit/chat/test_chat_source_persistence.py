@@ -15,6 +15,8 @@ from contextlib import contextmanager
 from types import SimpleNamespace
 from typing import cast
 
+import pytest
+
 from app.services.chat import persistence
 from app.services.chat.citations import provenance_pairs
 from app.services.chat.turn import ChatTurn
@@ -60,6 +62,14 @@ def test_no_evidence_means_no_pairs():
 
 
 # --- the write path -------------------------------------------------------------------------
+
+
+@pytest.fixture(autouse=True)
+def _nothing_erased_meanwhile(monkeypatch):
+    """The fake session runs no SQL; the erased-meanwhile check has its own DB test."""
+    monkeypatch.setattr(
+        persistence.message_source_queries, "sources_erased_meanwhile", lambda *a: False
+    )
 
 
 class _FakeSession:
@@ -174,3 +184,32 @@ def test_a_turn_that_replayed_nothing_inherits_nothing(monkeypatch):
     persistence._persist_reply(5, str(uuid_pkg.uuid4()), ChatTurn(), [], 0, llm, False, "q")
 
     assert inherited == []
+
+
+def test_a_reply_whose_inputs_were_erased_meanwhile_is_withdrawn_by_id(monkeypatch):
+    fake = _FakeSession()
+    withdrawn: list[int] = []
+
+    @contextmanager
+    def scope():
+        yield fake
+
+    monkeypatch.setattr("app.db.session_utils.session_scope", scope)
+    monkeypatch.setattr(
+        persistence.message_source_queries, "insert_message_sources", lambda *args: None
+    )
+    monkeypatch.setattr(
+        persistence.message_source_queries, "sources_erased_meanwhile", lambda *a: True
+    )
+    monkeypatch.setattr(
+        persistence.message_source_queries,
+        "withdraw_message",
+        lambda db, message_id: withdrawn.append(message_id),
+    )
+    turn = ChatTurn()
+    turn.offered_citations = [{"id": 1, "file_uuid": A}]
+    llm = SimpleNamespace(config=SimpleNamespace(provider=SimpleNamespace(value="x"), model="m"))
+
+    persistence._persist_reply(5, str(uuid_pkg.uuid4()), turn, [], 0, llm, False, "q")
+
+    assert withdrawn == [4242]

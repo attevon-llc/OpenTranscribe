@@ -37,7 +37,8 @@ The command:
    [Rolling back to 0.6.x](./upgrading-to-0-7-0.md#rolling-back-to-06x)), or accept the forward
    migration with `--migrate-forward`.
 
-Usage: `./opentranscribe.sh restore [--yes] [--no-safety-dump] [--from-s3] [--migrate-forward|--no-restart] <file>`.
+Usage: `./opentranscribe.sh restore [--yes] [--no-safety-dump] [--from-s3] [--passphrase-file <path>] [--migrate-forward|--no-restart] <file>`.
+`--passphrase-file` (a mode-600 file you own) decrypts a `.gpg` backup without a prompt.
 `--migrate-forward` restarts unconditionally (a "recover data, stay on the current version" restore);
 `--no-restart` never restarts, for orchestrated callers, and excludes `--migrate-forward`.
 
@@ -60,6 +61,9 @@ confirm, safety-dump, drop-recreate and verify sequence:
 # or, encrypted:
 ./opentranscribe.sh restore backups/opentranscribe-20260827-030000.dump.gpg
 ```
+
+The release rehearsal restores a scheduled backup (plain and with in-app encryption on) fetched this way,
+after changing one row, and asserts the content digest equals the one taken before the backup.
 
 :::danger[Restore with the script, not a hand-piped `pg_restore`]
 Piping a dump into `pg_restore` or `psql` by hand does not guarantee an empty target: drifted data

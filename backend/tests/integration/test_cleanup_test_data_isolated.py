@@ -184,6 +184,10 @@ class _StubApiHandler(BaseHTTPRequestHandler):
         path = split.path
         query = parse_qs(split.query)
         with self.server.lock:
+            if path.startswith("/api/admin/users/"):
+                self.server.deleted_users.append(path[len("/api/admin/users/") :].rstrip("/"))
+                self._send_json(200, {})
+                return
             if path == "/api/tags":
                 self.server.deleted.setdefault("tag", []).extend(query.get("tag_uuids", []))
                 self._send_json(200, {"deleted": len(query.get("tag_uuids", []))})
@@ -219,6 +223,7 @@ class _StubApiServer(ThreadingHTTPServer):
         super().__init__(*args, **kwargs)
         self.deleted: dict[str, list[str]] = {}
         self.purged: list[str] = []
+        self.deleted_users: list[str] = []
         self.media_events: list[tuple[str, str]] = []
         self.logout_calls = 0
         self.lock = threading.Lock()
@@ -635,3 +640,54 @@ def test_unreachable_api_degrades_to_db_only_and_reports_nonzero(
 
     after = _snapshot(seeded_db["engine"])
     assert after["media_file"], "rows must still exist — nothing to delete without the API"
+
+
+# ---------------------------------------------------------------------------------------------
+# 5. A registered throwaway owner that no candidate row names is still deleted (D-032).
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_registered_owner_blocked_only_by_unnamed_rows_is_deleted_through_the_api(
+    seeded_db: dict[str, Any], stub_api: _StubApiServer, live_run_marker: Path
+) -> None:
+    """``litemode-`` accounts own a collection the app auto-names, and no media after the test
+    deleted it: no row of theirs matches a name shape, so nothing pulled the account in and
+    ``cleanup-test-users.py`` reported it ``BLOCKED (collection.user_id)`` on every run."""
+    old_uuid, fresh_uuid, human_uuid = (str(uuid.uuid4()) for _ in range(3))
+    with seeded_db["engine"].begin() as conn:
+        for user_uuid, email, age in (
+            (old_uuid, "litemode-0a1b2c3d@example.invalid", "1 hour"),
+            (fresh_uuid, "litemode-4e5f6a7b@example.invalid", "0 seconds"),
+            (human_uuid, "litemode-notes@example.com", "1 hour"),
+        ):
+            user_id = conn.execute(
+                text(
+                    'INSERT INTO "user" (email, uuid, created_at) '
+                    "VALUES (:e, :u, now() - CAST(:age AS interval)) RETURNING id"
+                ),
+                {"e": email, "u": user_uuid, "age": age},
+            ).scalar_one()
+            conn.execute(
+                text(
+                    "INSERT INTO collection (uuid, user_id, name, created_at) "
+                    "VALUES (gen_random_uuid(), :o, 'Auto-labelled topics', "
+                    "now() - interval '1 hour')"
+                ),
+                {"o": user_id},
+            )
+    env = {
+        **os.environ,
+        "POSTGRES_USER": _DB_USER,
+        "POSTGRES_PASSWORD": seeded_db["engine"].url.password,
+        "POSTGRES_DB": seeded_db["dbname"],
+        "POSTGRES_PORT": str(seeded_db["port"]),
+        "POSTGRES_HOST": "127.0.0.1",
+    }
+
+    result = _run_script(env, stub_api, live_run_marker, "--execute-unambiguous")
+
+    assert stub_api.deleted_users == [old_uuid], (
+        "exactly the old registered-shape account goes: not the one made inside the live run "
+        "window, not the near-miss on another domain, and not the unregistered media owner "
+        f"(stdout: {result.stdout})"
+    )

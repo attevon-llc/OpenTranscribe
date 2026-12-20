@@ -192,21 +192,16 @@ if [[ "$START_MODE" == prod ]]; then
 fi
 
 # Destroy the stack, then drop the isolated tree (its generated .env holds this run's secrets).
-cleanup() {
+LOG=""
+trap '[[ -z "$LOG" ]] || rm -f -- "$LOG"
     "${DESTROY[@]}" || echo "warning: fresh-destroy $BLOCK failed; remove it by hand" >&2
-    if [[ -n "$TREE" ]]; then
-        cd "$REPO_ROOT"
-        rm -rf -- "$TREE"
-    fi
-}
-trap cleanup EXIT
+    if [[ -n "$TREE" ]]; then cd "$REPO_ROOT"; rm -rf -- "$TREE"; fi' EXIT
 
 "${START[@]}"
 rc=0
 if [[ "$MODE" == "llm" ]]; then
     # pytest exits 0 when the smoke skips (opt-in missing, no LLM reachable); that is not a pass.
     LOG="$(mktemp)"
-    trap 'rm -f "$LOG"; cleanup' EXIT
     "${SMOKE_CMD[@]}" > >(tee "$LOG") 2>&1 || rc=$?
     wait
     if ((rc == 0)) && { grep -Eq '[0-9]+ skipped|no tests ran' "$LOG" || ! grep -Eq '[0-9]+ passed' "$LOG"; }; then

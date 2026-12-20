@@ -9,45 +9,19 @@ from __future__ import annotations
 from collections.abc import Collection
 
 from sqlalchemy import Select
-from sqlalchemy import distinct
 from sqlalchemy import exists
-from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from app.core.constants.speakers import SPEAKER_SHORT_SEGMENT_MIN_DURATION
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
-from app.models.transcript_segment import TranscriptSegment
 
 
 def speakers_of_file(db: Session, file_id: int) -> list[Speaker]:
     """Every speaker row of the file."""
     return list(db.execute(select(Speaker).where(Speaker.media_file_id == file_id)).scalars().all())
-
-
-def embeddable_speaker_counts(db: Session, file_ids: Collection[int]) -> dict[int, int]:
-    """Per file, the speakers with at least one segment of the short-segment minimum length.
-
-    One grouped statement for the whole batch of ``file_ids``.
-    """
-    rows = db.execute(
-        select(Speaker.media_file_id, func.count(distinct(Speaker.id)))
-        .join(
-            TranscriptSegment,
-            (TranscriptSegment.speaker_id == Speaker.id)
-            & (TranscriptSegment.media_file_id == Speaker.media_file_id),
-        )
-        .where(
-            Speaker.media_file_id.in_(list(file_ids)),
-            (TranscriptSegment.end_time - TranscriptSegment.start_time)
-            >= SPEAKER_SHORT_SEGMENT_MIN_DURATION,
-        )
-        .group_by(Speaker.media_file_id)
-    ).all()
-    return {int(file_id): int(count) for file_id, count in rows}
 
 
 def completed_files_with_unpredicted_speakers(db: Session) -> list[MediaFile]:

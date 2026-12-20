@@ -28,7 +28,7 @@ from app.core.embedding_models import get_speaker_index_v5_retired
 
 logger = logging.getLogger(__name__)
 
-#: Speaker ids per composite-aggregation page: the same page as ``_get_already_migrated_file_ids``.
+#: Speaker ids per composite-aggregation page: sized to stay well inside one OpenSearch response.
 SCOPE_PAGE_SIZE = 10_000
 
 

@@ -64,17 +64,21 @@ def _retry_exhausted(db: Session, file: MediaFile) -> bool:
     )
 
 
-def check_for_stuck_files(db: Session, stuck_threshold_hours: float = 2.0) -> list[int]:
+def check_for_stuck_files(
+    db: Session, stuck_threshold_hours: float = 2.0, *, repair: bool = True
+) -> list[int]:
     """Find files that appear to be stuck in processing or pending; repair finished ones.
 
     Uses a single SQL query with OR conditions instead of 4 separate queries,
-    and loads only the columns needed for the Celery status check. A file whose task
-    SUCCEEDED and whose transcript exists is marked COMPLETED here (and commits); the
-    read-only one-file form is :func:`is_file_stuck`.
+    and loads only the columns needed for the Celery status check. With ``repair`` (the default) a
+    file whose task SUCCEEDED and whose transcript exists is marked COMPLETED here (and commits);
+    the read-only one-file form is :func:`is_file_stuck`.
 
     Args:
         db: Database session
         stuck_threshold_hours: Hours (float) after which a file is considered stuck
+        repair: When False the scan only reads: a finished file with a transcript is left as it is
+            and not listed, instead of being marked COMPLETED (what a GET must use).
 
     Returns:
         List of file IDs that appear stuck
@@ -89,7 +93,9 @@ def check_for_stuck_files(db: Session, stuck_threshold_hours: float = 2.0) -> li
         state = _celery_state(file)
         if state is None or state in _STUCK_STATES:
             stuck_file_ids.append(int(file.id))
-        elif state == "SUCCESS" and not _promoted(db, file):
+        elif state == "SUCCESS" and not (
+            _promoted(db, file) if repair else _has_transcript(db, int(file.id))
+        ):
             # SUCCESS of whatever task last made a row is not a transcript: several
             # return a plain dict on cancel, supersede or error. Recovery takes it.
             stuck_file_ids.append(int(file.id))

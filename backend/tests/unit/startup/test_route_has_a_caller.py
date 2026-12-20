@@ -193,9 +193,6 @@ NO_FRONTEND_CALLER: dict[str, str] = {
     "/api/usage/me/daily": (
         "B: operator or integration API of this build, daily usage series, documented in docs-site/docs/features/usage-tracking.md; documented in docs-site/docs/configuration/api-operator-routes.md (section usage)"
     ),
-    "/api/embeddings/migration/status": (
-        "C: dead: no caller and no documented use; deleted by lane A9c1 or A9c2 (step 6)"
-    ),
     "/api/support-access/grants/{grant_uuid}/uses": (
         "M: served only where the organizations capability is on; 404 in this build (listed in docs-site/docs/configuration/api-operator-routes.md, section Not served by this build)"
     ),

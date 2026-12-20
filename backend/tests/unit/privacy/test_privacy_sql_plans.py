@@ -26,7 +26,6 @@ from app.models.speaker import SpeakerProfile
 from app.services.privacy import export_collect_queries
 from app.services.privacy import export_queries
 from app.services.privacy import label_reindex_queries
-from app.services.privacy import migration_scope_queries
 from app.services.privacy import policy_admin_queries
 from app.services.privacy import policy_queries
 from app.services.privacy import profile_consent_gate
@@ -45,7 +44,6 @@ pytestmark = pytest.mark.unit
 #: older modules are listed in ``_calls`` too (their older siblings are pinned elsewhere).
 _MODULES: tuple[ModuleType, ...] = (
     settings_queries,
-    migration_scope_queries,
     policy_queries,
     redact_view_queries,
 )
@@ -146,9 +144,6 @@ def _calls(db, w: dict[str, Any]) -> dict[str, Callable[[], Any]]:
         "policy_queries.file_consent_states": lambda: policy_queries.file_consent_states(db, [fid]),
         "policy_queries.profile_owner_rows": lambda: policy_queries.profile_owner_rows(
             db, [w["profile"]]
-        ),
-        "migration_scope_queries.completed_files_by_scope": lambda: (
-            migration_scope_queries.completed_files_by_scope(db, w["user"])
         ),
         "export_collect_queries.profile_by_id": lambda: export_collect_queries.profile_by_id(
             db, w["profile"]

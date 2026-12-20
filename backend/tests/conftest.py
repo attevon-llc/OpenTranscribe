@@ -562,7 +562,7 @@ pytest_plugins = [
     # `local_model_redis`: one throwaway redis:7-alpine per xdist worker on a free loopback
     # port, for the model-download lock/state/supervisor/endpoint suites (#1246). Opt-in.
     "fixtures.throwaway_redis",
-    # `migration_state_store`: an in-memory Redis for the migration lock and progress records, so
+    # `migration_state_store`: an in-memory Redis for the migration progress records, so
     # the migration endpoints (which refuse to start when Redis is unreadable) can be exercised.
     # Opt-in; nothing autouse.
     "fixtures.migration_state_store",

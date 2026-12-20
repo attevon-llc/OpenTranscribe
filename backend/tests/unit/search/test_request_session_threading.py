@@ -255,14 +255,3 @@ def test_the_synonym_save_goes_through_the_request_session(tmp_path, monkeypatch
     synonyms.apply_state(MagicMock(), enabled=True, rules=["a, b"], db=db, directory=tmp_path)
 
     assert saved == [db]
-
-
-def test_the_embeddable_speaker_count_reads_through_the_given_session():
-    from app.tasks.embeddings.embedding_migration_v4_scope import (
-        _count_embeddable_speakers_per_file,
-    )
-
-    db = MagicMock()
-    db.execute.return_value.all.return_value = [(5, 2)]
-
-    assert _count_embeddable_speakers_per_file([5], db) == {5: 2}

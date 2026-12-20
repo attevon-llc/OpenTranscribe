@@ -7,24 +7,8 @@ Part of [Privacy controls internals](./privacy-controls-internals.md).
 
 ## Admin migration and consistency checks
 
-The admin migration and consistency routes report what the policy makes a batch job skip. The
-policy adds fields to existing routes and creates no new route.
-
-`GET /embeddings/migration/status` (super admin) carries `policy_skipped`, so the admin sees what
-a migration would skip before starting it:
-
-```json
-{
-  "files_total": 240,
-  "files_skipped": 31,
-  "scopes_total": 12,
-  "scopes_skipped": 2,
-  "locked_by": ["organization"]
-}
-```
-
-`files_total` counts completed recordings, and `files_skipped` those whose owner and organization
-have voiceprints off. `locked_by` lists the layers responsible.
+The admin consistency routes report what the policy makes a batch job skip. The policy adds
+fields to existing routes and creates no new route.
 
 The v3/v4 migration no longer has a start route: an upgrading install reaches v5 through the
 voiceprint upgrade, which re-embeds through `ot-engine` and applies the same scope policy.

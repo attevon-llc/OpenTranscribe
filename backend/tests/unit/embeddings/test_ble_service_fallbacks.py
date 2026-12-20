@@ -15,7 +15,6 @@ from opensearchpy.exceptions import ConnectionError as OpenSearchConnectionError
 from redis.exceptions import ConnectionError as RedisConnectionError
 
 from app.services.embeddings import embedding_mode_service
-from app.services.embeddings import migration_lock_service
 from app.services.files import analytics_service
 from app.services.media_sources import media_source_resolution
 from app.services.summaries import ai_insights_companion
@@ -56,18 +55,6 @@ def test_embedding_mode_cache_write_redis_outage_is_logged_with_traceback(monkey
     with caplog.at_level(logging.WARNING, logger=embedding_mode_service.logger.name):
         embedding_mode_service.EmbeddingModeService._set_cached_mode(embedding_mode_service.MODE_V4)
     assert _traceback_records(caplog, embedding_mode_service.logger.name)
-
-
-def test_migration_lock_redis_outage_is_logged_with_traceback(monkeypatch, caplog):
-    monkeypatch.setattr(
-        migration_lock_service,
-        "get_request_redis",
-        MagicMock(side_effect=RedisConnectionError("down")),
-    )
-    lock = migration_lock_service.MigrationLockService()
-    with caplog.at_level(logging.ERROR, logger=migration_lock_service.logger.name):
-        assert lock.is_active() is True  # unknown counts as active (fail closed)
-    assert _traceback_records(caplog, migration_lock_service.logger.name)
 
 
 def test_companion_guard_fails_closed_with_traceback_on_a_redis_outage(monkeypatch, caplog):

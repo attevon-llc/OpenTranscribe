@@ -87,22 +87,6 @@ def test_revoke_batch_tasks_bug_propagates():
         migration_stop.revoke_batch_tasks(_Bug(), "k")
 
 
-def test_ground_truth_status_outage_raises_instead_of_not_stalled(monkeypatch):
-    from opensearchpy.exceptions import ConnectionError as OSConnectionError
-
-    from app.api.endpoints.embeddings import embedding_migration
-    from app.tasks.embeddings import embedding_migration_v4_scope as scope
-
-    def _down(_ids, _db):
-        raise OSConnectionError("N/A", "down", Exception("down"))
-
-    monkeypatch.setattr(scope, "_count_embeddable_speakers_per_file", _down)
-    db = MagicMock()
-    db.query.return_value.filter.return_value.all.return_value = [(1,)]
-    with pytest.raises(OSConnectionError):
-        embedding_migration._compute_ground_truth_status(db)
-
-
 def test_index_health_probe_marks_unhealthy_and_logs_traceback(caplog):
     from opensearchpy.exceptions import ConnectionError as OSConnectionError
 

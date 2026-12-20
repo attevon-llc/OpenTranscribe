@@ -106,7 +106,7 @@ def insert_items_page(
         run_id: The run.
         speaker_ids: A page of speakers that have a document in the source legacy index.
         denied_scopes: ``(owner_id, organization_id)`` pairs the privacy policy forbids
-            voiceprints for, judged per file owner (``privacy.migration_scope``'s rule).
+            voiceprints for, judged per file owner.
     """
     ids = sorted({int(s) for s in speaker_ids})
     if not ids:

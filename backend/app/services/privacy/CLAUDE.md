@@ -35,7 +35,7 @@ This file is the module map and the rules that bind it.
   org layer, user switch and purge start.
 - Purge: `purge.py` (one pass), `purge_scope.py`, `purge_report.py`, `purge_voiceprints.py`,
   `purge_residual.py`, `purge_pending.py`, `purge_file_guard.py`, `measure.py`, `label_reindex.py`,
-  `identity_reverify.py`, `migration_scope.py`, `purge_profile_scope_queries.py`.
+  `identity_reverify.py`, `purge_profile_scope_queries.py`.
 - GDPR erasure ledger: `ledger.py` (the only writer of `erasure_ledger` rows), `ledger_journal.py`
   (journal outside the database), `ledger_queries.py`.
 

@@ -332,11 +332,9 @@ async function openAs(role: 'user' | 'admin' | 'super_admin', section: SettingsS
             boundary_acoustic_max_word_dur: engineValue(1.0),
             engine_families: engineValue(['external', 'parakeet', 'whisper']),
           }
-        : url === '/embeddings/migration/status'
-          ? { current_mode: 'v4', migration_needed: false }
-          : url === '/admin/backup/list'
-            ? { backups: [] }
-            : {},
+        : url === '/admin/backup/list'
+          ? { backups: [] }
+          : {},
   }));
   setUser(role);
   settingsModalStore.open(section);

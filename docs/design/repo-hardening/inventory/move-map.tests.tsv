@@ -97,6 +97,7 @@ backend/tests/api/privacy_purge/test_privacy_purge_interrupted.py	keep	keep	-	-	
 backend/tests/api/privacy_purge/test_privacy_purge_residue.py	keep	keep	-	-	-	keep	-
 backend/tests/api/privacy_purge/test_privacy_purge_reverify_command.py	keep	keep	-	-	-	keep	-
 backend/tests/api/privacy_purge/test_privacy_purge_scopes.py	keep	keep	-	-	-	keep	-
+backend/tests/api/public_api/test_file_and_task_routes.py	keep	keep	-	-	-	keep	-
 backend/tests/api/public_api/test_maintenance_routes.py	keep	keep	-	-	-	keep	-
 backend/tests/api/public_api/test_org_and_erasure_routes.py	keep	keep	-	-	-	keep	-
 backend/tests/api/public_api/test_timing_query_plans.py	keep	keep	-	-	-	keep	-
@@ -183,8 +184,6 @@ backend/tests/api/test_dispatch_failure_visibility.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_document_export_access.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_document_export_audit.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_document_export_redaction_gate.py	keep	keep	-	-	-	keep	-
-backend/tests/api/test_embedding_migration_endpoints.py	keep	keep	-	-	-	keep	-
-backend/tests/api/test_embedding_migration_policy.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_engine_settings_endpoints.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_erasure_receipts_api.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_error_detail_sanitization.py	keep	keep	-	-	-	keep	-
@@ -1231,6 +1230,7 @@ backend/tests/parity/ledger/a8b2.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/a8p.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/a9a.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/a9b.tsv	keep	keep	-	-	-	keep	-
+backend/tests/parity/ledger/a9c2.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/b4-spikes.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/be-10a.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/be-10b.tsv	keep	keep	-	-	-	keep	-
@@ -2762,7 +2762,6 @@ backend/tests/unit/test_migration_admin_notify_fallback.py	backend/tests/unit/em
 backend/tests/unit/test_migration_and_integrity_task_outages.py	backend/tests/unit/search/test_migration_and_integrity_task_outages.py	move	TST-8	-	no	applied	rule: imports search x1
 backend/tests/unit/test_migration_detection_coverage.py	backend/tests/unit/db/test_migration_detection_coverage.py	move	TST-8	-	yes:parents	applied	rule: imports db x3; self-paths: parents x1
 backend/tests/unit/test_migration_file_queries.py	backend/tests/unit/embeddings/test_migration_file_queries.py	move	TST-8	-	no	applied	rule: imports tie embeddings=search x1, first by name
-backend/tests/unit/test_migration_lock_service.py	backend/tests/unit/embeddings/test_migration_lock_service.py	move	TST-8	-	no	applied	rule: imports embeddings x4
 backend/tests/unit/test_migration_lock_timeout.py	backend/tests/unit/db/test_migration_lock_timeout.py	move	TST-8	-	no	applied	rule: imports db x2
 backend/tests/unit/test_migration_progress_bounded_ops.py	backend/tests/unit/embeddings/test_migration_progress_bounded_ops.py	move	TST-8	-	no	applied	rule: imports embeddings x2
 backend/tests/unit/test_migration_progress_run_state.py	backend/tests/unit/embeddings/test_migration_progress_run_state.py	move	TST-8	-	no	applied	rule: imports embeddings x2

@@ -163,9 +163,14 @@ def capture(args: argparse.Namespace, steps: list[tuple[str, list[str]]], target
     app_url = os.environ['APP_URL'].rstrip('/')
     width, height = args.viewport
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(headless=not args.headed)
+        group = getattr(args, 'shot_requires', 'none')
+        chromium_args, storage_state = manifest.launch_options(
+            group, os.environ.get('DOCS_FRESH_NAME', 'docs'), REPO_ROOT
+        )
+        browser = pw.chromium.launch(headless=not args.headed, args=chromium_args)
         try:
             context = browser.new_context(
+                storage_state=storage_state,
                 viewport={'width': width, 'height': height},
                 device_scale_factor=1,
                 color_scheme=args.theme,
@@ -260,6 +265,7 @@ def run_manifest(args: argparse.Namespace) -> int:
 def shot_namespace(args: argparse.Namespace, shot: manifest.Shot) -> argparse.Namespace:
     shot_args = copy.copy(args)
     shot_args.path = shot.route
+    shot_args.shot_requires = shot.requires
     shot_args.theme = shot.theme
     shot_args.crop = shot.crop
     shot_args.viewport = parse_viewport(shot.viewport)

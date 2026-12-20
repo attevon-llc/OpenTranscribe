@@ -46,7 +46,7 @@ depends_on = None
 # of ``app.models.search_index_run``; the consistency test compares them.
 UPGRADE_SQL = """
 CREATE TABLE IF NOT EXISTS search_index_run (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id BIGINT GENERATED ALWAYS AS IDENTITY CONSTRAINT search_index_run_pkey PRIMARY KEY,
     uuid UUID NOT NULL,
     kind VARCHAR(32) NOT NULL DEFAULT 'rebuild',
     state VARCHAR(32) NOT NULL,
@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS search_index_run (
     ml_model_id VARCHAR(255),
     previous_ml_model_id VARCHAR(255),
     build_pipeline VARCHAR(255),
-    triggered_by INTEGER REFERENCES "user"(id) ON DELETE SET NULL,
+    triggered_by INTEGER CONSTRAINT search_index_run_triggered_by_fkey REFERENCES "user"(id) ON DELETE SET NULL,
     total_batches INTEGER NOT NULL DEFAULT 0,
     error TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),

@@ -10,8 +10,8 @@
 //!
 //! ```text
 //! CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 OT_ENCODER_REQUIRE_GPU=1 \
-//! OT_ENCODER_REAL_DIR=<main checkout>/.claude/work/model-parity/encoder-real \
-//! OT_ENCODER_RELPOS_DIR=<main checkout>/.claude/work/model-parity/encoder-relpos \
+//! OT_ENCODER_REAL_DIR=<main checkout>/benchmark/model_parity/encoder-real \
+//! OT_ENCODER_RELPOS_DIR=<main checkout>/benchmark/model_parity/encoder-relpos \
 //!     cargo test -p ot-encoder --features kernels --test device_gpu -- --nocapture --test-threads 1
 //! ```
 //!
@@ -74,17 +74,9 @@ fn load(
     )
 }
 
-/// The parity harness's work dir: `MODEL_PARITY_WORK`, else `<repo>/.claude/work/model-parity`.
+/// The parity harness's work dir: `MODEL_PARITY_WORK`, else `<repo>/benchmark/model_parity`.
 fn parity_work() -> PathBuf {
-    std::env::var_os("MODEL_PARITY_WORK").map_or_else(
-        || {
-            PathBuf::from(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/../../../.claude/work/model-parity"
-            ))
-        },
-        PathBuf::from,
-    )
+    ot_test_support::parity_root()
 }
 
 /// The GLiNER-PII snapshot converted to safetensors in the parity work dir.

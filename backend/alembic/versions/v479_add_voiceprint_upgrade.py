@@ -76,8 +76,8 @@ depends_on = None
 #: of ``app.services.voiceprint_upgrade.vocab``.
 UPGRADE_SQL = """
 CREATE TABLE IF NOT EXISTS voiceprint_upgrade_run (
-    id SERIAL PRIMARY KEY,
-    uuid UUID NOT NULL UNIQUE,
+    id SERIAL CONSTRAINT voiceprint_upgrade_run_pkey PRIMARY KEY,
+    uuid UUID NOT NULL CONSTRAINT voiceprint_upgrade_run_uuid_key UNIQUE,
     state TEXT NOT NULL DEFAULT 'running',
     pause_reason TEXT,
     phase TEXT NOT NULL DEFAULT 'prepare',
@@ -90,7 +90,7 @@ CREATE TABLE IF NOT EXISTS voiceprint_upgrade_run (
     finished_at TIMESTAMPTZ,
     totals JSONB NOT NULL DEFAULT '{}'::jsonb,
     engine_fingerprint JSONB,
-    started_by_user_id INTEGER REFERENCES "user"(id) ON DELETE SET NULL
+    started_by_user_id INTEGER CONSTRAINT voiceprint_upgrade_run_started_by_user_id_fkey REFERENCES "user"(id) ON DELETE SET NULL
 );
 COMMENT ON COLUMN voiceprint_upgrade_run.started_by_user_id IS
     'NULL = started automatically at boot (or the starting account was erased)';
@@ -100,10 +100,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_voiceprint_upgrade_run_open
     WHERE state IN ('running', 'paused', 'stopped', 'verifying');
 
 CREATE TABLE IF NOT EXISTS voiceprint_upgrade_item (
-    id BIGSERIAL PRIMARY KEY,
-    run_id INTEGER NOT NULL REFERENCES voiceprint_upgrade_run(id) ON DELETE CASCADE,
-    speaker_id INTEGER NOT NULL REFERENCES speaker(id) ON DELETE CASCADE,
-    media_file_id INTEGER NOT NULL REFERENCES media_file(id) ON DELETE CASCADE,
+    id BIGSERIAL CONSTRAINT voiceprint_upgrade_item_pkey PRIMARY KEY,
+    run_id INTEGER NOT NULL CONSTRAINT voiceprint_upgrade_item_run_id_fkey REFERENCES voiceprint_upgrade_run(id) ON DELETE CASCADE,
+    speaker_id INTEGER NOT NULL CONSTRAINT voiceprint_upgrade_item_speaker_id_fkey REFERENCES speaker(id) ON DELETE CASCADE,
+    media_file_id INTEGER NOT NULL CONSTRAINT voiceprint_upgrade_item_media_file_id_fkey REFERENCES media_file(id) ON DELETE CASCADE,
     phase SMALLINT NOT NULL,
     file_order BIGINT NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending',
@@ -134,20 +134,20 @@ CREATE INDEX IF NOT EXISTS ix_voiceprint_upgrade_item_media_file
     ON voiceprint_upgrade_item (media_file_id);
 
 CREATE TABLE IF NOT EXISTS speaker_identity_review (
-    id SERIAL PRIMARY KEY,
-    uuid UUID NOT NULL UNIQUE,
-    run_id INTEGER REFERENCES voiceprint_upgrade_run(id) ON DELETE SET NULL,
-    speaker_id INTEGER NOT NULL REFERENCES speaker(id) ON DELETE CASCADE,
-    media_file_id INTEGER NOT NULL REFERENCES media_file(id) ON DELETE CASCADE,
-    owner_user_id INTEGER NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
-    organization_id INTEGER REFERENCES organization(id) ON DELETE CASCADE,
+    id SERIAL CONSTRAINT speaker_identity_review_pkey PRIMARY KEY,
+    uuid UUID NOT NULL CONSTRAINT speaker_identity_review_uuid_key UNIQUE,
+    run_id INTEGER CONSTRAINT speaker_identity_review_run_id_fkey REFERENCES voiceprint_upgrade_run(id) ON DELETE SET NULL,
+    speaker_id INTEGER NOT NULL CONSTRAINT speaker_identity_review_speaker_id_fkey REFERENCES speaker(id) ON DELETE CASCADE,
+    media_file_id INTEGER NOT NULL CONSTRAINT speaker_identity_review_media_file_id_fkey REFERENCES media_file(id) ON DELETE CASCADE,
+    owner_user_id INTEGER NOT NULL CONSTRAINT speaker_identity_review_owner_user_id_fkey REFERENCES "user"(id) ON DELETE CASCADE,
+    organization_id INTEGER CONSTRAINT speaker_identity_review_organization_id_fkey REFERENCES organization(id) ON DELETE CASCADE,
     reason TEXT NOT NULL,
-    current_profile_id INTEGER REFERENCES speaker_profile(id) ON DELETE SET NULL,
-    candidate_profile_id INTEGER REFERENCES speaker_profile(id) ON DELETE SET NULL,
+    current_profile_id INTEGER CONSTRAINT speaker_identity_review_current_profile_id_fkey REFERENCES speaker_profile(id) ON DELETE SET NULL,
+    candidate_profile_id INTEGER CONSTRAINT speaker_identity_review_candidate_profile_id_fkey REFERENCES speaker_profile(id) ON DELETE SET NULL,
     confidence REAL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     resolved_at TIMESTAMPTZ,
-    resolved_by_user_id INTEGER REFERENCES "user"(id) ON DELETE SET NULL,
+    resolved_by_user_id INTEGER CONSTRAINT speaker_identity_review_resolved_by_user_id_fkey REFERENCES "user"(id) ON DELETE SET NULL,
     resolution TEXT
 );
 COMMENT ON COLUMN speaker_identity_review.confidence IS

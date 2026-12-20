@@ -114,49 +114,49 @@ repos:
         additional_dependencies: &mypy_env
           - mypy==2.4.1
           - types-passlib==1.7.7.20260211
-          - types-python-dateutil==2.9.0.20261116
-          - types-PyYAML==6.0.12.20261113
+          - types-python-dateutil==2.9.0.20261122
+          - types-PyYAML==6.0.12.20261122
           - aiohttp==3.14.5
           - alembic==1.20.1
           - anyio==4.16.0
           - assemblyai==1.10.11
-          - cachetools==8.0.2
-          - certifi==2026.10.23
+          - cachetools==8.0.5
+          - certifi==2026.11.20
           - cryptography==50.0.2
-          - deepgram-sdk==7.19.0
+          - deepgram-sdk==7.21.0
           - fastapi==0.136.3
           - filelock==4.3.3
-          - httpx==0.28.1
-          - httpx2==2.16.2
-          - huggingface-hub==1.17.0
+          - httpx==0.29.0
+          - httpx2==2.17.0
+          - huggingface-hub==1.33.0
           - identify==2.6.19
           - joserfc==1.8.0
-          - json-repair==0.64.9
+          - json-repair==0.64.10
           - kombu==5.7.0
           - limits==5.8.0
           - minio==7.2.20
           # scripts/lib/mutation_counter_scope.py imports mutmut's data classes (pinned in
           # requirements-dev.txt); without it the hook types them as Any.
-          - mutmut==3.8.1
+          - mutmut==3.10.0
           - numpy==2.4.6
-          - openai==3.55.1
+          - openai==3.63.0
           # OpenTelemetry ships py.typed; core/tracing.py, middleware/tracing.py and the engine
           # client type against it.
-          - opentelemetry-api==1.45.2
-          - opentelemetry-exporter-otlp-proto-http==1.45.2
-          - opentelemetry-instrumentation-fastapi==0.66b2
-          - opentelemetry-instrumentation-httpx==0.66b2
-          - opentelemetry-sdk==1.45.2
+          - opentelemetry-api==1.45.3
+          - opentelemetry-exporter-otlp-proto-http==1.45.3
+          - opentelemetry-instrumentation-fastapi==0.66b3
+          - opentelemetry-instrumentation-httpx==0.66b3
+          - opentelemetry-sdk==1.45.3
           - opensearch-py==3.2.0
           - packaging==26.4
           - pillow==13.0.0
-          - playwright==1.65.2
+          - playwright==1.65.3
           - prometheus-client==0.26.0
           # protobuf ships py.typed; the engine client (app/engine_client) types against it.
           - protobuf==7.36.2
-          - pydantic==2.14.3
+          - pydantic==2.14.4
           - pydantic-settings==2.16.3
-          - pyotp==2.12.1
+          - pyotp==2.12.4
           - pytest==9.1.1  # held below 9.2: xdist_group broken (pytest-dev/pytest#15303)
           - pytest-asyncio==1.5.0
           # The speaker-bank vector tests read safetensors (pinned in requirements-test.txt).
@@ -164,21 +164,21 @@ repos:
           - python-slugify==8.0.4
           - python-dotenv==1.2.4
           - python-json-logger==4.2.0
-          - redis==8.1.0
+          - redis==8.2.0
           - requests==2.34.2
           - slowapi==0.1.10
           - speechmatics-batch==1.2.0
           - sqlalchemy==2.0.58
           - starlette==1.10.0
           - urllib3==2.8.0
-          - uvicorn==0.54.0
-          - watchdog==7.1.0
+          - uvicorn==0.55.0
+          - watchdog==7.1.1
           # python-docx, fpdf2, fonttools and pypdf ship py.typed (services/transcript_document/,
           # #1278): without them every docx / pdf call degrades to Any in the hook's isolated env.
           - python-docx==1.2.0
           - fpdf2==2.9.0
-          - fonttools==4.68.0
-          - pypdf==7.1.1
+          - fonttools==4.69.1
+          - pypdf==7.2.0
           # webvtt-py ships py.typed (services/transcript_import/parsers/captions.py, #797).
           - webvtt-py==0.9.0
         args: [--ignore-missing-imports, --check-untyped-defs]
@@ -322,6 +322,17 @@ repos:
         # pattern but is not a Dockerfile.
         exclude: \.dockerignore$
         types: [file]
+      # BuildKit's own Dockerfile rules (docker buildx bake --call=check): undefined variables,
+      # stage-name casing, secrets in ARG or ENV, invalid platform flags. hadolint lints instruction
+      # text and resolves none of these. Exits 3 (not measured) when Docker is absent.
+      - id: dockerfile-build-check
+        name: Dockerfile build checks (BuildKit rules via buildx bake)
+        language: system
+        entry: scripts/guards/dockerfile-build-check.sh
+        pass_filenames: false
+        files: (^|/)Dockerfile[^/]*$|^scripts/build/docker-bake\.hcl$
+        exclude: \.dockerignore$
+        stages: [pre-push]
 
   # Helm chart lint: `helm lint --strict` with the CI values, in the digest-pinned chart-testing
   # image (Helm 3; the host's Helm 4 must also lint it, checked by the K8S test leg). Replaces the
@@ -876,7 +887,15 @@ repos:
         entry: python3 scripts/build/generate-scripts-index.py --check
         language: system
         pass_filenames: false
-        files: ^scripts/[^/]+/[^/_][^/]*\.(sh|py)$|^scripts/README\.md$|^scripts/build/generate-scripts-index\.py$
+        files: ^scripts/[^/]+/[^/_.][^/.]*$|^scripts/[^/]+/[^/_][^/]*\.(sh|py)$|^scripts/README\.md$|^scripts/build/generate-scripts-index\.py$
+      # The badge block under the README logo: values are parsed from the pins (Dockerfile, toolchain,
+      # package.json, requirements), so a bump that is not reflected fails here.
+      - id: readme-badges-current
+        name: README badge block matches the pinned versions and workflows
+        entry: python3 scripts/build/generate-readme-badges.py --check
+        language: system
+        pass_filenames: false
+        files: ^(README\.md|scripts/build/generate-readme-badges\.py|backend/Dockerfile\.prod|backend/requirements\.txt|engine/rust-toolchain\.toml|frontend/package\.json|deploy/helm/opentranscribe/Chart\.yaml|scripts/security/security-scan\.sh|\.github/workflows/[^/]+\.yml|docs-site/docs/(developer-guide/architecture|installation/(docker-compose|offline-installation|offline-windows-installer|gpu-setup)|operations/kubernetes)\.md)$
       - id: env-reference-current
         name: environment variable reference matches the code
         entry: backend/venv/bin/python scripts/build/generate-env-reference.py --check

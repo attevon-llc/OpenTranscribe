@@ -70,13 +70,13 @@ PURGE_SWITCH = "opentranscribe.voiceprint_purge"
 #: Module-level so a consistency test can replay the real statements.
 TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS speaker_identity_event (
-    id BIGSERIAL PRIMARY KEY,
-    uuid UUID NOT NULL UNIQUE,
-    speaker_id INTEGER NOT NULL REFERENCES speaker(id) ON DELETE CASCADE,
-    organization_id INTEGER REFERENCES organization(id) ON DELETE CASCADE,
+    id BIGSERIAL CONSTRAINT speaker_identity_event_pkey PRIMARY KEY,
+    uuid UUID NOT NULL CONSTRAINT speaker_identity_event_uuid_key UNIQUE,
+    speaker_id INTEGER NOT NULL CONSTRAINT speaker_identity_event_speaker_id_fkey REFERENCES speaker(id) ON DELETE CASCADE,
+    organization_id INTEGER CONSTRAINT speaker_identity_event_organization_id_fkey REFERENCES organization(id) ON DELETE CASCADE,
     kind VARCHAR(32) NOT NULL,
     actor_kind VARCHAR(16) NOT NULL,
-    actor_user_id INTEGER REFERENCES "user"(id) ON DELETE SET NULL,
+    actor_user_id INTEGER CONSTRAINT speaker_identity_event_actor_user_id_fkey REFERENCES "user"(id) ON DELETE SET NULL,
     origin VARCHAR(64),
     model VARCHAR(255),
     confidence DOUBLE PRECISION,

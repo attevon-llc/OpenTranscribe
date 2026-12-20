@@ -34,11 +34,11 @@ grpcio-tools==1.85.3
 # installs requirements.txt plus requirements-test.txt, and a mutation run is minutes
 # to tens of minutes per module. Config is [tool.mutmut] in pyproject.toml; the
 # entry point is scripts/test/run-mutation-tests.sh, which is not part of any gate.
-mutmut==3.8.1
+mutmut==3.10.0
 
 # E2E (Playwright) test infrastructure
 pytest-playwright==0.10.0  # Playwright pytest plugin (browser fixtures)
-axe-playwright-python==0.1.8  # Bundled axe-core a11y scans (no CDN fetch at runtime)
+axe-playwright-python==0.1.10  # Bundled axe-core a11y scans (no CDN fetch at runtime)
 
 # Git Hooks & Pre-commit
 pre-commit==4.7.0
@@ -53,15 +53,15 @@ identify==2.6.19  # pre-commit dependency imported directly by tests; mirrored i
 # There is deliberately NO types-redis: redis ships inline types, and a stub package would win
 # over them under PEP 561 and hide redis's real signatures.
 types-passlib==1.7.7.20260211
-types-python-dateutil==2.9.0.20261116
-types-PyYAML==6.0.12.20261113
+types-python-dateutil==2.9.0.20261122
+types-PyYAML==6.0.12.20261122
 
 # Packages backend code imports directly that nothing else here pins exactly (they would
 # otherwise only arrive as transitive dependencies). They ship py.typed, so the mypy hook
 # installs the same versions; the parity test above compares those pins with this file.
 packaging==26.4
 pillow==13.0.0
-playwright==1.65.2
+playwright==1.65.3
 python-slugify==8.0.4  # tests/e2e/trace_capture.py names trace folders the way pytest-playwright does
 
 # NVML bindings (NVIDIA's official package, BSD-3-Clause) for the paper benchmark's GPU sampler

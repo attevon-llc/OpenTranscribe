@@ -24,6 +24,8 @@ serde_json.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+# The parity reference outputs' root (`parity_root`).
+ot-test-support.workspace = true
 proptest.workspace = true
 sha2.workspace = true
 base16ct.workspace = true

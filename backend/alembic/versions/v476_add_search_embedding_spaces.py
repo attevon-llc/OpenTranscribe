@@ -63,7 +63,7 @@ depends_on = None
 # of ``app.models.search_embedding_space`` / ``search_index_run``; the consistency test compares.
 CREATE_TABLES_SQL = """
 CREATE TABLE IF NOT EXISTS search_embedding_space (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id BIGINT GENERATED ALWAYS AS IDENTITY CONSTRAINT search_embedding_space_pkey PRIMARY KEY,
     uuid UUID NOT NULL,
     space_key VARCHAR(160) NOT NULL,
     spec JSONB NOT NULL,
@@ -84,7 +84,7 @@ CREATE INDEX IF NOT EXISTS ix_search_embedding_space_live
     ON search_embedding_space (id) WHERE state = 'live';
 
 CREATE TABLE IF NOT EXISTS search_tenant_space (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id BIGINT GENERATED ALWAYS AS IDENTITY CONSTRAINT search_tenant_space_pkey PRIMARY KEY,
     uuid UUID NOT NULL,
     organization_id INTEGER,
     space_id BIGINT NOT NULL,

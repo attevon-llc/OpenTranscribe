@@ -5,9 +5,9 @@
 # `--network host` means the scan can reach anything this machine can, so a target that
 # resolves to loopback, 0.0.0.0, link-local or one of this host's own addresses on a port
 # the stack publishes (5173-5190, 80, 443) is refused before docker runs
-# (lib/target_guard.py); `--allow-live-dev` overrides it. Use `--port-offset` of 100 or more:
-#   ./opentr.sh start prod --build --fresh zap --port-offset 300     # own containers + volumes
-#   scripts/security/zap-baseline.sh http://127.0.0.1:5473 .zap-reports/zap1
+# (lib/target_guard.py); `--allow-live-dev` overrides it. Use the registry's `zap` block:
+#   ./opentr.sh start prod --build --fresh zap --port-offset "$(python3 scripts/lib/port_blocks.py offset zap)"
+#   scripts/security/zap-baseline.sh http://127.0.0.1:<FRONTEND_PORT of that block> .zap-reports/zap1
 #   ./opentr.sh fresh-destroy zap
 # (use `start dev --fresh zap` if the fresh path does not support prod; `--dry-run` shows
 # what would start). A scan against a public URL needs the site owner's explicit go-ahead.

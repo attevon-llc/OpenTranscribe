@@ -6,7 +6,7 @@
 //! The oracle outputs and the snapshots live outside git, so the test is ignored by default:
 //!
 //! ```text
-//! OT_ENCODER_REAL_DIR=<main checkout>/.claude/work/model-parity/encoder-real \
+//! OT_ENCODER_REAL_DIR=<main checkout>/benchmark/model_parity/encoder-real \
 //!     cargo test --locked -p ot-encoder --test reference_real -- --ignored
 //! ```
 //!

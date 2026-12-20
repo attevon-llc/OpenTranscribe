@@ -4,6 +4,28 @@
   **Self-hosted transcription and media analysis**
 </div>
 
+<!-- BEGIN GENERATED -->
+<p align="center">
+  <a href="https://github.com/attevon-llc/OpenTranscribe/releases"><img alt="Release" src="https://img.shields.io/github/v/release/attevon-llc/OpenTranscribe"></a>
+  <a href="LICENSE"><img alt="Licence" src="https://img.shields.io/github/license/attevon-llc/OpenTranscribe"></a>
+  <a href="https://docs.opentranscribe.app"><img alt="Docs" src="https://img.shields.io/badge/docs-opentranscribe.app-blue"></a>
+  <a href="https://github.com/attevon-llc/OpenTranscribe/actions/workflows/pre-commit.yml"><img alt="pre-commit" src="https://github.com/attevon-llc/OpenTranscribe/actions/workflows/pre-commit.yml/badge.svg?branch=master"></a>
+  <a href="https://github.com/attevon-llc/OpenTranscribe/actions/workflows/codeql.yml"><img alt="CodeQL" src="https://github.com/attevon-llc/OpenTranscribe/actions/workflows/codeql.yml/badge.svg?branch=master"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/attevon-llc/OpenTranscribe"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/attevon-llc/OpenTranscribe/badge"></a>
+  <a href="https://hub.docker.com/r/davidamacey/opentranscribe-backend"><img alt="Docker pulls" src="https://img.shields.io/docker/pulls/davidamacey/opentranscribe-backend"></a>
+  <br>
+  <a href="docs-site/docs/developer-guide/architecture.md"><img alt="Python" src="https://img.shields.io/badge/Python-3.13-3776AB"></a>
+  <a href="docs-site/docs/developer-guide/architecture.md"><img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-0.136-009688"></a>
+  <a href="docs-site/docs/developer-guide/architecture.md"><img alt="Rust engine" src="https://img.shields.io/badge/Rust-1.97.1-B7410E"></a>
+  <a href="docs-site/docs/developer-guide/architecture.md"><img alt="SvelteKit" src="https://img.shields.io/badge/SvelteKit-3-FF3E00"></a>
+  <a href="docs-site/docs/installation/docker-compose.md"><img alt="Docker Compose" src="https://img.shields.io/badge/Docker-Compose-2496ED"></a>
+  <a href="docs-site/docs/operations/kubernetes.md"><img alt="Helm" src="https://img.shields.io/badge/Helm-chart-0F1689"></a>
+  <a href="docs-site/docs/installation/offline-installation.md"><img alt="Offline" src="https://img.shields.io/badge/install-offline-555555"></a>
+  <a href="docs-site/docs/installation/offline-windows-installer.md"><img alt="Windows installer" src="https://img.shields.io/badge/installer-Windows-0078D4"></a>
+  <a href="docs-site/docs/installation/gpu-setup.md"><img alt="NVIDIA GPU" src="https://img.shields.io/badge/GPU-NVIDIA-76B900"></a>
+</p>
+<!-- END GENERATED -->
+
 > **Project status: active development.** The default branch tracks ongoing work and may
 > contain unreleased features. For a stable deployment install a published
 > [release](https://github.com/attevon-llc/OpenTranscribe/releases); the installer below pins your

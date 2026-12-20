@@ -276,6 +276,21 @@ expected_s = 300
 timeout_s = 1800
 
 [[leg]]
+id = "llm-real"
+description = "real-model LLM leg: full pipeline smoke against a local vLLM on its own fresh stack (engine on one card, LLM on the other)"
+command = 'scripts/test/smoke-on-built.sh llm {version}'
+modes = ["prep", "round"]
+deps = ["build"]
+cpu = 2
+track = "D"
+resources = ["gpu:2", "ports:llm"]
+contract = "smoke"
+inputs = "S"
+env_class = "stack"
+expected_s = 900
+timeout_s = 3600
+
+[[leg]]
 id = "rehearse"
 matrix = "3"
 description = "deployment rehearsal: fresh install, upgrade, lite, helm (stock names and ports)"

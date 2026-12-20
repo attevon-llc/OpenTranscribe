@@ -3927,6 +3927,7 @@ backend/tests/unit/tooling/test_docs_screenshots.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_doctor.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_e2e_chat_lanes.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_deny_gate.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_engine_fresh_target.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_hook_shared_target.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_shear_every_workspace.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_test_gate_nextest.py	keep	keep	-	-	-	keep	-

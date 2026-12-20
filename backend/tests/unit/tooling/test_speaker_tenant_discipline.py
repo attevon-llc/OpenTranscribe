@@ -32,6 +32,7 @@ import ast
 from functools import cache
 from pathlib import Path
 
+from tests.fixtures.repo_scan import cached_scan
 from tests.unit.tooling._app_scan import enclosing_function_names
 
 _APP_ROOT = Path(__file__).resolve().parents[3] / "app"
@@ -108,13 +109,18 @@ def scan_source(source: str, rel_path: str) -> tuple[set[str], int]:
 
 @cache
 def scan_tree() -> tuple[set[str], int]:
+    found, reads = cached_scan(f"{__name__}.scan_tree", lambda: _sweep_tree())
+    return set(found), reads
+
+
+def _sweep_tree() -> tuple[list[str], int]:
     found: set[str] = set()
     reads = 0
     for path in sorted(_APP_ROOT.rglob("*.py")):
         keys, count = scan_source(path.read_text(), path.relative_to(_APP_ROOT).as_posix())
         found |= keys
         reads += count
-    return found, reads
+    return sorted(found), reads
 
 
 #: ``key -> reason``. Empty on purpose; see the module docstring.

@@ -23,6 +23,7 @@ from pathlib import Path
 
 import redis
 
+from tests.fixtures.repo_scan import cached_scan
 from tests.unit.support._fake_liveness_redis import FakeRedis
 from tests.unit.support._fake_liveness_redis import _FakePipeline
 
@@ -103,6 +104,10 @@ def redis_commands_called(source: str) -> set[str]:
 
 @cache
 def _app_commands() -> set[str]:
+    return set(cached_scan(f"{__name__}.app_commands", lambda: sorted(_scan_app_commands())))
+
+
+def _scan_app_commands() -> set[str]:
     commands: set[str] = set()
     for path in sorted(APP_ROOT.rglob("*.py")):
         commands |= redis_commands_called(path.read_text(encoding="utf-8"))

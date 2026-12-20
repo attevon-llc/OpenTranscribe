@@ -16,7 +16,7 @@ GitHub Actions `backend-tests` is a safety net only: fresh Postgres, `backend/re
 
 ## Key files
 
-- `conftest.py` sets env **before** `app.*` imports and imports `app.main`/`User` **lazily inside `client` and the user fixtures** (a process requesting none never pays the ~12 s app import). Module-level repo scans in test files must be `functools.cache`d and called from the test body (`unit/tooling/test_no_repo_scan_at_import.py`). `db_session` = savepoint isolation surviving `commit()`; `client` overrides `get_db`; an autouse fixture patches `Task.apply_async` so `.delay()` never reaches a broker.
+- `conftest.py` sets env **before** `app.*` imports and imports `app.main`/`User` **lazily inside `client` and the user fixtures** (a process requesting none never pays the ~12 s app import). Module-level repo scans in test files must be `functools.cache`d and called from the test body (`unit/tooling/test_no_repo_scan_at_import.py`). A whole-tree sweep is wrapped in `tests/fixtures/repo_scan.cached_scan` (keyed on `git ls-files -s` plus dirty-file content, shared by xdist workers; `OT_SCAN_CACHE=off` recomputes; pinned by `unit/tooling/test_repo_scan_cache.py`). `db_session` = savepoint isolation surviving `commit()`; `client` overrides `get_db`; an autouse fixture patches `Task.apply_async` so `.delay()` never reaches a broker.
 - `e2e/conftest.py` and `e2e/pytest.ini` (its own marker set): `e2e/CLAUDE.md`.
 - Golden fixtures: `fixtures/boundary/karpathy_10m.{rawinfer,ref.words,baseline}.json` (frozen GPU output replayed through the CPU smoother: WSER/island/DER drift gate) and `fixtures/redaction/{segments,expected_label_style}.json`.
 - Fixture plugins, conftest visibility, `tests.run_identity`: `fixtures/CLAUDE.md`.

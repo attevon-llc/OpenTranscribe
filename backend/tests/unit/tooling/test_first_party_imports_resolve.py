@@ -16,6 +16,8 @@ import ast
 import subprocess
 from pathlib import Path
 
+from tests.fixtures.repo_scan import cached_scan
+
 REPO = Path(__file__).resolve().parents[4]
 BACKEND = REPO / "backend"
 SCANNED = ("backend", "scripts")
@@ -121,5 +123,8 @@ def test_every_first_party_import_resolves() -> None:
     files = tracked_python_files()
     # A wrong glob would make this pass over nothing.
     assert len(files) > 3000, f"only {len(files)} Python files scanned"
-    found = [line for file in files for line in unresolved_imports(file)]
+    found = cached_scan(
+        f"{__name__}.unresolved",
+        lambda: [line for file in files for line in unresolved_imports(file)],
+    )
     assert found == [], "imports of app.* that name nothing:\n" + "\n".join(found)

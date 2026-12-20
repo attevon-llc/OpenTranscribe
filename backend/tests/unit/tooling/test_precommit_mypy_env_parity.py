@@ -44,6 +44,8 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.fixtures.repo_scan import cached_scan
+
 pytestmark = pytest.mark.unit
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -267,6 +269,11 @@ def _module_key(dotted: str) -> str:
 
 @functools.cache
 def _imported_modules() -> frozenset[str]:
+    """Third-party import keys of every backend file; one scan per tree content (repo_scan)."""
+    return frozenset(cached_scan(f"{__name__}.imported_modules", _scan_imported_modules))
+
+
+def _scan_imported_modules() -> list[str]:
     modules: set[str] = set()
     for path in _backend_python_files():
         try:
@@ -278,7 +285,7 @@ def _imported_modules() -> frozenset[str]:
                 modules.update(_module_key(a.name) for a in node.names)
             elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
                 modules.add(_module_key(node.module))
-    return frozenset(m for m in modules if m.split(".")[0] not in sys.stdlib_module_names)
+    return sorted(m for m in modules if m.split(".")[0] not in sys.stdlib_module_names)
 
 
 def _module_dists() -> dict[str, list[str]]:

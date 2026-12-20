@@ -18,6 +18,8 @@ import ast
 from collections.abc import Iterator
 from pathlib import Path
 
+from tests.fixtures.repo_scan import cached_scan
+
 BACKEND = Path(__file__).resolve().parents[3]
 PATCHERS = frozenset({"setattr", "patch"})
 
@@ -158,7 +160,10 @@ def test_a_reexport_read_as_a_package_attribute_is_a_live_target(tmp_path):
 
 
 def test_no_string_patch_targets_an_unread_reexport():
-    found = inert_reexport_patches(BACKEND / "app", BACKEND / "tests")
+    found = cached_scan(
+        f"{__name__}.inert_reexport_patches",
+        lambda: inert_reexport_patches(BACKEND / "app", BACKEND / "tests"),
+    )
     assert found == [], (
         "these patches replace a package re-export that no app code reads through the "
         "package, so the code under test never sees the stub; patch the module that looks "

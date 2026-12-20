@@ -12,6 +12,8 @@ from collections.abc import Callable
 from collections.abc import Collection
 from pathlib import Path
 
+from tests.fixtures.repo_scan import cached_scan
+
 APP_ROOT = Path(__file__).resolve().parents[3] / "app"
 
 
@@ -37,8 +39,12 @@ def is_allowed(site: str, allowed: Collection[str]) -> bool:
 
 
 def all_sites(scan: Callable[[str, str], list[str]]) -> set[str]:
-    """Every site ``scan`` reports across the ``app`` tree."""
-    sites: set[str] = set()
-    for path in sorted(APP_ROOT.rglob("*.py")):
-        sites.update(scan(path.read_text(), path.relative_to(APP_ROOT).as_posix()))
-    return sites
+    """Every site ``scan`` reports across the ``app`` tree (once per tree content, repo_scan)."""
+
+    def sweep() -> list[str]:
+        sites: set[str] = set()
+        for path in sorted(APP_ROOT.rglob("*.py")):
+            sites.update(scan(path.read_text(), path.relative_to(APP_ROOT).as_posix()))
+        return sorted(sites)
+
+    return set(cached_scan(f"{__name__}.all_sites.{scan.__module__}.{scan.__qualname__}", sweep))

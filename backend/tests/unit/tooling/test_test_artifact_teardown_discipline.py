@@ -34,6 +34,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.fixtures.repo_scan import cached_scan
+
 _TESTS_ROOT = Path(__file__).resolve().parents[2]
 _REPO_ROOT = _TESTS_ROOT.parents[1]
 
@@ -514,7 +516,13 @@ def scan(sources: dict[str, str]) -> list[Finding]:
 
 @functools.lru_cache(maxsize=1)
 def _tree_findings() -> tuple[Finding, ...]:
-    return tuple(scan(_tree_sources()))
+    """The scan of every test file; one run per tree content, shared by workers (repo_scan)."""
+    rows = cached_scan(f"{__name__}.tree_findings", _finding_rows)
+    return tuple(Finding(*row) for row in rows)
+
+
+def _finding_rows() -> list[tuple[str, str, str, int]]:
+    return [(f.path, f.function, f.kind, f.lineno) for f in scan(_tree_sources())]
 
 
 def _tree_sources() -> dict[str, str]:
@@ -562,11 +570,7 @@ _NOT_CREATED_IN_TREE = {
 }
 
 
-@pytest.mark.unit
-def test_the_scan_sees_real_creations_in_the_tree() -> None:
-    """Not vacuous: the tree really creates every kind this guard claims to police, and the
-    scan finds them (all protected). A detector that silently matched nothing would make the
-    gate above pass on any tree."""
+def _kinds_seen_in_tree() -> list[str]:
     trees = {
         path: ast.parse(src)
         for path, src in _tree_sources().items()
@@ -581,6 +585,15 @@ def test_the_scan_sees_real_creations_in_the_tree() -> None:
                 kind = analyzer.creates(call)
                 if kind:
                     seen.add(kind)
+    return sorted(seen)
+
+
+@pytest.mark.unit
+def test_the_scan_sees_real_creations_in_the_tree() -> None:
+    """Not vacuous: the tree really creates every kind this guard claims to police, and the
+    scan finds them (all protected). A detector that silently matched nothing would make the
+    gate above pass on any tree."""
+    seen = set(cached_scan(f"{__name__}.kinds_seen_in_tree", _kinds_seen_in_tree))
     assert set(KINDS) - set(_NOT_CREATED_IN_TREE) <= seen, (
         f"kinds never seen in the tree: {set(KINDS) - set(_NOT_CREATED_IN_TREE) - seen}"
     )
@@ -870,7 +883,10 @@ def unbounded_remote_creations(sources: dict[str, str]) -> list[str]:
 
 @pytest.mark.unit
 def test_every_index_and_pipeline_creation_states_its_request_timeout() -> None:
-    offenders = unbounded_remote_creations(_tree_sources())
+    offenders = cached_scan(
+        f"{__name__}.unbounded_remote_creations",
+        lambda: unbounded_remote_creations(_tree_sources()),
+    )
     assert not offenders, (
         "an OpenSearch index/pipeline creation in the tests uses the client's 10 s default "
         "read timeout, which a queued cluster-state update outlasts under load; use "

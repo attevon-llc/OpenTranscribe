@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.fixtures.repo_scan import cached_scan
+
 pytestmark = pytest.mark.unit
 
 APP = Path(__file__).resolve().parents[3] / "app"
@@ -63,7 +65,25 @@ def _resolving_reference(node: ast.AST) -> str | None:
     return None
 
 
-def _calls() -> list[tuple[str, int, str, ast.Call]]:
+def _calls() -> list[tuple[str, int, str, str | None, bool]]:
+    """``(file, line, factory, named task or None when absent, task is the literal None)``."""
+    return [tuple(row) for row in cached_scan(f"{__name__}.calls", _sweep_calls)]
+
+
+def _named_task(call: ast.Call) -> str | None:
+    task = _task_of(call)
+    if task is None:
+        return None
+    if (
+        isinstance(task, ast.Attribute)
+        and isinstance(task.value, ast.Name)
+        and task.value.id == "LLMTask"
+    ):
+        return task.attr
+    return ast.unparse(task)
+
+
+def _sweep_calls() -> list[list]:
     found = []
     for path in sorted(APP.rglob("*.py")):
         tree = ast.parse(path.read_text())
@@ -74,7 +94,15 @@ def _calls() -> list[tuple[str, int, str, ast.Call]]:
             for candidate in (node.func, *node.args):
                 name = _resolving_reference(candidate)
                 if name is not None:
-                    found.append((str(path.relative_to(APP)), node.lineno, name, node))
+                    found.append(
+                        [
+                            str(path.relative_to(APP)),
+                            node.lineno,
+                            name,
+                            _named_task(node),
+                            _passes_none(node),
+                        ]
+                    )
     return found
 
 
@@ -83,23 +111,21 @@ def _task_of(call: ast.Call) -> ast.expr | None:
 
 
 def test_the_derivation_finds_the_callers_it_is_meant_to_police():
-    names = {name for _, _, name, _ in _calls()}
+    names = {name for _, _, name, _, _ in _calls()}
     assert names == RESOLVING_FACTORIES | RESOLVING_FUNCTIONS
     assert len(_calls()) >= 20, "control: the walk must see the feature callers"
 
 
 def test_every_call_names_its_task():
-    missing = [
-        f"{rel}:{line} {name}" for rel, line, name, call in _calls() if _task_of(call) is None
-    ]
+    missing = [f"{rel}:{line} {name}" for rel, line, name, named, _ in _calls() if named is None]
     assert missing == [], "pass task=LLMTask.<TASK> (or task=None in a default reporter)"
 
 
 def test_only_the_default_reporters_pass_no_task():
     offenders = [
         f"{rel}:{line} {name}"
-        for rel, line, name, call in _calls()
-        if _passes_none(call) and rel not in DEFAULT_REPORTERS
+        for rel, line, name, _, none in _calls()
+        if none and rel not in DEFAULT_REPORTERS
     ]
     assert offenders == []
 
@@ -110,11 +136,15 @@ def _passes_none(call: ast.Call) -> bool:
 
 
 def test_every_default_reporter_still_exists_and_still_needs_the_allowance():
-    used = {rel for rel, _, _, call in _calls() if _passes_none(call)}
+    used = {rel for rel, _, _, _, none in _calls() if none}
     assert used == set(DEFAULT_REPORTERS)
 
 
 def _egress_calls() -> set[str]:
+    return set(cached_scan(f"{__name__}.egress_calls", lambda: sorted(_sweep_egress_calls())))
+
+
+def _sweep_egress_calls() -> set[str]:
     found = set()
     for path in sorted(APP.rglob("*.py")):
         rel = str(path.relative_to(APP))
@@ -133,20 +163,10 @@ def test_every_egress_site_is_listed_with_its_task():
 
 def test_each_egress_site_plans_and_sends_for_one_and_the_same_task():
     wrong = []
-    for rel, line, name, call in _calls():
+    for rel, line, name, named, _ in _calls():
         expected = EGRESS_SITES.get(rel)
         if expected is None:
             continue
-        task = _task_of(call)
-        named = (
-            task.attr
-            if isinstance(task, ast.Attribute)
-            and isinstance(task.value, ast.Name)
-            and task.value.id == "LLMTask"
-            else ast.unparse(task)
-            if task is not None
-            else None
-        )
         if named != expected:
             wrong.append(f"{rel}:{line} {name} task={named} (expected LLMTask.{expected})")
     assert wrong == []

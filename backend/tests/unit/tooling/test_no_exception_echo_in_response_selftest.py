@@ -13,6 +13,7 @@ from __future__ import annotations
 import ast
 import textwrap
 
+from tests.fixtures.repo_scan import cached_scan
 from tests.unit.llm.test_no_exception_echo_in_response import _APP_ROOT
 from tests.unit.llm.test_no_exception_echo_in_response import _collect_class_bases
 from tests.unit.llm.test_no_exception_echo_in_response import _ContainerTaintWalker
@@ -319,7 +320,7 @@ def test_non_response_bound_raise_must_stay_clean() -> None:
 
 def test_the_real_return_scan_never_touches_services() -> None:
     """`_scan()`'s return-path pass is rooted at app/api/ only (see its docstring)."""
-    _, return_by_key = _scan()
+    _, return_by_key = cached_scan(f"{__name__}.scan", _scan)
     assert not any(k.startswith("services/") for k in return_by_key), (
         "the return-path scanner found a services/-prefixed key — its root was "
         "supposed to be app/api/ only; this is a #859/#891 scope regression"
@@ -644,7 +645,7 @@ def test_container_without_an_exception_binding_must_stay_clean() -> None:
 
 def test_the_container_scan_never_touches_tasks() -> None:
     """Scanner 4's root excludes app/tasks/ — see its module-docstring reason."""
-    container_by_key = _scan_container_returns()
+    container_by_key = cached_scan(f"{__name__}.container_scan", _scan_container_returns)
     assert not any(k.startswith("tasks/") for k in container_by_key), (
         "the container-return scanner found a tasks/-prefixed key — its root is "
         "app/api/ + app/services/ only, because a Celery task's return value reaches "

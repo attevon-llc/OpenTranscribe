@@ -20,6 +20,8 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+from tests.fixtures.repo_scan import cached_scan
+
 TESTS_ROOT = Path(__file__).resolve().parents[2]
 
 _SCAN_ATTRS = frozenset({"rglob"})
@@ -92,12 +94,17 @@ def import_time_scans(source: str) -> list[str]:
     return found
 
 
-def test_no_test_module_scans_the_repo_at_import() -> None:
+def _tree_offenders() -> list[str]:
     offenders: list[str] = []
     for path in sorted(TESTS_ROOT.rglob("*.py")):
         rel = path.relative_to(TESTS_ROOT).as_posix()
         names = import_time_scans(path.read_text(encoding="utf-8"))
         offenders += [f"{rel}::{n}" for n in sorted(set(names))]
+    return offenders
+
+
+def test_no_test_module_scans_the_repo_at_import() -> None:
+    offenders = cached_scan(f"{__name__}.offenders", _tree_offenders)
     assert not offenders, (
         "module-level repo scan runs in every pytest process at collection time; wrap it in "
         "functools.cache and call it from "

@@ -17,6 +17,8 @@ import ast
 import functools
 from pathlib import Path
 
+from tests.fixtures.repo_scan import cached_scan
+
 TESTS = Path(__file__).resolve().parents[2]
 _NAMES = frozenset({"OPENSEARCH_CHUNKS_INDEX", "CHUNKS_ALIAS_NAME"})
 _SETTERS = frozenset({"setattr", "setenv", "setitem", "patch", "object"})
@@ -49,13 +51,17 @@ def repoint_sites(source: str) -> list[int]:
 
 @functools.cache
 def _offenders() -> tuple[str, ...]:
+    return tuple(cached_scan(f"{__name__}.offenders", _sweep_offenders))
+
+
+def _sweep_offenders() -> list[str]:
     found: list[str] = []
     for path in sorted(TESTS.rglob("*.py")):
         rel = path.relative_to(TESTS).as_posix()
         if rel == _HELPER or path == Path(__file__).resolve():
             continue
         found += [f"{rel}:{line}" for line in repoint_sites(path.read_text(encoding="utf-8"))]
-    return tuple(found)
+    return found
 
 
 def test_no_test_moves_one_half_of_the_chunk_plane() -> None:

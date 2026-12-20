@@ -17,6 +17,8 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+from tests.fixtures.repo_scan import cached_scan
+
 APP = Path(__file__).resolve().parents[3] / "app"
 #: The profile route modules (``speaker_profiles.py`` and the routers split out of it).
 PROFILE_ROUTES = frozenset((APP / "api" / "endpoints" / "speakers").glob("speaker_profiles*.py"))
@@ -134,6 +136,11 @@ def find_violations(source: str, rel: str, *, routes: bool) -> list[str]:
 
 
 def _scan() -> tuple[list[str], set[str]]:
+    violations, sites = cached_scan(f"{__name__}.scan", _scan_tree)
+    return violations, set(sites)
+
+
+def _scan_tree() -> tuple[list[str], list[str]]:
     violations: list[str] = []
     sites: set[str] = set()
     for path in sorted(APP.rglob("*.py")):
@@ -145,7 +152,7 @@ def _scan() -> tuple[list[str], set[str]]:
             if _assigns_profile_id(fn) or (routes and _is_profile_edit_route(fn)):
                 sites.add(f"{rel}::{fn.name}")
         violations += find_violations(src, rel, routes=routes)
-    return violations, sites
+    return violations, sorted(sites)
 
 
 def test_every_interaction_site_stamps_the_profile():

@@ -25,6 +25,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.fixtures.repo_scan import cached_scan
+
 APP = Path(__file__).resolve().parents[3] / "app"
 
 #: Label functions that need the file's decision. ``canonical_speaker_label_for_row`` also
@@ -158,6 +160,10 @@ def name_queries_without_provenance(source: str, relpath: str) -> list[str]:
 
 
 def _scan(detector) -> dict[str, str]:
+    return cached_scan(f"{__name__}._scan.{detector.__name__}", lambda: _sweep(detector))
+
+
+def _sweep(detector) -> dict[str, str]:
     hits: dict[str, str] = {}
     for path in sorted(APP.rglob("*.py")):
         relpath = path.relative_to(APP).as_posix()

@@ -30,6 +30,8 @@ import ast
 import functools
 from pathlib import Path
 
+from tests.fixtures.repo_scan import cached_scan
+
 APP = Path(__file__).resolve().parents[4] / "backend" / "app"
 
 _READS = {"search", "msearch", "count", "create_pit"}
@@ -95,6 +97,10 @@ def _classify(expr: ast.AST, local: dict[str, str]) -> str | None:
 
 @functools.cache
 def _findings() -> dict[str, str]:
+    return cached_scan(f"{__name__}.findings", _sweep_findings)
+
+
+def _sweep_findings() -> dict[str, str]:
     found: dict[str, str] = {}
     for path in sorted(APP.rglob("*.py")):
         tree = ast.parse(path.read_text(), filename=str(path))
@@ -184,15 +190,19 @@ def _bare_read_alias_calls(tree: ast.AST) -> list[ast.Call]:
     return [c for c in _calls_named(tree, "read_alias") if not c.args and not c.keywords]
 
 
-def test_no_search_chat_or_api_module_reads_the_original_familys_alias_by_accident():
-    """A tenant's alias comes from its SpaceHandle (also catches facets, did-you-mean,
-    highlights, field options and every reader added later)."""
-    found = {
+def _bare_read_alias_modules() -> list[str]:
+    return [
         path.relative_to(APP).as_posix()
         for path in sorted(APP.rglob("*.py"))
         if path.name != "chunk_index_topology.py"
         and _bare_read_alias_calls(ast.parse(path.read_text()))
-    }
+    ]
+
+
+def test_no_search_chat_or_api_module_reads_the_original_familys_alias_by_accident():
+    """A tenant's alias comes from its SpaceHandle (also catches facets, did-you-mean,
+    highlights, field options and every reader added later)."""
+    found = set(cached_scan(f"{__name__}.bare_read_alias_modules", _bare_read_alias_modules))
     assert sorted(found - set(_ORIGINAL_FAMILY_ONLY)) == [], (
         "These take the original family's alias for a tenant's read; use "
         "space_routing.resolve(organization_id).read_alias"
@@ -200,12 +210,19 @@ def test_no_search_chat_or_api_module_reads_the_original_familys_alias_by_accide
     assert sorted(set(_ORIGINAL_FAMILY_ONLY) - found) == [], "Stale entry: delete it"
 
 
-def test_a_module_that_uses_the_rewrite_alias_builds_no_semantic_leg():
+def _rewrite_alias_semantic_offenders() -> list[str]:
     offenders = []
     for path in sorted(APP.rglob("*.py")):
         tree = ast.parse(path.read_text())
         if _calls_named(tree, "all_alias") and _calls_named(tree, "semantic_clause"):
             offenders.append(path.relative_to(APP).as_posix())
+    return offenders
+
+
+def test_a_module_that_uses_the_rewrite_alias_builds_no_semantic_leg():
+    offenders = cached_scan(
+        f"{__name__}.rewrite_alias_semantic_offenders", _rewrite_alias_semantic_offenders
+    )
     assert offenders == [], (
         f"A kNN or neural body may only target a SpaceHandle.read_alias: {offenders}"
     )
@@ -221,7 +238,7 @@ def _docstring_nodes(tree: ast.AST) -> set[int]:
     return nodes
 
 
-def test_no_code_names_a_concrete_family_index_outside_the_topology():
+def _concrete_family_name_offenders() -> list[str]:
     offenders = []
     for path in sorted(APP.rglob("*.py")):
         if path.name == "chunk_index_topology.py":
@@ -236,6 +253,13 @@ def test_no_code_names_a_concrete_family_index_outside_the_topology():
                 and ("transcript_chunks__" in node.value or "transcript_search__" in node.value)
             ):
                 offenders.append(f"{path.relative_to(APP).as_posix()}: {node.value!r}")
+    return offenders
+
+
+def test_no_code_names_a_concrete_family_index_outside_the_topology():
+    offenders = cached_scan(
+        f"{__name__}.concrete_family_name_offenders", _concrete_family_name_offenders
+    )
     assert offenders == [], f"Ask chunk_index_topology for a family's names: {offenders}"
 
 

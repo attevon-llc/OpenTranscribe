@@ -6,6 +6,10 @@ from typing import Any
 from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import HTTPException
+from fastapi import Path
+from pydantic import BaseModel
+from pydantic import ConfigDict
+from pydantic import Field
 
 from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_active_user
@@ -19,6 +23,49 @@ from app.services.access.request_context import RequestContext
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+
+class NeuralModelAction(BaseModel):
+    """The outcome of registering, deploying or undeploying one neural model."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "status": "registered",
+                "model_id": "Xk3p9ZkBq1",
+                "model_name": "huggingface/sentence-transformers/all-MiniLM-L6-v2",
+            }
+        }
+    )
+
+    status: str = Field(
+        description="registered, already_registered, deployed, already_deployed or undeployed."
+    )
+    model_id: str = Field(description="OpenSearch ML model id.")
+    model_name: str
+
+
+_ADMIN_RESPONSES: dict[int | str, dict[str, Any]] = {
+    401: {"description": "No valid session or token."},
+    403: {"description": "The caller is not an administrator, or the scope is not the deployment."},
+    500: {
+        "description": "OpenSearch refused the operation or the bounded wait ran out; see its logs."
+    },
+    503: {"description": "The OpenSearch ML model registry could not be read."},
+}
+
+
+def _require_known_model(model_name: str) -> None:
+    """400 unless ``model_name`` is a key of the registry this build offers.
+
+    One check for register, deploy and undeploy, so an operator cannot reach an arbitrary
+    model OpenSearch happens to hold through these routes.
+    """
+    if model_name not in OPENSEARCH_EMBEDDING_MODELS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unknown model: {model_name}. Available: {list(OPENSEARCH_EMBEDDING_MODELS)}",
+        )
 
 
 def switch_model(model_name: str, triggered_by: int) -> dict[str, Any]:
@@ -126,16 +173,26 @@ def get_neural_models(
     )
 
 
-@router.post("/models/neural/{model_name:path}/register")
+@router.post(
+    "/models/neural/{model_name:path}/register",
+    response_model=NeuralModelAction,
+    summary="Register a neural search model",
+    responses={
+        **_ADMIN_RESPONSES,
+        400: {"description": "The model name is not one this build offers."},
+    },
+)
 def register_neural_model(
-    model_name: str,
+    model_name: str = Path(max_length=256),
     ctx: RequestContext = Depends(get_current_context),
     current_user: User = Depends(get_current_admin_user),
-) -> dict[str, Any]:
+) -> NeuralModelAction:
     """Register a neural model in OpenSearch.
 
     Downloads and registers the model from HuggingFace. This may take
-    several minutes depending on model size.
+    several minutes depending on model size. The wait is bounded at 300 seconds
+    (``_REGISTRATION_MAX_WAIT``); when it runs out the answer is 500, and the
+    registration may still finish in OpenSearch, so call the route again to find it.
 
     Args:
         model_name: Full model name from OPENSEARCH_EMBEDDING_MODELS.
@@ -146,11 +203,7 @@ def register_neural_model(
         Dict with registration status and model_id.
     """
     ctx.bypass.require_deployment_scope("Registering a neural model")
-    if model_name not in OPENSEARCH_EMBEDDING_MODELS:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unknown model: {model_name}. Available: {list(OPENSEARCH_EMBEDDING_MODELS.keys())}",
-        )
+    _require_known_model(model_name)
 
     from app.services.search.ml_model_service import get_ml_model_service
 
@@ -159,11 +212,9 @@ def register_neural_model(
     # Check if already registered
     existing_id = ml_service.find_model_by_name(model_name)
     if existing_id:
-        return {
-            "status": "already_registered",
-            "model_id": existing_id,
-            "model_name": model_name,
-        }
+        return NeuralModelAction(
+            status="already_registered", model_id=existing_id, model_name=model_name
+        )
 
     # Register the model
     model_info = OPENSEARCH_EMBEDDING_MODELS[model_name]
@@ -181,19 +232,24 @@ def register_neural_model(
 
     logger.info(f"Registered neural model {model_name} as {model_id}")
 
-    return {
-        "status": "registered",
-        "model_id": model_id,
-        "model_name": model_name,
-    }
+    return NeuralModelAction(status="registered", model_id=model_id, model_name=model_name)
 
 
-@router.post("/models/neural/{model_name:path}/deploy")
+@router.post(
+    "/models/neural/{model_name:path}/deploy",
+    response_model=NeuralModelAction,
+    summary="Deploy a neural search model",
+    responses={
+        **_ADMIN_RESPONSES,
+        400: {"description": "The model name is not one this build offers."},
+        404: {"description": "The model is not registered yet."},
+    },
+)
 def deploy_neural_model(
-    model_name: str,
+    model_name: str = Path(max_length=256),
     ctx: RequestContext = Depends(get_current_context),
     current_user: User = Depends(get_current_admin_user),
-) -> dict[str, Any]:
+) -> NeuralModelAction:
     """Deploy a registered neural model for inference.
 
     The model must be registered first. Deployment loads the model into
@@ -208,6 +264,7 @@ def deploy_neural_model(
         Dict with deployment status.
     """
     ctx.bypass.require_deployment_scope("Deploying a neural model")
+    _require_known_model(model_name)
     from app.services.search.ml_model_service import get_ml_model_service
 
     ml_service = get_ml_model_service()
@@ -223,11 +280,9 @@ def deploy_neural_model(
     # Check if already deployed
     status = ml_service.get_model_status(model_id)
     if status.get("deployed"):
-        return {
-            "status": "already_deployed",
-            "model_id": model_id,
-            "model_name": model_name,
-        }
+        return NeuralModelAction(
+            status="already_deployed", model_id=model_id, model_name=model_name
+        )
 
     # Deploy the model
     if not ml_service.deploy_model(model_id):
@@ -238,19 +293,24 @@ def deploy_neural_model(
 
     logger.info(f"Deployed neural model {model_name} ({model_id})")
 
-    return {
-        "status": "deployed",
-        "model_id": model_id,
-        "model_name": model_name,
-    }
+    return NeuralModelAction(status="deployed", model_id=model_id, model_name=model_name)
 
 
-@router.post("/models/neural/{model_name:path}/undeploy")
+@router.post(
+    "/models/neural/{model_name:path}/undeploy",
+    response_model=NeuralModelAction,
+    summary="Undeploy a neural search model",
+    responses={
+        **_ADMIN_RESPONSES,
+        400: {"description": "The model name is not one this build offers."},
+        404: {"description": "The model is not registered."},
+    },
+)
 def undeploy_neural_model(
-    model_name: str,
+    model_name: str = Path(max_length=256),
     ctx: RequestContext = Depends(get_current_context),
     current_user: User = Depends(get_current_admin_user),
-) -> dict[str, Any]:
+) -> NeuralModelAction:
     """Undeploy a neural model to free memory.
 
     The model remains registered and can be redeployed later.
@@ -264,6 +324,7 @@ def undeploy_neural_model(
         Dict with undeploy status.
     """
     ctx.bypass.require_deployment_scope("Undeploying a neural model")
+    _require_known_model(model_name)
     from app.services.search.ml_model_service import get_ml_model_service
 
     ml_service = get_ml_model_service()
@@ -289,11 +350,7 @@ def undeploy_neural_model(
 
     logger.info(f"Undeployed neural model {model_name} ({model_id})")
 
-    return {
-        "status": "undeployed",
-        "model_id": model_id,
-        "model_name": model_name,
-    }
+    return NeuralModelAction(status="undeployed", model_id=model_id, model_name=model_name)
 
 
 @router.get("/models/neural/status")

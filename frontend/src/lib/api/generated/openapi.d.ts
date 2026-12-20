@@ -878,7 +878,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Engine Metrics
+         * Engine metrics collection status
          * @description Report whether per-worker engine metrics are collected (they are not).
          *
          *     This route used to read ``engine:metrics:<hostname>`` hashes from Redis, but no worker
@@ -1616,7 +1616,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Start Media Duration Backfill
+         * Start the media-duration backfill
          * @description Start the issue #969 media-duration provenance backfill. Super-admin only.
          *
          *     Restores the container duration on rows the pre-#969 pipeline overwrote with
@@ -2700,10 +2700,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List Recent Timings
-         * @description Return the most recent persisted timing rows, most-recent first.
+         * Recent pipeline timing rows
+         * @description Return one keyset page of persisted timing rows, most recent first.
          *
-         *     An unknown ``user_uuid`` matches nothing (an empty list, never every row).
+         *     An unknown ``user_uuid`` matches nothing (an empty page, never every row). ``limit`` is
+         *     capped at the keyset page ceiling (100), the same for every cursor-paged list.
          */
         get: operations["list_recent_timings_api_admin_timing_get"];
         put?: never;
@@ -2722,10 +2723,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List Recent Timings Summary
-         * @description Compact projection — headline durations + context only.
+         * Recent pipeline timing, headline durations only
+         * @description Compact projection: headline durations and context only, one keyset page.
          *
-         *     Useful for dashboards that don't need the 30+ individual markers.
+         *     Useful for dashboards that do not need the 30+ individual markers.
          */
         get: operations["list_recent_timings_summary_api_admin_timing_summary_recent_get"];
         put?: never;
@@ -2744,7 +2745,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Timing
+         * Pipeline timing of one task
          * @description Return all timing data for a single task_id.
          *
          *     Merges the live Redis ``benchmark:{task_id}`` hash (volatile, 24h TTL)
@@ -9540,7 +9541,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Deploy Neural Model
+         * Deploy a neural search model
          * @description Deploy a registered neural model for inference.
          *
          *     The model must be registered first. Deployment loads the model into
@@ -9571,11 +9572,13 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Register Neural Model
+         * Register a neural search model
          * @description Register a neural model in OpenSearch.
          *
          *     Downloads and registers the model from HuggingFace. This may take
-         *     several minutes depending on model size.
+         *     several minutes depending on model size. The wait is bounded at 300 seconds
+         *     (``_REGISTRATION_MAX_WAIT``); when it runs out the answer is 500, and the
+         *     registration may still finish in OpenSearch, so call the route again to find it.
          *
          *     Args:
          *         model_name: Full model name from OPENSEARCH_EMBEDDING_MODELS.
@@ -9602,7 +9605,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Undeploy Neural Model
+         * Undeploy a neural search model
          * @description Undeploy a neural model to free memory.
          *
          *     The model remains registered and can be redeployed later.
@@ -9914,7 +9917,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Repair Indices
+         * Repair unhealthy search indices
          * @description Repair corrupted OpenSearch indices.
          *
          *     For the speakers index (kNN), rebuilds from PostgreSQL data.
@@ -9929,7 +9932,7 @@ export interface paths {
          *     Postgres, and it is left until last so it opens a fresh transaction of its own.
          *
          *     Returns:
-         *         Dict with per-index repair results.
+         *         The per-index repair results.
          */
         post: operations["repair_indices_api_search_repair_indices_post"];
         delete?: never;
@@ -17221,6 +17224,25 @@ export interface components {
             email: string;
         };
         /**
+         * EngineMetricsStatus
+         * @description Whether per-worker engine metrics are collected (they are not).
+         * @example {
+         *       "detail": "Per-worker engine metrics are not collected.",
+         *       "metrics_collected": false,
+         *       "workers": {}
+         *     }
+         */
+        EngineMetricsStatus: {
+            /** Detail */
+            detail: string;
+            /** Metrics Collected */
+            metrics_collected: boolean;
+            /** Workers */
+            workers: {
+                [key: string]: unknown;
+            };
+        };
+        /**
          * EngineRoleStatus
          * @description One engine role as the admin sees it.
          *
@@ -19379,6 +19401,29 @@ export interface components {
             unmatched_claims: string[];
         };
         /**
+         * MediaDurationBackfillStarted
+         * @description The backfill task was queued; poll ``GET /api/tasks/{task_id}`` for its outcome.
+         * @example {
+         *       "dry_run": true,
+         *       "status": "started",
+         *       "task_id": "8d6b2f0e-5a41-4c7e-9d0a-2c1f6e0b7a33"
+         *     }
+         */
+        MediaDurationBackfillStarted: {
+            /** Dry Run */
+            dry_run: boolean;
+            /**
+             * Status
+             * @description Always ``started``.
+             */
+            status: string;
+            /**
+             * Task Id
+             * @description Celery task id of the queued backfill.
+             */
+            task_id: string;
+        };
+        /**
          * MediaFile
          * @description Media file with UUID as public identifier.
          */
@@ -20175,6 +20220,29 @@ export interface components {
              * @description The notice to show (and send back) with a per-recording consent.
              */
             upload_notice_key: string;
+        };
+        /**
+         * NeuralModelAction
+         * @description The outcome of registering, deploying or undeploying one neural model.
+         * @example {
+         *       "model_id": "Xk3p9ZkBq1",
+         *       "model_name": "huggingface/sentence-transformers/all-MiniLM-L6-v2",
+         *       "status": "registered"
+         *     }
+         */
+        NeuralModelAction: {
+            /**
+             * Model Id
+             * @description OpenSearch ML model id.
+             */
+            model_id: string;
+            /** Model Name */
+            model_name: string;
+            /**
+             * Status
+             * @description registered, already_registered, deployed, already_deployed or undeployed.
+             */
+            status: string;
         };
         /**
          * NeuralModelsResponse
@@ -22990,6 +23058,37 @@ export interface components {
             status: "scheduled" | "cancelled";
             /** Subject User Uuid */
             subject_user_uuid: string | null;
+        };
+        /**
+         * RepairIndicesResult
+         * @description Per-index outcome of a repair run.
+         * @example {
+         *       "indices": {
+         *         "speakers_v4": "rebuilt",
+         *         "transcripts": "healthy"
+         *       },
+         *       "message": "Index repair complete.",
+         *       "speakers_indexed": 120,
+         *       "status": "success"
+         *     }
+         */
+        RepairIndicesResult: {
+            /**
+             * Indices
+             * @description Index name to healthy, repaired, rebuilt or failed.
+             */
+            indices: {
+                [key: string]: string;
+            };
+            /** Message */
+            message: string;
+            /** Speakers Indexed */
+            speakers_indexed: number;
+            /**
+             * Status
+             * @description ``success`` or ``partial_failure``.
+             */
+            status: string;
         };
         /**
          * ReprocessRequest
@@ -26412,6 +26511,149 @@ export interface components {
         ThrottleRequest: {
             /** Pct */
             pct: number;
+        };
+        /**
+         * TimingDetail
+         * @description The merged Redis and Postgres timing view of one task.
+         * @example {
+         *       "derived_from_redis": {},
+         *       "markers_raw": {},
+         *       "source": [
+         *         "postgres"
+         *       ],
+         *       "task_id": "6f1c0a52-3c1e-4c9e-9a53-0d6f2f0f7c11"
+         *     }
+         */
+        TimingDetail: {
+            /**
+             * Derived From Redis
+             * @description Durations derived from the hash.
+             */
+            derived_from_redis: {
+                [key: string]: unknown;
+            };
+            /**
+             * Markers Raw
+             * @description The live benchmark hash (24 h TTL).
+             */
+            markers_raw: {
+                [key: string]: unknown;
+            };
+            /** @description The durable row, or null. */
+            persisted: components["schemas"]["TimingRow"] | null;
+            /**
+             * Source
+             * @description Where the data came from: redis, postgres or both.
+             */
+            source: string[];
+            /** Task Id */
+            task_id: string;
+        };
+        /**
+         * TimingPage
+         * @description One page of persisted timing rows, newest first.
+         */
+        TimingPage: {
+            /**
+             * Count
+             * @description Rows on this page.
+             */
+            count: number;
+            /** Items */
+            items: components["schemas"]["TimingRow"][];
+            /**
+             * Next Cursor
+             * @description Pass as ``cursor`` for the next page; null on the last page.
+             */
+            next_cursor?: string | null;
+        };
+        /**
+         * TimingRow
+         * @description One persisted timing row: the named fields plus every marker column of the table.
+         */
+        TimingRow: {
+            /** Asr Provider */
+            asr_provider?: string | null;
+            /** Audio Duration S */
+            audio_duration_s?: number | null;
+            /**
+             * Created At
+             * @description ISO 8601 timestamp.
+             */
+            created_at: string | null;
+            /** File Size Bytes */
+            file_size_bytes?: number | null;
+            /**
+             * File Uuid
+             * @description Public id of the file.
+             */
+            file_uuid: string | null;
+            /** Fully Indexed Duration Ms */
+            fully_indexed_duration_ms?: number | null;
+            /** Http Flow */
+            http_flow?: string | null;
+            /** Task Id */
+            task_id: string;
+            /** User Perceived Duration Ms */
+            user_perceived_duration_ms?: number | null;
+            /**
+             * User Uuid
+             * @description Public id of the owner.
+             */
+            user_uuid: string | null;
+            /** Whisper Model */
+            whisper_model?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * TimingSummaryPage
+         * @description One page of the compact timing projection, newest first.
+         */
+        TimingSummaryPage: {
+            /** Count */
+            count: number;
+            /** Items */
+            items: components["schemas"]["TimingSummaryRow"][];
+            /**
+             * Next Cursor
+             * @description As for the full list.
+             */
+            next_cursor?: string | null;
+        };
+        /**
+         * TimingSummaryRow
+         * @description The headline durations and context of one timing row.
+         */
+        TimingSummaryRow: {
+            /** Asr Provider */
+            asr_provider: string | null;
+            /** Audio Duration S */
+            audio_duration_s: number | null;
+            /** Concurrent Files At Dispatch */
+            concurrent_files_at_dispatch: number | null;
+            /** Cpu Worker Cold */
+            cpu_worker_cold: string | null;
+            /** Created At */
+            created_at: string | null;
+            /** File Size Bytes */
+            file_size_bytes: number | null;
+            /** File Uuid */
+            file_uuid: string | null;
+            /** Fully Indexed Duration Ms */
+            fully_indexed_duration_ms: number | null;
+            /** Gpu Worker Cold */
+            gpu_worker_cold: string | null;
+            /** Http Flow */
+            http_flow: string | null;
+            /** Task Id */
+            task_id: string;
+            /** User Perceived Duration Ms */
+            user_perceived_duration_ms: number | null;
+            /** User Uuid */
+            user_uuid: string | null;
+            /** Whisper Model */
+            whisper_model: string | null;
         };
         /**
          * Token
@@ -29937,8 +30179,22 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["EngineMetricsStatus"];
                 };
+            };
+            /** @description No valid session or token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller is not a super administrator. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -31047,6 +31303,7 @@ export interface operations {
     start_media_duration_backfill_api_admin_media_duration_backfill_post: {
         parameters: {
             query?: {
+                /** @description Report what would change without writing (the default). */
                 dry_run?: boolean;
             };
             header?: never;
@@ -31061,10 +31318,22 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["MediaDurationBackfillStarted"];
                 };
+            };
+            /** @description No valid session or token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller is not a super administrator. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -32957,6 +33226,8 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                /** @description ``next_cursor`` of the previous page. */
+                cursor?: string | null;
                 /** @description Filter by the owning user's uuid */
                 user_uuid?: string | null;
             };
@@ -32972,19 +33243,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["TimingPage"];
                 };
             };
-            /** @description Validation Error */
+            /** @description No valid session or token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller is not an administrator, or the scope is not the deployment. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad limit, user uuid or cursor. */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
+                content?: never;
             };
         };
     };
@@ -32992,6 +33273,8 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                /** @description ``next_cursor`` of the previous page. */
+                cursor?: string | null;
             };
             header?: never;
             path?: never;
@@ -33005,19 +33288,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["TimingSummaryPage"];
                 };
             };
-            /** @description Validation Error */
+            /** @description No valid session or token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller is not an administrator, or the scope is not the deployment. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad limit or cursor. */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
+                content?: never;
             };
         };
     };
@@ -33026,6 +33319,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The Celery task id. */
                 task_id: string;
             };
             cookie?: never;
@@ -33038,10 +33332,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["TimingDetail"];
                 };
+            };
+            /** @description No valid session or token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller is not an administrator, or the scope is not the deployment. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Neither Redis nor Postgres holds data for the task id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -33051,6 +33364,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description The timing store (Redis) is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -42839,10 +43159,36 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["NeuralModelAction"];
                 };
+            };
+            /** @description The model name is not one this build offers. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid session or token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller is not an administrator, or the scope is not the deployment. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The model is not registered yet. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -42852,6 +43198,20 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description OpenSearch refused the operation or the bounded wait ran out; see its logs. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The OpenSearch ML model registry could not be read. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -42872,10 +43232,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["NeuralModelAction"];
                 };
+            };
+            /** @description The model name is not one this build offers. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid session or token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller is not an administrator, or the scope is not the deployment. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -42885,6 +43264,20 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description OpenSearch refused the operation or the bounded wait ran out; see its logs. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The OpenSearch ML model registry could not be read. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -42905,10 +43298,36 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["NeuralModelAction"];
                 };
+            };
+            /** @description The model name is not one this build offers. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid session or token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller is not an administrator, or the scope is not the deployment. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The model is not registered. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -42918,6 +43337,20 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description OpenSearch refused the operation or the bounded wait ran out; see its logs. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The OpenSearch ML model registry could not be read. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -43261,10 +43694,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["RepairIndicesResult"];
                 };
+            };
+            /** @description No valid session or token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller is not an administrator, or the scope is not the deployment. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The OpenSearch client is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

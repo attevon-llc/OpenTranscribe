@@ -21,6 +21,7 @@ from fastapi import status
 from sqlalchemy.orm import Session
 
 from app.api.endpoints.auth import get_current_active_user
+from app.core.capabilities import capability_enabled
 from app.core.constants.access import SUPPORT_ACCESS_GRANT_HEADER
 from app.core.route_template import route_label
 from app.db.base import get_db
@@ -72,6 +73,15 @@ def get_base_context(
     )
 
 
+def support_access_available(request: Request, db: Session) -> bool:
+    """True when support access exists on this deployment: capability on AND multi-tenant.
+
+    The ONE predicate behind the support-access routers' 404 and the grant header's 400, so
+    the two can never disagree.
+    """
+    return capability_enabled("organizations", request) and tenancy_mode(db) is TenancyMode.MULTI
+
+
 def resolve_request_bypass(
     request: Request,
     db: Session,
@@ -85,7 +95,7 @@ def resolve_request_bypass(
     thumbnail route so the grant rules cannot diverge between them. Without the header the
     request has no grant, ever: a grant is never ambient. With it:
 
-    1. multi-tenant mode only (else 400 ``support_access_unavailable``);
+    1. multi-tenant mode with the organizations capability on only (else 400 ``support_access_unavailable``);
     2. the grant must be the caller's own, active, with a live target (coded 403);
     3. a ``read`` grant refuses every non-safe method (403 ``support_grant_write_required``),
        even on routes that never ask the bypass anything;
@@ -96,7 +106,7 @@ def resolve_request_bypass(
     header = (request.headers.get(SUPPORT_ACCESS_GRANT_HEADER) or "").strip()
     if not header:
         return org_id, org_role, build_bypass(db, user, org_id)
-    if tenancy_mode(db) is not TenancyMode.MULTI:
+    if not support_access_available(request, db):
         raise coded_error(
             status.HTTP_400_BAD_REQUEST,
             "support_access_unavailable",

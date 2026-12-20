@@ -68,21 +68,21 @@ Per-day usage series.
 
 ## Not served by this build
 
-These routes are mounted for deployments that switch on the organizations capability. The open-source build serves no organizations, so they answer `404` here.
+These routes are mounted for deployments that switch on the organizations capability. The open-source build serves no organizations, so they answer `404` here. Support access in particular is an organizations feature: every support-access route, and the `X-Support-Access-Grant` header, require the `organizations` capability.
 
-| Route | Methods |
-|---|---|
-| `/api/org-admin/gdpr/erase-file/{file_uuid}` | POST |
-| `/api/org-admin/gdpr/erase-organization` | POST |
-| `/api/org-admin/gdpr/erase-user/{user_uuid}` | POST |
-| `/api/org-admin/gdpr/erasures/{ledger_uuid}/receipts` | GET |
-| `/api/org-admin/ownership/transfer` | POST |
-| `/api/org-admin/support-access` | GET |
-| `/api/org-admin/support-access/{grant_uuid}/approve` | POST |
-| `/api/org-admin/support-access/{grant_uuid}/deny` | POST |
-| `/api/org-admin/support-access/{grant_uuid}/uses` | GET |
-| `/api/support-access/grants/{grant_uuid}/uses` | GET |
-| `/api/users/me/support-access` | GET |
-| `/api/users/me/support-access/{grant_uuid}/approve` | POST |
-| `/api/users/me/support-access/{grant_uuid}/deny` | POST |
-| `/api/users/me/support-access/{grant_uuid}/uses` | GET |
+| Route | Methods | Who may call it where organizations are on | What it does |
+|---|---|---|---|
+| `/api/org-admin/gdpr/erase-file/{file_uuid}` | POST | An administrator of the organization | Erases one recording of the caller's own organization, with a receipt. Another organization's recording answers `404`. |
+| `/api/org-admin/gdpr/erase-organization` | POST | The organization's owner, after re-entering a password or code and passing `confirm=true` | Schedules the erasure of the whole organization after the grace period. |
+| `/api/org-admin/gdpr/erase-user/{user_uuid}` | POST | An administrator of the organization, after re-authenticating | Schedules the erasure of one member's data inside the organization. |
+| `/api/org-admin/gdpr/erasures/{ledger_uuid}/receipts` | GET | An administrator of the organization | Reads the receipts of one of the organization's erasures. Another organization's entry answers `404`. |
+| `/api/org-admin/ownership/transfer` | POST | The organization's owner | Hands ownership to another administrator of the same organization. |
+| `/api/org-admin/support-access` | GET | An administrator of the organization | Lists, by cursor, the support-access grants requested against the organization. |
+| `/api/org-admin/support-access/{grant_uuid}/approve` | POST | An administrator of the organization | Approves a pending support-access grant, optionally for a shorter time. |
+| `/api/org-admin/support-access/{grant_uuid}/deny` | POST | An administrator of the organization | Denies a pending support-access grant. |
+| `/api/org-admin/support-access/{grant_uuid}/uses` | GET | An administrator of the organization | Lists, by cursor, what a grant was used for. |
+| `/api/support-access/grants/{grant_uuid}/uses` | GET | The platform administrator who holds the grant, or a super administrator | Lists, by cursor, the uses of one support-access grant. |
+| `/api/users/me/support-access` | GET | Any signed-in person | Lists, by cursor, the support-access grants requested against their own workspace. |
+| `/api/users/me/support-access/{grant_uuid}/approve` | POST | The owner of the workspace | Approves a pending grant on their own workspace. |
+| `/api/users/me/support-access/{grant_uuid}/deny` | POST | The owner of the workspace | Denies a pending grant on their own workspace. |
+| `/api/users/me/support-access/{grant_uuid}/uses` | GET | The owner of the workspace | Lists, by cursor, what a grant on their workspace was used for. |

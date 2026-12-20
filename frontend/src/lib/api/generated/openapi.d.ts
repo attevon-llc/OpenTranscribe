@@ -8204,7 +8204,7 @@ export interface paths {
          * Erase Org Member
          * @description Schedule the GDPR Art. 17 erasure of a member's data WITHIN the caller's organization.
          *
-         *     The target must be a member of the caller's org (403 otherwise). When it runs, only the
+         *     The target must be a member of the caller's org (403 otherwise, also for an unknown uuid). When it runs, only the
          *     target's rows stamped with THIS org are destroyed; their account, personal-scope data and
          *     other organizations' data survive (an org admin has authority over the tenant's data, never
          *     over the person's account). Answers 202 with the request receipt; the erasure runs once

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Docs pages ratchet: published routes keep answering, pages stay short, screen pages show a screen.
 
-Three checks over ``docs-site/docs/`` on one shared baseline (``baselines/docs_pages.txt``):
+Four checks over ``docs-site/docs/`` on one shared baseline (``baselines/docs_pages.txt``):
 
 * ``route::<route>``: a route of ``contracts/docs_routes.txt`` (the snapshot of every route the
   site published before the section regroup) is answered by neither a page nor a ``movedPages``
@@ -9,6 +9,8 @@ Three checks over ``docs-site/docs/`` on one shared baseline (``baselines/docs_p
   reported as ``redirect::<from>``. Never baseline a route: add the page or the redirect.
 * ``long::<page id>``: a hand-written page has more than ``MAX_LINES`` lines (value: its lines).
 * ``image::<page id>``: a page in a screen section of ``docs-site/sidebars.ts`` shows no image.
+* ``marker::<page id>::<shot id>``: a ``{/*shot: id*/}`` marker is still on a page, waiting for its
+  capture. Each capture replaces a marker with the image link, so the baseline shrinks to zero.
 
 Partials (any path part starting with ``_``) are not pages. Generated pages are exempt by rule:
 a page whose first lines say it is generated (``GENERATED``) is not length-checked.
@@ -50,6 +52,7 @@ SIDEBARS = Path('docs-site') / 'sidebars.ts'
 SNAPSHOT = Path('scripts') / 'guards' / 'contracts' / 'docs_routes.txt'
 _GENERATED_HEAD = 4
 _FENCE = re.compile(r'^(```|~~~).*?^\1', re.DOTALL | re.MULTILINE)
+_MARKER = re.compile(r'\{/\*shot:\s*([A-Za-z0-9_-]+)\s*\*/\}')
 _IMAGE = re.compile(
     r'!\[[^\]]*\]\(|<img\b|<Image\b|<ThemedImage\b|\.(?:png|jpe?g|gif|webp|svg)[\'"`)]',
     re.IGNORECASE,
@@ -156,6 +159,8 @@ def scan(root: Path) -> dict[str, int]:
         lines = text.count('\n') + (1 if text and not text.endswith('\n') else 0)
         if lines > MAX_LINES and not is_generated(text):
             findings[f'long::{pid}'] = lines
+        for shot_id in _MARKER.findall(_FENCE.sub('', text)):
+            findings[f'marker::{pid}::{shot_id}'] = 1
         if sections.get(pid) in SCREEN_SECTIONS and not has_image(text):
             findings[f'image::{pid}'] = 1
     return findings

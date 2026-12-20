@@ -275,3 +275,4 @@ engine/crates/ot-spacy/tests/pipeline.rs	3	conditional skips, xfails and ignored
 engine/crates/ot-whisper/tests/cross_bw_gpu.rs	2	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 engine/crates/ot-whisper/tests/staging_gpu.rs	2	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 tools/engine-spikes/whisper-native/tests/gpu.rs	5	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
+backend/tests/unit/tooling/test_docs_screenshots.py	2	strict xfail on the two capture-dependent docs-shot tests; the capture commit removes both marks and this line (AUD-8)

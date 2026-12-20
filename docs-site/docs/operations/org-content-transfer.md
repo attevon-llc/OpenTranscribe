@@ -72,4 +72,4 @@ search index is re-pointed at the new owner, so search and chat keep finding the
 
 How erasure itself works, and its receipts, are in [GDPR Erasure and Receipts](./gdpr-erasure.md).
 
-{/*shot: settings-removed-members*/}
+This screen belongs to the organization administration of the managed edition. The open-source build shares through groups, shared collections, shared speaker profiles and shared prompts.

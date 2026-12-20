@@ -128,3 +128,23 @@ def test_baseline_covers_then_tighten_repairs(tmp_path: Path) -> None:
     assert baseline.read_text() == "long::dev/long\t220\tAUD-4 shortens this page to the budget\n"
     long_page.write_text("x\n" * 10)
     assert _run(root) == 1  # stale entry
+
+
+def test_remaining_shot_marker_is_a_finding(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _tree(tmp_path, [])
+    (root / "docs-site" / "docs" / "guide" / "shot.md").write_text(
+        "# Shot\n\n![x](/img/b.png)\n\n{/*shot: sharing-groups*/}\n"
+    )
+    assert _run(root) == 1
+    assert "marker::guide/shot::sharing-groups" in capsys.readouterr().err
+    assert _run(root, "--empty") == 1
+
+
+def test_shot_marker_in_a_code_fence_is_not_a_finding(tmp_path: Path) -> None:
+    root = _tree(tmp_path, [])
+    (root / "docs-site" / "docs" / "guide" / "shot.md").write_text(
+        "# Shot\n\n![x](/img/b.png)\n\n```md\n{/*shot: sharing-groups*/}\n```\n"
+    )
+    assert _run(root) == 0

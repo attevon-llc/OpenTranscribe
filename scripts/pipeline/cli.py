@@ -20,7 +20,7 @@ from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 from types import ModuleType
 
-from . import cache, model, runner, scheduler
+from . import cache, model, runner, scenarios, scheduler
 from .model import Table, Verdict
 from .store import CacheStore
 
@@ -175,6 +175,15 @@ def _version(args: argparse.Namespace) -> str:
     return str(args.version) if getattr(args, 'version', None) else _version_file()
 
 
+def _load(path: Path, mode: str, only: str = '') -> Table:
+    """The leg table; a round gets one rehearsal leg per scenario (scenarios.py)."""
+    table = model.load(path)
+    if mode != 'round':
+        return table
+    keep = scenarios.SERIAL in [x.strip() for x in only.split(',')]
+    return scenarios.expand(table, scenarios.scenario_ids(REPO), keep_serial=keep)
+
+
 def _select(table: Table, mode: str, only: str) -> list[str]:
     in_mode = [leg.id for leg in table.in_mode(mode)]
     if not only:
@@ -203,7 +212,7 @@ def _preconditions(args: argparse.Namespace, head: str, version: str) -> str | N
 
 
 def _plan(args: argparse.Namespace) -> int:
-    table = model.load(args.legs)
+    table = _load(args.legs, args.mode)
     ids = [leg.id for leg in table.in_mode(args.mode)]
     pool = gpu_pool(table.tracks)
     slots = pool.gpu_total
@@ -266,7 +275,7 @@ async def _execute(sched: scheduler.Scheduler, out: Path) -> list[runner.LegResu
 
 
 def _run(args: argparse.Namespace) -> int:
-    table = model.load(args.legs)
+    table = _load(args.legs, args.cmd, args.only)
     ids = _select(table, args.cmd, args.only)
     head = _git('rev-parse', 'HEAD') or 'unknown'
     clean = not _git('status', '--porcelain')

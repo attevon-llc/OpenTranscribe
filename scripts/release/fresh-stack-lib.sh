@@ -110,6 +110,9 @@ fresh_stack_up() {
         [[ -n "$kv" ]] && declare -gx "$kv"
     done < <(fresh_stack_port_exports "$offset")
     export COMPOSE_PROJECT_NAME="otfresh-${name}"
+    # One build of the dev-only images (frontend, docs) per pipeline run, tagged for each stack
+    # (scripts/lib/dev-image-share.sh); without a run id every stack builds its own, as before.
+    export OT_DEV_IMAGE_SHARE_KEY="${OT_DEV_IMAGE_SHARE_KEY:-${OT_PIPELINE_RUN_ID:-}}"
     # The engine takes its card's profile budget; an inherited one is wrong on one card class or
     # the other (scripts/lib/gpu_slots.py header).
     unset OT_ENGINE__GPU__VRAM_BUDGET_MB

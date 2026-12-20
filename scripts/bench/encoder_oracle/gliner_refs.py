@@ -14,7 +14,7 @@ r"""O-gliner: GLiNER-PII's whole forward pass on the texts Presidio hands it, FP
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 \\
     HF_HOME=<main checkout>/models/huggingface \\
         scripts/bench/run-in-v070.sh -I scripts/bench/encoder_oracle/gliner_refs.py \\
-        --out <main checkout>/.claude/work/model-parity/gliner-refs \\
+        --out $MODEL_PARITY_WORK/gliner-refs \\
         --manifest engine/crates/ot-engine-text/tests/fixtures/gliner_refs.sha256
 
 ``GLiNER.predict_entities(text, labels, flat_ner=False, threshold=0.30, multi_label=True)`` per

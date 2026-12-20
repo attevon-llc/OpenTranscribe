@@ -36,6 +36,7 @@ from collections.abc import Callable
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
+from typing import cast
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 #: Bump when the on-disk entry layout or the key recipe changes.
@@ -125,29 +126,35 @@ def _write(entry: Path, name: str, result: Any) -> None:
     os.replace(tmp, entry)
 
 
-def cached_scan(
+def _run[T](compute: Callable[[], T]) -> T:
+    """``compute()`` as JSON data, so a hit, a miss and a cache-off run all return the same types."""
+    return cast("T", json.loads(json.dumps(compute())))
+
+
+def cached_scan[T](
     name: str,
-    compute: Callable[[], Any],
+    compute: Callable[[], T],
     *,
     root: Path = REPO_ROOT,
     cache_dir: Path | None = None,
-) -> Any:
+) -> T:
     """``compute()`` once per tree content; later calls, workers and runs read the stored answer.
 
     ``name`` identifies the scan (use ``"<module>.<what>"``); two different scans must not share
     one. The result must be JSON data and a pure function of ``root``'s files (module docstring).
-    The returned value is shared: treat it as read-only.
+    The returned value is shared: treat it as read-only. It went through JSON, so return only
+    JSON types (a tuple comes back as a list; the annotation cannot tell).
     """
     fingerprint = tree_fingerprint(root)
     if fingerprint is None:
-        return compute()
+        return _run(compute)
     memo_key = (str(root), name, fingerprint)
     if memo_key in _memo:
-        return _memo[memo_key]
+        return cast("T", _memo[memo_key])
     directory = cache_dir if cache_dir is not None else _default_cache_dir(root)
     if directory is None or (cache_dir is None and not _disk_enabled()):
-        _memo[memo_key] = compute()
-        return _memo[memo_key]
+        _memo[memo_key] = _run(compute)
+        return cast("T", _memo[memo_key])
     key = hashlib.sha256(
         "\0".join((CACHE_FORMAT, fingerprint, name, sys.version.split()[0])).encode()
     ).hexdigest()
@@ -159,7 +166,7 @@ def cached_scan(
         with _locked(directory / f"{key}.lock"):
             hit, result = _read(entry)  # a parallel worker may have finished while we waited
             if not hit:
-                result = compute()
+                result = _run(compute)
                 _write(entry, name, result)
     _memo[memo_key] = result
-    return result
+    return cast("T", result)

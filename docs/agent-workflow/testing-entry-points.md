@@ -37,7 +37,7 @@ A test that cannot fail is worse than no test. `python3 scripts/guards/audit-tes
 `scripts/pipeline/ot-pipeline` runs the test-matrix legs and the release stages as one DAG with
 CPU tracks, GPU slots, exclusive resources and the host-coordination gates, and writes a
 per-leg `timeline.tsv`. `check` is advisory on any tree; `prep --expect-head <sha>` is the
-merged-tree evidence run; `round <version> --expect-head <sha>` adds the release checks and stops
+entry for the merged-tree test (it runs the smokes 2b, 2c and 2d on their own fresh stacks); `round <version> --expect-head <sha>` adds the release checks and stops
 before `tag`. `plan <mode>` prints the predicted timeline and `--dry-run` the commands. `prep` and
 `round` own the checkout: do not commit in it while they run. Guide:
 `docs-site/docs/developer-guide/test-pipeline.md`.

@@ -19,16 +19,10 @@ the dispatch path is deterministic and ``/stop`` reports the not-running path.
 
 from __future__ import annotations
 
-import os
-
 import pytest
 from fastapi import status
 
 pytestmark = pytest.mark.usefixtures("migration_state_store")
-
-# Mirrors conftest's stack detection: False on the dev host (OpenSearch reachable
-# on localhost:5180), True on bare CI runners — both response shapes are pinned.
-_OPENSEARCH_ABSENT = os.environ.get("SKIP_OPENSEARCH", "True").lower() == "true"
 
 FAKE_TASK_ID = "test-task-id"  # from conftest _skip_celery_dispatch
 

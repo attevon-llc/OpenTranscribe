@@ -348,7 +348,3 @@ class MigrationProgressService:
         except (RedisError, ValueError) as e:
             logger.error(f"Error force stopping migration: {e}", exc_info=True)
             return False
-
-
-# Global instance for easy access
-migration_progress = MigrationProgressService()

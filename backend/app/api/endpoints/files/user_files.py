@@ -41,6 +41,7 @@ from app.services.files.user_file_queries import status_count_rows
 from app.services.files.user_file_queries import tasks_in_status
 from app.services.files.user_file_queries import tasks_of_file
 from app.services.jobs.task_recovery_service import task_recovery_service
+from app.services.jobs.task_status import fail_stale_rows
 from app.services.jobs.task_status import get_task_summary_for_media_file
 from app.services.system import system_settings_service
 from app.services.transcription.error_categorization_service import ErrorCategorizationService
@@ -410,30 +411,22 @@ def retry_file_processing(
                 detail=ceiling_message,
             )
 
+        # Rows of EARLIER attempts, read before the dispatch: the dispatch writes the new run's
+        # own transcription row (and the file's PROCESSING status), and that row must outlive
+        # this handler. Failing "every active row" after the dispatch killed it (D-004).
+        stale_ids = [str(t.id) for t in tasks_in_status(db, file_id, ["pending", "in_progress"])]
+
         # Use recovery service to handle the retry
         success = task_recovery_service.schedule_file_retry_after_release(db, file_id)
 
         if success:
-            # Update file status to pending
-            from app.services.files.file_status import update_media_file_status
-
-            update_media_file_status(db, file_id, FileStatus.PENDING)
-
             # Count this dispatch against the ceiling just checked above. `retry_count`
             # is nullable with a Python-side default of 0 (a row written before that
             # default applied, or by raw SQL, holds NULL), so a bare `+= 1` would raise —
             # normalize first, matching `file_retry.reset_file_for_retry`'s same guard.
             media_file.retry_count = int(media_file.retry_count or 0) + 1
 
-            # Mark old tasks as failed
-            old_tasks = tasks_in_status(db, file_id, ["pending", "in_progress"])
-
-            for task in old_tasks:
-                task.status = "failed"
-                task.error_message = "Task marked as failed for user retry"
-                task.completed_at = datetime.now(UTC)
-
-            db.commit()
+            fail_stale_rows(db, stale_ids, "Task marked as failed for user retry")
 
             logger.info(f"User {current_user.id} successfully retried file {file_id}")
 

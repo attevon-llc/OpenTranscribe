@@ -32,7 +32,7 @@ def test_admin_timing_redis_outage_is_503_not_404(monkeypatch, caplog):
     db.query.return_value.filter.return_value.first.return_value = None
     with caplog.at_level(logging.ERROR, logger=admin_timing.__name__):
         with pytest.raises(HTTPException) as exc:
-            admin_timing.get_timing("t-1", current_user=MagicMock(), db=db)
+            admin_timing.get_timing("t-1", current_user=MagicMock(), ctx=MagicMock(), db=db)
     assert exc.value.status_code == 503
     assert _traceback_logged(caplog, admin_timing.__name__)
 
@@ -49,7 +49,7 @@ def test_admin_timing_genuine_miss_is_still_404(monkeypatch):
     db = MagicMock()
     db.query.return_value.filter.return_value.first.return_value = None
     with pytest.raises(HTTPException) as exc:
-        admin_timing.get_timing("t-1", current_user=MagicMock(), db=db)
+        admin_timing.get_timing("t-1", current_user=MagicMock(), ctx=MagicMock(), db=db)
     assert exc.value.status_code == 404
 
 

@@ -121,15 +121,30 @@ def test_the_stuck_listing_rejects_a_forged_cursor(client, user_token_headers) -
     assert response.status_code == 422
 
 
+def _every_listed_uuid(client, headers) -> set[str]:
+    """Follow ``next_cursor`` to the last page and return every uuid listed."""
+    seen: set[str] = set()
+    cursor = None
+    for _ in range(50):
+        params = {"limit": 100, **({"cursor": cursor} if cursor else {})}
+        body = client.get(_STUCK, params=params, headers=headers).json()
+        seen |= {row["uuid"] for row in body["stuck_files"]}
+        cursor = body["next_cursor"]
+        if cursor is None:
+            return seen
+    raise AssertionError("the listing never ended")
+
+
 def test_the_stuck_listing_hides_another_accounts_file(
-    client, db_session, other_user, user_token_headers
+    client, db_session, normal_user, other_user, user_token_headers
 ) -> None:
+    mine = _orphaned(db_session, normal_user, 1)[0]
     theirs = _orphaned(db_session, other_user, 1)[0]
 
-    response = client.get(_STUCK, params={"limit": 100}, headers=user_token_headers)
+    listed = _every_listed_uuid(client, user_token_headers)
 
-    assert response.status_code == 200
-    assert theirs not in {row["uuid"] for row in response.json()["stuck_files"]}
+    assert mine in listed, "control: the caller's own file must be listed"
+    assert theirs not in listed
 
 
 def test_bulk_recovery_dry_run_answers_its_model(client, admin_token_headers) -> None:

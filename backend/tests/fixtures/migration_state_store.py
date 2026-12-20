@@ -46,13 +46,11 @@ class InMemoryMigrationRedis:
 
 @pytest.fixture
 def migration_state_store(monkeypatch) -> InMemoryMigrationRedis:
-    """Point the migration lock and progress services at an in-memory Redis."""
-    from app.services.embeddings.migration_lock_service import MigrationLockService
+    """Point the migration progress service at an in-memory Redis."""
     from app.services.embeddings.migration_progress_service import MigrationProgressService
 
     client = InMemoryMigrationRedis()
     # The services cache the client they resolved, and the module-level instances outlive a
     # test, so the class-level accessors are what is replaced (undone on teardown).
-    monkeypatch.setattr(MigrationLockService, "_redis", property(lambda _self: client))
     monkeypatch.setattr(MigrationProgressService, "redis_client", property(lambda _self: client))
     return client

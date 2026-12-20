@@ -40,6 +40,7 @@ HOOK_GUARDS=(
     "nuia=guard-nuia"
     "api-boundary=guard-api-boundary"
     "sql-layer=guard-sql-layer"
+    "status-writes=guard-status-writes"
     "query-bounds=guard-query-bounds"
     "raw-env=guard-raw-env"
     "plan-coverage=plan-coverage"

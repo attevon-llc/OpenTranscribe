@@ -300,6 +300,47 @@ def test_retry_increments_retry_count(client, user_token_headers, normal_user, d
     assert mf.retry_count == 2
 
 
+def test_retry_keeps_the_run_it_just_started_alive(
+    client, user_token_headers, normal_user, db_session, pipeline_stages
+):
+    """The route must not fail the run it just dispatched (D-004).
+
+    The handler used to dispatch (a new ``in_progress`` transcription row, file PROCESSING),
+    then set the file PENDING and fail every pending/in_progress row, the new one included.
+    Transcription rows are run-fenced, so the run's later active-status writes were dropped.
+    """
+    from app.models.task import Task
+
+    mf = _make_file(db_session, normal_user, file_status="error", retry_count=1)
+    stale = Task(
+        id="stale-run",
+        user_id=normal_user.id,
+        media_file_id=mf.id,
+        task_type="summary",
+        status="in_progress",
+        progress=0.1,
+        created_at=datetime.now(UTC) - timedelta(hours=1),
+    )
+    db_session.add(stale)
+    db_session.commit()
+
+    response = client.post(f"/api/my-files/{mf.uuid}/retry", headers=user_token_headers)
+    assert response.status_code == status.HTTP_200_OK
+    assert len(pipeline_stages) == 1
+
+    db_session.expire_all()
+    rows = (
+        db_session.query(Task)
+        .filter(Task.media_file_id == mf.id, Task.task_type == "transcription")
+        .order_by(Task.created_at.desc())
+        .all()
+    )
+    assert rows, "the retry created no transcription row"
+    assert rows[0].status == "in_progress", rows[0].error_message
+    assert mf.status == "processing"
+    assert db_session.get(Task, "stale-run").status == "failed"
+
+
 def test_retry_honours_admin_ceiling(client, user_token_headers, normal_user, db_session):
     """The live route (`POST /my-files/{uuid}/retry`, the one `UserFileStatus.svelte`
     actually calls) must refuse a retry once the admin-tunable ceiling is reached —

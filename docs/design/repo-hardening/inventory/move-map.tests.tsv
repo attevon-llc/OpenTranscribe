@@ -1056,6 +1056,7 @@ backend/tests/fixtures/redis_fakes.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/refresh_token_rows.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/released_schemas/v0.6.0.sql.txt	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/released_schemas/v0.6.1.sql.txt	keep	keep	-	-	-	keep	-
+backend/tests/fixtures/repo_scan.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/scale_seed_bundle.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/schema_probes.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/search_corpus.py	keep	keep	-	-	-	keep	-
@@ -4082,6 +4083,7 @@ backend/tests/unit/tooling/test_release_test_shard_guards.py	keep	keep	-	-	-	kee
 backend/tests/unit/tooling/test_release_test_shard_runners.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_test_shards.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_wait_intervals.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_repo_scan_cache.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_requirements_consumers.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_run_auth_e2e_start_flags.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_run_backend_tests_harness_verdict.py	keep	keep	-	-	-	keep	-

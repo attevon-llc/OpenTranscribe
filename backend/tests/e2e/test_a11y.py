@@ -38,6 +38,7 @@ Requirements:
 
 from __future__ import annotations
 
+import functools
 from pathlib import Path
 from typing import Any
 
@@ -94,6 +95,7 @@ PUBLIC_ROUTES = {
 }
 
 
+@functools.cache
 def _routes_without_scan() -> list[str]:
     """Routes under ``frontend/src/routes`` that render a page but have no scan entry."""
     found = {
@@ -103,12 +105,14 @@ def _routes_without_scan() -> list[str]:
     return sorted(found - ROUTE_SURFACES.keys())
 
 
-_UNSCANNED = _routes_without_scan()
-if _UNSCANNED:
-    raise pytest.UsageError(
+def test_every_frontend_route_has_an_axe_scan_entry() -> None:
+    """A page added without a ROUTE_SURFACES entry would never be scanned; the walk runs here, not at import."""
+    unscanned = _routes_without_scan()
+    assert not unscanned, (
         "frontend routes with no axe scan entry in ROUTE_SURFACES (test_a11y.py): "
-        + ", ".join(_UNSCANNED)
+        + ", ".join(unscanned)
     )
+
 
 # This module used to define its own ``FRONTEND_URL`` constant here. A module constant is
 # evaluated at import time, so it could not see ``--base-url`` and this file always drove

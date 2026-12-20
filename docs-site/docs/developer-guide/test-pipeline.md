@@ -182,8 +182,8 @@ them to legs, as Turborepo's inputs select tasks. A path selects the legs of eve
 no rule matches selects its top folder's full set; a `[[global]]` path (lock files, `conftest.py`, Dockerfiles,
 compose files, `scripts/lib/**`, the hook config) selects its area's full set, or every area's. `check-hooks`
 (pre-commit on the changed files, both stages) runs for any change. The legs are existing commands: `run-backend-tests.sh --affected`,
-`vitest related --run`, and the static legs `1.6`, `1.8` and `1.11`. The engine leg (nextest on reverse
-dependencies) reads "not available" until `engine-cargo-hook.sh` has an arm for it. `check` starts no
+`vitest related --run`, and the static legs `1.6`, `1.8` and `1.11`; an engine change runs the engine
+hooks (`check-hooks`) and no other leg. `check` starts no
 stack, writes no result record and no durations; the smoke a stack would give runs in `prep`'s `test`
 leg. `--only` runs the named legs whatever changed.
 

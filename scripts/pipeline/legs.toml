@@ -112,6 +112,8 @@ description = "deployment matrix validation"
 command = 'scripts/guards/validate-deployments.sh'
 modes = ["check", "prep", "round"]
 cpu = 2
+# It validates the untracked .env when one exists, which no key covers.
+cacheable = false
 expected_s = 50
 timeout_s = 600
 
@@ -158,6 +160,8 @@ modes = ["check", "prep", "round"]
 cpu = 2
 inputs = "L2"
 input_globs = ["deploy/helm/**"]
+# It runs pinned tool images: the docker version is part of what it proves.
+env_class = "stack"
 expected_s = 56
 timeout_s = 600
 
@@ -365,17 +369,6 @@ env_class = "node"
 expected_s = 60
 timeout_s = 900
 
-[[leg]]
-id = "check-engine"
-description = "check: nextest on the reverse dependencies of the changed engine crates"
-command = 'scripts/engine/engine-cargo-hook.sh rdeps'
-modes = ["check"]
-cpu = 4
-env_class = "rust"
-expected_s = 300
-timeout_s = 3600
-pending = "not available: scripts/engine/engine-cargo-hook.sh has no rdeps arm"
-
 # Round: the upgrade-source images (backend and frontend of each Scenario B source) are local before
 # the B scenarios start; the rehearsal's own phase pulls only what is missing, so this moves the
 # download out of the scenario wall.
@@ -401,7 +394,8 @@ track = "D"
 resources = ["docker-build"]
 contract = "smoke"
 inputs = "L2"
-input_globs = ["frontend/Dockerfile.dev", "frontend/docker-entrypoint.dev.sh", "frontend/package.json", "frontend/package-lock.json", "scripts/test/test-frontend-dev-nonroot.sh"]
+# Dockerfile.dev runs `COPY . .` from frontend/: the whole build context is an input.
+input_globs = ["frontend/**", "scripts/test/test-frontend-dev-nonroot.sh"]
 env_class = "stack"
 expected_s = 240
 timeout_s = 1800

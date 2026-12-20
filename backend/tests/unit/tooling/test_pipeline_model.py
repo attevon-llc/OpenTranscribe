@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -152,3 +153,32 @@ def test_the_release_test_leg_waits_for_the_frontend_proof_it_reads() -> None:
     leg = model.load(PIPELINE / "legs.toml").legs["test"]
     assert leg.proof_env == {"OT_FRONTEND_PROVEN_BY": "1.1b"}
     assert "1.1b" in leg.after
+
+
+def _tracked(prefix: str) -> list[str]:
+    done = subprocess.run(
+        ["git", "ls-files", "--", prefix],
+        cwd=PIPELINE.parents[1],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=60,
+    )
+    return done.stdout.splitlines()
+
+
+def test_the_dev_frontend_image_key_covers_its_whole_build_context() -> None:
+    """D-017: Dockerfile.dev runs ``COPY . .`` from frontend/, so any frontend file is an input."""
+    impact = load("impact")
+    leg = model.load(PIPELINE / "legs.toml").legs["frontend-dev-nonroot"]
+    files = _tracked("frontend")
+    assert len(files) > 100, "the control: the frontend tree is listed"
+    missed = [f for f in files if not any(impact.matches(f, g) for g in leg.input_globs)]
+    assert missed == [], missed[:5]
+
+
+def test_legs_that_read_the_host_or_an_untracked_env_never_reuse_a_stale_pass() -> None:
+    """D-017: 1.11 runs pinned images (docker), 1.6 reads the untracked ``.env``."""
+    table = model.load(PIPELINE / "legs.toml")
+    assert table.legs["1.11"].env_class == "stack"
+    assert not table.legs["1.6"].cacheable

@@ -206,14 +206,14 @@ LEGS=(
 
 # --reuse: the legs whose verdict follows from the tree, the declared environment and the tools of
 # the named fingerprint classes (scripts/pipeline/cache.py). Never here: 1.9 asks advisory
-# databases that change daily, and stages 2-4 read a running stack, registries and images.
+# databases that change daily, 1.6 validates the untracked .env, and stages 2-4 read a running
+# stack, registries and images.
 # id|fingerprint classes
 REUSABLE_LEGS=(
     "1.1|hooks python node rust"
     "1.1b|hooks python node"
     "1.1e|hooks rust"
     "1.2|python stack"
-    "1.6|python stack"
     "1.8|python"
     "1.10|python stack"
     "1.11|python stack"

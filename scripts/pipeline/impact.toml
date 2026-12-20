@@ -12,7 +12,8 @@
 [areas]
 backend = ["check-backend", "1.8"]
 frontend = ["check-vitest"]
-engine = ["check-engine"]
+# The engine's checks are its pre-commit hooks (fmt, clippy, test ...): check-hooks runs them.
+engine = []
 deploy = ["1.6", "1.11"]
 scripts = ["check-backend", "1.6"]
 docs = []
@@ -75,10 +76,6 @@ legs = ["check-backend"]
 [[rule]]
 globs = ["frontend/src/**", "frontend/tests/**", "frontend/static/**"]
 legs = ["check-vitest"]
-
-[[rule]]
-globs = ["engine/**"]
-legs = ["check-engine"]
 
 [[rule]]
 globs = ["deploy/helm/**"]

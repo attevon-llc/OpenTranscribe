@@ -2,10 +2,11 @@
 """Shard the two pre-commit legs of test-matrix.sh into one pipeline leg per hook id.
 
 Leg 1.1 runs ``SKIP=$SUPERSEDED_COMMIT_HOOKS safe-precommit.sh run --all-files`` and leg 1.1b
-runs ``SKIP=$ENGINE_GATE_HOOKS safe-precommit.sh run --all-files --hook-stage pre-push``.
-``test-matrix.sh`` reads both skip lists from ``.github/workflows/pre-commit.yml``; this module
-reads the same lines, so the shards cannot drift from the legs they replace. The engine gate
-hooks are owned by leg 1.1e and never appear here.
+runs ``SKIP=$ENGINE_GATE_HOOKS,$CHART_GATE_HOOKS safe-precommit.sh run --all-files --hook-stage
+pre-push``. ``test-matrix.sh`` reads the skip lists from ``.github/workflows/pre-commit.yml``;
+this module reads the same lines, so the shards cannot drift from the legs they replace. The
+engine gate hooks are owned by leg 1.1e and the chart gate (``helm-static``, the same
+``deploy/helm/tests/static.sh``) by leg 1.11, so neither appears here.
 
 A shard is ``pre-commit run <hook-id> --all-files [--hook-stage pre-push]``
 (https://pre-commit.com/#pre-commit-run). A hook with no ``stages`` takes ``default_stages``,
@@ -36,8 +37,11 @@ WORKFLOW = REPO_ROOT / '.github' / 'workflows' / 'pre-commit.yml'
 LOCK_DIR = '.test-matrix/pipeline/locks'
 
 STAGES = ('pre-commit', 'pre-push')
-#: The workflow variable test-matrix.sh skips for each leg (1.1 and 1.1b).
-SKIP_VARIABLE = {'pre-commit': 'SUPERSEDED_COMMIT_HOOKS', 'pre-push': 'ENGINE_GATE_HOOKS'}
+#: The workflow variables test-matrix.sh skips for each leg (1.1 and 1.1b).
+SKIP_VARIABLE = {
+    'pre-commit': ('SUPERSEDED_COMMIT_HOOKS',),
+    'pre-push': ('ENGINE_GATE_HOOKS', 'CHART_GATE_HOOKS'),
+}
 LEG_PREFIX = {'pre-commit': 'hooks-commit', 'pre-push': 'hooks-push'}
 
 #: Measured walls (plan section 1) for the hooks that are not cheap; everything else is small.
@@ -82,11 +86,14 @@ class HookLeg:
 
 def skip_hooks(stage: str, workflow_path: Path = WORKFLOW) -> set[str]:
     """Hook ids the leg for ``stage`` skips, read as test-matrix.sh's sed does."""
-    name = SKIP_VARIABLE[stage]
-    match = re.search(rf'^  {name}: (.*)$', workflow_path.read_text(), re.MULTILINE)
-    if not match:
-        raise ValueError(f'{name} not found in {workflow_path}')
-    return {item for item in match.group(1).strip().split(',') if item}
+    text = workflow_path.read_text()
+    skipped: set[str] = set()
+    for name in SKIP_VARIABLE[stage]:
+        match = re.search(rf'^  {name}: (.*)$', text, re.MULTILINE)
+        if not match:
+            raise ValueError(f'{name} not found in {workflow_path}')
+        skipped |= {item for item in match.group(1).strip().split(',') if item}
+    return skipped
 
 
 def stage_hook_ids(stage: str, config_path: Path = CONFIG) -> list[str]:

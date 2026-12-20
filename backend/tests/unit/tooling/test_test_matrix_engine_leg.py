@@ -6,8 +6,9 @@ from the workflow, https://pre-commit.com/#temporarily-disabling-hooks) and leg 
 push-stage arms, started first and collected with bash ``wait <pid>`` (GNU Bash manual, "Job
 Control Builtins"), so the engine compile overlaps the other stage-1 legs.
 
-The partition test is the deciding check: every push-stage hook id runs exactly once across 1.1b
-and 1.1e, whatever is added to the config or the workflow later.
+The partition test is the deciding check: every push-stage hook id runs exactly once across 1.1b,
+1.1e and 1.11 (the chart gate hook ``helm-static`` runs the script leg 1.11 runs, so 1.1b skips
+``CHART_GATE_HOOKS`` as CI does), whatever is added to the config or the workflow later.
 """
 
 from __future__ import annotations
@@ -68,9 +69,18 @@ def _arms_of_1_1e() -> list[str]:
 def test_every_push_stage_hook_runs_exactly_once_across_1_1b_and_1_1e() -> None:
     push = {h["id"] for h in _hooks() if "pre-push" in h["stages"]}
     legs = _legs()
-    assert "SKIP=$OT_ENGINE_GATE_HOOKS " in legs["1.1b"] and "--hook-stage pre-push" in legs["1.1b"]
-    skipped = set(_yaml(WORKFLOW)["env"]["ENGINE_GATE_HOOKS"].split(","))
+    assert "SKIP=$OT_ENGINE_GATE_HOOKS,$OT_CHART_GATE_HOOKS " in legs["1.1b"]
+    assert "--hook-stage pre-push" in legs["1.1b"]
+    env = _yaml(WORKFLOW)["env"]
+    skipped = set(env["ENGINE_GATE_HOOKS"].split(",")) | set(env["CHART_GATE_HOOKS"].split(","))
     in_1_1b = push - skipped
+    in_1_11 = {
+        h["id"] for h in _hooks() if "pre-push" in h["stages"] and h.get("entry") == legs["1.11"]
+    }
+    assert in_1_11 == {"helm-static"}, "leg 1.11 runs exactly the chart gate hook's script"
+    assert push & set(env["CHART_GATE_HOOKS"].split(",")) == in_1_11, (
+        "a skipped chart hook no leg runs"
+    )
     by_arm = {
         h["entry"].split()[1]: h["id"]
         for h in _hooks()
@@ -82,8 +92,9 @@ def test_every_push_stage_hook_runs_exactly_once_across_1_1b_and_1_1e() -> None:
     assert not unknown, f"leg 1.1e runs arms that are no push-stage hook: {unknown}"
     in_1_1e = {by_arm[arm] for arm in arms}
     assert not in_1_1b & in_1_1e, f"hooks run in both legs: {in_1_1b & in_1_1e}"
-    assert in_1_1b | in_1_1e == push, (
-        f"push-stage hooks neither leg runs: {push - in_1_1b - in_1_1e}"
+    assert not (in_1_1b | in_1_1e) & in_1_11, "a chart hook runs in 1.11 and again"
+    assert in_1_1b | in_1_1e | in_1_11 == push, (
+        f"push-stage hooks no leg runs: {push - in_1_1b - in_1_1e - in_1_11}"
     )
 
 

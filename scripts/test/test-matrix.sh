@@ -82,6 +82,13 @@ OT_ENGINE_GATE_HOOKS="$(sed -n 's/^  ENGINE_GATE_HOOKS: //p' .github/workflows/p
     echo "test-matrix: ENGINE_GATE_HOOKS not found in .github/workflows/pre-commit.yml" >&2; exit 1
 }
 export OT_ENGINE_GATE_HOOKS
+# The chart gate hook (helm-static runs deploy/helm/tests/static.sh), which CI SKIPs because
+# helm.yml runs it: leg 1.1b skips it too, because leg 1.11 runs the same script.
+OT_CHART_GATE_HOOKS="$(sed -n 's/^  CHART_GATE_HOOKS: //p' .github/workflows/pre-commit.yml)"
+[[ -n "$OT_CHART_GATE_HOOKS" ]] || {
+    echo "test-matrix: CHART_GATE_HOOKS not found in .github/workflows/pre-commit.yml" >&2; exit 1
+}
+export OT_CHART_GATE_HOOKS
 
 # shellcheck source=scripts/lib/log.sh
 source "$SCRIPT_DIR/../lib/log.sh"
@@ -149,8 +156,9 @@ LEGS=(
     "1.1|1|safe-precommit full run|SKIP=\$OT_SUPERSEDED_COMMIT_HOOKS scripts/dev/safe-precommit.sh run --all-files|standard"
     # The push-stage tier (frontend production build, whole-tree bandit): `--all-files` alone runs
     # default-stage hooks only, so leg 1.1 does not prove what CI's second pre-commit step proves.
-    # The engine gate hooks are skipped, as CI's push leg skips them: leg 1.1e runs them.
-    "1.1b|1|safe-precommit push-stage run|SKIP=\$OT_ENGINE_GATE_HOOKS scripts/dev/safe-precommit.sh run --all-files --hook-stage pre-push|standard"
+    # The engine gate hooks are skipped, as CI's push leg skips them: leg 1.1e runs them. So is the
+    # chart gate hook: leg 1.11 runs the same deploy/helm/tests/static.sh.
+    "1.1b|1|safe-precommit push-stage run|SKIP=\$OT_ENGINE_GATE_HOOKS,\$OT_CHART_GATE_HOOKS scripts/dev/safe-precommit.sh run --all-files --hook-stage pre-push|standard"
     # The push-stage engine arms, through the entry engine.yml and the hooks call. Started first
     # and in the background (BACKGROUND_LEGS): the engine compile is the longest part of stage 1
     # and shares nothing with the other legs but the cargo target dir, whose lock serialises

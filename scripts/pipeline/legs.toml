@@ -181,11 +181,15 @@ id = "verify"
 description = "release verify"
 command = 'scripts/release/release.sh verify {version}'
 modes = ["prep", "round"]
+# 30-verify.sh records the deployment matrix, the dependency audit and the docs build from these
+# legs' status rows (same clean commit, PASS) instead of running them a second time.
+after = ["1.6", "1.9", "1.1b"]
 cpu = 2
 track = "D"
 resources = ["release-gate"]
 inputs = "none"
 cacheable = false
+proof_env = { OT_DEPLOYMENTS_PROVEN_BY = "1.6", OT_AUDIT_PROVEN_BY = "1.9", OT_DOCS_PROVEN_BY = "1.1b" }
 expected_s = 90
 timeout_s = 1800
 
@@ -222,6 +226,8 @@ description = "release test on the built legs: integration gate, e2e, frontend, 
 command = 'scripts/release/release.sh test {version}'
 modes = ["prep", "round"]
 deps = ["build"]
+# Ordering only: the frontend proof (proof_env) exists only once 1.1b has ended.
+after = ["1.1b"]
 cpu = 4
 track = "D"
 resources = ["gpu:shards", "ports:test-1", "browser"]

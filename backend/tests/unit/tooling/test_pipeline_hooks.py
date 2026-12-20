@@ -75,18 +75,35 @@ def test_commit_legs_partition_leg_1_1(hooks: ModuleType) -> None:
 def test_push_legs_partition_leg_1_1b_and_exclude_engine_hooks(hooks: ModuleType) -> None:
     legs = {leg.hook_id for leg in hooks.hook_legs(stage="pre-push")}
     engine = _workflow_list("ENGINE_GATE_HOOKS")
+    chart = _workflow_list("CHART_GATE_HOOKS")
     oracle = _oracle_ids("pre-push")
-    assert legs == oracle - engine
+    assert legs == oracle - engine - chart
     assert not legs & engine
     assert not {i for i in legs if i.startswith("engine-")}
+
+
+def test_the_chart_gate_runs_once_in_leg_1_11_not_again_as_a_push_shard(hooks: ModuleType) -> None:
+    """D-016: hook helm-static runs deploy/helm/tests/static.sh, which leg 1.11 already runs."""
+    legs = {leg.hook_id for leg in hooks.hook_legs(stage="pre-push")}
+    assert "helm-static" in _oracle_ids("pre-push"), "the control: helm-static is a push hook"
+    assert "helm-static" in _workflow_list("CHART_GATE_HOOKS")
+    assert "helm-static" not in legs
+    text = TEST_MATRIX.read_text()
+    assert (
+        "SKIP=\\$OT_ENGINE_GATE_HOOKS,\\$OT_CHART_GATE_HOOKS scripts/dev/safe-precommit.sh" in text
+    )
+    assert '"1.11|1|helm chart static checks|deploy/helm/tests/static.sh|standard"' in text
 
 
 def test_skip_sources_are_the_ones_test_matrix_reads(hooks: ModuleType) -> None:
     text = TEST_MATRIX.read_text()
     assert "s/^  SUPERSEDED_COMMIT_HOOKS: //p" in text
     assert "s/^  ENGINE_GATE_HOOKS: //p" in text
+    assert "s/^  CHART_GATE_HOOKS: //p" in text
     assert hooks.skip_hooks("pre-commit") == _workflow_list("SUPERSEDED_COMMIT_HOOKS")
-    assert hooks.skip_hooks("pre-push") == _workflow_list("ENGINE_GATE_HOOKS")
+    assert hooks.skip_hooks("pre-push") == _workflow_list("ENGINE_GATE_HOOKS") | _workflow_list(
+        "CHART_GATE_HOOKS"
+    )
 
 
 def test_leg_ids_and_commands_are_unique_and_stage_correct(hooks: ModuleType) -> None:
@@ -125,7 +142,10 @@ def test_planted_config_changes_the_partition(hooks: ModuleType, tmp_path: Path)
         "      - {id: sup, name: s, entry: 'true', language: system}\n"
     )
     workflow = tmp_path / "wf.yml"
-    workflow.write_text("env:\n  SUPERSEDED_COMMIT_HOOKS: sup\n  ENGINE_GATE_HOOKS: engine-x\n")
+    workflow.write_text(
+        "env:\n  SUPERSEDED_COMMIT_HOOKS: sup\n  ENGINE_GATE_HOOKS: engine-x\n"
+        "  CHART_GATE_HOOKS: chart-x\n"
+    )
     legs = hooks.hook_legs(config_path=config, workflow_path=workflow)
     assert sorted(x.leg_id for x in legs) == [
         "hooks-commit:a",

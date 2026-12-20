@@ -41,15 +41,14 @@ its exit-code contract and its bounds. The header of the file documents every ke
   character for character; `test_pipeline_legs_sync.py` fails when the two drift, when a matrix
   leg has no pipeline leg, or when a command names a script that does not exist.
 
-`ot-pipeline --dry-run` refuses (exit 2) a plan in which two legs would run the same command
-line.
+`ot-pipeline --dry-run` refuses (exit 2) a plan in which two legs would run the same command line.
 
 ## Hook shards
 
-Legs 1.1 (commit stage) and 1.1b (push stage) are groups. The loader replaces each with one leg
-per pre-commit hook, `hooks-commit:<id>` and `hooks-push:<id>`, taken from
-`scripts/pipeline/hooks.py`, which reads the same skip lists from
-`.github/workflows/pre-commit.yml` as `test-matrix.sh`. A shard runs:
+Legs 1.1 (commit stage) and 1.1b (push stage) are groups. The loader replaces each with one leg per
+pre-commit hook, `hooks-commit:<id>` and `hooks-push:<id>`, taken from `scripts/pipeline/hooks.py`, which
+reads the same skip lists from `.github/workflows/pre-commit.yml` as `test-matrix.sh` (1.1 skips
+`SUPERSEDED_COMMIT_HOOKS`, 1.1b `ENGINE_GATE_HOOKS` and `CHART_GATE_HOOKS`). A shard runs:
 
 ```bash
 env OT_PRECOMMIT_LOCK=.test-matrix/pipeline/locks/<leg>.lock \
@@ -58,12 +57,19 @@ env OT_PRECOMMIT_LOCK=.test-matrix/pipeline/locks/<leg>.lock \
 
 - **Per-leg lock.** Each shard takes its own `safe-precommit.sh` lock file; with the shared
   default lock the shards would refuse each other. `--all-files` runs never stash the tree.
-- **Partition proof.** `test_pipeline_hooks.py` checks, with pre-commit's own loader, that the
-  shards plus the skipped hook ids are exactly the hooks of the stage, none twice and none
-  missing. The engine gate hooks are not shards: leg 1.1e runs them.
+- **Partition proof.** `test_pipeline_hooks.py` checks, with pre-commit's own loader, that the shards plus
+  the skipped hook ids are exactly the hooks of the stage, none twice and none missing. The engine gate
+  hooks are not shards (leg 1.1e runs them), nor is `helm-static` (leg 1.11 runs its script).
 - **The group verdict.** A group passes only when every shard passed. Its `status.tsv` row
-  (`1.1b PASS <commit>`) is the frontend proof that `release.sh test` re-checks through
-  `OT_FRONTEND_PROVEN_BY`.
+  (`1.1b PASS <commit>`) is the frontend proof `release.sh test` re-checks (`OT_FRONTEND_PROVEN_BY`).
+
+**One check, one leg.** A later leg reads an earlier leg's `status.tsv` row (`proof_env`) instead of
+repeating its check, and re-checks the row (clean tree, HEAD, PASS), so a stale value only costs the skip.
+`test` runs after 1.1b and skips the frontend phase on its row. `verify` runs after 1.6, 1.9 and 1.1b and
+records the deployment matrix, the dependency audit and the docs build from their rows
+(`OT_DEPLOYMENTS_PROVEN_BY`, `OT_AUDIT_PROVEN_BY`, `OT_DOCS_PROVEN_BY`); run alone it runs them. Legs 1.2
+and 1.10 stay beside `test` on purpose: they run on the host venv (Python 3.12) before any image exists,
+`test` inside the built image (Python 3.13), so each proves what the other cannot.
 
 ## The checkout belongs to the run
 
@@ -73,9 +79,8 @@ while they run:
 - they refuse to start while `.git/index.lock` exists or another `safe-precommit.sh` run holds
   the checkout's lock, and they hold that lock for the whole run;
 - after every leg they compare HEAD and `git status`; if either changed (a plain `git commit`
-  stashes and moves HEAD), that leg FAILs as "not evidence" and no further leg starts.
-
-Commit in another worktree while a run is in progress.
+  stashes and moves HEAD), that leg FAILs as "not evidence" and no further leg starts. Commit in
+  another worktree while a run is in progress.
 
 ## Resources and scheduling
 
@@ -139,13 +144,13 @@ interrupt, running legs are recorded ABORT and legs that never started NOT-RUN.
 
 ## What is wired
 
-- The smoke legs `2b`, `2c` and `2d` each run `scripts/test/smoke-on-built.sh <leg> <version>`: it
-  starts a `--fresh` stack on the leg's own port block (`smoke-b`, `smoke-c`, `smoke-d`, offsets from
-  `scripts/lib/port_blocks.py`) from the built images (`--local-images`), runs the existing smoke
-  against it, and always removes the stack from an `EXIT` trap with `--keep-images`, so the later legs
-  still have the built images. The exit code is the smoke's (0 pass, 4 not measured). `2b` adds
-  `--gpu-scale` on the cards granted to the leg, `2d` starts the lite (CPU-only) profile.
-- `3-pki` runs on the `pki` port block of its own fresh stack and no longer holds the stock names.
+- The smoke legs `2b`, `2c` and `2d` each run `scripts/test/smoke-on-built.sh <leg> <version>`: it starts a
+  `--fresh` stack on the leg's own port block (`smoke-b`, `smoke-c`, `smoke-d`, offsets from
+  `scripts/lib/port_blocks.py`) from the built images (`--local-images`), runs the existing smoke against it,
+  and always removes the stack from an `EXIT` trap with `--keep-images`, so later legs keep the images. The
+  exit code is the smoke's (0 pass, 4 not measured). `2b` adds `--gpu-scale` on the granted cards, `2d`
+  starts the lite (CPU-only) profile.
+- `3-pki` runs on the `pki` port block of its own fresh stack with one GPU slot, not the stock names.
 - `l2-closure` (prep, after `1.1e`) runs `cache.py closure` over the cargo dep-info files and
   demotes the engine leg's result key from L2 to L1 when the build read a file outside its globs;
   the failure shows in `verdict.txt`. The helm leg `1.11` has no closure check yet:
@@ -153,13 +158,11 @@ interrupt, running legs are recorded ABORT and legs that never started NOT-RUN.
 
 ### Exclusive mode and one card
 
-`release-gate` and `stock` legs run alone against the shared names. The default pool is GPU 1 and
-GPU 2 (`OT_GPU_BOOKED=1,2`), so a `gpu:2` leg such as `2b` has two cards to use. `gpu:2` means two
-distinct cards: two slots of one A6000 never place it. With one booked card (for example
-`OT_GPU_BOOKED=1`) it can never be placed: it is NOT-RUN with that reason and `prep` exits 5; the
-single-card legs still run. `smoke-on-built.sh 2b` itself exits 4 (not measured) when it is given
-fewer than two distinct cards, so a hand run on one card never reads as a multi-GPU pass.
-`OT_PIPELINE_GPU_SLOTS=1:1,2:1` overrides the cards and slots, for tests.
+`release-gate` and `stock` legs run alone against the shared names. The default pool is GPU 1 and GPU 2
+(`OT_GPU_BOOKED=1,2`), so a `gpu:2` leg such as `2b` has two distinct cards (two slots of one A6000 never
+place it). With one booked card (`OT_GPU_BOOKED=1`) it is NOT-RUN with that reason and `prep` exits 5; the
+single-card legs still run. `smoke-on-built.sh 2b` exits 4 (not measured) when given fewer than two
+distinct cards. `OT_PIPELINE_GPU_SLOTS=1:1,2:1` overrides the cards and slots, for tests.
 
 ### Environment of a leg
 
@@ -173,13 +176,12 @@ fewer than two distinct cards, so a hand run on one card never reads as a multi-
 
 ## Check mode: the changed paths pick the legs
 
-`check` takes the paths changed since the merge-base with the upstream (`OT_CHECK_BASE` overrides it;
-without either, only the working tree counts): commits, edits and untracked files.
-`scripts/pipeline/impact.toml` maps them to legs, as Turborepo's inputs select tasks. A path selects
-the legs of every `[[rule]]` it matches; a path no rule matches selects its top folder's full set; a
-`[[global]]` path (lock files, `conftest.py`, Dockerfiles, compose files, `scripts/lib/**`, the hook
-config) selects its area's full set, or every area's. `check-hooks` (pre-commit on the changed files,
-both stages) runs for any change. The legs are existing commands: `run-backend-tests.sh --affected`,
+`check` takes the paths changed since the merge-base with the upstream (`OT_CHECK_BASE` overrides it; without
+either, only the working tree counts): commits, edits and untracked files. `scripts/pipeline/impact.toml` maps
+them to legs, as Turborepo's inputs select tasks. A path selects the legs of every `[[rule]]` it matches; a path
+no rule matches selects its top folder's full set; a `[[global]]` path (lock files, `conftest.py`, Dockerfiles,
+compose files, `scripts/lib/**`, the hook config) selects its area's full set, or every area's. `check-hooks`
+(pre-commit on the changed files, both stages) runs for any change. The legs are existing commands: `run-backend-tests.sh --affected`,
 `vitest related --run`, and the static legs `1.6`, `1.8` and `1.11`. The engine leg (nextest on reverse
 dependencies) reads "not available" until `engine-cargo-hook.sh` has an arm for it. `check` starts no
 stack, writes no result record and no durations; the smoke a stack would give runs in `prep`'s `test`

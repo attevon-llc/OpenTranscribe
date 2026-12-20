@@ -106,6 +106,7 @@ CODE_RESIDUAL_COPIES = "takedown_removal_residual_copies"
 #: ``RemovalResult.stopped_because`` values.
 STOPPED_BY_HOLD = "legal_hold"
 STOPPED_BY_CHANGE = "takedown_changed"
+STOPPED_BY_ERROR = "error"
 
 #: Refusal text when another hold covers the file. Fixed: a refusal never echoes a hold's reason.
 REMOVAL_HOLD_REFUSAL = (
@@ -277,15 +278,18 @@ def remove_file(
         )
 
     state = hold_state(db, snapshot.id)
-    # The flag is the takedown's own only if the operator's takedown placed it. A hold kept on
-    # purpose after a release, and any flag an organization actor meets, is another hold.
-    had_own_hold = (
-        state.platform_flag
-        and actor.authority is TakedownOrigin.PLATFORM
-        and any(link.legal_hold_placed for link in links)
+    # The flag is the takedown's own only if the operator's takedown placed it (an in-force link
+    # records that). A hold kept on purpose after a release, and any flag an organization actor
+    # meets, is another hold. ``takedown_hold`` is true even when the flag is already off: a
+    # retry after a crash between the purge's first commit and its delete finds it lifted, and must
+    # still put it back if this attempt fails too.
+    takedown_hold = actor.authority is TakedownOrigin.PLATFORM and any(
+        link.legal_hold_placed for link in links
     )
+    lifting_now = state.platform_flag and takedown_hold
+    held_extra = {"cleared_legal_hold": lifting_now, "takedown_hold": takedown_hold}
     other_holds = HoldState(
-        platform_flag=state.platform_flag and not had_own_hold,
+        platform_flag=state.platform_flag and not takedown_hold,
         org_hold_uuids=state.org_hold_uuids,
         platform_hold_uuids=state.platform_hold_uuids,
     )
@@ -309,7 +313,7 @@ def remove_file(
             session, snapshot.id, when=datetime.now(UTC), note=reason
         )
         extra: dict = {
-            "cleared_legal_hold": had_own_hold,
+            **held_extra,
             "previous_origin": previous_origin.value if previous_origin else None,
             "link_uuids": [str(u) for u in link_uuids],
             "chat_messages_withdrawn": derived.withdrawn,
@@ -334,7 +338,7 @@ def remove_file(
             residual_errors=len(residual),
         )
 
-    if had_own_hold:
+    if lifting_now:
         # Pending in this transaction (flushed, not committed): the purge's own row-locked first
         # step sees it and its first commit makes it durable, with no moment where the file is
         # unheld and unlocked.
@@ -352,8 +356,34 @@ def remove_file(
     if outcome.get("deleted"):
         audit_outbox.deliver_staged(db)
         logger.info(f"File {snapshot.uuid} removed under an upheld takedown by {actor.role_label}")
-        return RemovalResult(file_uuid=str(snapshot.uuid), removed=True, **recorded)
-    return _not_deleted(db, snapshot, request, outcome, had_own_hold=had_own_hold)
+        # The staged record counted the residuals known at the row delete; the purge's last step
+        # (the surviving centroids' refresh) runs after the commit and can add more.
+        total = len(outcome.get("residual_errors", []))
+        if total > recorded["residual_errors"]:
+            audit_takedown(
+                AuditEventType.ADMIN_FILE_REMOVE,
+                actor=actor,
+                file=snapshot.audit_file(),
+                source_ip=source_ip,
+                user_agent=user_agent,
+                extra={
+                    "link_uuids": list(recorded["link_uuids"]),
+                    "residual_errors": total,
+                    "residual_after_commit": total - recorded["residual_errors"],
+                },
+                outcome=AuditOutcome.PARTIAL,
+                error_code=CODE_RESIDUAL_COPIES,
+            )
+        return RemovalResult(
+            file_uuid=str(snapshot.uuid),
+            removed=True,
+            link_uuids=recorded["link_uuids"],
+            chat_messages_withdrawn=recorded["chat_messages_withdrawn"],
+            residual_errors=total,
+        )
+    return _not_deleted(
+        db, snapshot, request, outcome, takedown_hold=takedown_hold, held_extra=held_extra
+    )
 
 
 def _not_deleted(
@@ -362,19 +392,25 @@ def _not_deleted(
     request: _Request,
     outcome: dict[str, Any],
     *,
-    had_own_hold: bool,
+    takedown_hold: bool,
+    held_extra: dict[str, bool],
 ) -> RemovalResult:
     """Settle a purge that did not delete the row: raise, or report the partial removal."""
     if outcome.get("already_deleted"):
         _fail(db, snapshot, request, code=CODE_NOT_FOUND)
         raise TakedownNoticeError(CODE_NOT_FOUND, 404, "File not found")
-    standing = _restore_hold(db, snapshot, had_own_hold=had_own_hold)
+    standing = _restore_hold(db, snapshot, had_own_hold=takedown_hold)
     refused = bool(outcome.get("refused_legal_hold"))
-    if outcome.get("aborted_after_destroy"):
-        # The stores were already destroyed when the recheck found the file changed or held: say
-        # what was done, not that nothing was.
+    if outcome.get("aborted_after_destroy") or outcome.get("stores_destroyed"):
+        # The stores were already destroyed when the recheck found the file changed or held, or
+        # when a later step failed: say what was done, not that nothing was.
         residual = len(outcome.get("residual_errors", []))
-        stopped = STOPPED_BY_HOLD if refused else STOPPED_BY_CHANGE
+        if refused:
+            stopped = STOPPED_BY_HOLD
+        elif outcome.get("aborted_after_destroy"):
+            stopped = STOPPED_BY_CHANGE
+        else:
+            stopped = STOPPED_BY_ERROR
         audit_takedown(
             AuditEventType.ADMIN_FILE_REMOVE,
             actor=request.actor,
@@ -385,6 +421,7 @@ def _not_deleted(
                 "stopped_because": stopped,
                 "takedown_still_stands": standing,
                 "residual_errors": residual,
+                **held_extra,
             },
             outcome=AuditOutcome.PARTIAL,
             error_code=CODE_STOPPED_AFTER_DESTROY,
@@ -399,14 +436,14 @@ def _not_deleted(
             stopped_because=stopped,
         )
     if refused:
-        _fail(db, snapshot, request, code=LEGAL_HOLD_ERROR_CODE)
+        _fail(db, snapshot, request, code=LEGAL_HOLD_ERROR_CODE, extra=held_extra)
         raise HoldRefusedError({snapshot.id: outcome["hold_state"]})
     if outcome.get("error") == PURGE_NOT_ELIGIBLE:
-        _fail(db, snapshot, request, code=CODE_REMOVAL_NOT_UPHELD)
+        _fail(db, snapshot, request, code=CODE_REMOVAL_NOT_UPHELD, extra=held_extra)
         raise TakedownNoticeError(
             CODE_REMOVAL_NOT_UPHELD, 409, "The takedown changed while the file was being removed"
         )
-    _fail(db, snapshot, request, code=CODE_REMOVAL_FAILED)
+    _fail(db, snapshot, request, code=CODE_REMOVAL_FAILED, extra=held_extra)
     raise TakedownNoticeError(
         CODE_REMOVAL_FAILED,
         500,

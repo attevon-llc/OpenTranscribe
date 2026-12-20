@@ -498,6 +498,11 @@ def release_file(
     file.pre_quarantine_status = None
     if clear_legal_hold:
         file.legal_hold = False
+    elif any(link.legal_hold_placed for link in closed_links):
+        # "Keep the hold" is the operator's explicit choice; a removal in progress may have lifted
+        # the takedown's flag a moment ago (takedown_removal), and the release must not turn that
+        # into losing the hold. A takedown that placed none gets none.
+        file.legal_hold = True
     remaining_origin = origin_after_release(file)
     file.takedown_origin = remaining_origin.value if remaining_origin else None
 

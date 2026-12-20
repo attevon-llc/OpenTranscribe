@@ -443,8 +443,8 @@ def purge_media_file(
     (``tasks/cleanup._select_expired_files``).
 
     Returns ``{"deleted": bool, "file_uuid": str, "error": str | None,
-    "residual_errors": list[dict]}``, plus ``refused_legal_hold: True`` on the
-    refusal above. Never raises.
+    "residual_errors": list[dict]}``, plus ``refused_legal_hold: True`` on the refusal above and
+    ``stores_destroyed: True`` on a failure after phase 2. Never raises.
 
     ``deleted`` reports the **database row** only. ``residual_errors`` is
     non-empty when a copy of the file's data may still exist in object storage
@@ -466,6 +466,7 @@ def purge_media_file(
     file_uuid = str(file.uuid)
     file_id = int(file.id)
     residual: list[dict[str, Any]] = []
+    stores_destroyed = False
 
     try:
         # Phase 1 — check under the row lock, then read (Postgres only).
@@ -480,6 +481,7 @@ def purge_media_file(
 
         # Phase 2 — object storage + OpenSearch. NO transaction is held here.
         residual.extend(_purge_external_copies(plan))
+        stores_destroyed = True
 
         # Phase 3 — write, after the same check under a fresh row lock (docstring). The
         # citation scrub rides the row delete's transaction, so a failed delete never
@@ -532,6 +534,9 @@ def purge_media_file(
             "file_uuid": file_uuid,
             "error": f"Delete failed ({type(e).__name__})",
             "residual_errors": residual,
+            # True when the stores were already destroyed before the failure: the row survives
+            # but its copies may not, which a caller must say rather than call it "unchanged".
+            "stores_destroyed": stores_destroyed,
         }
 
 

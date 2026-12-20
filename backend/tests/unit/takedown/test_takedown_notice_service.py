@@ -425,3 +425,34 @@ def test_a_removed_link_is_closed_and_the_notice_it_ends_is_resolved(
     assert (refused.value.code, refused.value.status_code) == ("takedown_notice_link_closed", 409)
     assert "removed" in refused.value.message
     assert derive_notice_status([link]) == "resolved"
+
+
+# --- a release that keeps the hold keeps it even if the flag was lifted meanwhile (N3) ----------
+
+
+def test_a_release_that_keeps_the_hold_puts_back_a_flag_the_takedown_placed(
+    db_session, normal_user, admin_user
+):
+    """A removal lifts the takedown's flag while it destroys the stores; an operator's
+    ``release(clear_legal_hold=False)`` landing then must still end with the hold on."""
+    file = _file(db_session, normal_user)
+    _quarantine(db_session, file, admin_user)  # legal_hold default: the takedown placed it
+    file.legal_hold = False  # lifted by a removal in progress
+    db_session.commit()
+
+    release_file(db_session, file, actor=TakedownActor.platform(admin_user), clear_legal_hold=False)
+
+    db_session.refresh(file)
+    assert (file.is_quarantined, file.legal_hold) == (False, True)
+
+
+def test_a_release_that_keeps_the_hold_places_none_the_takedown_never_had(
+    db_session, normal_user, admin_user
+):
+    file = _file(db_session, normal_user)
+    _quarantine(db_session, file, admin_user, legal_hold=False)
+
+    release_file(db_session, file, actor=TakedownActor.platform(admin_user), clear_legal_hold=False)
+
+    db_session.refresh(file)
+    assert (file.is_quarantined, file.legal_hold) == (False, False)

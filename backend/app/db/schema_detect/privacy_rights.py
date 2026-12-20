@@ -85,10 +85,11 @@ def probe(cat: Catalog, tables: list[str]) -> PrivacyRightsFacts:
         # v524: the withdrawn marker on both chat tables; the project's is created last.
         has_chat_scope_withdrawn=cat.has_column("chat_project", "scope_withdrawn_at"),
         # v525: the status check is rewritten in place, so the marker is its definition naming
-        # ``removed`` (the shape of v383's ``ck_user_auth_type_valid`` arm).
+        # ``removed`` (the shape of v383's ``ck_user_auth_type_valid`` arm) and the ``removed_at`` column.
         has_takedown_link_removed=cat.has_constraint(
             "ck_takedown_notice_file_status_valid", definition_contains="removed"
-        ),
+        )
+        and cat.has_column("takedown_notice_file", "removed_at"),
     )
 
 

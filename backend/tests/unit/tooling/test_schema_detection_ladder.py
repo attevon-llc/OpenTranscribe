@@ -634,7 +634,10 @@ _MODERN_CHAIN: list[Step] = [
     ),
     step(
         "v525_takedown_link_removed",
-        markers={("constraint_def", "ck_takedown_notice_file_status_valid", "removed")},
+        markers={
+            ("constraint_def", "ck_takedown_notice_file_status_valid", "removed"),
+            col("takedown_notice_file", "removed_at"),
+        },
     ),
 ]
 
@@ -872,6 +875,7 @@ def test_every_probe_runs_oldest_era_first_before_any_verdict(lite):
         ("has_index", "ix_email_notification_config_name_id", "email_notification_config"),  # v504
         ("has_column", "chat_project", "scope_withdrawn_at"),  # v524
         ("has_constraint", "ck_takedown_notice_file_status_valid", "removed", False),  # v525
+        ("has_column", "takedown_notice_file", "removed_at"),  # v525, second marker
     ]
     positions = [head.calls.index(anchor) for anchor in anchors]
     assert positions == sorted(positions), f"probe eras ran out of order: {positions}"

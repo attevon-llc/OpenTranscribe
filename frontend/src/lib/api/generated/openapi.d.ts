@@ -23105,7 +23105,7 @@ export interface components {
             residual_errors: number;
             /**
              * Stopped Because
-             * @description ``legal_hold`` or ``takedown_changed`` when ``removed`` is false.
+             * @description ``legal_hold``, ``takedown_changed`` or ``error`` when ``removed`` is false.
              */
             stopped_because?: string | null;
             /** Uuid */

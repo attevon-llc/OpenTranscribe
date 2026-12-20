@@ -182,8 +182,13 @@ What it does: lifts the takedown's own hold (the `legal_hold` flag and the stora
 destroys the file through the one canonical purge with the legal tier, and in the purge's own
 row-delete transaction closes every notice record of the file that is in force at that moment as
 `removed` and stages the audit event. The destroy and the record of it therefore commit together or
-not at all; a record that cannot be written keeps the file, puts the hold back and answers 500
-`takedown_removal_failed` (retry). The upheld decision's own `outcome_at` and `outcome_note` are kept;
+not at all. A failure before any store is touched answers 500 `takedown_removal_failed` and changes
+nothing. A failure after the stores were destroyed (a record that cannot be written, for example)
+rolls the row delete back with its record, so the file, its answers and its links stay, but the
+copies are gone: it answers 200 with `removed: false` and `stopped_because: error`, audited `partial`,
+and a retry finishes the removal. Either way the takedown's hold is put back, and a retry after a
+crash that left the flag lifted restores it too (the record that the takedown placed a hold is the
+link's `legal_hold_placed`). The upheld decision's own `outcome_at` and `outcome_note` are kept;
 `removed_at` is the removal, and an undecided record gets the removal time as its outcome time. The
 notice records outlive the file (they name it by its snapshot uuid), and the event is audited as
 `admin.file.remove` with the link uuids and counts, never the file's name or content.
@@ -191,12 +196,14 @@ notice records outlive the file (they name it by its snapshot uuid), and the eve
 The stores are destroyed with no transaction open, so something can change meanwhile. The purge
 rechecks, under the row lock and before the row delete, that the file is still quarantined with an
 `upheld` record and still unheld by anyone else. If a release landed, or another hold, the row is kept
-and the answer is 200 with `removed: false` and `stopped_because` (`takedown_changed` or `legal_hold`):
+and the answer is 200 with `removed: false` and `stopped_because` (`takedown_changed`, `legal_hold` or `error`):
 the copies are already destroyed, which the answer and an audit event with outcome `partial` say, the
 takedown's hold is put back only when the takedown still stands, and a release's outcome is never
-undone or rewritten as a removal. A notice recorded during the destroy is closed with the rest. If a
+undone or rewritten as a removal. A `release` that keeps the hold (`clear_legal_hold=false`) and lands
+meanwhile still ends with the hold on, even though the removal had lifted the flag a moment before. A notice recorded during the destroy is closed with the rest. If a
 copy in object storage or the search index survives a destroy that finished, the answer has
-`complete: false` and the audit outcome is `partial`; the file row is gone either way. On a bucket with
+`complete: false` and the audit outcome is `partial` (a residual found only after the commit, in the
+last refresh of the speaker aggregates, is a second `partial` event, because the first is already final); the file row is gone either way. On a bucket with
 object lock the object may outlive the row for that reason and need manual cleanup (the
 `residual_errors` count says how many copies).
 

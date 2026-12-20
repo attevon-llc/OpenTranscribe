@@ -28,6 +28,14 @@ from app.models.takedown import TakedownNoticeFile
 from app.models.takedown import TakedownNotification
 from app.models.user import User
 
+#: The statuses of a link still in force: exactly the predicate of the partial index
+#: ``ix_takedown_notice_file_live``, so a read for them is served by it.
+LINKS_IN_FORCE = (
+    TakedownLinkStatus.OPEN.value,
+    TakedownLinkStatus.COUNTER_NOTICE.value,
+    TakedownLinkStatus.UPHELD.value,
+)
+
 
 def notice_by_uuid(db: Session, notice_uuid: object) -> TakedownNotice | None:
     """The notice with this external uuid, or ``None``."""
@@ -54,24 +62,17 @@ def organization_uuid_by_id(db: Session, organization_id: int) -> uuid_pkg.UUID 
 
 
 def links_in_force_of_file(db: Session, file_id: int) -> list[TakedownNoticeFile]:
-    """Every link of ``file_id`` that is not yet released (a file may carry several)."""
+    """Every link of ``file_id`` still in force: open, contested or upheld (a file may carry several)."""
     return list(
         db.scalars(
             select(TakedownNoticeFile)
             .where(
                 TakedownNoticeFile.file_id == file_id,
-                TakedownNoticeFile.status != TakedownLinkStatus.RELEASED.value,
+                TakedownNoticeFile.status.in_(LINKS_IN_FORCE),
             )
             .order_by(TakedownNoticeFile.id)
         )
     )
-
-
-_IN_FORCE = (
-    TakedownLinkStatus.OPEN.value,
-    TakedownLinkStatus.COUNTER_NOTICE.value,
-    TakedownLinkStatus.UPHELD.value,
-)
 
 
 def close_links_as_removed(
@@ -98,7 +99,7 @@ def close_links_as_removed(
         .where(
             TakedownNoticeFile.file_id == file_id,
             # Exactly the predicate of the partial index ``ix_takedown_notice_file_live``.
-            TakedownNoticeFile.status.in_(_IN_FORCE),
+            TakedownNoticeFile.status.in_(LINKS_IN_FORCE),
         )
         .values(**values)
         .returning(TakedownNoticeFile.uuid)

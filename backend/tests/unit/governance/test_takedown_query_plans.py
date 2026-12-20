@@ -232,3 +232,20 @@ def test_a_notice_over_many_owners_looks_the_recipients_up_once(db_session, worl
     )
 
     assert sum(1 for c in statements if 'FROM "user"' in c.statement) == 1
+
+
+def test_a_removed_link_is_not_in_force_for_the_reads_that_say_what_is(db_session, world):
+    """``links_in_force_of_file`` and the review queue's refs read the partial index's own set, so a
+    removed link (whatever its file key says) is never one of them."""
+    from app.services.takedown.takedown_notice_queries import live_notice_refs
+
+    _, _, media_file, _, link, _ = world
+    link.status, link.outcome_at, link.removed_at = "removed", datetime.now(UTC), datetime.now(UTC)
+    db_session.commit()
+
+    assert tq.links_in_force_of_file(db_session, media_file.id) == []
+    assert live_notice_refs(db_session, [media_file.id]) == {}
+    link.status = "upheld"
+    db_session.commit()
+    assert [x.id for x in tq.links_in_force_of_file(db_session, media_file.id)] == [link.id]
+    assert list(live_notice_refs(db_session, [media_file.id])) == [media_file.id]

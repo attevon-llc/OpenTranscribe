@@ -41,7 +41,7 @@ class RemoveActionResponse(BaseModel):
     )
     stopped_because: str | None = Field(
         None,
-        description="``legal_hold`` or ``takedown_changed`` when ``removed`` is false.",
+        description="``legal_hold``, ``takedown_changed`` or ``error`` when ``removed`` is false.",
     )
     link_uuids: list[str] = Field(
         ..., description="The takedown notice records the removal closed as ``removed``."

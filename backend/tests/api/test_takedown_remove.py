@@ -553,7 +553,7 @@ def test_a_notice_recorded_while_the_copies_are_destroyed_is_closed_with_the_rem
 # --- the record and the destroy are one transaction (F2) ----------------------------------
 
 
-def test_a_record_that_cannot_be_written_keeps_the_file_and_the_takedown(
+def test_a_record_that_cannot_be_written_keeps_the_file_and_says_the_copies_are_gone(
     client,
     admin_token_headers,
     admin_user,
@@ -563,6 +563,8 @@ def test_a_record_that_cannot_be_written_keeps_the_file_and_the_takedown(
     object_lock,
     monkeypatch,
 ):
+    """The row delete is rolled back with its record, but the stores were destroyed by then (the
+    purge's phase 2): the answer and the audit event say so, they do not claim nothing happened."""
     file = _upheld(db_session, normal_user, admin_user)
     path = file.storage_path
     _, message_id = _answer(db_session, normal_user, file, cited=True)
@@ -574,16 +576,48 @@ def test_a_record_that_cannot_be_written_keeps_the_file_and_the_takedown(
 
     response = _remove(client, admin_token_headers, file.uuid)
 
-    assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
-    assert _detail(response)["code"] == "takedown_removal_failed"
+    assert response.status_code == status.HTTP_200_OK, response.text
+    body = response.json()
+    assert (body["removed"], body["complete"], body["stopped_because"]) == (False, False, "error")
     assert "outbox" not in response.text
-    # Nothing was half done: the row, its answers and its links are as they were, and the hold is back.
+    # Nothing in the database was half done: the row, its answers and its links are as they
+    # were, and the takedown's hold is back.
     assert _exists(db_session, file.uuid)
     db_session.refresh(file)
     assert (file.is_quarantined, file.legal_hold) == (True, True)
     assert [lk.status for lk in _links(db_session, file.uuid)] == ["upheld"]
     assert _row(db_session, message_id).content == ANSWER
     assert object_lock == [(path, False), (path, True)]
+    (event,) = _events(audit)
+    assert event["outcome"] == AuditOutcome.PARTIAL
+    assert event["error_code"] == "takedown_removal_stopped_after_destroy"
+    assert event["details"]["stopped_because"] == "error"
+    assert "refused" not in event["details"]
+
+
+def test_a_destroy_that_fails_before_any_store_is_touched_is_a_500(
+    client,
+    admin_token_headers,
+    admin_user,
+    normal_user,
+    db_session,
+    audit,
+    object_lock,
+    monkeypatch,
+):
+    file = _upheld(db_session, normal_user, admin_user)
+    monkeypatch.setattr(
+        fcs, "_load_purge_plan", lambda db, f: (_ for _ in ()).throw(RuntimeError("no plan"))
+    )
+
+    response = _remove(client, admin_token_headers, file.uuid)
+
+    assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
+    assert _detail(response)["code"] == "takedown_removal_failed"
+    db_session.refresh(file)
+    assert (file.is_quarantined, file.legal_hold) == (True, True)
+    (event,) = _events(audit)
+    assert event["outcome"] == AuditOutcome.FAILURE
 
 
 def test_a_file_another_path_destroyed_first_is_a_404_and_its_record_is_left_as_it_was(
@@ -669,6 +703,100 @@ def test_an_organization_never_counts_the_platform_flag_as_its_own_hold(
 
     assert refused.value.merged().held_by == ["platform"]
     assert _exists(db_session, file.uuid)
+
+
+# --- a retry, a keep-hold release and a late residual (N2, N3, N4) -----------------------
+
+
+def test_a_retry_after_a_crash_still_restores_the_hold_the_first_attempt_lifted(
+    client,
+    admin_token_headers,
+    admin_user,
+    normal_user,
+    db_session,
+    audit,
+    object_lock,
+    monkeypatch,
+):
+    """A process death after the purge's first commit leaves the flag off on an upheld takedown
+    that placed a hold. A retry that then fails must put the hold back, not leave it off."""
+    file = _upheld(db_session, normal_user, admin_user)
+    path = file.storage_path
+    file.legal_hold = False  # what the dead attempt left behind
+    db_session.commit()
+    monkeypatch.setattr(
+        takedown_removal,
+        "purge_media_file",
+        lambda db, f, **kw: {"deleted": False, "error": "Delete failed (OSError)"},
+    )
+
+    response = _remove(client, admin_token_headers, file.uuid)
+
+    assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
+    db_session.refresh(file)
+    assert (file.is_quarantined, file.legal_hold) == (True, True)
+    assert object_lock == [(path, True)], "no lift to repeat, and the lock is put back"
+    (event,) = _events(audit)
+    assert event["details"]["cleared_legal_hold"] is False
+    assert event["details"]["takedown_hold"] is True
+
+
+def test_a_release_that_keeps_the_hold_and_lands_mid_removal_keeps_it(
+    client,
+    admin_token_headers,
+    admin_user,
+    normal_user,
+    db_session,
+    audit,
+    object_lock,
+    monkeypatch,
+):
+    file = _upheld(db_session, normal_user, admin_user)
+    _, message_id = _answer(db_session, normal_user, file, cited=True)
+    _during_the_copy_destroy(
+        monkeypatch,
+        lambda: release_file(
+            db_session, file, actor=TakedownActor.platform(admin_user), clear_legal_hold=False
+        ),
+    )
+
+    response = _remove(client, admin_token_headers, file.uuid)
+
+    assert response.status_code == status.HTTP_200_OK, response.text
+    assert response.json()["removed"] is False
+    db_session.refresh(file)
+    assert (file.is_quarantined, file.legal_hold) == (False, True), "the operator's keep-hold holds"
+    assert [lk.status for lk in _links(db_session, file.uuid)] == ["released"]
+    assert _row(db_session, message_id).content == ANSWER
+
+
+def test_a_copy_that_only_the_post_commit_refresh_could_not_fix_makes_the_removal_incomplete(
+    client,
+    admin_token_headers,
+    admin_user,
+    normal_user,
+    db_session,
+    audit,
+    object_lock,
+    monkeypatch,
+):
+    file = _upheld(db_session, normal_user, admin_user)
+    monkeypatch.setattr(
+        fcs,
+        "_refresh_surviving_centroids",
+        lambda db, owner_id, plan: [{"store": "speaker_centroids", "error": "x"}],
+    )
+
+    response = _remove(client, admin_token_headers, file.uuid)
+
+    assert response.status_code == status.HTTP_200_OK, response.text
+    body = response.json()
+    assert (body["removed"], body["complete"], body["residual_errors"]) == (True, False, 1)
+    assert not _exists(db_session, file.uuid)
+    outcomes = [e["outcome"] for e in _events(audit)]
+    assert outcomes == [AuditOutcome.SUCCESS, AuditOutcome.PARTIAL], (
+        "the staged record is final once committed; the late residual is a second, partial event"
+    )
 
 
 # --- who may ask -------------------------------------------------------------------------

@@ -121,7 +121,14 @@ upload lands or drive the UI against a file already `completed`. This one upload
 `backend/tests/fixtures/media/sample_short.wav` (10 s of real speech), waits for the real pipeline, searches for a word
 from the actual transcript, then asks a real local model a question through the chat UI. It starts `--with-llm-test`
 if needed (a GPU-backed vLLM on `LLM_TEST_GPU_DEVICE_ID`, minutes cold) and stops it if this run started it. The stack
-is started at most once per run, with the union of the flags needed, using `up --wait`.
+is started at most once per run, with the union of the flags needed, using `up --wait`. The test pipeline's
+`llm-real` leg runs the same test against Anthropic instead, on one engine card and no vLLM
+(`PIPELINE_SMOKE_LLM=anthropic`). The model is registered through the stack's own LLM settings, and the key is
+`ANTHROPIC_API_KEY` from the main checkout's `.env`, read by name when the leg runs and handed to that one process
+through its environment: never an argument, never the stack start, and any output that carries it is masked. With
+no key the leg is NOT MEASURED (exit 4) and says why; it never skips or passes. Anthropic is a remote provider, so
+the chat masking rules apply; the leg stays on the committed clip. `smoke-on-built.sh llm-local` and
+`--with-pipeline-smoke` keep the local vLLM (a second card; not part of `prep` or `round`).
 
 ## Writing tests
 

@@ -804,7 +804,7 @@ phase_07_feature_checks() {
 phase_08_summary() {
     _init_report
     fpr_write_record "${FOOTPRINT_RECORDS_FILE:-$TEST_ROOT/footprints.tsv}" "${FOOTPRINT_ARG:-standard}" \
-        "$(git -C "$REPO_ROOT" rev-parse --short HEAD)" "$TEST_ROOT" opentranscribe || true
+        "$(git -C "$REPO_ROOT" rev-parse --short HEAD)" "$TEST_ROOT" || true
     # as_summary deliberately returns 1 when any assertion FAILed. This is the LAST
     # phase, and under set -euo pipefail a non-zero return from either stage of
     # `as_summary | tee -a ...` trips set -e right here — silently skipping the

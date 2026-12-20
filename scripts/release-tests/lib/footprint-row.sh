@@ -9,11 +9,15 @@
 #
 #   fpr_clip_start <root>                  mark the moment the clip is uploaded
 #   fpr_clip_stop <root>                   store the elapsed seconds under <root>
-#   fpr_write_record <file> <footprint> <commit> <root> <project>
-#                                          append this run's record to <file>
+#   fpr_write_record <file> <footprint> <commit> <root> [project]
+#                                          append this run's record to <file>; project defaults
+#                                          to GR_SCENARIO_PROJECT (a namespaced scenario runs under
+#                                          its own compose project), else the stock `opentranscribe`
 #   fpr_outcome <file> <footprint> <commit>
 #                                          print `pass<TAB>detail` or `fail<TAB>reason`; a footprint
 #                                          with no record for the commit is a fail, never a pass
+#   fpr_publish <file> <dest>              install a round's records where the docs generator reads them
+#                                          (docs-site/docs/operations/_generated/footprints.tsv)
 #
 # Bash 3.2 compatible on purpose: nothing here needs a newer shell.
 
@@ -37,13 +41,21 @@ fpr_sum_mb() {
 }
 
 fpr_write_record() {
-    local file="$1" name="$2" commit="$3" root="$4" project="$5" ids count mem clip
+    local file="$1" name="$2" commit="$3" root="$4" project="${5:-${GR_SCENARIO_PROJECT:-opentranscribe}}" ids count mem clip
     ids="$(docker ps -q --filter "label=com.docker.compose.project=${project}")"
     count="$(printf '%s\n' "$ids" | grep -c . || true)"
     mem="$(printf '%s\n' "$ids" | xargs -r docker stats --no-stream --format '{{.MemUsage}}' 2>/dev/null | fpr_sum_mb)" || mem=unmeasured
     clip="$(cat "$root/footprint-clip-seconds" 2>/dev/null || echo unmeasured)"
     [ -s "$file" ] || printf '%s\n' "$FPR_HEADER" >"$file"
     printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$count" "$mem" "$clip" "$commit" >>"$file"
+}
+
+fpr_publish() {
+    local file="$1" dest="$2"
+    [ -s "$file" ] || {
+        echo "fpr_publish: no footprint records at $file" >&2; return 1
+    }
+    mkdir -p "$(dirname "$dest")" && cp "$file" "$dest"
 }
 
 fpr_outcome() {

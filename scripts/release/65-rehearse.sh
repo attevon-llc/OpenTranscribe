@@ -823,6 +823,14 @@ record footprint-small "${fp_small_line%%$'\t'*}" "${fp_small_line#*$'\t'}" \
     "read the REPORT.md and footprints.tsv of the --footprint small run" "${PATCH_SKIP_REASON:+waived}"
 record footprint-standard "${fp_standard_line%%$'\t'*}" "${fp_standard_line#*$'\t'}" \
     "read the REPORT.md and footprints.tsv of Scenario A" "${PATCH_SKIP_REASON:+waived}"
+# All three footprints measured for this commit: land the round's records where the docs generator
+# reads them and regenerate the page, so the committed page shows numbers, not "not measured".
+if [[ -z "$PATCH_SKIP_REASON" && "${fp_standard_line%%$'\t'*}" == pass &&
+    "${fp_tiny_line%%$'\t'*}" == pass && "${fp_small_line%%$'\t'*}" == pass ]]; then
+    fpr_publish "$FOOTPRINT_RECORDS" "$REPO_ROOT/docs-site/docs/operations/_generated/footprints.tsv" &&
+        "$REPO_ROOT/backend/venv/bin/python" "$REPO_ROOT/scripts/build/generate-footprints-page.py" ||
+        echo "rehearse: could not publish the footprint records to the docs page" >&2
+fi
 # The stock chain's proof of a stock install on stock names and ports (plan 7.1).
 if [[ -n "$PATCH_SKIP_REASON" ]]; then
     stock_line="not-measured"$'\t'"$PATCH_SKIP_REASON"

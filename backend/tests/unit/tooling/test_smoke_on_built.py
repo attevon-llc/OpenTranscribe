@@ -13,6 +13,7 @@ OFFSETS = {
     "2b": ("smoke-b", 800),
     "2c": ("smoke-c", 900),
     "2d": ("smoke-d", 1000),
+    "2e": ("smoke-e", 11500),
     "llm": ("llm", 2200),
 }
 
@@ -57,6 +58,100 @@ def test_each_mode_runs_its_own_smoke_and_profile() -> None:
     assert "lite-smoke.sh" in lite and "--lite" in lite
     # D-021: `start dev --lite --local-images` is refused by opentr.sh; lite runs the prod chain.
     assert " start prod " in lite and " start dev " not in lite, lite
+
+
+def test_model_matrix_mode_starts_one_stack_on_the_first_granted_card() -> None:
+    out = _run("2e", "v1", "--dry-run", env={"OT_PIPELINE_GPU_CARDS": "2 1"}).stdout
+    start, smoke, destroy = out.splitlines()
+    assert "ENGINE_GPU_DEVICE_ID=2" in start and "--gpu-scale" not in start
+    assert " start dev --fresh smoke-e --port-offset 11500 --local-images v1" in start
+    assert smoke.endswith("scripts/test/model-matrix-smoke.sh --fresh smoke-e")
+    assert "fresh-destroy smoke-e" in destroy
+    # a grant of "1 2" gives the engine card 1 only: one stack, one card (GPU 1, the 12 GB profile)
+    first = _run("2e", "v1", "--dry-run", env={"OT_PIPELINE_GPU_CARDS": "1 2"}).stdout.splitlines()[
+        0
+    ]
+    assert "ENGINE_GPU_DEVICE_ID=1" in first and "ENGINE_GPU_DEVICE_IDS" not in first
+    assert _run("2e", "v1", "--dry-run", env={"OT_PIPELINE_GPU_CARDS": ""}).returncode == 4
+
+
+def _fill_cache(cache: Path) -> None:
+    """A cache holding every model of the matrix, at the paths the engine's defaults name."""
+    import importlib.util
+    import sys
+
+    spec = importlib.util.spec_from_file_location(
+        "model_matrix", ROOT / "scripts/lib/model_matrix.py"
+    )
+    assert spec is not None and spec.loader is not None
+    mm = importlib.util.module_from_spec(spec)
+    sys.modules["model_matrix"] = mm
+    spec.loader.exec_module(mm)
+    for model in mm.MODELS:
+        directory = mm.export_dir(model, cache)
+        directory.mkdir(parents=True, exist_ok=True)
+        for name in mm.required_files(model):
+            (directory / name).write_bytes(b"x")
+
+
+def _recording_opentr(tmp_path: Path) -> tuple[Path, Path]:
+    log = tmp_path / "calls.log"
+    fake = tmp_path / "opentr.sh"
+    fake.write_text(f'#!/bin/bash\necho "$@" >> {log}\n', encoding="utf-8")
+    fake.chmod(0o755)
+    return fake, log
+
+
+def test_model_matrix_with_nothing_provisioned_is_not_measured_and_starts_no_stack(
+    tmp_path: Path,
+) -> None:
+    fake, log = _recording_opentr(tmp_path)
+    result = _run(
+        "2e",
+        "v1",
+        env={"OT_SMOKE_OPENTR": str(fake), "OT_MODEL_MATRIX_CACHE": str(tmp_path / "empty")},
+    )
+    assert result.returncode == 4, result.stdout + result.stderr
+    assert "OT_ENGINE_OPTIONAL_SETS=whisper-tiny-native," in result.stdout
+    assert not log.exists(), "a card was spent on a cache that holds no model of the matrix"
+
+
+def test_model_matrix_with_a_card_that_has_no_profile_is_not_measured(tmp_path: Path) -> None:
+    fake, log = _recording_opentr(tmp_path)
+    cache = tmp_path / "cache"
+    _fill_cache(cache)
+    result = _run(
+        "2e",
+        "v1",
+        env={
+            "OT_SMOKE_OPENTR": str(fake),
+            "OT_MODEL_MATRIX_CACHE": str(cache),
+            "OT_MODEL_MATRIX_CARD_NAME": "NVIDIA GeForce RTX 3090",
+        },
+    )
+    assert result.returncode == 4
+    assert not log.exists()
+
+
+def test_model_matrix_with_a_full_cache_starts_runs_and_always_destroys(tmp_path: Path) -> None:
+    fake, log = _recording_opentr(tmp_path)
+    cache = tmp_path / "cache"
+    _fill_cache(cache)
+    result = _run(
+        "2e",
+        "v1",
+        env={
+            "OT_SMOKE_OPENTR": str(fake),
+            "OT_MODEL_MATRIX_CACHE": str(cache),
+            "OT_MODEL_MATRIX_CARD_NAME": "NVIDIA GeForce RTX 3080 Ti",
+            "COMPOSE_PROJECT_NAME": "does-not-exist",
+        },
+    )
+    calls = log.read_text(encoding="utf-8").splitlines()
+    assert calls[0].startswith("start dev --fresh smoke-e --port-offset 11500")
+    assert calls[-1] == "fresh-destroy smoke-e --yes --keep-images"
+    # the smoke found no stack to measure: not a pass
+    assert result.returncode == 4, result.stdout + result.stderr
 
 
 def test_the_granted_cards_reach_the_gpu_scale_stack() -> None:

@@ -139,7 +139,7 @@ _EVAL_MODULES = (
     "expression",
     [
         pytest.param(
-            "integration and not multi_gpu and not opt_in_gate and not host_venv_only",
+            "integration and not multi_gpu and not opt_in_gate and not model_matrix and not host_venv_only",
             id="integration",
         ),
         pytest.param(None, id="unit"),

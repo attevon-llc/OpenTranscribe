@@ -34,6 +34,7 @@ def test_the_registry_has_the_planned_blocks_at_the_planned_offsets() -> None:
     assert [blocks[f"test-{n}"] for n in (1, 2, 3, 4)] == [400, 500, 600, 700]
     assert [blocks[b] for b in ("smoke-b", "smoke-c", "smoke-d")] == [800, 900, 1000]
     assert blocks["pki"] == 1600
+    assert blocks["smoke-e"] == 11500
 
 
 def test_every_port_variable_of_every_overlay_is_read_from_the_launchers() -> None:

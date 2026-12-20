@@ -290,6 +290,21 @@ expected_s = 300
 timeout_s = 1800
 
 [[leg]]
+id = "2e"
+description = "model matrix: the smaller Whisper models and Parakeet v2/v3 each transcribe a known clip inside the card profile's VRAM budget, on its own fresh stack (a model not provisioned in the host cache is NOT MEASURED)"
+command = 'scripts/test/smoke-on-built.sh 2e {version}'
+modes = ["prep", "round"]
+deps = ["build"]
+cpu = 2
+track = "D"
+resources = ["gpu", "ports:smoke-e"]
+contract = "smoke"
+inputs = "S"
+env_class = "stack"
+expected_s = 900
+timeout_s = 3600
+
+[[leg]]
 id = "llm-real"
 description = "real-model LLM leg: full pipeline smoke against a local vLLM on its own fresh stack (engine on one card, LLM on the other)"
 command = 'scripts/test/smoke-on-built.sh llm {version}'

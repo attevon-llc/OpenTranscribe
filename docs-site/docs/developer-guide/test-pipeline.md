@@ -144,7 +144,7 @@ interrupt, running legs are recorded ABORT and legs that never started NOT-RUN.
 
 ## What is wired
 
-- The smoke legs `2b`, `2c` and `2d` each run `scripts/test/smoke-on-built.sh <leg> <version>`: it starts a
+- The smoke legs `2b`, `2c` and `2d` (and the pipeline-only `2e`, the [model matrix](./model-matrix-leg.md): one card, its checks come first) each run `scripts/test/smoke-on-built.sh <leg> <version>`: it starts a
   `--fresh` stack on the leg's own port block (`smoke-b`, `smoke-c`, `smoke-d`, offsets from
   `scripts/lib/port_blocks.py`) from the built images (`--local-images`), runs the existing smoke against it,
   and always removes the stack from an `EXIT` trap with `--keep-images`, so later legs keep the images. The

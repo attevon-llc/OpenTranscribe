@@ -174,7 +174,7 @@ does not read as a thorough one. `build`/`publish`/`promote` remain `release.sh`
 | **Full matrix** | **~7-9 h — realistically one working day with triage** |
 
 Sequencing: Stage 1 + Cycle 2A fit in one day. Cycles 2B/2C/2D plus Stage 3 fit in a second day.
-Stage 4 happens naturally as part of an actual `release.sh run` — don't schedule it separately.
+Stage 4 happens naturally as part of an actual `release.sh run` — don't schedule it separately. Leg `2e` (the model matrix) is pipeline-only, not a `test-matrix.sh` row: [what it proves](./model-matrix-leg.md).
 
 ## Before a release: `test-matrix.sh pre-release`
 

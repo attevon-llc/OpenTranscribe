@@ -7,9 +7,9 @@
 #   --net          allow the network (default none; only a model fetch needs it)
 #   --ro DIR       also mount DIR read-only at the same path (repeatable)
 #   --rw DIR       also mount DIR read-write at the same path (repeatable; the outputs go here)
-#   --pytest       use the image plus pytest (built once by --prepare)
-#   --prepare      tag the pinned image opentranscribe-v070-ml:<id12> after checking its id, then build the
-#                  pytest layer FROM that tag on the default docker builder; runs nothing else
+#   --pytest       use the image plus pytest (wheels fetched once by --prepare, re-verified offline each run)
+#   --prepare      download the hash-checked pytest wheels (scripts/bench/v070-oracle/pytest-requirements.txt,
+#                  pip hash-checking mode) into the wheelhouse and verify them; runs nothing else
 #   --dry-run      print the docker command and run nothing
 #   -h, --help
 #
@@ -23,6 +23,8 @@
 # --ro, or list them in OT_V070_RW / OT_V070_RO (colon-separated). Environment passed through when set:
 # HF_HOME HF_HUB_OFFLINE TRANSFORMERS_OFFLINE MODEL_PARITY_WORK OT_SPEAKER_BANK_ROOT OT_BANK_CODE_COMMIT
 # OT_BANK_NATIVE_MODELS_DIR OT_MAIN_CHECKOUT (always set) plus the names in OT_V070_ENV (space-separated).
+#
+# The wheelhouse is OT_V070_WHEELHOUSE or ${XDG_CACHE_HOME:-~/.cache}/opentranscribe/v070-wheelhouse.
 #
 # The pinned image is the local image id of the one the baseline-3 v0.7.0 run built: v0.7.0 is not on
 # Docker Hub yet, so there is no registry digest to pin. Exit: 0 ok, 2 misuse, 3 image missing.
@@ -89,22 +91,25 @@ fi
 
 image="${OT_V070_IMAGE:-$(tr -d '[:space:]' <"$here/v070-oracle/IMAGE")}"
 [[ "$image" =~ ^sha256:[0-9a-f]{64}$ ]] || leg_die "the image must be pinned by sha256 (got '$image')"
-wheel_sums="$here/v070-oracle/pytest-wheels.sha256"
+requirements="$here/v070-oracle/pytest-requirements.txt"
 main="$(leg_main_checkout)"
-wheelhouse="$main/.claude/tmp/v070-wheelhouse"
+wheelhouse="${OT_V070_WHEELHOUSE:-${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/v070-wheelhouse}"
+pip=("$main/backend/venv/bin/python" -m pip)
 # The wheels are pure Python and python imports a wheel (a zip) straight off sys.path, so the pinned image
-# needs no derived layer, no pip and no write access: the trust anchor is the sha256 list in the repo,
-# checked after the download and again on every --pytest run.
-wheels_ok() { (cd "$wheelhouse" 2>/dev/null && sha256sum --check --strict --quiet "$wheel_sums" 2>/dev/null); }
+# needs no derived layer, no pip and no write access: the trust anchor is the hash-checked requirements file
+# in the repo (pip hash-checking mode), enforced at download and again, offline, on every --pytest run.
+pip_get() { "${pip[@]}" download --require-hashes --no-deps --only-binary :all: -r "$requirements" "$@"; }
+wheels_ok() {
+    local scratch rc=0
+    scratch="$(mktemp -d)"
+    pip_get --no-index --find-links "$wheelhouse" -d "$scratch" >/dev/null 2>&1 || rc=1
+    rm -rf "$scratch"
+    return "$rc"
+}
 if ((prepare)); then
     mkdir -p "$wheelhouse"
-    pins=()
-    while read -r _ file; do
-        [[ "$file" =~ ^([A-Za-z0-9_]+)-([0-9][^-]*)- ]] || leg_die "unreadable wheel name '$file'"
-        pins+=("${BASH_REMATCH[1]}==${BASH_REMATCH[2]}")
-    done <"$wheel_sums"
-    "$main/backend/venv/bin/python" -m pip download --no-deps --only-binary :all: -d "$wheelhouse" "${pins[@]}"
-    wheels_ok || leg_die "a downloaded wheel does not match $wheel_sums"
+    pip_get -d "$wheelhouse"
+    wheels_ok || leg_die "a downloaded wheel does not match $requirements"
     exit 0
 fi
 pypath=""
@@ -113,7 +118,11 @@ if ((with_pytest)); then
         echo "run-in-v070: the pytest wheelhouse is missing or does not match its hashes. $0 --prepare" >&2
         exit 3
     fi
-    while read -r _ file; do pypath+="${pypath:+:}$wheelhouse/$file"; done <"$wheel_sums"
+    # every pin is a pure-Python py3-none-any wheel, so its file name follows from the pin
+    while read -r spec _; do
+        [[ "$spec" =~ ^([A-Za-z0-9_.-]+)==([0-9][^[:space:]]*)$ ]] || continue
+        pypath+="${pypath:+:}$wheelhouse/${BASH_REMATCH[1]}-${BASH_REMATCH[2]}-py3-none-any.whl"
+    done < <(sort "$requirements")
 fi
 build="the pinned image is the local image id in scripts/bench/v070-oracle/IMAGE"
 if ((LEG_DRY_RUN == 0)) && ! docker image inspect "$image" >/dev/null 2>&1; then

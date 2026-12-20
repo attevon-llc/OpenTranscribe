@@ -38,6 +38,7 @@ Requirements:
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -57,6 +58,57 @@ from privacy_ui import SURFACE_SCAN_SCOPE
 from privacy_ui import open_privacy_surface
 
 pytestmark = pytest.mark.a11y
+
+# Every SvelteKit route that renders a page, mapped to the axe surface(s) that scan it. The
+# check below fails COLLECTION when a route under frontend/src/routes has no entry, so a new
+# page cannot ship without an axe scan in both themes (WCAG 2.2 AA is a gate, not a hope).
+ROUTES_DIR = Path(__file__).resolve().parents[3] / "frontend" / "src" / "routes"
+ROUTE_SURFACES: dict[str, tuple[str, ...]] = {
+    "/": ("gallery",),
+    "/search": ("search",),
+    "/speakers": ("speakers",),
+    "/file-status": ("file-status",),
+    "/a11y-fixtures/status-badges": ("file-status-badges",),
+    "/a11y-fixtures/ui-kit": ("ui-kit", "ui-kit-ar"),
+    "/chat/[[conversationId]]": ("chat",),
+    "/files/[id]": ("file-detail",),
+    "/trash": ("trash",),
+    "/live": ("live",),
+    "/login": ("login",),
+    "/register": ("register",),
+    "/forgot-password": ("forgot-password",),
+    "/reset-password": ("reset-password",),
+    "/accept-invite": ("accept-invite",),
+    "/verify-email": ("verify-email",),
+}
+
+# Routes scanned signed in / signed out by the generic tests at the end of the class.
+AUTHED_ROUTES = {"trash": "/trash", "live": "/live"}
+PUBLIC_ROUTES = {
+    "login": "/login",
+    "register": "/register",
+    "forgot-password": "/forgot-password",
+    "reset-password": "/reset-password",
+    "accept-invite": "/accept-invite",
+    "verify-email": "/verify-email",
+}
+
+
+def _routes_without_scan() -> list[str]:
+    """Routes under ``frontend/src/routes`` that render a page but have no scan entry."""
+    found = {
+        "/" + page.parent.relative_to(ROUTES_DIR).as_posix().removeprefix(".")
+        for page in ROUTES_DIR.rglob("+page.svelte")
+    }
+    return sorted(found - ROUTE_SURFACES.keys())
+
+
+_UNSCANNED = _routes_without_scan()
+if _UNSCANNED:
+    raise pytest.UsageError(
+        "frontend routes with no axe scan entry in ROUTE_SURFACES (test_a11y.py): "
+        + ", ".join(_UNSCANNED)
+    )
 
 # This module used to define its own ``FRONTEND_URL`` constant here. A module constant is
 # evaluated at import time, so it could not see ``--base-url`` and this file always drove
@@ -105,6 +157,18 @@ def authed_page(browser: Any, auth_storage_state: str, base_url: str) -> Any:
     page = context.new_page()
     page.goto(base_url)
     page.wait_for_selector(".user-button", timeout=30000)
+    yield page
+    page.close()
+    context.close()
+
+
+@pytest.fixture
+def anon_page(browser: Any, base_url: str) -> Any:
+    """A signed-out page, for the routes a visitor can reach before logging in."""
+    context = browser.new_context(
+        viewport={"width": 1920, "height": 1080}, ignore_https_errors=True
+    )
+    page = context.new_page()
     yield page
     page.close()
     context.close()
@@ -450,6 +514,44 @@ class TestAccessibility:
         finally:
             page.close()
             context.close()
+
+    @pytest.mark.parametrize("surface", sorted(AUTHED_ROUTES))
+    def test_authed_route_a11y(
+        self,
+        authed_page: Page,
+        theme: str,
+        surface: str,
+        discovered_results: dict[tuple[str, str], dict[str, int]],
+        base_url: str,
+    ) -> None:
+        """Every other signed-in route has no new serious/critical violations."""
+        page = authed_page
+        page.goto(f"{base_url}{AUTHED_ROUTES[surface]}")
+        set_theme(page, theme)
+        page.wait_for_load_state("networkidle")
+        expect(page.locator("main, h1").first).to_be_visible(timeout=15000)
+        wait_for_animations_settled(page)
+        results = run_axe(page)
+        _assert_surface_clean(surface, theme, results, load_allowlist(), discovered_results)
+
+    @pytest.mark.parametrize("surface", sorted(PUBLIC_ROUTES))
+    def test_public_route_a11y(
+        self,
+        anon_page: Page,
+        theme: str,
+        surface: str,
+        discovered_results: dict[tuple[str, str], dict[str, int]],
+        base_url: str,
+    ) -> None:
+        """Every signed-out route (login, registration, recovery) has no new violations."""
+        page = anon_page
+        page.goto(f"{base_url}{PUBLIC_ROUTES[surface]}")
+        set_theme(page, theme)
+        page.wait_for_load_state("networkidle")
+        expect(page.locator("main, h1, form").first).to_be_visible(timeout=15000)
+        wait_for_animations_settled(page)
+        results = run_axe(page)
+        _assert_surface_clean(surface, theme, results, load_allowlist(), discovered_results)
 
     def test_allowlist_is_current(
         self,

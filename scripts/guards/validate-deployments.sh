@@ -44,6 +44,9 @@ cd "$REPO_ROOT"
 
 # shellcheck source=scripts/release-tests/lib/assertions.sh
 source "$SCRIPT_DIR/../release-tests/lib/assertions.sh"
+# shellcheck source=scripts/lib/port-blocks.sh
+source "$SCRIPT_DIR/../lib/port-blocks.sh"
+VALIDATE_PORT_OFFSET="$(port_block_offset validate)"
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -100,7 +103,7 @@ DEPLOYMENTS=(
     "dev-smb-test|start dev --with-smb-test"
     "dev-mock-llm|start dev --with-mock-llm"
     "dev-embeddings|start dev --with-embeddings"
-    "dev-fresh|start dev --fresh ${FRESH_NAME} --port-offset 40"
+    "dev-fresh|start dev --fresh ${FRESH_NAME} --port-offset ${VALIDATE_PORT_OFFSET}"
     "dev-lite-monitoring|start dev --lite --with-monitoring"
     "prod|start prod"
     "prod-pki|start prod --with-pki"

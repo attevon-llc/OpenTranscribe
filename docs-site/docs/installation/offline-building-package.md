@@ -114,7 +114,7 @@ opentranscribe-offline-v{version}/
 ├── .env.example
 ├── checksums.sha256
 ├── package-info.json
-└── README-OFFLINE.md
+└── README.md
 ```
 
 There is no database dump in the package: Alembic creates the schema when the backend starts.

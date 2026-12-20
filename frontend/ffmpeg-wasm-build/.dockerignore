@@ -1,5 +1,5 @@
-# Context of the standalone WebAssembly build (build.sh). The build reads Dockerfile,
-# build-scripts/ and src/; local build output, test dependencies, secrets and VCS data stay out.
+# Not read by the current build: build.sh builds ../Dockerfile.prod with frontend/ as the context,
+# so frontend/.dockerignore applies.
 dist/
 test/
 **/node_modules

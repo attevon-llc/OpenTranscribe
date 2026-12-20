@@ -199,7 +199,7 @@ repos:
         name: prettier
         language: node
         entry: bash -c 'exec prettier --write --ignore-unknown --plugin "$(dirname "$(command -v prettier)")/../lib/node_modules/prettier-plugin-svelte/plugin.js" "$@"' --
-        additional_dependencies: ['prettier@3.1.0', 'prettier-plugin-svelte@4.2.0', 'svelte@5.58.1']
+        additional_dependencies: ['prettier@3.1.0', 'prettier-plugin-svelte@4.2.0', 'svelte@5.60.2']
         # docs-site/ TypeScript too (its own docs-site/.prettierrc, equal to frontend's). Not YAML yet:
         # formatting the tracked YAML is its own format-only change.
         files: ^(frontend/|docs-site/(src/|docusaurus\.config\.ts$|sidebars\.ts$))
@@ -322,6 +322,17 @@ repos:
         # pattern but is not a Dockerfile.
         exclude: \.dockerignore$
         types: [file]
+      # BuildKit's own Dockerfile rules (docker buildx bake --call=check): undefined variables,
+      # stage-name casing, secrets in ARG or ENV, invalid platform flags. hadolint lints instruction
+      # text and resolves none of these. Exits 3 (not measured) when Docker is absent.
+      - id: dockerfile-build-check
+        name: Dockerfile build checks (BuildKit rules via buildx bake)
+        language: system
+        entry: scripts/guards/dockerfile-build-check.sh
+        pass_filenames: false
+        files: (^|/)Dockerfile[^/]*$|^scripts/build/docker-bake\.hcl$
+        exclude: \.dockerignore$
+        stages: [pre-push]
 
   # Helm chart lint: `helm lint --strict` with the CI values, in the digest-pinned chart-testing
   # image (Helm 3; the host's Helm 4 must also lint it, checked by the K8S test leg). Replaces the
@@ -876,7 +887,15 @@ repos:
         entry: python3 scripts/build/generate-scripts-index.py --check
         language: system
         pass_filenames: false
-        files: ^scripts/[^/]+/[^/_][^/]*\.(sh|py)$|^scripts/README\.md$|^scripts/build/generate-scripts-index\.py$
+        files: ^scripts/[^/]+/[^/_.][^/.]*$|^scripts/[^/]+/[^/_][^/]*\.(sh|py)$|^scripts/README\.md$|^scripts/build/generate-scripts-index\.py$
+      # The badge block under the README logo: values are parsed from the pins (Dockerfile, toolchain,
+      # package.json, requirements), so a bump that is not reflected fails here.
+      - id: readme-badges-current
+        name: README badge block matches the pinned versions and workflows
+        entry: python3 scripts/build/generate-readme-badges.py --check
+        language: system
+        pass_filenames: false
+        files: ^(README\.md|scripts/build/generate-readme-badges\.py|backend/Dockerfile\.prod|backend/requirements\.txt|engine/rust-toolchain\.toml|frontend/package\.json|deploy/helm/opentranscribe/Chart\.yaml|scripts/security/security-scan\.sh|\.github/workflows/[^/]+\.yml|docs-site/docs/(developer-guide/architecture|installation/(docker-compose|offline-installation|offline-windows-installer|gpu-setup)|operations/kubernetes)\.md)$
       - id: env-reference-current
         name: environment variable reference matches the code
         entry: backend/venv/bin/python scripts/build/generate-env-reference.py --check

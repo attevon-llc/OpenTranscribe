@@ -193,10 +193,9 @@ export default tseslint.config(
     rules: { complexity: ['warn', 15] },
   },
   {
-    // Test files: allow test globals and looser typing.
+    // Test files: allow test globals (no-explicit-any stays an error, as in src/).
     files: ['**/*.{test,spec}.{ts,js}', 'src/test-setup.ts'],
     languageOptions: { globals: { ...globals.node } },
-    rules: { '@typescript-eslint/no-explicit-any': 'off' },
   },
   {
     // MUST be last: re-asserts the disable above after the lenient block re-enables it.

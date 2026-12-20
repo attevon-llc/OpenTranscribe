@@ -109,9 +109,9 @@ Delete the claims yourself to remove the data. Back up before an upgrade; see [U
 
 | Tested | Not tested |
 |---|---|
-| Single-node k3d, CPU, with `ci/cpu-values.yaml` | Multi-node clusters and `ReadWriteMany` storage |
-| Single-node k3d, GPU, with `ci/gpu-values.yaml` | Multi-node GPU scheduling |
-| `helm lint --strict` on every commit | Any cloud provider's managed Kubernetes |
+| Single-node k3d, CPU, with `ci/cpu-values.yaml` (release rehearsal Scenario H, criterion `helm-cpu-install`) | Multi-node clusters and `ReadWriteMany` storage |
+| Single-node k3d, GPU, with `ci/gpu-values.yaml` (release rehearsal Scenario H, criterion `helm-gpu-install`) | Multi-node GPU scheduling |
+| `helm lint --strict` on every commit (the chart pre-commit hooks) | Any cloud provider's managed Kubernetes |
 
 The two `ci/` files are test installs, not production values: they use `testSecret.create=true`,
 small claims and `ReadWriteOnce`.

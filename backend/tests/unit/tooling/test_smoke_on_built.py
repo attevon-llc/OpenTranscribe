@@ -78,21 +78,92 @@ def test_misuse_exits_2() -> None:
     assert _run("2b").returncode == 2
 
 
-def test_a_failing_smoke_still_destroys_and_its_code_is_returned(tmp_path: Path) -> None:
-    log = tmp_path / "calls.log"
-    fake = tmp_path / "opentr.sh"
-    fake.write_text(f'#!/bin/bash\necho "$@" >> {log}\n', encoding="utf-8")
+def _fake_prepare(tmp_path: Path, *, code: int = 0) -> Path:
+    """Stands in for isolated-prod-env.sh: prints the --dir it was given, as the real one prints its tree."""
+    fake = tmp_path / "prepare.sh"
+    fake.write_text(
+        '#!/bin/bash\nargs="$*"\nwhile [[ $# -gt 0 ]]; do [[ "$1" == --dir ]] && dir="$2"; shift; done\n'
+        f'echo "prepare $args" >> {tmp_path / "calls.log"}\n'
+        f'echo SECRET > "$dir/.env"\n[[ {code} -eq 0 ]] && echo "$dir"\nexit {code}\n',
+        encoding="utf-8",
+    )
     fake.chmod(0o755)
+    return fake
+
+
+def _fake_opentr(tmp_path: Path) -> Path:
+    fake = tmp_path / "opentr.sh"
+    fake.write_text(
+        f'#!/bin/bash\necho "$PWD :: $@" >> {tmp_path / "calls.log"}\n', encoding="utf-8"
+    )
+    fake.chmod(0o755)
+    return fake
+
+
+def test_a_failing_smoke_still_destroys_and_its_code_is_returned(tmp_path: Path) -> None:
+    fake = _fake_opentr(tmp_path)
     # a smoke that fails with 4 is stood in for by a lite-smoke that cannot find any stack
     result = _run(
         "2d",
         "v1",
-        env={"OT_SMOKE_OPENTR": str(fake), "COMPOSE_PROJECT_NAME": "does-not-exist"},
+        env={
+            "OT_SMOKE_OPENTR": str(fake),
+            "OT_SMOKE_PREPARE": str(_fake_prepare(tmp_path)),
+            "COMPOSE_PROJECT_NAME": "does-not-exist",
+        },
     )
-    calls = log.read_text(encoding="utf-8").splitlines()
-    assert calls[0].startswith("start prod --fresh smoke-d")
-    assert calls[-1] == "fresh-destroy smoke-d --yes --keep-images"
+    calls = (tmp_path / "calls.log").read_text(encoding="utf-8").splitlines()
+    starts = [c for c in calls if " :: start prod --fresh smoke-d" in c]
+    assert len(starts) == 1, calls
+    assert calls[-1].endswith(" :: fresh-destroy smoke-d --yes --keep-images")
     assert result.returncode != 0
+
+
+def test_2d_starts_from_an_isolated_tree_with_its_own_env_and_removes_it(tmp_path: Path) -> None:
+    """The hardened backend reads secrets only from the tree's .env; the tree must not outlive the run."""
+    _run(
+        "2d",
+        "v1",
+        env={
+            "OT_SMOKE_OPENTR": str(_fake_opentr(tmp_path)),
+            "OT_SMOKE_PREPARE": str(_fake_prepare(tmp_path)),
+            "COMPOSE_PROJECT_NAME": "does-not-exist",
+        },
+    )
+    calls = (tmp_path / "calls.log").read_text(encoding="utf-8").splitlines()
+    prepare = next(c for c in calls if c.startswith("prepare "))
+    assert "prepare lite --name smoke-d --dir " in prepare
+    tree = Path(prepare.split("--dir ", 1)[1])
+    assert tree.is_relative_to(ROOT / ".claude/tmp"), tree
+    start = next(c for c in calls if " :: start prod" in c)
+    destroy = next(c for c in calls if " :: fresh-destroy" in c)
+    # every opentr call runs in the tree, not the checkout carrying the operator's .env
+    assert start.startswith(f"{tree} :: ") and destroy.startswith(f"{tree} :: ")
+    assert not tree.exists(), "the tree with the generated secrets is left behind"
+
+
+def test_a_tree_that_cannot_be_prepared_stops_before_any_start(tmp_path: Path) -> None:
+    """Must fail: with no prepared tree the start would fall back to the operator's .env."""
+    result = _run(
+        "2d",
+        "v1",
+        env={
+            "OT_SMOKE_OPENTR": str(_fake_opentr(tmp_path)),
+            "OT_SMOKE_PREPARE": str(_fake_prepare(tmp_path, code=3)),
+        },
+    )
+    assert result.returncode == 3, result.stderr
+    calls = (tmp_path / "calls.log").read_text(encoding="utf-8")
+    assert "start" not in calls and "fresh-destroy" not in calls
+
+
+def test_only_the_prod_chain_prepares_a_tree_and_the_dry_run_prints_no_secret() -> None:
+    lite = _run("2d", "v1", "--dry-run")
+    assert "isolated-prod-env.sh prepare lite --name smoke-d" in lite.stderr
+    for line in lite.stdout.splitlines():
+        assert not any(k in line for k in ("PASSWORD", "SECRET", "KEY=")), line
+    for mode in ("2b", "2c"):
+        assert "isolated tree" not in _run(mode, "v1", "--dry-run").stderr
 
 
 def test_llm_mode_starts_the_llm_overlay_on_two_cards() -> None:

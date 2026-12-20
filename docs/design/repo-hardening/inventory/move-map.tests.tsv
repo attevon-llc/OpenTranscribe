@@ -1220,6 +1220,7 @@ backend/tests/notes/mutation-testing.md	keep	keep	-	-	-	keep	-
 backend/tests/notes/plan-tests-and-access-matrix.md	keep	keep	-	-	-	keep	-
 backend/tests/organization_residue.py	backend/tests/fixtures/organization_residue.py	move	TST-8	-	no	applied	rule: helper of 2 folders across tiers (2 users)
 backend/tests/parity/ledger/README.md	keep	keep	-	-	-	keep	-
+backend/tests/parity/ledger/a8p.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/a9a.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/be-10a.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/be-10b.tsv	keep	keep	-	-	-	keep	-
@@ -1629,6 +1630,7 @@ backend/tests/unit/support/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/support/_fake_task_lock.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/support/_quarantine_rows.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/system/__init__.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/system/test_gpu_stats_from_registry.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/system/test_system_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tags/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tags/_plans.py	keep	keep	-	-	-	keep	-
@@ -1656,7 +1658,6 @@ backend/tests/unit/test_account_lists_keyset_paging.py	backend/tests/unit/accoun
 backend/tests/unit/test_account_purge_scope.py	backend/tests/unit/accounts/test_account_purge_scope.py	move	TST-8	-	no	applied	rule: imports tie accounts=system x1, named in the file name
 backend/tests/unit/test_account_security_service.py	backend/tests/unit/auth/test_account_security_service.py	move	TST-8	-	no	applied	rule: imports auth x5
 backend/tests/unit/test_admin_file_query_plans.py	backend/tests/unit/files/test_admin_file_query_plans.py	move	TST-8	-	no	applied	rule: imports files x4
-backend/tests/unit/test_admin_gpu_usage_smi_parsing.py	backend/tests/unit/system/test_admin_gpu_usage_smi_parsing.py	move	TST-8	-	no	applied	rule: imports system x1
 backend/tests/unit/test_admin_lists_keyset_paging.py	backend/tests/unit/files/test_admin_lists_keyset_paging.py	move	TST-8	-	no	applied	rule: imports files x2
 backend/tests/unit/test_admin_status_surfaces_are_opaque.py	backend/tests/unit/backup/test_admin_status_surfaces_are_opaque.py	move	TST-8	-	no	applied	rule: imports backup x5
 backend/tests/unit/test_alembic_chain.py	backend/tests/unit/db/test_alembic_chain.py	move	TST-8	-	yes:parents	applied	rule: imports db x1; self-paths: parents x1
@@ -3575,7 +3576,6 @@ backend/tests/unit/test_task_row_supersede.py	backend/tests/unit/jobs/test_task_
 backend/tests/unit/test_tasks_search_outages_visible.py	backend/tests/unit/search/test_tasks_search_outages_visible.py	move	TST-8	-	no	applied	rule: imports search x2
 backend/tests/unit/test_tasks_speaker_outages_visible.py	backend/tests/unit/speakers/test_tasks_speaker_outages_visible.py	move	TST-8	-	no	applied	rule: imports speakers x2
 backend/tests/unit/test_tasks_tenant_and_media_outages_visible.py	backend/tests/unit/summaries/test_tasks_tenant_and_media_outages_visible.py	move	TST-8	-	no	applied	rule: imports summaries x1
-backend/tests/unit/test_tasks_utility_gpu_stats.py	backend/tests/unit/system/test_tasks_utility_gpu_stats.py	move	TST-8	-	no	applied	rule: imports system x5
 backend/tests/unit/test_teardown_call_sites_drain.py	backend/tests/unit/tooling/test_teardown_call_sites_drain.py	move	TST-8	-	yes:parents	applied	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_telemetry_deployment_modes.py	backend/tests/unit/system/test_telemetry_deployment_modes.py	move	TST-8	-	yes:parents	applied	rule: imports system x1; self-paths: parents x1
 backend/tests/unit/test_telemetry_disabled.py	backend/tests/unit/system/test_telemetry_disabled.py	move	TST-8	-	yes:parents	applied	rule: imports system x2; self-paths: parents x1

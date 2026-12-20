@@ -117,7 +117,8 @@ def main(argv: list[str] | None = None) -> int:
         unit='direct status write(s)',
         heading=(
             'A row status written with `x.status = ...` instead of a named transition. Use '
-            'update_task_status / fail_stale_rows (task rows) or update_media_file_status '
+            'update_task_status / settle_task_row / fail_stale_rows (task rows) or '
+            'update_media_file_status '
             '(file rows), or add a named transition function for the row type. Never add a '
             'line to baselines/status_writes.txt to hide a new write:'
         ),

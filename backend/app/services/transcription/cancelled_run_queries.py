@@ -1,11 +1,9 @@
 """The one write ``cancelled_run`` makes on a run's ``Task`` row."""
 
-from datetime import UTC
-from datetime import datetime
-
 from sqlalchemy.orm import Session
 
 from app.models.task import Task
+from app.services.jobs.task_status import settle_task_row
 from app.utils.task_utils import TASK_STATUS_FAILED
 
 #: Message recorded on the ``Task`` row, and the string the pre-#823 ``cancel_active_task``
@@ -26,12 +24,9 @@ def mark_task_cancelled(db: Session, task_id: str) -> None:
 
 
 def _stamp_cancelled(task: Task) -> None:
-    task.status = TASK_STATUS_FAILED
-    task.error_message = CANCELLED_BY_USER
-    # The confirmed-stop timestamp: written only once the run has actually stopped, so
-    # "when did it really stop" is answerable rather than inferred.
-    task.completed_at = datetime.now(UTC)
-    task.updated_at = datetime.now(UTC)
+    # ``completed_at`` is the confirmed-stop timestamp: written only once the run has actually
+    # stopped, so "when did it really stop" is answerable rather than inferred.
+    settle_task_row(task, TASK_STATUS_FAILED, error_message=CANCELLED_BY_USER)
 
 
 def mark_open_task_cancelled(db: Session, task_id: str) -> None:

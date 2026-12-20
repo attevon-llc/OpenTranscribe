@@ -244,13 +244,16 @@ def _complete_and_meter_parent(
     pipeline task id threaded in by ``finalize_transcription`` (never this task's transient
     celery request id), matching how ``finalize_transcription``/``rediarize_task`` meter.
     """
+    from app.services.jobs.task_status import settle_task_row
     from app.services.transcription.pipeline_run_queries import open_transcription_task
+    from app.utils.task_utils import TASK_STATUS_COMPLETED
 
     parent_task = open_transcription_task(db, file_id)
     if not parent_task:
         return
-    parent_task.status = "completed"
-    parent_task.progress = 1.0
+    # Fields exactly as before this went through the state machine: the run's completion time
+    # is not stamped here.
+    settle_task_row(parent_task, TASK_STATUS_COMPLETED, progress=1.0, completed=False)
     db.commit()
 
     from app.tasks.diarization.rediarize_task import _resolve_asr_provider

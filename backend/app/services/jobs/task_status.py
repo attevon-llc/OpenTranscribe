@@ -1,7 +1,8 @@
 """Task-row and file-status writes shared by every pipeline stage.
 
-``create_task_record`` and the ``update_task_status`` pair are the one place a task row's status
-moves; the media file's aggregate status follows from them. The statements are in
+``create_task_record``, the ``update_task_status`` pair, ``settle_task_row`` (a staged settled
+write for a caller that owns the transaction) and ``fail_stale_rows`` are the one place a task
+row's status moves; the media file's aggregate status follows from them. The statements are in
 ``task_row_queries`` and ``task_row_supersede_queries``; the status vocabulary stays in
 ``app.utils.task_utils`` and ``update_media_file_status`` is in
 ``app.services.files.file_status``.
@@ -296,6 +297,36 @@ def fail_stale_rows(db: Session, task_ids: Collection[str], reason: str) -> int:
     )
     db.commit()
     return changed
+
+
+def settle_task_row(
+    task: Task,
+    status: str,
+    *,
+    error_message: str | None = None,
+    progress: float | None = None,
+    completed: bool = True,
+) -> None:
+    """Stage a loaded row's move to a settled status; no commit, no file-status aggregate.
+
+    For a sweep or handler that already holds the row and owns the transaction: a recovery
+    sweep failing the rows it found, a retry retiring the old run's row, a cancellation, or a
+    stage completing the run it was delegated. The caller decides the file's status itself,
+    which is why the aggregate :func:`update_task_status` runs is not run here.
+
+    ``updated_at`` always moves (as in every transition), and ``completed_at`` is stamped
+    unless ``completed`` is False.
+
+    Raises:
+        ValueError: ``status`` is active (``pending`` / ``in_progress``). Making a row active
+            needs the run fence and the file's one-active-row check, which only
+            :func:`update_task_status` applies.
+    """
+    if status not in _ROW_SETTLED_STATUSES:
+        msg = f"settle_task_row cannot move task {task.id} to {status!r}: not a settled status"
+        raise ValueError(msg)
+    logger.debug("Task %s state change: %s -> %s", task.id, task.status, status)
+    _apply_task_fields(task, status, progress, error_message, completed, datetime.now(UTC))
 
 
 def _apply_task_fields(

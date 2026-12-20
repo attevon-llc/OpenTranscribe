@@ -418,6 +418,7 @@ backend/tests/api/test_tag_tenancy.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_tags_files_quarantine.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_takedown_remove.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_task_and_user_file_routes_commit_counts.py	keep	keep	-	-	-	keep	-
+backend/tests/api/test_task_retry_route_settles_rows.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_tasks_fix_inconsistent_files.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_tasks_keyset_paging.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_tasks_quarantine.py	keep	keep	-	-	-	keep	-
@@ -1563,6 +1564,7 @@ backend/tests/unit/jobs/test_recovery_task_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_retention_sweep_task_bodies.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_session_utils_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_system_recovery_task_bodies.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/jobs/test_task_row_settle_sites.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/legal/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/legal/test_legal_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/legal/test_processing_gate_statement_count.py	keep	keep	-	-	-	keep	-

@@ -112,7 +112,7 @@ watch -n 1 nvidia-smi                          # each engine's memory on its car
 # Queue: http://localhost:5175/flower (or /flower/ behind NGINX)
 ```
 
-The admin GPU panel lists one card per engine, in engine order. With a fleet the API's `/metrics`
+The admin GPU panel lists one card per engine, in engine order. Its numbers (card name, memory, utilisation, temperature) are read from each engine's own record in the fleet registry; no backend service queries `nvidia-smi` or holds a GPU. A value a board does not report shows as "not reported", and with no engine record the panel says "Engine not reporting". With a fleet the API's `/metrics`
 adds `ot_dispatch_engines{state}` (ready, not_ready, draining), `ot_fleet_free_live_slots{engine}`,
 `ot_dispatch_backlog_audio_seconds` (divide by the ready engines for a per-engine backlog),
 `ot_dispatch_queued_jobs{class}` and `ot_dispatch_latency_seconds`.

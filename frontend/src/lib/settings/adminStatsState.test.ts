@@ -87,6 +87,21 @@ describe('createAdminStats', () => {
     expect(get(stats).stats.system.gpus).toEqual([{ id: 3 }]);
   });
 
+  it('keeps one entry per engine, with a value the board does not report left as text', () => {
+    const engines = [
+      { engine: 'ot-engine', available: true, name: 'NVIDIA RTX 3080 Ti', memory_total: '12 GB' },
+      {
+        engine: 'ot-engine-b',
+        available: true,
+        name: 'NVIDIA RTX A6000',
+        memory_total: 'not reported',
+      },
+    ];
+    const stats = createAdminStats(() => true);
+    stats.onGpuStats(new CustomEvent('gpu-stats-updated', { detail: engines }));
+    expect(get(stats).stats.system.gpus).toEqual(engines);
+  });
+
   it('refreshes after a reindex only if stats were loaded before', async () => {
     loaders.fetchSystemStats.mockResolvedValue(result());
     const stats = createAdminStats(() => true);

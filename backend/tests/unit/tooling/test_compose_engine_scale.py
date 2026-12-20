@@ -149,19 +149,13 @@ def test_every_engine_client_routes_by_the_registry() -> None:
     assert missing == []
 
 
-def test_the_gpu_panel_reports_every_engines_card() -> None:
-    """The collector (``system.update_gpu_stats`` on the cpu worker) reads ENGINE_GPU_CARDS:
-    the one engine's card from the GPU overlay, every engine's from this one, which loads later
-    and so wins (Compose merges ``environment`` by name)."""
-    gpu = _env_of(_services("deploy/compose/docker-compose.gpu.yml")["celery-cpu-worker"])
-    assert gpu["ENGINE_GPU_CARDS"] == "${ENGINE_GPU_DEVICE_ID:-${GPU_DEVICE_ID:-0}}"
+def test_the_gpu_panel_reads_the_registry_not_a_card_list() -> None:
+    """The panel's numbers come from each engine's registry record; the GPU overlay hands the cpu
+    worker no card list and no device."""
+    assert _services("deploy/compose/docker-compose.gpu.yml")["celery-cpu-worker"] == {}
     engine_gpu = _services("deploy/compose/docker-compose.engine-gpu.yml")["ot-engine"]
     reserved = engine_gpu["deploy"]["resources"]["reservations"]["devices"][0]["device_ids"]
-    assert reserved == ["${ENGINE_GPU_DEVICE_ID:-${GPU_DEVICE_ID:-0}}"], (
-        "the panel's default is the engine's card"
-    )
-    scale = _env_of(_services(OVERLAY)["celery-cpu-worker"])
-    assert scale["ENGINE_GPU_CARDS"] == "${ENGINE_GPU_CARDS:-}"
+    assert reserved == ["${ENGINE_GPU_DEVICE_ID:-${GPU_DEVICE_ID:-0}}"]
 
 
 # --- the launcher ------------------------------------------------------------------------------

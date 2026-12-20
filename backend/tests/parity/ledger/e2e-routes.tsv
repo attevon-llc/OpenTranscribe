@@ -1,0 +1,2 @@
+# e2e-routes (D-030): e2e tests left on routes BE-7d deleted; no route is resurrected.
+backend/tests/e2e/test_speaker_sharing.py::test_occurrences_endpoint	deleted with the route it exercised (BE-7d 354943db2 deleted GET /api/speaker-profiles/profiles/{uuid}/occurrences under the owner route ruling 2026-12-18; the e2e test was left calling it and got 404); the sibling test_assign_fake_speaker_not_500 now drives batch-verify, the one assign route left

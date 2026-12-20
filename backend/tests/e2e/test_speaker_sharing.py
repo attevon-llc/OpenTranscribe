@@ -19,6 +19,7 @@ Run with:
 import os
 
 import pytest
+import requests
 from conftest import FRONTEND_URL
 from conftest import TEST_ADMIN_EMAIL
 from conftest import TEST_ADMIN_PASSWORD
@@ -148,18 +149,27 @@ def test_update_fake_profile_not_500(logged_in_page: Page):
     assert status in (404, 403, 422)
 
 
-def test_assign_fake_speaker_not_500(logged_in_page: Page):
-    """POST assign-profile on fake speaker returns non-500."""
-    status = logged_in_page.evaluate("""async () => {
-        const r = await fetch(
-            '/api/speaker-profiles/speakers/00000000-0000-0000-0000-000000000000/assign-profile',
-            {method:'POST', credentials:'include',
-             headers:{'Content-Type':'application/json'},
-             body: JSON.stringify({profile_uuid:'00000000-0000-0000-0000-000000000000'})}
-        );
-        return r.status;
-    }""")
-    assert status != 500
+def test_assign_fake_speaker_not_500(
+    api_session: requests.Session, backend_url: str, owned_profile: str
+):
+    """Assigning a speaker that does not exist answers 200 with the failure counted, never a 500.
+
+    The single-speaker ``assign-profile`` route is gone; ``batch-verify`` is the one assign route
+    left. It answers 200 and reports the refusal in its counters (``failed_count``), so the
+    counters are what a client reads.
+    """
+    resp = api_session.post(
+        f"{backend_url}/api/speaker-clusters/batch-verify",
+        json={
+            "speaker_uuids": ["00000000-0000-0000-0000-000000000000"],
+            "profile_uuid": owned_profile,
+            "action": "assign",
+        },
+        timeout=30,
+    )
+    assert resp.status_code == 200, resp.text[:300]
+    body = resp.json()
+    assert body["updated_count"] == 0 and body["failed_count"] == 1, body
 
 
 def test_no_raw_i18n_keys(logged_in_page: Page):
@@ -171,23 +181,3 @@ def test_no_raw_i18n_keys(logged_in_page: Page):
         "speakers.profiles.sharedProfile",
     ]:
         assert key not in body, f"Raw i18n key leaked: {key}"
-
-
-def test_occurrences_endpoint(logged_in_page: Page, owned_profile: str):
-    """The occurrences of the admin's own profile are served (an empty list: nothing linked).
-
-    It used to ask for the FIRST listed profile, which on a stack where the admin owns none is
-    another user's, so the answer was that owner's 403, not this route's behaviour.
-    """
-    result = logged_in_page.evaluate(
-        """async (uuid) => {
-        const occ = await fetch(
-            `/api/speaker-profiles/profiles/${uuid}/occurrences`,
-            {credentials:'include'}
-        );
-        return {status: occ.status, body: occ.ok ? await occ.json() : null};
-    }""",
-        owned_profile,
-    )
-    assert result["status"] == 200, result
-    assert result["body"] == [], result

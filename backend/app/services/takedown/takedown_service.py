@@ -74,6 +74,7 @@ __all__ = [
     "TakedownRefusedError",
     "apply_processing_status",
     "is_review_admin",
+    "lock_and_authorize",
     "quarantine_exempt",
     "quarantine_file",
     "release_file",
@@ -178,7 +179,7 @@ def _revocation_outcome(report: MediaRevocationReport) -> AuditOutcome:
     return AuditOutcome.SUCCESS if report.complete else AuditOutcome.PARTIAL
 
 
-def _lock_and_authorize(
+def lock_and_authorize(
     db: Session,
     file: MediaFile,
     *,
@@ -293,7 +294,7 @@ def quarantine_file(
     """
     if (notice is None) == (operator_action_reason is None):
         raise ValueError("quarantine needs exactly one of notice or operator_action_reason")
-    previous_origin = _lock_and_authorize(
+    previous_origin = lock_and_authorize(
         db,
         file,
         actor=actor,
@@ -470,7 +471,7 @@ def release_file(
     Raises:
         TakedownRefusedError: The actor may not release this file.
     """
-    previous_origin = _lock_and_authorize(
+    previous_origin = lock_and_authorize(
         db,
         file,
         actor=actor,
@@ -497,6 +498,11 @@ def release_file(
     file.pre_quarantine_status = None
     if clear_legal_hold:
         file.legal_hold = False
+    elif any(link.legal_hold_placed for link in closed_links):
+        # "Keep the hold" is the operator's explicit choice; a removal in progress may have lifted
+        # the takedown's flag a moment ago (takedown_removal), and the release must not turn that
+        # into losing the hold. A takedown that placed none gets none.
+        file.legal_hold = True
     remaining_origin = origin_after_release(file)
     file.takedown_origin = remaining_origin.value if remaining_origin else None
 

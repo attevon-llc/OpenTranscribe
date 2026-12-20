@@ -26,6 +26,7 @@ from app.schemas.takedown_notice import OwnerTakedownOut
 from app.schemas.takedown_notice import TakedownLinkOut
 from app.schemas.takedown_notice import TakedownNoticeOut
 from app.services.takedown.takedown_notice_service import derive_notice_status
+from app.services.takedown.takedown_record_queries import LINKS_IN_FORCE
 
 _CONTESTED = (TakedownLinkStatus.OPEN.value, TakedownLinkStatus.COUNTER_NOTICE.value)
 
@@ -207,7 +208,7 @@ def owner_takedowns(
 def live_notice_refs(
     db: Session, file_ids: list[int]
 ) -> dict[int, list[tuple[str, str, str, str]]]:
-    """Per file id, the non-released links as ``(notice_uuid, link_uuid, type, status)``."""
+    """Per file id, the links still in force as ``(notice_uuid, link_uuid, type, status)``."""
     if not file_ids:
         return {}
     rows = (
@@ -215,7 +216,7 @@ def live_notice_refs(
         .join(TakedownNotice, TakedownNotice.id == TakedownNoticeFile.notice_id)
         .filter(
             TakedownNoticeFile.file_id.in_(file_ids),
-            TakedownNoticeFile.status != TakedownLinkStatus.RELEASED.value,
+            TakedownNoticeFile.status.in_(LINKS_IN_FORCE),
         )
         .order_by(TakedownNoticeFile.id)
         .all()

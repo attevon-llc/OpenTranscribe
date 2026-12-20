@@ -65,6 +65,7 @@ built-in rules always win, so a recording cannot talk the assistant into ignorin
 |---|---|
 | You deleted the recording (or trash or retention removed it) | The answer stays with the note *This answer was based on a recording that has since been deleted.* Links to it are gone. |
 | The recording was erased under GDPR | The answer text is replaced with *This answer was removed because a recording it used was erased or is under review.* Your question stays. The speaker names it resolved, its rewritten query and its plan are removed too, and so is any later answer that only built on it. For chats that existed before this release the rule is broader: a one-time repair treats every later answer in the same conversation as built on the earlier ones, so erasing a recording withdraws all the later answers of those chats, and it withdraws every later answer in a conversation where an erasure already happened. The recording is also taken out of the recordings any chat or project was limited to, and the cached search results that could quote it are dropped. |
+| The recording was removed after its takedown was upheld | The same as an erasure: the answer text is replaced, the recording is taken out of any limit that named it, and the cached results are dropped. |
 | The recording is under a takedown review | The answer is hidden behind the same placeholder, is not sent back to the model as history and is left out of exports; it comes back if the review clears. |
 
 If every recording a conversation was limited to is gone, or was erased, chat never quietly

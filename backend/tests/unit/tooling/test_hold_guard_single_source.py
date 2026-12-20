@@ -25,6 +25,11 @@ _PLATFORM_TAKEDOWN = (
     "The platform takedown flow: it sets, clears and reports the platform's own flag (and "
     "the origin trigger keys on it). It decides nothing about destroying a file."
 )
+_PLATFORM_REMOVAL = (
+    "The removal of an upheld takedown lifts the takedown's OWN platform flag so the destroy can "
+    "run, and puts it back when the destroy fails. Every OTHER hold is asked of hold_guard and "
+    "refuses the removal; the destroy itself still asks hold_guard (purge_media_file)."
+)
 _ORG_TAKEDOWN = (
     "The organization takedown route: it reports the platform flag of a file the organization "
     "took down, and tells an organization admin which authority holds it. Not a destroy path."
@@ -44,6 +49,8 @@ ALLOWED: dict[str, str] = {
         "include_legal_holds it lists files under the platform flag for review, the predicate "
         "the partial review index is built on. It decides nothing about destroying a file."
     ),
+    "services/takedown/takedown_removal.py::remove_file": _PLATFORM_REMOVAL,
+    "services/takedown/takedown_removal.py::_restore_hold": _PLATFORM_REMOVAL,
     "api/endpoints/takedown/admin_quarantine.py::quarantine_media_file": _PLATFORM_TAKEDOWN,
     "api/endpoints/takedown/admin_quarantine.py::release_media_file": _PLATFORM_TAKEDOWN,
     "api/endpoints/takedown/org_admin_takedown.py::list_org_quarantined_files": _ORG_TAKEDOWN,

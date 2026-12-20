@@ -10,7 +10,7 @@ import axiosInstance from '$lib/axios';
 
 export type NoticeType = 'dmca' | 'court_order' | 'abuse_report' | 'aup' | 'other';
 export type StoredNoticeType = NoticeType | 'operator_action';
-type LinkStatus = 'open' | 'counter_notice' | 'upheld' | 'released';
+type LinkStatus = 'open' | 'counter_notice' | 'upheld' | 'released' | 'removed';
 
 interface TakedownLink {
   uuid: string;

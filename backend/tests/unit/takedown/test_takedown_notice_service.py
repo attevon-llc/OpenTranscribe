@@ -319,11 +319,12 @@ def test_an_operator_action_carries_no_reference_and_a_notice_must():
 
 # --- the status machine (4.4) -----------------------------------------------------------
 
-_O, _C, _U, _R = (
+_O, _C, _U, _R, _X = (
     TakedownLinkStatus.OPEN,
     TakedownLinkStatus.COUNTER_NOTICE,
     TakedownLinkStatus.UPHELD,
     TakedownLinkStatus.RELEASED,
+    TakedownLinkStatus.REMOVED,
 )
 
 
@@ -334,7 +335,7 @@ def _link_in(db, owner, admin, status: TakedownLinkStatus, *, held: bool = True)
     link.status = status.value
     if status is _C:
         link.counter_notice_received_at = datetime.now(UTC)
-    if status in (_U, _R):
+    if status in (_U, _R, _X):
         link.outcome_at = datetime.now(UTC)
     if not held:
         file.is_quarantined = False
@@ -358,6 +359,13 @@ def _link_in(db, owner, admin, status: TakedownLinkStatus, *, held: bool = True)
         (_O, _R, False),
         (_C, _R, False),
         (_U, _R, False),
+        # ``removed`` is set only by the removal action, never by a PATCH, and ends the link.
+        (_O, _X, False),
+        (_C, _X, False),
+        (_U, _X, False),
+        (_X, _O, False),
+        (_X, _C, False),
+        (_X, _U, False),
     ],
 )
 def test_every_transition_in_the_table(db_session, normal_user, admin_user, start, target, allowed):
@@ -404,3 +412,47 @@ def test_a_notice_over_several_files_is_open_until_every_file_is_resolved(
     assert [lk.status for lk in notice.files] == ["upheld", "upheld", "released"]
     assert derive_notice_status(notice.files) == "resolved"
     assert derive_notice_status([]) == "open"
+
+
+def test_a_removed_link_is_closed_and_the_notice_it_ends_is_resolved(
+    db_session, normal_user, admin_user
+):
+    link = _link_in(db_session, normal_user, admin_user, _X)
+
+    with pytest.raises(TakedownNoticeError) as refused:
+        transition_link(db_session, link, to=_U, received_at=None, note=None)
+
+    assert (refused.value.code, refused.value.status_code) == ("takedown_notice_link_closed", 409)
+    assert "removed" in refused.value.message
+    assert derive_notice_status([link]) == "resolved"
+
+
+# --- a release that keeps the hold keeps it even if the flag was lifted meanwhile (N3) ----------
+
+
+def test_a_release_that_keeps_the_hold_puts_back_a_flag_the_takedown_placed(
+    db_session, normal_user, admin_user
+):
+    """A removal lifts the takedown's flag while it destroys the stores; an operator's
+    ``release(clear_legal_hold=False)`` landing then must still end with the hold on."""
+    file = _file(db_session, normal_user)
+    _quarantine(db_session, file, admin_user)  # legal_hold default: the takedown placed it
+    file.legal_hold = False  # lifted by a removal in progress
+    db_session.commit()
+
+    release_file(db_session, file, actor=TakedownActor.platform(admin_user), clear_legal_hold=False)
+
+    db_session.refresh(file)
+    assert (file.is_quarantined, file.legal_hold) == (False, True)
+
+
+def test_a_release_that_keeps_the_hold_places_none_the_takedown_never_had(
+    db_session, normal_user, admin_user
+):
+    file = _file(db_session, normal_user)
+    _quarantine(db_session, file, admin_user, legal_hold=False)
+
+    release_file(db_session, file, actor=TakedownActor.platform(admin_user), clear_legal_hold=False)
+
+    db_session.refresh(file)
+    assert (file.is_quarantined, file.legal_hold) == (False, False)

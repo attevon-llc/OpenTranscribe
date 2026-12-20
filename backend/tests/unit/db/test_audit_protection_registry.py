@@ -104,7 +104,16 @@ def test_the_revision_constant_equals_the_registry():
     older.loader.exec_module(v453)
     superseded = {name for name, _, _ in module.GUARDED}
     remaining = {g for g in v453.GUARDED if g[0] not in superseded}
-    assert remaining | set(module.GUARDED) == expected
+    # v525 widened the mutable columns of one table again (``removed_at``); it supersedes both.
+    newest_spec = importlib.util.spec_from_file_location(
+        "v525", _REVISION.with_name("v525_takedown_link_removed.py")
+    )
+    assert newest_spec is not None and newest_spec.loader is not None
+    v525 = importlib.util.module_from_spec(newest_spec)
+    newest_spec.loader.exec_module(v525)
+    newest = {("takedown_notice_file", v525.MUTABLE_V525, v525.NULLS)}
+    older_rows = {g for g in remaining | set(module.GUARDED) if g[0] != "takedown_notice_file"}
+    assert older_rows | newest == expected
     assert set(v453.PRUNABLE) == {
         (t.name, t.prune_column) for t in audit_protection.prunable_tables()
     }

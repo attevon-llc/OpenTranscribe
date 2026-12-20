@@ -68,7 +68,7 @@ OPERATOR_ACTION_NO_REFERENCE_SQL = (
 COUNTER_NOTICE_TIMESTAMP_SQL = (
     "status <> 'counter_notice' OR counter_notice_received_at IS NOT NULL"
 )
-OUTCOME_TIMESTAMP_SQL = "status NOT IN ('upheld', 'released') OR outcome_at IS NOT NULL"
+OUTCOME_TIMESTAMP_SQL = "status NOT IN ('upheld', 'released', 'removed') OR outcome_at IS NOT NULL"
 
 
 class TakedownNotice(Base):
@@ -179,6 +179,9 @@ class TakedownNoticeFile(Base):
     )
     outcome_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     outcome_note: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+    #: When a removal destroyed the file (v525). The upheld decision's ``outcome_at`` and
+    #: ``outcome_note`` are kept as they were.
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     legal_hold_placed: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
     )

@@ -11,6 +11,8 @@ quarantine, org-held    allowed, escalates to platform  allowed (refreshes the r
 quarantine, platform    allowed (refreshes the reason)  REFUSED (409, no mutation)
 release, org-held       allowed                         allowed
 release, platform-held  allowed                         REFUSED (403, no mutation)
+remove, org-held        allowed                         allowed (own organization only)
+remove, platform-held   allowed                         REFUSED (403, no mutation)
 ======================  ==============================  ==================================
 
 Authority comes from the ROUTE that built the :class:`TakedownActor`, never from the
@@ -131,6 +133,24 @@ def assert_may_release(actor: TakedownActor, file: MediaFile) -> None:
             CODE_PLATFORM_ORIGIN,
             403,
             "This file is held by the service operator and cannot be released here",
+        )
+
+
+def assert_may_remove(actor: TakedownActor, file: MediaFile) -> None:
+    """Raise :class:`TakedownRefusedError` unless ``actor`` may remove ``file``.
+
+    Removal destroys the file, so it is held to the same authority as a release: an
+    organization acts on its own tenant's takedowns and never on the operator's.
+    """
+    _assert_in_tenant(actor, file)
+    if (
+        actor.authority is TakedownOrigin.ORGANIZATION
+        and current_origin(file) is TakedownOrigin.PLATFORM
+    ):
+        raise TakedownRefusedError(
+            CODE_PLATFORM_ORIGIN,
+            403,
+            "This file is held by the service operator and cannot be removed here",
         )
 
 

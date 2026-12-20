@@ -52,7 +52,7 @@
   }
 
   // Only a file still under takedown can take an outcome; the server enforces the same rule.
-  const inForce = (status: string) => status !== 'released';
+  const inForce = (status: string) => status !== 'released' && status !== 'removed';
 </script>
 
 <div class="detail">

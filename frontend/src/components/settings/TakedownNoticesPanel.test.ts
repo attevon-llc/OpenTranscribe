@@ -133,6 +133,30 @@ describe('TakedownNoticesPanel: outcomes, notify and the form', () => {
     expect(screen.getByText('File deleted')).toBeInTheDocument();
   });
 
+  it('shows a removed file as removed and offers neither an outcome nor a notice', async () => {
+    serve([
+      notice({
+        status: 'resolved',
+        links: [
+          link({
+            status: 'removed',
+            file_exists: false,
+            file_title: null,
+            outcome_at: '2026-10-06T00:00:00Z',
+          }),
+        ],
+      }),
+    ]);
+    render(TakedownNoticesPanel);
+    await waitFor(() => expect(screen.getByText('CASE-42')).toBeInTheDocument());
+    await fireEvent.click(screen.getByRole('button', { name: /\d/ }));
+
+    expect(screen.getByText('Removed')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mark upheld' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Record counter-notice' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Email the owners' })).toBeNull();
+  });
+
   it('notify names no recipient: only the event goes to the server', async () => {
     post.mockResolvedValue({
       data: { sent: 1, failed: 0, skipped_no_transport: 0, already_notified: 0 },

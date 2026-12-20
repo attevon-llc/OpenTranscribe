@@ -101,3 +101,17 @@ owners):
 
 The same screen lists what is quarantined and releases it. How quarantine differs from a legal
 hold is in [Legal holds](../user-guide/legal-holds.md#hold-quarantine-trash-and-deletion-compared).
+
+#### Removing a file whose takedown was upheld
+
+A takedown hides a file and keeps it. When the notice is upheld (recorded on the notice, under
+**Settings > Takedown notices**) the operator can end it in deletion with the API, as an instance
+administrator: `POST /api/admin/files/{uuid}/remove`, with an optional `reason` in the body. There is
+no button for it yet. It is irreversible: the file, its transcript and every stored copy are
+destroyed, the chat answers that drew on the file are emptied like an erasure would, and each notice
+record of the file is closed as `removed` (the records outlive the file). It refuses a takedown that
+is not upheld (409), and a file another legal hold still covers (409 `FILE_UNDER_LEGAL_HOLD`; release
+that hold first). If a release or a new hold lands while the stored copies are being destroyed, the file
+is kept and the answer says `removed: false`. It is audited as `admin.file.remove`. Releasing a takedown and deleting the file
+afterwards is an ordinary delete, which keeps the chat answers. The policy and the exact checks are in
+[Abuse, DMCA and takedown](https://github.com/attevon-llc/OpenTranscribe/blob/master/docs/security/abuse-and-takedown.md).

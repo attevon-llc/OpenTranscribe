@@ -23,6 +23,7 @@ EVENTS = {
     AuditEventType.PRIVACY_GENDER_PURGE: "orgAudit.event.genderPurged",
     AuditEventType.PRIVACY_LABEL_RESYNC: "orgAudit.event.labelsResynced",
     AuditEventType.PRIVACY_IDENTITY_REVERIFY: "orgAudit.event.identitySourceReverified",
+    AuditEventType.ADMIN_FILE_REMOVE: "orgAudit.event.fileRemove",
 }
 LOCALES = sorted(p.stem for p in (FRONTEND / "locales").glob("*.json"))
 

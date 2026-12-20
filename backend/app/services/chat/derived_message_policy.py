@@ -5,7 +5,8 @@ The written policy (owner decision, 2026-12; GDPR Art. 17(1)-(2) for the erasure
 * **Ordinary delete** (interactive, bulk, trash purge, retention, account removal): the answer
   text is KEPT and marked ``source_deleted``. The reader's history with the assistant is their
   own record; the UI says the source is gone.
-* **GDPR erasure** (the legal tier): everything derived from the recording goes in the same
+* **GDPR erasure and removal under an upheld takedown** (the legal tier, ``ERASURE`` and
+  ``LEGAL_REMOVAL``): everything derived from the recording goes in the same
   transaction as the file row delete, so a derived copy of the erased personal data does not
   outlive it. The answer is WITHDRAWN: ``content`` and ``reasoning_content`` are emptied and
   ``msg_metadata`` is cut to the count and timing keys of ``metadata_policy`` (the speaker names,
@@ -55,6 +56,9 @@ class DestroyTrigger(StrEnum):
 
     ORDINARY = "ordinary"
     ERASURE = "erasure"
+    #: An administrator removed a recording whose takedown was upheld
+    #: (``takedown_removal.remove_file``): the file and what derives from it go together.
+    LEGAL_REMOVAL = "legal_removal"
 
 
 @dataclass(frozen=True)

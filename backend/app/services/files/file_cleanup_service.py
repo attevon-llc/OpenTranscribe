@@ -9,6 +9,7 @@ OpenSearch erasers live in ``opensearch_erasure``, the account-scoped destroy in
 """
 
 import logging
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 from typing import Any
 
@@ -27,6 +28,7 @@ from app.services.privacy.opensearch_erasure import _cleanup_opensearch_for_file
 from app.services.storage.storage_versions import UNVERIFIED_VERSIONS_ERROR
 
 if TYPE_CHECKING:
+    from app.services.chat.derived_message_policy import DerivedMessageResult
     from app.services.chat.derived_message_policy import DestroyTrigger
     from app.services.speakers.speaker_cleanup import SpeakerImpact
 
@@ -330,6 +332,9 @@ def _clear_reindex_coordination_keys(file_uuid: str) -> None:
 #: ``error`` of a purge stopped at the row delete because the file stopped being destroyable
 #: while its external copies were being destroyed (a hold landed, or it left ``eligible``).
 PURGE_ABORTED_AFTER_DESTROY = "Purge stopped before the row delete; the file is kept"
+#: ``error`` of a purge refused before anything was destroyed because the file no longer matches the
+#: caller's ``eligible`` predicate.
+PURGE_NOT_ELIGIBLE = "File not eligible"
 
 
 def _lock_and_recheck(
@@ -360,6 +365,8 @@ def purge_media_file(
     defer_citation_scrub: list[str] | None = None,
     eligible: ColumnElement[bool] | None = None,
     trigger: "DestroyTrigger | None" = None,
+    before_delete: Callable[[Session, list[dict[str, Any]], "DerivedMessageResult"], None]
+    | None = None,
 ) -> dict:
     """Canonical destroy for a MediaFile and ALL associated data.
 
@@ -380,9 +387,16 @@ def purge_media_file(
 
     ``trigger``: why the file is destroyed, for the chat answers derived from it
     (``chat/derived_message_policy``). ``None`` is an ordinary delete (answers kept, marked);
-    the GDPR erasure path passes ``DestroyTrigger.ERASURE`` (answers withdrawn, scopes stripped). The policy runs
+    the GDPR erasure path passes ``DestroyTrigger.ERASURE`` and the removal of an upheld takedown ``DestroyTrigger.LEGAL_REMOVAL`` (answers withdrawn, scopes stripped). The policy runs
     in the row delete's own transaction, per file even for a batch caller: the delete NULLs the
     link it reads. ``chat_messages_marked`` / ``chat_messages_withdrawn`` report the counts.
+
+    ``before_delete``: called as ``before_delete(db, residual_errors, derived)`` in phase 3, under the
+    file's row lock and in the row delete's own transaction, after the chat policy and before the
+    delete. What it writes commits with the delete or not at all: an exception from it rolls the
+    whole destroy back (the result is ``deleted: False``). The removal under an upheld takedown
+    records its links and its audit event there, so the destroy and the record of it cannot be
+    separated by a crash. ``residual_errors`` is what the external destroy left behind so far.
 
     ``defer_citation_scrub``: a batch caller passes a shared list; the file's UUID is
     appended after the row delete instead of scrubbing per file, and the caller makes
@@ -429,8 +443,8 @@ def purge_media_file(
     (``tasks/cleanup._select_expired_files``).
 
     Returns ``{"deleted": bool, "file_uuid": str, "error": str | None,
-    "residual_errors": list[dict]}``, plus ``refused_legal_hold: True`` on the
-    refusal above. Never raises.
+    "residual_errors": list[dict]}``, plus ``refused_legal_hold: True`` on the refusal above and
+    ``stores_destroyed: True`` on a failure after phase 2. Never raises.
 
     ``deleted`` reports the **database row** only. ``residual_errors`` is
     non-empty when a copy of the file's data may still exist in object storage
@@ -452,6 +466,7 @@ def purge_media_file(
     file_uuid = str(file.uuid)
     file_id = int(file.id)
     residual: list[dict[str, Any]] = []
+    stores_destroyed = False
 
     try:
         # Phase 1 — check under the row lock, then read (Postgres only).
@@ -466,6 +481,7 @@ def purge_media_file(
 
         # Phase 2 — object storage + OpenSearch. NO transaction is held here.
         residual.extend(_purge_external_copies(plan))
+        stores_destroyed = True
 
         # Phase 3 — write, after the same check under a fresh row lock (docstring). The
         # citation scrub rides the row delete's transaction, so a failed delete never
@@ -479,6 +495,8 @@ def purge_media_file(
         if defer_citation_scrub is None:
             citation_scrub.scrub_chat_citations(db, [file_uuid])
         derived = _apply_chat_policy(db, file_id, file_uuid, trigger)
+        if before_delete is not None:
+            before_delete(db, residual, derived)
         db.delete(file)
         db.commit()
         logger.info(f"purge_media_file: deleted file {file_uuid} from database")
@@ -516,6 +534,9 @@ def purge_media_file(
             "file_uuid": file_uuid,
             "error": f"Delete failed ({type(e).__name__})",
             "residual_errors": residual,
+            # True when the stores were already destroyed before the failure: the row survives
+            # but its copies may not, which a caller must say rather than call it "unchanged".
+            "stores_destroyed": stores_destroyed,
         }
 
 
@@ -561,7 +582,7 @@ def _stopped(
         result.update(error=LEGAL_HOLD_REFUSAL, refused_legal_hold=True, hold_state=hold)
     else:
         logger.error(f"purge_media_file: file {file_uuid} no longer matches the purge selection")
-        result["error"] = PURGE_ABORTED_AFTER_DESTROY if after_destroy else "File not eligible"
+        result["error"] = PURGE_ABORTED_AFTER_DESTROY if after_destroy else PURGE_NOT_ELIGIBLE
     return result
 
 

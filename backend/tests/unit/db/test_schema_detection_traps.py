@@ -122,8 +122,11 @@ def test_a_head_schema_and_an_empty_one_are_asked_the_documented_number_of_probe
     # short-circuits), so a head schema gets two more probes and an empty one gets one. v504
     # keys on its email config paging index: one more index probe, asked of every schema. v524
     # keys on ``chat_project.scope_withdrawn_at``: one more column probe, asked of every schema.
-    assert len(head.calls) == 150
-    assert len(empty.calls) == 129
+    # v525 keys on the takedown status check naming ``removed``: one more constraint probe, and
+    # (the ``and`` short-circuits) on ``removed_at`` once that exists: one more column probe for a
+    # head schema.
+    assert len(head.calls) == 152
+    assert len(empty.calls) == 130
 
 
 def test_the_retired_provider_spelling_survives_in_two_detection_modules_only():

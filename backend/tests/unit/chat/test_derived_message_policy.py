@@ -73,6 +73,7 @@ def cache_bumps(monkeypatch):
     [
         (DestroyTrigger.ORDINARY, SOURCE_STATE_DELETED),
         (DestroyTrigger.ERASURE, SOURCE_STATE_WITHDRAWN),
+        (DestroyTrigger.LEGAL_REMOVAL, SOURCE_STATE_WITHDRAWN),
     ],
 )
 def test_each_trigger_maps_to_its_state(trigger, expected):
@@ -98,6 +99,24 @@ def test_an_ordinary_delete_leaves_the_scopes_and_the_cache_alone(recorder, cach
 
     assert [name for name, _ in recorder.calls] == ["mark"]
     assert cache_bumps == []
+
+
+def test_a_legal_removal_withdraws_strips_the_scopes_and_bumps_the_cache(recorder, cache_bumps):
+    """The takedown's removal is the legal tier too: it must reach exactly what an erasure does."""
+    result = policy.apply_on_destroy(
+        _DB, [7], trigger=DestroyTrigger.LEGAL_REMOVAL, file_uuids=["u-7"]
+    )
+
+    assert recorder.calls == [("withdraw", [7]), ("strip", ["u-7"])]
+    assert result == policy.DerivedMessageResult(marked=0, withdrawn=2)
+    assert cache_bumps == [1]
+
+
+def test_a_legal_removal_that_names_no_uuid_is_refused_never_half_applied(recorder, cache_bumps):
+    with pytest.raises(ValueError, match="file_uuids"):
+        policy.apply_on_destroy(_DB, [7], trigger=DestroyTrigger.LEGAL_REMOVAL)
+
+    assert recorder.calls == []
 
 
 def test_an_erasure_bumps_the_retrieval_cache_once(recorder, cache_bumps):

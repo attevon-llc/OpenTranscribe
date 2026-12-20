@@ -10,10 +10,15 @@ from __future__ import annotations
 import uuid as uuid_pkg
 from collections.abc import Collection
 from collections.abc import Iterable
+from datetime import datetime
 
+from sqlalchemy import and_
 from sqlalchemy import exists
+from sqlalchemy import func
 from sqlalchemy import select
+from sqlalchemy import update
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.core.enums import TakedownLinkStatus
 from app.models.media import MediaFile
@@ -22,6 +27,14 @@ from app.models.takedown import TakedownNotice
 from app.models.takedown import TakedownNoticeFile
 from app.models.takedown import TakedownNotification
 from app.models.user import User
+
+#: The statuses of a link still in force: exactly the predicate of the partial index
+#: ``ix_takedown_notice_file_live``, so a read for them is served by it.
+LINKS_IN_FORCE = (
+    TakedownLinkStatus.OPEN.value,
+    TakedownLinkStatus.COUNTER_NOTICE.value,
+    TakedownLinkStatus.UPHELD.value,
+)
 
 
 def notice_by_uuid(db: Session, notice_uuid: object) -> TakedownNotice | None:
@@ -49,16 +62,65 @@ def organization_uuid_by_id(db: Session, organization_id: int) -> uuid_pkg.UUID 
 
 
 def links_in_force_of_file(db: Session, file_id: int) -> list[TakedownNoticeFile]:
-    """Every link of ``file_id`` that is not yet released (a file may carry several)."""
+    """Every link of ``file_id`` still in force: open, contested or upheld (a file may carry several)."""
     return list(
         db.scalars(
             select(TakedownNoticeFile)
             .where(
                 TakedownNoticeFile.file_id == file_id,
-                TakedownNoticeFile.status != TakedownLinkStatus.RELEASED.value,
+                TakedownNoticeFile.status.in_(LINKS_IN_FORCE),
             )
             .order_by(TakedownNoticeFile.id)
         )
+    )
+
+
+def close_links_as_removed(
+    db: Session, file_id: int, *, when: datetime, note: str | None
+) -> list[uuid_pkg.UUID]:
+    """Close every in-force link of ``file_id`` as ``removed`` in one statement (no commit).
+
+    "In force" is read here, in the statement, not from a list captured earlier: a link recorded
+    while the file was being destroyed is closed with the rest, and a link a release already closed
+    is left alone. The upheld decision's ``outcome_at`` and ``outcome_note`` are kept (an undecided
+    link gets ``when`` and ``note``, its CHECK needs an outcome time); ``removed_at`` is the
+    removal. Returns the closed links' uuids, oldest first. Rows already loaded in the session are
+    not updated in place; the caller commits next.
+    """
+    values: dict[str, object] = {
+        "status": TakedownLinkStatus.REMOVED.value,
+        "removed_at": when,
+        "outcome_at": func.coalesce(TakedownNoticeFile.outcome_at, when),
+    }
+    if note:
+        values["outcome_note"] = func.coalesce(TakedownNoticeFile.outcome_note, note[:2000])
+    closed = db.scalars(
+        update(TakedownNoticeFile)
+        .where(
+            TakedownNoticeFile.file_id == file_id,
+            # Exactly the predicate of the partial index ``ix_takedown_notice_file_live``.
+            TakedownNoticeFile.status.in_(LINKS_IN_FORCE),
+        )
+        .values(**values)
+        .returning(TakedownNoticeFile.uuid)
+        .execution_options(synchronize_session=False)
+    )
+    return sorted(closed)
+
+
+def upheld_takedown_pred() -> ColumnElement[bool]:
+    """``MediaFile`` is quarantined and one of its links is ``upheld``: what a removal needs.
+
+    Handed to ``purge_media_file`` as ``eligible``, which asks it under the file's row lock
+    before the stores are touched and again before the row delete, so a release that lands in
+    between stops the destroy. The EXISTS is served by ``ix_takedown_notice_file_live``.
+    """
+    return and_(
+        MediaFile.is_quarantined.is_(True),
+        exists().where(
+            TakedownNoticeFile.file_id == MediaFile.id,
+            TakedownNoticeFile.status == TakedownLinkStatus.UPHELD.value,
+        ),
     )
 
 

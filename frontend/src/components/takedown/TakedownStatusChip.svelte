@@ -3,7 +3,7 @@
   import { t } from '$stores/locale';
   import { TAKEDOWN_STATUS_KEYS } from '$lib/i18n/keyMaps';
 
-  export let status: 'open' | 'counter_notice' | 'upheld' | 'released' | 'resolved';
+  export let status: 'open' | 'counter_notice' | 'upheld' | 'released' | 'removed' | 'resolved';
 </script>
 
 <span class="chip chip-{status.replaceAll('_', '-')}">{$t(TAKEDOWN_STATUS_KEYS[status])}</span>
@@ -29,7 +29,8 @@
     color: var(--color-info-text);
   }
 
-  .chip-upheld {
+  .chip-upheld,
+  .chip-removed {
     background: rgba(var(--error-color-rgb), 0.14);
     color: var(--color-error-text);
   }

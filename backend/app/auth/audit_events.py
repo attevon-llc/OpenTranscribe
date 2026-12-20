@@ -101,6 +101,7 @@ class AuditEventType(StrEnum):
     # Abuse / DMCA / safe-harbor takedown events
     ADMIN_FILE_QUARANTINE = "admin.file.quarantine"
     ADMIN_FILE_RELEASE = "admin.file.release"
+    ADMIN_FILE_REMOVE = "admin.file.remove"
     # Takedown notice records (issue #1254). ``details`` carries ids, the notice type and
     # counts only, never the basis or a reason.
     ADMIN_TAKEDOWN_NOTICE_CREATE = "admin.takedown_notice.create"

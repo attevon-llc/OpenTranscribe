@@ -22256,6 +22256,85 @@
         "title": "ReleaseRequest",
         "type": "object"
       },
+      "RemoveActionResponse": {
+        "description": "What a removal did. Ids and counts only; the file no longer exists.",
+        "properties": {
+          "chat_messages_withdrawn": {
+            "description": "Chat answers that drew on the file and were emptied with it.",
+            "title": "Chat Messages Withdrawn",
+            "type": "integer"
+          },
+          "complete": {
+            "description": "The file is gone and no stored copy survived. False when ``removed`` is false or a copy in object storage or the search index survived (see ``residual_errors``); on a bucket with object lock the object may outlive the row and need manual cleanup.",
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "link_uuids": {
+            "description": "The takedown notice records the removal closed as ``removed``.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Link Uuids",
+            "type": "array"
+          },
+          "removed": {
+            "description": "The file row is gone. False when the stored copies were destroyed but the row delete was stopped because the takedown changed or another hold landed meanwhile (see ``stopped_because``); the takedown stays and nothing is recorded as removed.",
+            "title": "Removed",
+            "type": "boolean"
+          },
+          "residual_errors": {
+            "description": "Copies the destroy could not remove.",
+            "title": "Residual Errors",
+            "type": "integer"
+          },
+          "stopped_because": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "``legal_hold``, ``takedown_changed`` or ``error`` when ``removed`` is false.",
+            "title": "Stopped Because"
+          },
+          "uuid": {
+            "title": "Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uuid",
+          "removed",
+          "complete",
+          "link_uuids",
+          "chat_messages_withdrawn",
+          "residual_errors"
+        ],
+        "title": "RemoveActionResponse",
+        "type": "object"
+      },
+      "RemoveRequest": {
+        "description": "Remove a file whose takedown was upheld. Irreversible.",
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the file is being removed. Recorded in the audit log and as the outcome note on every takedown notice record the removal closes.",
+            "title": "Reason"
+          }
+        },
+        "title": "RemoveRequest",
+        "type": "object"
+      },
       "RemovedMember": {
         "description": "One removal waiting out its grace period. Ids, times and the display label only.",
         "properties": {
@@ -38676,6 +38755,71 @@
           }
         ],
         "summary": "Release Media File",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/files/{file_uuid}/remove": {
+      "post": {
+        "description": "Destroy a file whose takedown was upheld, and the chat content derived from it.\n\nThe end of a notice-and-takedown, and irreversible: the file, its transcript and every\nstored copy go, and the chat answers that drew on it are withdrawn. Needs an ``upheld``\nnotice record (409 ``takedown_removal_not_upheld`` otherwise) and refuses while another\nlegal hold covers the file (409 ``FILE_UNDER_LEGAL_HOLD``); the takedown's own hold is lifted\nfor the destroy and put back if it fails. Releasing a takedown and deleting the file\nafterwards is an ordinary delete and keeps the chat.",
+        "operationId": "remove_media_file_api_admin_files__file_uuid__remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "file_uuid",
+            "required": true,
+            "schema": {
+              "title": "File Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RemoveRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Request Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemoveActionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Remove Media File",
         "tags": [
           "admin"
         ]

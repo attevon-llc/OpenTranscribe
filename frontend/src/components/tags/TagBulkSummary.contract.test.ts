@@ -63,6 +63,12 @@ describe('TagBulkSummary survivor picker', () => {
     expect(radios().map((r) => r.value)).toEqual([C, B, A]);
   });
 
+  it('breaks usage ties by code point, as the server does, not by locale', () => {
+    const tied = [mine(A, 'alpha', 5), mine(B, 'Zulu', 5)];
+    render(TagBulkSummary, { props: { tags: tied } });
+    expect(radios().map((r) => r.value)).toEqual([B, A]);
+  });
+
   it('shows name, usage and origin for each option', () => {
     render(TagBulkSummary, { props: { tags } });
     const labelOf = (uuid: string) =>

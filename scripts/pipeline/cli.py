@@ -18,8 +18,9 @@ import sys
 from collections.abc import Iterator
 from pathlib import Path
 
-from . import model, runner, scheduler
-from .model import Table
+from . import cache, model, runner, scheduler
+from .model import Table, Verdict
+from .store import CacheStore
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -229,9 +230,11 @@ def _run(args: argparse.Namespace) -> int:
     coord_dir = os.environ.get('OT_HOST_COORD_DIR', str(Path.home() / 'host-coord'))
     coord = scheduler.HostCoord(Path(coord_dir) if coord_dir else None)
     pool = scheduler.ResourcePool(table.tracks, _gpu_slots())
-    # The content-keyed result store is not wired yet; until it is, every leg runs,
-    # which --no-reuse also asks for.
-    sched = scheduler.Scheduler(table, ids, pool, ctx, coord=coord, store=scheduler.NoStore())
+    results_store = cache.Store(cache.default_store_root(REPO))
+    store = CacheStore(
+        REPO, results_store, mode=args.cmd, run_dir=out, version=version, reuse=not args.no_reuse
+    )
+    sched = scheduler.Scheduler(table, ids, pool, ctx, coord=coord, store=store)
     heavy = args.cmd != 'check'
     cores = sum(len(t.cores) for t in table.tracks.values())
     owner = f'OT ot-pipeline {args.cmd} cores={cores} since {stamp} pid={os.getpid()}'
@@ -254,8 +257,17 @@ def _run(args: argparse.Namespace) -> int:
     except TimeoutError as exc:
         LOG.error('refusing to start: %s', exc)
         return EXIT_PRECONDITION
-    code = runner.exit_code(results)
-    text = _verdict_text(args.cmd, results, code)
+    # The tripwire runs here, not behind store.record: the scheduler records only a PASS, and a
+    # PASS never trips it. A red verdict on a key a stored PASS holds means the key misses an input.
+    alarms = [
+        f'{alarm}; this run: {out}'
+        for r in results
+        if r.key
+        and r.verdict not in (Verdict.PASS, Verdict.REUSED)
+        and (alarm := cache.tripwire(results_store, r.key, str(r.verdict)))
+    ]
+    code = 1 if alarms else runner.exit_code(results)
+    text = _verdict_text(args.cmd, results, code) + ''.join(f'{a}\n' for a in alarms)
     (out / 'verdict.txt').write_text(text, encoding='utf-8')
     sys.stderr.write(text + f'Run dir: {out}\n')
     return code

@@ -70,10 +70,22 @@ modes = ["prep", "round"]
 cpu = 10
 track = "B"
 inputs = "L2"
-input_globs = ["engine/**", "rust-toolchain*", "scripts/engine/**", ".github/workflows/engine.yml", ".pre-commit-config.yaml"]
+input_globs = ["engine/**", "rust-toolchain*", "scripts/engine/**", "scripts/release-tests/lib/main-checkout.sh", ".github/workflows/engine.yml", ".pre-commit-config.yaml"]
 env_class = "rust"
 expected_s = 900
 timeout_s = 5400
+
+[[leg]]
+id = "l2-closure"
+description = "dep-info closure of leg 1.1e: the cargo build reads nothing outside the L2 globs of its result key"
+command = 'python3 scripts/pipeline/cache.py closure --leg 1.1e --dep-info-dir "${CARGO_TARGET_DIR:-engine/target}" --glob="engine/**" --glob="rust-toolchain*" --glob="scripts/engine/**" --glob=".github/workflows/engine.yml" --glob=".pre-commit-config.yaml"'
+modes = ["prep"]
+deps = ["1.1e"]
+cpu = 1
+inputs = "none"
+cacheable = false
+expected_s = 5
+timeout_s = 120
 
 [[leg]]
 id = "1.2"
@@ -215,7 +227,7 @@ timeout_s = 14400
 id = "2b"
 matrix = "2b"
 description = "GPU scaling smoke on its own fresh stack"
-command = 'scripts/test/gpu-scale-smoke.sh --fresh smoke2b'
+command = 'scripts/test/smoke-on-built.sh 2b {version}'
 modes = ["prep", "round"]
 deps = ["build"]
 cpu = 2
@@ -224,7 +236,6 @@ resources = ["gpu2", "ports:smoke-b"]
 contract = "smoke"
 inputs = "S"
 env_class = "stack"
-pending = "no step starts the fresh stack of the built legs on its port block yet"
 expected_s = 480
 timeout_s = 2700
 
@@ -232,7 +243,7 @@ timeout_s = 2700
 id = "2c"
 matrix = "2c"
 description = "engine readiness smoke on its own fresh stack"
-command = 'scripts/engine/engine-smoke.sh --fresh smoke2c'
+command = 'scripts/test/smoke-on-built.sh 2c {version}'
 modes = ["prep", "round"]
 deps = ["build"]
 cpu = 2
@@ -241,7 +252,6 @@ resources = ["gpu", "ports:smoke-c"]
 contract = "smoke"
 inputs = "S"
 env_class = "stack"
-pending = "no step starts the fresh stack of the built legs on its port block yet"
 expected_s = 180
 timeout_s = 1800
 
@@ -249,7 +259,7 @@ timeout_s = 1800
 id = "2d"
 matrix = "2d"
 description = "lite (CPU-only) topology smoke on its own fresh stack"
-command = 'scripts/test/lite-smoke.sh --fresh smoke2d'
+command = 'scripts/test/smoke-on-built.sh 2d {version}'
 modes = ["prep", "round"]
 deps = ["build"]
 cpu = 2
@@ -258,7 +268,6 @@ resources = ["ports:smoke-d"]
 contract = "smoke"
 inputs = "S"
 env_class = "stack"
-pending = "no step starts the fresh stack of the built legs on its port block yet"
 expected_s = 300
 timeout_s = 1800
 
@@ -286,7 +295,7 @@ modes = ["round"]
 deps = ["build", "preflight"]
 cpu = 2
 track = "D"
-resources = ["stock", "browser"]
+resources = ["ports:pki", "browser"]
 inputs = "S"
 env_class = "stack"
 expected_s = 300

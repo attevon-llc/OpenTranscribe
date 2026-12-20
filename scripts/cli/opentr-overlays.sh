@@ -198,8 +198,9 @@ add_pki_overlay() {
         return
     fi
 
-    local pki_compose_file
+    local pki_compose_file pki_certs_file
     overlay_file_or_die pki_compose_file --with-pki "$ENVIRONMENT"
+    overlay_file_or_die pki_certs_file --with-pki:certs "$ENVIRONMENT"
 
     if [ ! -f "$pki_compose_file" ]; then
         echo "⚠️  --with-pki specified but $pki_compose_file not found"
@@ -220,7 +221,7 @@ add_pki_overlay() {
         set +a
     fi
 
-    COMPOSE_FILES="$COMPOSE_FILES -f $pki_compose_file -f scripts/ops/pki/test-certs/pki-test.compose.yml"
+    COMPOSE_FILES="$COMPOSE_FILES -f $pki_compose_file -f $pki_certs_file -f scripts/ops/pki/test-certs/pki-test.compose.yml"
     echo "🔐 Adding PKI authentication overlay ($pki_compose_file + generated test-env fragment)"
     echo "   Access URL: ${PKI_E2E_URL:-https://localhost:${PKI_HTTPS_PORT:-5182}}"
     echo "   Import client certificate from: scripts/ops/pki/test-certs/clients/"

@@ -249,6 +249,7 @@ fails when it is stale.
 | `scripts/pipeline/model.py` | The leg table of the pipeline: dataclasses, the ``legs.toml`` loader and its validator. |
 | `scripts/pipeline/runner.py` | Run one leg as a subprocess and record what happened: its log, its verdict, the timeline rows. |
 | `scripts/pipeline/scheduler.py` | Run the legs as a DAG under a resource pool: CPU tracks, GPU slots, singletons, a load gate. |
+| `scripts/pipeline/store.py` | The scheduler's result store backed by ``cache.py``: content keys, PASS records, reuse. |
 
 ### `scripts/release/`
 
@@ -339,6 +340,7 @@ fails when it is stale.
 | `scripts/test/run-mutation-tests.sh` | Mutation-test the security-critical modules — OPT-IN, never part of any gate. |
 | `scripts/test/setup-watch-source-test-data.sh` | Seed Watch Source test data (issue #26). |
 | `scripts/test/smoke-container-free.sh` | Container-free smoke check: the cheap structural checks that must stay green across moves and splits, without starting any container. |
+| `scripts/test/smoke-on-built.sh` | Run one of the smoke legs (2b, 2c, 2d) of the test pipeline on its own fresh stack built from the release images: start the stack on the leg's port block, run the existing smoke against it, and always destroy the stack afterwards. |
 | `scripts/test/stack-images.py` | Record the image every service of a running stack runs, and later assert a stack runs the same. |
 | `scripts/test/test-all-auth.sh` | Comprehensive Authentication & Security Testing Suite Tests PKI, LDAP, OIDC (Keycloak), and FedRAMP security features |
 | `scripts/test/test-fedramp.sh` | FedRAMP Compliance Testing Script Tests all authentication and security features |

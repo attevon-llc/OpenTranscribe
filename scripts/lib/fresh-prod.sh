@@ -17,7 +17,7 @@ FRESH_NGINX_SERVICES=(nginx)
 # deploy/compose/docker-compose.pki.yml (the PROD PKI overlay) publishes only the mTLS listener; the plain
 # PKI_HTTP_PORT belongs to deploy/compose/dev/docker-compose.pki-dev.yml.
 FRESH_PKI_PROD_PORT_VARS=("PKI_HTTPS_PORT=5182")
-FRESH_PKI_PROD_FILES=(deploy/compose/docker-compose.pki.yml scripts/ops/pki/test-certs/pki-test.compose.yml)
+FRESH_PKI_PROD_FILES=(deploy/compose/docker-compose.pki.yml deploy/compose/services/docker-compose.pki-certs.yml scripts/ops/pki/test-certs/pki-test.compose.yml)
 
 # shellcheck source=scripts/lib/fresh-synonyms.sh
 source ./scripts/lib/fresh-synonyms.sh

@@ -18,6 +18,20 @@ The steps below describe the development workflow for reference only.
 Fork and clone the repository, create a feature branch, make focused commits with tests, and open a pull request
 against the branch's upstream.
 
+## Host prerequisites
+
+| Tool | Needed for | Version comes from |
+|---|---|---|
+| Docker with Compose 2.24.0 or newer | every stack | `OT_COMPOSE_MIN_VERSION` in `opentranscribe.sh` |
+| NVIDIA Container Toolkit | GPU work | the toolkit's own install guide |
+| Python 3.13 or 3.12 | `backend/venv` (hooks, mypy, pytest outside Docker) | `backend/requirements-dev.txt` |
+| Node | frontend and docs site | `frontend/.nvmrc` |
+| Rust (rustup installs it) | `engine/` | `engine/rust-toolchain.toml` |
+| `cargo-nextest` | engine tests | the header of `scripts/engine/engine-cargo-hook.sh` |
+| pre-commit | every commit | `backend/venv/bin/pre-commit install --install-hooks`, once per checkout |
+| k3d | the chart install tests | its release page |
+| shellcheck, helm, kubeconform | shell and chart hooks | pinned hook environments or images, nothing to install |
+
 ## Development setup
 
 ```bash

@@ -8,6 +8,7 @@ theme, crop, requires (none, llm, watch, mic, grafana or share).
 from __future__ import annotations
 
 import csv
+import shlex
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -71,6 +72,29 @@ def select(shots: list[Shot], only: set[str], requires: set[str]) -> dict[str, l
             continue
         groups.setdefault(shot.requires, []).append(shot)
     return {g: groups[g] for g in GROUPS if g in groups}
+
+
+def launch_options(requires: str, fresh_name: str, root: Path) -> tuple[list[str], Path | None]:
+    """Chromium launch args and Playwright storage state a requirement group's setup wrote.
+
+    The mic group's setup writes mic.env (DOCS_CHROMIUM_ARGS: the fake-media switches); the
+    grafana group's writes grafana-state.json. Both live in the fresh stack's state folder.
+    A missing file means the setup did not run, which fails visibly.
+    """
+    state_dir = root / '.claude' / 'tmp' / 'docs-screenshots' / f'otfresh-{fresh_name}'
+    if requires == 'mic':
+        env_file = state_dir / 'mic.env'
+        for line in env_file.read_text(encoding='utf-8').splitlines():
+            key, _, value = (shlex.split(line) or [''])[0].partition('=')
+            if key == 'DOCS_CHROMIUM_ARGS':
+                return shlex.split(value), None
+        raise ValueError(f'{env_file} has no DOCS_CHROMIUM_ARGS')
+    if requires == 'grafana':
+        state = state_dir / 'grafana-state.json'
+        if not state.is_file():
+            raise FileNotFoundError(f'{state} missing: run the grafana setup first')
+        return [], state
+    return [], None
 
 
 def stamp(

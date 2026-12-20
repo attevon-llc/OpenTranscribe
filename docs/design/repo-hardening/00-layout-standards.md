@@ -241,7 +241,7 @@ value is 1.
 
 | Hook id | Rule | Baseline at the start | Emptied by |
 |---|---|---|---|
-| `guard-root-entries` (`layout_root.txt`) | Tracked root entries are in the D1 allowlist | 50 entries beyond the 33 allowed | ROOT-2 and ROOT-3 in phase 2. Two entries outlast it, each with its reason: the offline README, removed by AUD-2 in phase 5; and `tools/`, removed by RS-2, which is held until the paper benchmark has run. The file joins the `ZERO` list when both are gone |
+| `guard-root-entries` (`layout_root.txt`) | Tracked root entries are in the D1 allowlist | 50 entries beyond the 33 allowed | ROOT-2 and ROOT-3 in phase 2. Two entries outlast it, each with its reason: `database`, removed by AUD-2 in phase 5; and `tools/`, removed by RS-2, which is held until the paper benchmark has run. The file joins the `ZERO` list when both are gone |
 | `guard-scripts-layout` (`layout_scripts.txt`) | L3 rules 1 and 2 | 177 loose files; the mixed-style names | ROOT-3 |
 | `guard-backend-layout` (`layout_backend.txt`) | L1 rules 1, 4 and 7 | 531 flat modules (`services` 289, `api/endpoints` 154, `tasks` 88) | BE-6, all three folders, in phase 2. The `core/settings/` package (BE-6) and the `core/constants/` package (BE-3, phase 3a) are not part of this baseline |
 | `guard-frontend-layout` (`layout_frontend.txt`) | L2 rules 1, 2 and 6 | 252 flat files; 1 kebab-case folder | FE-2 |

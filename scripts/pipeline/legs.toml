@@ -214,6 +214,20 @@ expected_s = 10
 timeout_s = 120
 
 [[leg]]
+id = "pre"
+description = "preflight: generator hooks current, suites collect, shard slots fit, port blocks free, third-party images local (every stack leg waits for it; stage-1 legs do not)"
+command = 'scripts/pipeline/ot-pipeline preflight'
+modes = ["prep", "round"]
+cpu = 4
+# The slots the `test` leg will be granted: the check reads that grant (OT_TEST_SHARD_CARDS).
+resources = ["gpu:shards"]
+# Reads the host (GPUs, ports, images) and every check is repeated by the leg that owns it.
+inputs = "none"
+cacheable = false
+expected_s = 150
+timeout_s = 1800
+
+[[leg]]
 id = "build"
 description = "release build: the image legs every later leg runs"
 command = 'scripts/release/release.sh build {version}'
@@ -246,9 +260,9 @@ matrix = "2a"
 description = "release test on the built legs: integration gate, e2e, frontend, auth, first run"
 command = 'scripts/release/release.sh test {version}'
 modes = ["prep", "round"]
-deps = ["build"]
-# Ordering only: the frontend proof (proof_env) exists only once 1.1b has ended.
-after = ["1.1b"]
+deps = ["build", "pre"]
+# No `after = ["1.1b"]`: 60-test.sh waits for leg 1.1b's status row at the frontend step, and runs
+# that check itself when the row is not a PASS for this commit (never skipped).
 cpu = 4
 track = "D"
 resources = ["gpu:shards", "ports:test-1", "browser"]
@@ -264,7 +278,7 @@ matrix = "2b"
 description = "GPU scaling smoke on its own fresh stack"
 command = 'scripts/test/smoke-on-built.sh 2b {version}'
 modes = ["prep", "round"]
-deps = ["build"]
+deps = ["build", "pre"]
 cpu = 2
 track = "D"
 resources = ["gpu:2", "ports:smoke-b"]
@@ -280,7 +294,7 @@ matrix = "2c"
 description = "engine readiness smoke on its own fresh stack"
 command = 'scripts/test/smoke-on-built.sh 2c {version}'
 modes = ["prep", "round"]
-deps = ["build"]
+deps = ["build", "pre"]
 cpu = 2
 track = "D"
 resources = ["gpu", "ports:smoke-c"]
@@ -296,7 +310,7 @@ matrix = "2d"
 description = "lite (CPU-only) topology smoke on its own fresh stack"
 command = 'scripts/test/smoke-on-built.sh 2d {version}'
 modes = ["prep", "round"]
-deps = ["build"]
+deps = ["build", "pre"]
 cpu = 2
 track = "D"
 resources = ["ports:smoke-d"]
@@ -326,7 +340,7 @@ id = "llm-real"
 description = "real-model LLM leg: full pipeline smoke against a local vLLM on its own fresh stack (engine on one card, LLM on the other)"
 command = 'scripts/test/smoke-on-built.sh llm {version}'
 modes = ["prep", "round"]
-deps = ["build"]
+deps = ["build", "pre"]
 cpu = 2
 track = "D"
 # The vLLM takes --gpu-memory-utilization 0.85 of its card (docker-compose.llm-test.yml): the whole card.
@@ -343,7 +357,7 @@ matrix = "3"
 description = "deployment rehearsal run serially, for a one-card host (--only rehearse-serial; the round otherwise runs one rh-<scenario> leg each)"
 command = 'scripts/release/release.sh rehearse {version}'
 modes = ["round"]
-deps = ["build", "preflight", "prewarm-from"]
+deps = ["build", "pre", "preflight", "prewarm-from"]
 cpu = 4
 track = "D"
 resources = ["stock", "gpu"]
@@ -358,7 +372,7 @@ matrix = "3-pki"
 description = "PKI/mTLS e2e on prod + nginx with the built legs"
 command = 'scripts/ops/pki/run-pki-e2e-leg.sh --yes --local-images {version}'
 modes = ["round"]
-deps = ["build", "preflight"]
+deps = ["build", "pre", "preflight"]
 cpu = 2
 track = "D"
 # A GPU prod stack: its engine takes one slot (GPU_DEVICE_ID is the granted card).

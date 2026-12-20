@@ -174,3 +174,51 @@ def test_cli_lists_the_same_legs_as_json(hooks: ModuleType) -> None:
     rows = json.loads(out)
     assert [r["id"] for r in rows] == [leg.leg_id for leg in hooks.hook_legs()]
     assert all(r["command"][0] for r in rows)
+
+
+# ── speed-up plan item 4: the cost table matches what the hooks measured ──────────────────────
+
+
+def test_every_heavy_entry_names_a_hook_that_runs_at_that_stage(hooks: ModuleType) -> None:
+    """A renamed or removed hook must not leave a stale row that gives it nothing."""
+    assert len(hooks.HEAVY) >= 5, "the control: the table is not empty"
+    gone = [k for k in hooks.HEAVY if k[1] not in hooks.stage_hook_ids(k[0])]
+    assert gone == []
+    assert set(hooks.CORE_ENV) <= set(hooks.HEAVY)
+
+
+@pytest.mark.parametrize(
+    ("stage", "hook_id"),
+    [
+        ("pre-push", "frontend-build"),
+        ("pre-push", "eslint-typed"),
+        ("pre-commit", "audit-tests"),
+        ("pre-commit", "shellcheck"),
+        ("pre-push", "gitleaks"),
+    ],
+)
+def test_the_measured_slow_hooks_are_not_left_on_the_cheap_default(
+    hooks: ModuleType, stage: str, hook_id: str
+) -> None:
+    """Prep runs of 2026-12-20: each took 195-480 s and got the 2-core, 20 s default."""
+    leg = next(x for x in hooks.hook_legs(stage=stage) if x.hook_id == hook_id)
+    assert leg.expected_s >= 150, leg
+    assert (leg.cpu, leg.expected_s) != hooks.DEFAULT_COST
+
+
+def test_eslint_typed_runs_as_many_workers_as_it_holds_cores(
+    hooks: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    leg = next(x for x in hooks.hook_legs(stage="pre-push") if x.hook_id == "eslint-typed")
+    assert f"ESLINT_TYPED_CONCURRENCY={leg.cpu}" in leg.argv
+    monkeypatch.setitem(hooks.HEAVY, ("pre-push", "eslint-typed"), (6, 400))
+    wider = next(x for x in hooks.hook_legs(stage="pre-push") if x.hook_id == "eslint-typed")
+    assert "ESLINT_TYPED_CONCURRENCY=6" in wider.argv, "the variable follows the leg's cores"
+    other = next(x for x in hooks.hook_legs(stage="pre-push") if x.hook_id == "frontend-build")
+    assert not any(a.startswith("ESLINT_TYPED_CONCURRENCY") for a in other.argv)
+
+
+def test_a_second_caller_of_a_hook_takes_its_own_lock(hooks: ModuleType) -> None:
+    leg = hooks.hook_legs(stage="pre-push")[0]
+    assert leg.argv != leg.argv_on("pre")
+    assert f"locks/pre-{leg.hook_id}.lock" in " ".join(leg.argv_on("pre"))

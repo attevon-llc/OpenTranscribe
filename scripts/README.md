@@ -256,6 +256,8 @@ fails when it is stale.
 | `scripts/pipeline/impact.py` | Changed paths to ``check`` legs, from ``impact.toml``. |
 | `scripts/pipeline/model.py` | The leg table of the pipeline: dataclasses, the ``legs.toml`` loader and its validator. |
 | `scripts/pipeline/ot-pipeline` | One entry point for the test and release pipeline: check, prep and round, run as one DAG. |
+| `scripts/pipeline/ownload.py` | The CPU load the pipeline's own legs cause, so a load gate can tell it from foreign load. |
+| `scripts/pipeline/preflight.py` | Cheap checks that turn a late, expensive discovery into a red in the first two minutes. |
 | `scripts/pipeline/prewarm.py` | Make the upgrade-source images local before the rehearsal's B scenarios start. |
 | `scripts/pipeline/runner.py` | Run one leg as a subprocess and record what happened: its log, its verdict, the timeline rows. |
 | `scripts/pipeline/scenarios.py` | The rehearsal as one leg per scenario: ``legs.toml``'s serial ``rehearse-serial`` leg, expanded. |

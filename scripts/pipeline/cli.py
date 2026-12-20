@@ -21,7 +21,7 @@ from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 from types import ModuleType
 
-from . import cache, durations, impact, model, runner, scenarios, scheduler
+from . import cache, durations, impact, model, preflight, runner, scenarios, scheduler
 from .model import Table, Verdict
 from .store import CacheStore
 
@@ -249,6 +249,8 @@ def _parser() -> argparse.ArgumentParser:
     plan = sub.add_parser('plan', help='print the predicted timeline of a mode')
     plan.add_argument('mode', choices=model.MODES)
     plan.add_argument('--legs', type=Path, default=HERE / 'legs.toml', help=argparse.SUPPRESS)
+    pre = sub.add_parser('preflight', help='the cheap checks the stack legs wait for (leg pre)')
+    pre.add_argument('--legs', type=Path, default=HERE / 'legs.toml', help=argparse.SUPPRESS)
     explain = sub.add_parser('explain', help='print one leg')
     explain.add_argument('leg')
     explain.add_argument('--legs', type=Path, default=HERE / 'legs.toml', help=argparse.SUPPRESS)
@@ -315,8 +317,21 @@ def _preconditions(args: argparse.Namespace, head: str, version: str) -> str | N
     return None
 
 
+def _measured(table: Table) -> Table:
+    """``table`` with each leg's ``expected_s`` replaced by the median of its last runs.
+
+    The order legs start in (critical path first) and the plan both rank by ``expected_s``, so a
+    stale guess in ``legs.toml`` or ``hooks.py`` must not outlive the first measured run.
+    """
+    return durations.apply(table, durations.default_path(REPO))
+
+
+def _preflight(args: argparse.Namespace) -> int:
+    return preflight.report(preflight.run_all(REPO, args.legs))
+
+
 def _plan(args: argparse.Namespace) -> int:
-    table = durations.apply(_load(args.legs, args.mode), durations.default_path(REPO))
+    table = _measured(_load(args.legs, args.mode))
     ids = [leg.id for leg in table.in_mode(args.mode)]
     pool = gpu_pool(table.tracks)
     slots = pool.gpu_total
@@ -378,8 +393,19 @@ async def _execute(sched: scheduler.Scheduler, out: Path) -> list[runner.LegResu
             await sampler
 
 
+def _reuse_alarms(args: argparse.Namespace, results: list[runner.LegResult]) -> list[str]:
+    """Under ``--no-reuse`` a REUSED row is a defect: every leg must have run on this tree."""
+    if not args.no_reuse:
+        return []
+    return [
+        f'{r.leg}: REUSED from {r.reused_from} in a --no-reuse run, so it ran nothing'
+        for r in results
+        if r.verdict is Verdict.REUSED
+    ]
+
+
 def _run(args: argparse.Namespace) -> int:
-    table = _load(args.legs, args.cmd, args.only)
+    table = _measured(_load(args.legs, args.cmd, args.only))
     ids = _select(table, args.cmd, args.only)
     ids = _check_legs(ids) if args.cmd == 'check' and not args.only else ids
     if not ids:
@@ -474,6 +500,7 @@ def _run(args: argparse.Namespace) -> int:
         and r.verdict not in (Verdict.PASS, Verdict.REUSED)
         and (alarm := cache.tripwire(results_store, r.key, str(r.verdict)))
     ]
+    alarms += _reuse_alarms(args, results)
     code = 1 if alarms else runner.exit_code(results)
     text = _verdict_text(args.cmd, results, code) + ''.join(f'{a}\n' for a in alarms)
     text += f'{gpu0_note}\n' if gpu0_note else ''
@@ -491,6 +518,8 @@ def main(argv: list[str] | None = None) -> int:
             return _plan(args)
         if args.cmd == 'explain':
             return _explain(args)
+        if args.cmd == 'preflight':
+            return _preflight(args)
         return _run(args)
     except model.TableError as exc:
         LOG.error('%s', exc)

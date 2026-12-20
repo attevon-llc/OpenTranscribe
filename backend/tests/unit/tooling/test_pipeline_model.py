@@ -148,11 +148,11 @@ def test_scan_and_the_dependency_audit_never_reuse_a_pass_across_days() -> None:
     assert not table.legs["1.9"].cacheable
 
 
-def test_the_release_test_leg_waits_for_the_frontend_proof_it_reads() -> None:
-    """D-016: without the ordering, ``test`` can start before 1.1b ends and rerun the frontend."""
+def test_the_release_test_leg_reads_the_frontend_proof_without_waiting_for_it() -> None:
+    """Item 1 (D-016 revisited): 60-test.sh waits for 1.1b's row at its frontend step, not at start."""
     leg = model.load(PIPELINE / "legs.toml").legs["test"]
     assert leg.proof_env == {"OT_FRONTEND_PROVEN_BY": "1.1b"}
-    assert "1.1b" in leg.after
+    assert "1.1b" not in leg.order_deps, "an ordering on 1.1b delays the whole leg by ~14 min"
 
 
 def _tracked(prefix: str) -> list[str]:

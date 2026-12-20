@@ -44,13 +44,28 @@ SKIP_VARIABLE = {
 }
 LEG_PREFIX = {'pre-commit': 'hooks-commit', 'pre-push': 'hooks-push'}
 
-#: Measured walls (plan section 1) for the hooks that are not cheap; everything else is small.
-#: Value: (cpu cores, expected seconds).
+#: Measured walls for the hooks that are not cheap; everything else is small. Value: (cpu cores,
+#: expected seconds). The seconds are medians of the PASS walls of the prep runs of 2026-12-20
+#: (``.test-matrix/pipeline/*/timeline.tsv``, REUSED rows left out); ``ot-pipeline`` replaces them
+#: with the medians of its own last runs (``durations.json``) as soon as there are any, so this
+#: table only orders the first run on a new host. The cores are what the hook can use:
+#: eslint-typed runs ``--concurrency`` workers (set below to match), the rest are one process or
+#: a pre-commit xargs fan-out that more than 4 cores does not shorten.
 HEAVY: dict[tuple[str, str], tuple[int, int]] = {
-    ('pre-commit', 'mypy'): (8, 144),
-    ('pre-push', 'frontend-build'): (8, 230),
+    ('pre-push', 'frontend-build'): (8, 444),
+    ('pre-push', 'eslint-typed'): (4, 398),
+    ('pre-commit', 'audit-tests'): (4, 287),
+    ('pre-commit', 'shellcheck'): (4, 269),
+    ('pre-push', 'guard-rust-unused-pub'): (2, 226),
+    ('pre-push', 'gitleaks'): (2, 195),
+    ('pre-push', 'guard-hidden-mypy'): (2, 155),
+    ('pre-push', 'guard-usage'): (2, 124),
+    ('pre-commit', 'mypy'): (8, 57),
 }
 DEFAULT_COST = (2, 20)
+#: Environment a hook is given beside its lock: the variable that sizes its own worker pool, set to
+#: the cores the leg is pinned to, so a hook never runs more workers than it holds cores.
+CORE_ENV: dict[tuple[str, str], str] = {('pre-push', 'eslint-typed'): 'ESLINT_TYPED_CONCURRENCY'}
 
 
 @dataclass(frozen=True)
@@ -70,10 +85,16 @@ class HookLeg:
     @property
     def argv(self) -> list[str]:
         """Command line that runs this one hook alone on its own safe-precommit lock."""
-        lock = f'{LOCK_DIR}/{LEG_PREFIX[self.stage]}-{self.hook_id}.lock'
+        return self.argv_on(LEG_PREFIX[self.stage])
+
+    def argv_on(self, lock_prefix: str) -> list[str]:
+        """The same command on the lock ``<lock_prefix>-<id>.lock`` (a second caller of one hook)."""
+        lock = f'{LOCK_DIR}/{lock_prefix}-{self.hook_id}.lock'
+        sized = CORE_ENV.get((self.stage, self.hook_id))
         argv = [
             'env',
             f'OT_PRECOMMIT_LOCK={lock}',
+            *([f'{sized}={self.cpu}'] if sized else []),
             'scripts/dev/safe-precommit.sh',
             'run',
             self.hook_id,

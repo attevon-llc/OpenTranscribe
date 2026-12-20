@@ -114,14 +114,58 @@ export FRESH_STACK_DEFER_FIRST_RUN=1
 # the full e2e suite runs, and its smoke files are part of it.
 GATE_ARGS=(--e2e-only --frontend-only --all-overlays --search-quality)
 FRONTEND_NOTE=""
+# true: the frontend phase is decided later, where it would run (see frontend_phase below).
+FRONTEND_DEFERRED=false
+spare_frontend_phase() {
+    GATE_ARGS=(--e2e-only --all-overlays --search-quality)
+}
+# frontend_row_exists <status.tsv>: leg 1.1b has ended, with any verdict (a row is written when it does).
+frontend_row_exists() {
+    [[ -f "$1" ]] && awk -F'\t' '$1 == "1.1b" { found = 1 } END { exit !found }' "$1"
+}
+# frontend_proof_wait <status.tsv>: wait for leg 1.1b's row, at most OT_FRONTEND_PROOF_WAIT_S (3600).
+# Returns 1 on timeout; the caller then runs the frontend check itself. Never a skip.
+frontend_proof_wait() {
+    local deadline=$((SECONDS + ${OT_FRONTEND_PROOF_WAIT_S:-3600})) poll="${OT_FRONTEND_PROOF_POLL_S:-10}"
+    until frontend_row_exists "$1"; do
+        if ((SECONDS >= deadline)); then
+            echo -e "${BLUE}leg 1.1b has no row in $1 after ${OT_FRONTEND_PROOF_WAIT_S:-3600} s${NC}" >&2
+            return 1
+        fi
+        sleep "$poll"
+    done
+}
+# frontend_phase: the frontend check, once, where the deferred decision falls due (the end of the
+# backend gate, which is also where run-dev-tests.sh used to run it). Proven by a PASS row of leg
+# 1.1b for this clean commit: not repeated. Anything else (FAIL, other commit, dirty tree, no row
+# in time): run here. Sets FRONTEND_NOTE; returns the phase's exit code.
+frontend_phase() {
+    local rc=0
+    frontend_proof_wait "$OT_FRONTEND_PROVEN_BY" || true
+    if frontend_proven_by "$OT_FRONTEND_PROVEN_BY"; then
+        FRONTEND_NOTE="frontend phase not repeated: leg 1.1b PASS on $(git rev-parse HEAD) in ${OT_FRONTEND_PROVEN_BY}"
+        echo -e "${BLUE}${FRONTEND_NOTE}${NC}" >&2
+        return 0
+    fi
+    FRONTEND_NOTE="frontend phase run here: no leg 1.1b PASS for this clean commit in ${OT_FRONTEND_PROVEN_BY}"
+    echo -e "${BLUE}${FRONTEND_NOTE}${NC}" >&2
+    ./scripts/test/run-dev-tests.sh --frontend-only || rc=$?
+    return "$rc"
+}
 # T-13: the frontend phase is frontend-check.sh on the checkout, the same check matrix leg 1.1b's
-# `frontend-build` hook runs. test-matrix.sh passes OT_FRONTEND_PROVEN_BY=<status.tsv> when this
-# round's leg 1.1b passed on this commit; the row is checked again here (clean tree, HEAD, PASS),
-# so a stale or hand-set value only costs the skip, never the check.
+# `frontend-build` hook runs. The caller passes OT_FRONTEND_PROVEN_BY=<status.tsv>: test-matrix.sh
+# when this round's leg 1.1b already passed on this commit, the pipeline from the start (this leg
+# does not wait for 1.1b, whose row may not exist yet). The row is checked here (clean tree, HEAD,
+# PASS), so a stale or hand-set value only costs the skip, never the check.
 if [[ -n "${OT_FRONTEND_PROVEN_BY:-}" ]]; then
     if frontend_proven_by "$OT_FRONTEND_PROVEN_BY"; then
-        GATE_ARGS=(--e2e-only --all-overlays --search-quality)
+        spare_frontend_phase
         FRONTEND_NOTE="frontend phase not repeated: leg 1.1b PASS on $(git rev-parse HEAD) in ${OT_FRONTEND_PROVEN_BY}"
+    elif [[ -z "$(git status --porcelain 2>/dev/null)" ]] && ! frontend_row_exists "$OT_FRONTEND_PROVEN_BY"; then
+        # Leg 1.1b is still running. The gate starts now and the frontend phase waits for its row.
+        spare_frontend_phase
+        FRONTEND_DEFERRED=true
+        FRONTEND_NOTE="frontend phase decided after leg 1.1b ended (its proof, or run here): see the stage output (shards: shards/s1/shard.log)"
     else
         echo -e "${BLUE}OT_FRONTEND_PROVEN_BY=${OT_FRONTEND_PROVEN_BY} holds no leg 1.1b PASS for this clean commit: the frontend phase runs here${NC}" >&2
     fi
@@ -147,6 +191,18 @@ if [[ "${OT_TEST_SHARDS:-1}" != 1 ]]; then
     HOST_ARCH="$(docker version --format '{{.Server.Arch}}' 2>/dev/null || echo amd64)"
     # shellcheck source=scripts/release/test-shards.sh
     source "$SCRIPT_DIR/test-shards.sh"
+    if [[ "$FRONTEND_DEFERRED" == true ]]; then
+        # The frontend phase belongs to the shard that runs the backend gate (`backend-all`), after
+        # it: its result is that shard's `frontend` step, which test_shards_verdict reads like any other.
+        eval "_ot_orig_$(declare -f test_shard_step)"
+        test_shard_step() {
+            _ot_orig_test_shard_step "$@"
+            [[ "$4" == backend-all ]] || return 0
+            local fe_rc=0
+            frontend_phase || fe_rc=$?
+            echo "frontend $fe_rc"
+        }
+    fi
     test_shards_main "$OT_TEST_SHARDS"
 fi
 # shellcheck disable=SC2086  # OT_GATE_START_FLAGS is a fixed, space-separated flag set
@@ -219,6 +275,11 @@ rc=0
 #
 # Same delegation argument as this file's header, applied one level out.
 ./scripts/test/run-dev-tests.sh --backend-only "${GATE_ARGS[@]}" || rc=$?
+if [[ "$FRONTEND_DEFERRED" == true ]]; then
+    fe_rc=0
+    frontend_phase || fe_rc=$?
+    ((rc == 0 && fe_rc != 0)) && rc=$fe_rc
+fi
 
 # ⚠️ run-dev-tests.sh reports NOT MEASURED as **5**, not 4 — deliberately, because 4 already
 # means "operator abort" in the repo-wide release contract this stage runs under. Translate

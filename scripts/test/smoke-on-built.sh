@@ -60,6 +60,9 @@ done
 [[ -n "$MODE" && -n "$VERSION" ]] || {
     usage >&2; exit 2
 }
+# Each engine takes its own card's profile budget (2b runs two cards); an inherited budget is wrong
+# on one card class or the other (scripts/lib/gpu_slots.py header).
+unset OT_ENGINE__GPU__VRAM_BUDGET_MB
 
 # CARDS without repeats, first occurrence kept (a grant lists a card once per slot).
 distinct_cards() {

@@ -110,6 +110,9 @@ fresh_stack_up() {
         [[ -n "$kv" ]] && declare -gx "$kv"
     done < <(fresh_stack_port_exports "$offset")
     export COMPOSE_PROJECT_NAME="otfresh-${name}"
+    # The engine takes its card's profile budget; an inherited one is wrong on one card class or
+    # the other (scripts/lib/gpu_slots.py header).
+    unset OT_ENGINE__GPU__VRAM_BUDGET_MB
     for spec in $(fresh_stack_fast_volumes); do
         fresh_stack_step "volume ${spec%%:*}" docker volume create --driver local --opt type=tmpfs \
             --opt device=tmpfs --opt "o=size=${spec##*:},mode=1777" "otfresh-${name}_${spec%%:*}" >&2 || return 1

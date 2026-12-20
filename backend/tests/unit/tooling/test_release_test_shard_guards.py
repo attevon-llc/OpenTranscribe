@@ -169,11 +169,12 @@ def test_the_capacity_check_refuses_a_second_stack_on_a_one_slot_card(tmp_path: 
     assert rc == 1 and "GPU 1 holds 2" in err and "1 slot" in err, err
 
 
-def test_a_48_gb_card_takes_three_stacks_and_refuses_a_fourth(tmp_path: Path) -> None:
-    three = [_stack(f"otfresh-rel-x-s{i}", "2") for i in (1, 2, 3)]
-    assert _capacity(tmp_path, _A6000, three)[0] == 0
-    rc, err = _capacity(tmp_path, _A6000, [*three, _stack("otfresh-rel-x-s4", "2")])
-    assert rc == 1 and "GPU 2 holds 4" in err
+def test_a_48_gb_card_takes_two_stacks_and_refuses_a_third(tmp_path: Path) -> None:
+    """An engine on the A6000 commits 15966 MB (its profile pins every model): two fit, not three."""
+    two = [_stack(f"otfresh-rel-x-s{i}", "2") for i in (1, 2)]
+    assert _capacity(tmp_path, _A6000, two)[0] == 0
+    rc, err = _capacity(tmp_path, _A6000, [*two, _stack("otfresh-rel-x-s3", "2")])
+    assert rc == 1 and "GPU 2 holds 3" in err
 
 
 def test_an_unbooked_card_and_gpu_0_without_a_relay_booking_refuse(tmp_path: Path) -> None:

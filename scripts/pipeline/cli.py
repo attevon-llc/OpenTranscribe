@@ -110,17 +110,17 @@ def gpu_pool(
     not exist yet, and a running dev stack holds its slot. A booked GPU 0 without
     ``OT_GPU0_RELAY_REF`` raises ``CardRefusedError`` from ``require_allowed`` unchanged. GPUs
     that cannot be read give no slots, so GPU legs are NOT-RUN rather than run on a guess.
+
+    The legs get no engine VRAM budget: each engine takes its own card's profile budget
+    (``scripts/lib/gpu_slots.py`` header says why one value for every stack cannot work).
     """
     env = dict(os.environ if env is None else env)
     env.setdefault('OT_GPU_BOOKED', DEFAULT_BOOKED)
     lib = _gpu_slots_lib()
-    slot_mib = env.get('OT_ENGINE_SLOT_MIB') or str(lib.DEFAULT_SLOT_MIB)
-    leg_env = {
-        'OT_GPU_BOOKED': env['OT_GPU_BOOKED'],
-        'OT_ENGINE_SLOT_MIB': slot_mib,
-        # The engine's gpu.vram_budget_mb (compose passes this through): one slot's worth.
-        'OT_ENGINE__GPU__VRAM_BUDGET_MB': slot_mib,
-    }
+    leg_env = {'OT_GPU_BOOKED': env['OT_GPU_BOOKED']}
+    if env.get('OT_ENGINE_SLOT_MIB'):
+        # The shell slot counts in the legs (test-shards.sh, the stack preflight) must agree.
+        leg_env['OT_ENGINE_SLOT_MIB'] = env['OT_ENGINE_SLOT_MIB']
     override = env.get('OT_PIPELINE_GPU_SLOTS')
     if override:
         slots: dict[str, int] = {}
@@ -139,11 +139,6 @@ def gpu_pool(
     cards = [lib.require_allowed(lib.find_gpu(gpus, card), env) for card in booked]
     slots = {str(g.index): lib.slots(g, foreign.get(g.uuid, 0), env) for g in cards}
     uuids = {str(g.index): g.uuid for g in cards}
-    # Every stack gets the same budget, so it must fit the smallest booked card: the engine
-    # refuses a gpu.vram_budget_mb above the card's total memory (the 12 GB card, D-021).
-    reserve = int(env.get('OT_GPU_RESERVE_MIB') or lib.DEFAULT_RESERVE_MIB)
-    smallest = min((g.total_mib - reserve for g in cards), default=int(slot_mib))
-    leg_env['OT_ENGINE__GPU__VRAM_BUDGET_MB'] = str(min(int(slot_mib), smallest))
     return scheduler.ResourcePool(tracks, slots, uuids=uuids, env=leg_env)
 
 

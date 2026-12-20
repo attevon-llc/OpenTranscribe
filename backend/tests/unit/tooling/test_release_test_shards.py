@@ -17,7 +17,8 @@ from tests.unit.tooling._test_stage_scratch import run_stage
 pytestmark = pytest.mark.unit
 
 _ENV = (
-    "FRESH_STACK_DEFER_FIRST_RUN=1 ENGINE_GPU_DEVICE_ID= GATE_PHASES= GATE_LIVE_SPLIT= "
+    "FRESH_STACK_DEFER_FIRST_RUN=1 ENGINE_GPU_DEVICE_ID= OT_ENGINE__GPU__VRAM_BUDGET_MB= "
+    "GATE_PHASES= GATE_LIVE_SPLIT= "
     "E2E_PHASES= E2E_SPLIT="
 )
 _ON = "COMPOSE_PROJECT_NAME=otfresh-rel-9-9-9 E2E_FRONTEND_URL=http://localhost:5573 "
@@ -58,7 +59,9 @@ def _starts(calls: list[str]) -> list[str]:
 
 
 def test_four_shards_start_four_stacks_on_distinct_blocks_and_slots(tmp_path: Path) -> None:
-    proc, calls, root = run_stage(tmp_path, {"OT_TEST_SHARDS": "4", "OT_GPU_BOOKED": "1,2"})
+    """Four granted slots (the pipeline passes them as OT_TEST_SHARD_CARDS) give four stacks."""
+    env = {"OT_TEST_SHARDS": "4", "OT_GPU_BOOKED": "1,2", "OT_TEST_SHARD_CARDS": "1 2 2 2"}
+    proc, calls, root = run_stage(tmp_path, env)
     assert proc.returncode == 0, proc.stderr
     starts = _starts(calls)
     assert len(starts) == 4
@@ -66,7 +69,6 @@ def test_four_shards_start_four_stacks_on_distinct_blocks_and_slots(tmp_path: Pa
     assert sorted(offsets) == ["400", "500", "600", "700"], "one port block per shard"
     projects = {f" {s} ".split(" COMPOSE_PROJECT_NAME=")[1].split()[0] for s in starts}
     assert len(projects) == 4
-    # GPU 1 (12 GB) holds one slot, the 48 GB GPU 2 the other three: never two on GPU 1.
     cards = sorted(s.split("ENGINE_GPU_DEVICE_ID=")[1].split()[0] for s in starts)
     assert cards == ["1", "2", "2", "2"]
     slices = sorted(
@@ -100,6 +102,8 @@ def test_two_shards_carry_the_same_work(tmp_path: Path) -> None:
     proc, calls, _ = run_stage(tmp_path, {"OT_TEST_SHARDS": "2", "OT_GPU_BOOKED": "1,2"})
     assert proc.returncode == 0, proc.stderr
     assert len(_starts(calls)) == 2
+    # GPU 1 (12 GB) holds one slot and the 48 GB GPU 2 two: never two on GPU 1.
+    assert sorted(_field(s, "ENGINE_GPU_DEVICE_ID") for s in _starts(calls)) == ["1", "2"]
     joined = "\n".join(calls)
     for one in (
         "GATE_LIVE_SPLIT=1/2",
@@ -128,8 +132,31 @@ def test_the_phase_one_skip_ceiling_holds_over_the_shards_together(tmp_path: Pat
     assert "NOT MEASURED" in proc.stderr and "2 skipped" in proc.stderr
 
 
+@pytest.mark.parametrize("shards", ["1", "2"])
+def test_every_stack_takes_the_engine_budget_of_its_own_card(tmp_path: Path, shards: str) -> None:
+    """2026-12-20: a budget inherited by every stack was over GPU 1's total or under GPU 2's need.
+
+    Unset, the engine on each card takes that card's profile budget (engine/config/profiles).
+    """
+    env = {
+        "OT_TEST_SHARDS": shards,
+        "OT_GPU_BOOKED": "1,2",
+        "OT_ENGINE__GPU__VRAM_BUDGET_MB": "11264",
+    }
+    proc, calls, _ = run_stage(tmp_path, env)
+    assert proc.returncode == 0, proc.stderr
+    starts = _starts(calls)
+    assert len(starts) == int(shards)
+    assert [_field(s, "OT_ENGINE__GPU__VRAM_BUDGET_MB") for s in starts] == [""] * len(starts)
+
+
 def test_a_failing_shard_fails_the_stage_and_every_shard_still_runs(tmp_path: Path) -> None:
-    env = {"OT_TEST_SHARDS": "4", "OT_GPU_BOOKED": "1,2", "STUB_RC": "1"}
+    env = {
+        "OT_TEST_SHARDS": "4",
+        "OT_GPU_BOOKED": "1,2",
+        "OT_TEST_SHARD_CARDS": "1 2 2 2",
+        "STUB_RC": "1",
+    }
     proc, calls, _ = run_stage(tmp_path, env)
     assert proc.returncode == 1
     assert len(_starts(calls)) == 4
@@ -140,6 +167,8 @@ def test_a_failing_shard_fails_the_stage_and_every_shard_still_runs(tmp_path: Pa
     ("env", "why"),
     [
         ({"OT_TEST_SHARDS": "4", "OT_GPU_BOOKED": "1"}, "only 1 GPU slot(s) for 4 shards"),
+        # This host: one stack on the 12 GB GPU 1 and two on the 48 GB GPU 2.
+        ({"OT_TEST_SHARDS": "4", "OT_GPU_BOOKED": "1,2"}, "only 3 GPU slot(s) for 4 shards"),
         ({"OT_TEST_SHARDS": "3", "OT_GPU_BOOKED": "1,2"}, "must be 1, 2 or 4"),
     ],
 )

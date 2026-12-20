@@ -1,21 +1,41 @@
 #!/usr/bin/env python3
 """How many OpenTranscribe engine stacks a booked GPU can hold.
 
-    slots(card) = floor((total_mib - foreign_used_mib - reserve_mib) / OT_ENGINE_SLOT_MIB)
+    slots(card) = floor((total_mib - foreign_used_mib - reserve_mib) / slot_mib(card))
 
-``foreign_used_mib`` is the memory of GPU processes that do not belong to an OpenTranscribe
-container. A card with no foreign use always holds at least one stack, so the 12 GB 3080 Ti keeps
-its single slot (two engines on it ran out of VRAM on 2026-12-02); the engine's own
-``gpu.vram_budget_mb`` caps what that stack takes.
+``slot_mib(card)`` is what one engine stack needs on THAT card, by the card's class, because the
+engine's GPU profile (engine/config/profiles/, picked from the card at start) loads a different
+model set per class:
+
+    20 GiB or more  16384 MiB. The 24 and 48 GB profiles pin Whisper, Parakeet v3, the streaming
+                    model, speakrs, the gender classifier and the live diarizer's copy. The engine's
+                    own validator reported this set at 15966 MB on the A6000 on 2026-12-20:
+                    14466 MB of pinned weights and workspaces, plus 512 MB for the PCM arena,
+                    928 MB of headroom and 60 MB of live reserve. Rounded up to a whole GiB.
+    smaller         12720 MiB. Models load lazily. The measured peak was 10,602 MiB (M-1,
+                    2026-12-19, one stack: idle 6.8 GiB, ~10.4 GiB after the first
+                    transcription), plus 20 % headroom.
+
+So the 48 GB A6000 holds two stacks (three would need 49152 MiB of its 48116) and the 12 GB
+3080 Ti holds one. ``foreign_used_mib`` is the memory of GPU processes that do not belong to an
+OpenTranscribe container. A card with no foreign use always holds at least one stack, so the 12 GB
+3080 Ti keeps its single slot (two engines on it ran out of VRAM on 2026-12-02).
+
+Nothing here sets the engine's ``gpu.vram_budget_mb``, and no stack launcher may pass one on.
+Unset, each engine takes the budget its card's profile gives (47620 on the A6000, 11908 on the
+3080 Ti). Its governor also takes off what every other process on the card holds, the other stacks
+included, as NVML reports it (``effective_budget`` in engine/crates/ot-engine-gpu/src/governor.rs).
+One budget for every stack cannot be right on two classes of card. On 2026-12-20, 12720 was over
+the 3080 Ti's 12288 total and 11264 was under the A6000's 15966: the engine refuses both.
+A per-stack share of the card is wrong as well. On top of it the governor deducts the neighbour,
+so a 16384 budget beside another A6000 stack leaves nothing for a lazy model.
 
 Only booked cards are usable. ``OT_GPU_BOOKED`` lists them by index or UUID (default ``1``). GPU 0
 runs another project's work and is refused even when listed, unless ``OT_GPU0_RELAY_REF`` carries
 the relay message id of the booking. GPU 2 is usable only when listed.
 
 Environment:
-    OT_ENGINE_SLOT_MIB   VRAM per engine slot. Default 12720: measured peak engine VRAM 10,602 MiB
-                         (M-1, 2026-12-19, one stack: idle 6.8 GiB, after first transcription ~10.4 GiB)
-                         plus 20 % headroom.
+    OT_ENGINE_SLOT_MIB   one slot size for every card, overriding the per-class sizes above.
     OT_GPU_RESERVE_MIB   headroom kept free per card (default 1024).
     OT_GPU_BOOKED        comma list of booked cards (default 1).
     OT_GPU0_RELAY_REF    relay booking reference that unlocks GPU 0.
@@ -39,7 +59,12 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
-DEFAULT_SLOT_MIB = 12720
+#: A card at least this large runs a profile that pins every model (the 24 and 48 GB classes).
+PINNED_CLASS_MIN_MIB = 20480
+#: The pinned profile's 15966 MB commitment (the engine's validator), rounded up to a whole GiB.
+PINNED_CLASS_SLOT_MIB = 16384
+#: The lazy-loading profile's measured peak (M-1) plus 20 %.
+LAZY_CLASS_SLOT_MIB = 12720
 DEFAULT_RESERVE_MIB = 1024
 DEFAULT_BOOKED = '1'
 _CONTAINER_ID = re.compile(r'[0-9a-f]{64}')
@@ -83,12 +108,22 @@ def foreign_used_by_uuid(apps_csv: str, ot_pids: set[int]) -> dict[str, int]:
     return used
 
 
+def slot_mib(gpu: Gpu, env: Mapping[str, str] | None = None) -> int:
+    """VRAM one engine stack needs on this card, by its class (``OT_ENGINE_SLOT_MIB`` overrides)."""
+    env = os.environ if env is None else env
+    override = env.get('OT_ENGINE_SLOT_MIB')
+    if override:
+        return int(override)
+    if gpu.total_mib >= PINNED_CLASS_MIN_MIB:
+        return PINNED_CLASS_SLOT_MIB
+    return LAZY_CLASS_SLOT_MIB
+
+
 def slots(gpu: Gpu, foreign_used_mib: int, env: Mapping[str, str] | None = None) -> int:
     """Engine stacks that fit on the card beside foreign use, at least one when it has none."""
     env = os.environ if env is None else env
-    slot_mib = int(env.get('OT_ENGINE_SLOT_MIB') or DEFAULT_SLOT_MIB)
     reserve_mib = int(env.get('OT_GPU_RESERVE_MIB') or DEFAULT_RESERVE_MIB)
-    count = max(0, (gpu.total_mib - foreign_used_mib - reserve_mib) // slot_mib)
+    count = max(0, (gpu.total_mib - foreign_used_mib - reserve_mib) // slot_mib(gpu, env))
     if foreign_used_mib == 0:
         return max(1, count)
     return count

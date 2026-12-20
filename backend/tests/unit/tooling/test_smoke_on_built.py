@@ -104,6 +104,31 @@ def test_llm_mode_starts_the_llm_overlay_on_two_cards() -> None:
     assert _run("llm", "v1", env={"OT_PIPELINE_GPU_CARDS": "1"}).returncode == 4
 
 
+def test_each_engine_takes_the_budget_of_its_own_card(tmp_path: Path) -> None:
+    """2026-12-20: an inherited budget was over GPU 1's total or under GPU 2's need (2b failed).
+
+    The stack starts without OT_ENGINE__GPU__VRAM_BUDGET_MB, so each engine (two cards in 2b)
+    takes its card's profile budget.
+    """
+    log = tmp_path / "budget.log"
+    opentr = tmp_path / "opentr.sh"
+    opentr.write_text(
+        f'#!/bin/bash\necho "$1 ${{OT_ENGINE__GPU__VRAM_BUDGET_MB-unset}}" >> {log}\n',
+        encoding="utf-8",
+    )
+    opentr.chmod(0o755)
+    e2e = tmp_path / "e2e.sh"
+    e2e.write_text("#!/bin/bash\necho '== 1 passed in 1s =='\n", encoding="utf-8")
+    e2e.chmod(0o755)
+    env = {
+        "OT_SMOKE_OPENTR": str(opentr),
+        "OT_SMOKE_E2E": str(e2e),
+        "OT_ENGINE__GPU__VRAM_BUDGET_MB": "11264",
+    }
+    assert _run("llm", "v1", env=env).returncode == 0
+    assert log.read_text(encoding="utf-8").splitlines()[0] == "start unset"
+
+
 def _llm_run(tmp_path: Path, pytest_output: str, code: int) -> subprocess.CompletedProcess[str]:
     opentr = tmp_path / "opentr.sh"
     opentr.write_text("#!/bin/bash\n", encoding="utf-8")

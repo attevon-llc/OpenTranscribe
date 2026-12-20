@@ -96,10 +96,14 @@ Configuration**, then **Activate**); providers and what each receives are in
 ### Custom Prompts
 
 1. Go to **Settings > AI Summarization Prompts** and click **Create Prompt**.
-2. Set **Prompt Name**, **Content Type** (General, Meeting, Interview, Podcast, Documentary or Speaker Identification), **Description** and **Prompt Text** (use the `{transcript}` and `{speaker_data}` placeholders). Save.
+2. Set **Prompt Name**, **Content Type** (General, Meeting, Stand-up, One-on-one, Interview, Podcast, Documentary, Q&A panel or Speaker Identification), **Description** and **Prompt Text** (use the `{transcript}` and `{speaker_data}` placeholders). Save.
 3. Click **Activate** to use it for new summaries, or open a file's summary, choose the prompt and click **Regenerate**.
 
 A prompt can be shared with all users (**Share with all users**); others see it under **Shared by Others**.
+
+### Note templates
+
+The Meeting, Stand-up, One-on-one and Interview types come with a built-in note template each, with its own sections (an interview summary, for example, has an overview, question-and-answer pairs and key insights). Choose one in the summary dialog before **Regenerate**; a collection's default prompt picks one for every file in it. Each summary records the template it was made with, and regenerating a summary reuses it.
 
 ## Troubleshooting
 

@@ -82,3 +82,35 @@ def test_the_rollback_stage_carries_the_old_releases_copy_by_enumeration(tmp_pat
     assert not NAME.search(_stage_rollback_body()), (
         "the rollback stage still names the retired file"
     )
+
+
+def _drop_retired(extra: str) -> subprocess.CompletedProcess[str]:
+    """Run the manager's ``drop_retired_overlays`` on ``extra`` with its own legacy overlay list."""
+    text = (REPO_ROOT / "opentranscribe.sh").read_text(encoding="utf-8")
+    legacy = re.search(r"^OT_LAYOUT_LEGACY_OVERLAYS=\(.*?^\)", text, re.M | re.S)
+    func = re.search(r"^drop_retired_overlays\(\) \{.*?^\}", text, re.M | re.S)
+    assert legacy and func, (
+        "the legacy list or drop_retired_overlays is missing from opentranscribe.sh"
+    )
+    script = f'YELLOW=""; NC=""\n{legacy.group(0)}\n{func.group(0)}\ndrop_retired_overlays "$1"\n'
+    return subprocess.run(
+        ["bash", "-c", script, "_", extra], capture_output=True, text=True, check=False
+    )
+
+
+def test_a_stored_extra_overlay_for_the_retired_file_is_dropped_with_one_notice() -> None:
+    kept = "-f deploy/compose/docker-compose.nginx.yml -f my-site.yml"
+    done = _drop_retired(f"-f {RETIRED} {kept}")
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.split() == kept.split(), done.stdout
+    assert done.stderr.count("Ignoring") == 1, done.stderr
+    # idempotent: a second pass over its own output changes nothing and prints nothing
+    again = _drop_retired(done.stdout)
+    assert again.stdout == done.stdout
+    assert again.stderr == ""
+
+
+def test_an_extra_list_without_the_retired_file_is_untouched() -> None:
+    done = _drop_retired("-f a.yml -f b.yml")
+    assert done.stdout.split() == ["-f", "a.yml", "-f", "b.yml"]
+    assert done.stderr == ""

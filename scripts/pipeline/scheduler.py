@@ -238,6 +238,17 @@ class HostCoord:
     @contextlib.contextmanager
     def shared_lock(self, wait_s: float, poll_s: float = 5.0) -> Iterator[None]:
         """Hold ``heavy.lock`` shared (``flock -s``), waiting at most ``wait_s`` for it."""
+        with self._heavy_lock(fcntl.LOCK_SH, wait_s, poll_s):
+            yield
+
+    @contextlib.contextmanager
+    def exclusive_lock(self, wait_s: float, poll_s: float = 5.0) -> Iterator[None]:
+        """Hold ``heavy.lock`` exclusively (``flock -x``), waiting at most ``wait_s`` for it."""
+        with self._heavy_lock(fcntl.LOCK_EX, wait_s, poll_s):
+            yield
+
+    @contextlib.contextmanager
+    def _heavy_lock(self, mode: int, wait_s: float, poll_s: float) -> Iterator[None]:
         if self.root is None:
             yield
             return
@@ -245,13 +256,11 @@ class HostCoord:
             deadline = time.monotonic() + wait_s
             while True:
                 try:
-                    fcntl.flock(fh, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                    fcntl.flock(fh, mode | fcntl.LOCK_NB)
                     break
                 except BlockingIOError:
                     if time.monotonic() >= deadline:
-                        raise TimeoutError(
-                            f'heavy.lock held exclusively for {wait_s:.0f} s'
-                        ) from None
+                        raise TimeoutError(f'heavy.lock not free for {wait_s:.0f} s') from None
                     time.sleep(poll_s)
             try:
                 yield

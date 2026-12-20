@@ -199,9 +199,9 @@ def test_repair_indices_probes_opensearch_outside_the_transaction(
 
     # Four indices were really probed — a handler that skipped the work would also
     # report "no transaction open".
-    assert result["status"] == "success"
-    assert len(result["indices"]) == 4
-    assert set(result["indices"].values()) == {"healthy"}
+    assert result.status == "success"
+    assert len(result.indices) == 4
+    assert set(result.indices.values()) == {"healthy"}
     probes = [label for label, _ in tracked_db.observations]
     assert probes.count("opensearch_exists") == 4
     assert probes.count("opensearch_search") == 4
@@ -220,8 +220,8 @@ def test_repair_indices_rebuilds_speakers_in_a_transaction_of_its_own(
     )
 
     assert recorded["rebuilt"] is True
-    assert result["speakers_indexed"] == 7
-    assert result["indices"][get_speaker_index()] == "rebuilt"
+    assert result.speakers_indexed == 7
+    assert result.indices[get_speaker_index()] == "rebuilt"
     # Every OpenSearch hop ran released...
     assert tracked_db.seen["opensearch_exists"] is False, _leak(tracked_db, "opensearch_exists")
     assert tracked_db.seen["opensearch_search"] is False, _leak(tracked_db, "opensearch_search")

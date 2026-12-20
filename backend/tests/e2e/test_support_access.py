@@ -41,9 +41,17 @@ GRANT_HEADER = "x-support-access-grant"
 REASON = "Investigating a stuck transcript for the e2e run"
 
 
-def _multi_tenant(backend_url: str) -> bool:
+def _capabilities(backend_url: str) -> dict:
     resp = requests.get(f"{backend_url}/api/system/capabilities", timeout=30)
-    return resp.status_code == 200 and resp.json().get("tenancy_mode") == "multi"
+    return resp.json() if resp.status_code == 200 else {}
+
+
+def _multi_tenant(backend_url: str) -> bool:
+    return _capabilities(backend_url).get("tenancy_mode") == "multi"
+
+
+def _organizations_on(backend_url: str) -> bool:
+    return _capabilities(backend_url).get("capabilities", {}).get("organizations") is True
 
 
 @pytest.fixture(scope="module")
@@ -53,6 +61,11 @@ def multi_tenant_stack(backend_url: str) -> None:
         pytest.fail(
             "support_access e2e needs TENANCY_MODE=multi on the stack; this one reports "
             "another mode. Start it with TENANCY_MODE=multi or deselect -m support_access."
+        )
+    if not _organizations_on(backend_url):
+        pytest.skip(
+            "NOT RUN: support access is served only where the organizations capability is on, "
+            "and this stack reports it off (every support-access route answers 404 here)."
         )
 
 

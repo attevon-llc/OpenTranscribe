@@ -1406,6 +1406,7 @@ backend/app/services/search/hybrid_search_service.py	keep	keep	-	-	-	keep	-	conf
 backend/app/services/search/index_admin.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/search/index_health.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/search/index_inputs.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/services/search/index_repair.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 backend/app/services/search/index_retry.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/search/index_schema.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/search/index_tuning.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)

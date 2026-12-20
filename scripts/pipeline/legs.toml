@@ -95,7 +95,7 @@ timeout_s = 120
 id = "1.2"
 matrix = "1.2"
 description = "backend unit/API suite (throwaway DB)"
-command = 'scripts/test/run-backend-tests.sh --throwaway-db'
+command = 'OT_TEST_OUT_DIR="${OT_TEST_OUT_DIR:-$PWD/.test-matrix/out}/1.2" scripts/test/run-backend-tests.sh --throwaway-db'
 modes = ["prep", "round"]
 cpu = 16
 track = "A"
@@ -138,7 +138,7 @@ timeout_s = 600
 id = "1.10"
 matrix = "1.10"
 description = "migration gate (throwaway DB)"
-command = 'scripts/test/run-backend-tests.sh --throwaway-db tests/integration/test_migrations.py -m integration'
+command = 'OT_TEST_OUT_DIR="${OT_TEST_OUT_DIR:-$PWD/.test-matrix/out}/1.10" scripts/test/run-backend-tests.sh --throwaway-db tests/integration/test_migrations.py -m integration'
 modes = ["prep", "round"]
 cpu = 2
 env_class = "python"
@@ -296,7 +296,7 @@ matrix = "3"
 description = "deployment rehearsal run serially, for a one-card host (--only rehearse-serial; the round otherwise runs one rh-<scenario> leg each)"
 command = 'scripts/release/release.sh rehearse {version}'
 modes = ["round"]
-deps = ["build", "preflight"]
+deps = ["build", "preflight", "prewarm-from"]
 cpu = 4
 track = "D"
 resources = ["stock", "gpu"]
@@ -319,3 +319,77 @@ inputs = "S"
 env_class = "stack"
 expected_s = 300
 timeout_s = 3600
+
+# ------------------------------------------------------------------- check legs (scripts/pipeline/impact.toml)
+# `check` runs only the legs the changed paths select (impact.py). Advisory: no key, no store write, no stack.
+
+[[leg]]
+id = "check-hooks"
+description = "check: pre-commit on the changed files, commit stage then push stage"
+command = 'python3 scripts/pipeline/impact.py files | xargs -r -d "\n" scripts/dev/safe-precommit.sh run --files && python3 scripts/pipeline/impact.py files | xargs -r -d "\n" scripts/dev/safe-precommit.sh run --hook-stage pre-push --files'
+modes = ["check"]
+cpu = 4
+env_class = "hooks"
+expected_s = 120
+timeout_s = 1800
+
+[[leg]]
+id = "check-backend"
+description = "check: backend tests affected by the change (pytest-testmon, throwaway DB)"
+command = 'scripts/test/run-backend-tests.sh --throwaway-db --affected'
+modes = ["check"]
+cpu = 4
+env_class = "python"
+expected_s = 300
+timeout_s = 3600
+
+[[leg]]
+id = "check-vitest"
+description = "check: vitest tests related to the changed frontend files"
+command = 'python3 scripts/pipeline/impact.py files --under frontend --strip | (cd frontend && xargs -r -d "\n" npx --no-install vitest related --run)'
+modes = ["check"]
+cpu = 4
+env_class = "node"
+expected_s = 60
+timeout_s = 900
+
+[[leg]]
+id = "check-engine"
+description = "check: nextest on the reverse dependencies of the changed engine crates"
+command = 'scripts/engine/engine-cargo-hook.sh rdeps'
+modes = ["check"]
+cpu = 4
+env_class = "rust"
+expected_s = 300
+timeout_s = 3600
+pending = "not available: scripts/engine/engine-cargo-hook.sh has no rdeps arm"
+
+# Round: the upgrade-source images (backend and frontend of each Scenario B source) are local before
+# the B scenarios start; the rehearsal's own phase pulls only what is missing, so this moves the
+# download out of the scenario wall.
+[[leg]]
+id = "prewarm-from"
+description = "pull the upgrade-source images the rehearsal's B scenarios start from, when the host lacks them"
+command = 'python3 scripts/pipeline/prewarm.py'
+modes = ["round"]
+cpu = 1
+track = "D"
+inputs = "none"
+cacheable = false
+expected_s = 60
+timeout_s = 1800
+
+[[leg]]
+id = "frontend-dev-nonroot"
+description = "dev frontend image runs non-root on reused root-owned volumes (#1372), own labelled containers"
+command = 'scripts/test/test-frontend-dev-nonroot.sh'
+modes = ["prep", "round"]
+cpu = 1
+track = "D"
+resources = ["docker-build"]
+contract = "smoke"
+inputs = "L2"
+input_globs = ["frontend/Dockerfile.dev", "frontend/docker-entrypoint.dev.sh", "frontend/package.json", "frontend/package-lock.json", "scripts/test/test-frontend-dev-nonroot.sh"]
+env_class = "stack"
+expected_s = 240
+timeout_s = 1800

@@ -7,10 +7,11 @@ Part of [Releasing](./releasing.md).
 
 ## The rehearsal scenarios
 
-Five scenarios run under `rehearse`: **D** the model downloader from a cold cache
+Six scenarios run under `rehearse`: **D** the model downloader from a cold cache
 (`test-cold-model-download.sh`), **A** fresh install (once per footprint), **B** upgrade from each
 published source release (`test-upgrade.sh --list-sources`), **C** the lite (CPU-only, mocked cloud
-ASR and LLM) deployment (`test-lite-mode.sh`) and **H**, the Helm chart on throwaway k3d clusters
+ASR and LLM) deployment (`test-lite-mode.sh`), **O** the offline package installed with no network
+(`test-offline-install.sh`) and **H**, the Helm chart on throwaway k3d clusters
 (`deploy/helm/tests/install-cpu.sh`, then `install-gpu.sh` on the GPU named by `OT_HELM_GPU_UUID`).
 A and B rehearse the same `./opentranscribe.sh` path a real operator runs; see
 [Upgrading](../operations/upgrading.md) for the operator-facing failure-recovery guidance this
@@ -25,6 +26,7 @@ host's images and models: [Parallel rehearsal and local assets](./release-rehear
 ./scripts/release-tests/test-fresh-install.sh
 ./scripts/release-tests/test-upgrade.sh
 ./scripts/release-tests/test-lite-mode.sh
+./scripts/release-tests/test-offline-install.sh --build --yes   # O: needs OFFLINE_MODEL_CACHE_SOURCE
 ```
 
 ### Scenario C's demo leg (`lite-demo-overlay`)
@@ -38,6 +40,16 @@ other step does, that the overlay starts and serves on shipped bytes: the static
 `test_nginx_upstreams_exist_in_every_mode.py` reads configs, and only a start caught the demo
 frontend crash-looping on a Flower upstream scaled to 0. A run that wrote no verdict is
 `not-measured`, never a pass.
+
+### Scenario O: the offline package with no network (`offline-install`)
+
+Scenario O builds the offline package from a provisioned model cache (D's, or `OFFLINE_MODEL_CACHE_SOURCE`;
+neither means `not-measured`), runs its installer in a `--network none` helper container, starts the stack on
+an `internal: true` network and uploads one short file. It fails on any image pull the daemon records, any
+loaded image id that differs from the package's, and a failed upload, COMPLETED or search check. Isolation:
+namespace `ot-reltest-o`, port block `rh-o`, label `com.opentranscribe.release-test=offline-install`, no GPU
+unless `OT_OFFLINE_USE_GPU=true`. Teardown selects by that label and the ownership stamp, never runs
+`docker rmi`, and removes the root-owned install directory from inside a helper, never with a host `rm`.
 
 ### Scenario D: model provisioning from an empty cache
 
@@ -119,14 +131,10 @@ prints the set that would be used and starts nothing (no docker, no
 containers — only Docker Hub manifest lookups), so you can sanity-check the
 derivation before committing to a multi-hour run.
 
-Overrides: `FROM_VERSION` (singular) pins exactly one hop and disables the
-dispatcher entirely; `TO_VERSION` overrides the target; `FROM_VERSIONS`
-(plural, space-separated) REPLACES the derived set outright and still runs
-once per listed source. `FROM_VERSIONS` is an override of the derivation, not
-what "enables" multi-hop — the derivation runs on its own, is what keeps the
-**oldest supported** upgrade path exercised as auto-detection moves FROM
-forward, and is the mechanism that closed the second half of this
-pattern (see the admonition above): a documented feature that did not exist.
+Overrides: `FROM_VERSION` (singular) pins exactly one hop and disables the dispatcher; `TO_VERSION`
+overrides the target; `FROM_VERSIONS` (plural, space-separated) REPLACES the derived set and still runs
+once per listed source. The derivation runs on its own and keeps the **oldest supported** upgrade path
+exercised as auto-detection moves FROM forward (see the admonition above).
 
 :::warning[The live stack must be stopped]
 The scenarios run under the installer's stock container names and ports
@@ -152,13 +160,9 @@ For a stack that runs *beside* the live one, use
 :::
 
 :::tip[Non-interactive or backgrounded runs need `--yes`]
-The `I UNDERSTAND` confirmation above reads from a tty. Under a backgrounded or
-otherwise non-interactive invocation there is no tty to read from, and the prompt
-fails with `No such device or address` rather than hanging. Pass `--yes` to skip
-it (both scripts also accept `--cleanup`, `--force`, and `test-upgrade.sh` also
-takes `--no-rollback`/`--only-rollback` — see each script's own `--help`).
-`scripts/release/65-rehearse.sh` already passes `--yes` on every scenario when
-driven through `./scripts/release/release.sh rehearse`.
+The `I UNDERSTAND` confirmation reads from a tty; without one it fails with `No such device or address`.
+Pass `--yes` (the scripts also accept `--cleanup` and `--force`; `test-upgrade.sh` takes
+`--no-rollback`/`--only-rollback`, see each `--help`). `65-rehearse.sh` passes `--yes` on every scenario.
 :::
 
 ### What the upgrade scenario proves
@@ -187,14 +191,9 @@ seeded before the upgrade and requires it to complete — which is what exercise
 the Celery workers under the new image, the ASR stack, the OpenSearch mapping,
 and the post-migration insert path.
 
-The upgrade rehearsal's API-routes check proves no endpoint vanished between FROM and TO — it
-says nothing about whether an endpoint that still exists still means the same thing. A response
-field changing type, or disappearing, passes this check cleanly: it only ever diffs the set of
-`METHOD /path` pairs, never their request/response shapes. That is what `backend/openapi.json`
-is for — every PR that changes a schema must regenerate it (`backend/venv/bin/python
-scripts/build/generate-openapi.py --write`), and CI's `OpenAPI snapshot is current` step fails the
-build if a schema-affecting change lands without a matching regeneration. Read the diff on a
-schema PR: it is a **reviewable record of what changed**, not a breaking-change classifier — it
-does not tell you whether a change is safe, only that a human is being shown it.
+The API-routes check proves no endpoint vanished between FROM and TO, not that one that remains
+means the same: it diffs `METHOD /path` pairs, never shapes. That is `backend/openapi.json`, regenerated
+by every schema-changing PR (`scripts/build/generate-openapi.py --write`) and checked by CI; its diff is
+a reviewable record of what changed, not a breaking-change classifier.
 
 Test media, cleanup, isolation, crash recovery and known limitations: [Release rehearsal cleanup and test media](./release-rehearsal-cleanup.md).

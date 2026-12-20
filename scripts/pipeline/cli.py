@@ -21,7 +21,7 @@ from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 from types import ModuleType
 
-from . import cache, model, runner, scenarios, scheduler
+from . import cache, durations, impact, model, runner, scenarios, scheduler
 from .model import Table, Verdict
 from .store import CacheStore
 
@@ -78,7 +78,7 @@ def _gpu_slots_lib() -> ModuleType:
     """``scripts/lib/gpu_slots.py``, imported by path (scripts/lib is not a package)."""
     name = 'ot_gpu_slots'
     if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, REPO / 'scripts/lib/gpu_slots.py')
+        spec = importlib.util.spec_from_file_location(name, HERE.parent / 'lib' / 'gpu_slots.py')
         assert spec and spec.loader
         module = importlib.util.module_from_spec(spec)
         sys.modules[name] = module
@@ -232,6 +232,12 @@ def _parser() -> argparse.ArgumentParser:
         run.add_argument('--expect-head', default='', help='refuse unless HEAD is this commit')
         run.add_argument('--no-reuse', action='store_true', help='run every leg')
         run.add_argument('--dry-run', action='store_true', help='print the legs, run nothing')
+        if name == 'prep':
+            run.add_argument(
+                '--store-durations',
+                action='store_true',
+                help='make the shard runners write their pytest-split durations (leg test)',
+            )
         if name != 'check':
             run.add_argument(
                 '--exclusive',
@@ -278,6 +284,21 @@ def _select(table: Table, mode: str, only: str) -> list[str]:
     return table.closure(wanted)
 
 
+def _check_legs(ids: list[str]) -> list[str]:
+    """The check legs the changed paths select (scripts/pipeline/impact.toml); the rest are printed."""
+    chosen = impact.restrict(ids, impact.changed_paths(REPO), impact.load())
+    dropped = [i for i in ids if i not in chosen]
+    if dropped:
+        _out(f'check: not selected by the changed paths: {", ".join(dropped)}')
+    return chosen
+
+
+def _leg_env(args: argparse.Namespace) -> dict[str, str]:
+    """The environment every leg inherits; ``--store-durations`` adds the shard runners' switch."""
+    extra = {'OT_TEST_STORE_DURATIONS': '1'} if getattr(args, 'store_durations', False) else {}
+    return {**os.environ, **extra}
+
+
 def _preconditions(args: argparse.Namespace, head: str, version: str) -> str | None:
     """Why a prep or round run may not start, or None (check runs on any tree)."""
     if args.cmd == 'check':
@@ -295,7 +316,7 @@ def _preconditions(args: argparse.Namespace, head: str, version: str) -> str | N
 
 
 def _plan(args: argparse.Namespace) -> int:
-    table = _load(args.legs, args.mode)
+    table = durations.apply(_load(args.legs, args.mode), durations.default_path(REPO))
     ids = [leg.id for leg in table.in_mode(args.mode)]
     pool = gpu_pool(table.tracks)
     slots = pool.gpu_total
@@ -360,6 +381,10 @@ async def _execute(sched: scheduler.Scheduler, out: Path) -> list[runner.LegResu
 def _run(args: argparse.Namespace) -> int:
     table = _load(args.legs, args.cmd, args.only)
     ids = _select(table, args.cmd, args.only)
+    ids = _check_legs(ids) if args.cmd == 'check' and not args.only else ids
+    if not ids:
+        _out('check: nothing changed against the base, no leg selected')
+        return 0
     head = _git('rev-parse', 'HEAD') or 'unknown'
     clean = not _git('status', '--porcelain')
     version = _version(args)
@@ -377,7 +402,7 @@ def _run(args: argparse.Namespace) -> int:
         return EXIT_PRECONDITION
     stamp = runner.utcnow().strftime('%Y%m%dT%H%M%SZ')
     out = args.out or REPO / '.test-matrix' / 'pipeline' / f'{stamp}-{args.cmd}'
-    env = dict(os.environ)
+    env = _leg_env(args)
     ctx = scheduler.RunContext(
         out=out,
         values=values,
@@ -439,6 +464,7 @@ def _run(args: argparse.Namespace) -> int:
     except TimeoutError as exc:
         LOG.error('refusing to start: %s', exc)
         return EXIT_PRECONDITION
+    durations.record(durations.default_path(REPO), args.cmd, results)
     # The tripwire runs here, not behind store.record: the scheduler records only a PASS, and a
     # PASS never trips it. A red verdict on a key a stored PASS holds means the key misses an input.
     alarms = [

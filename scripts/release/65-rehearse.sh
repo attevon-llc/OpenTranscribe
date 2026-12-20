@@ -1,8 +1,8 @@
 #!/bin/bash
 # shellcheck disable=SC2329 # the cleanup function is installed with `trap` and ShellCheck 0.12 reports a trap handler as never invoked when the script also calls `exit` (inventory/shell.md F6); the interrupt handler is called only from it
-# The five release scenarios: D the model downloader from a cold cache, then A fresh
+# The six release scenarios: D the model downloader from a cold cache, then A fresh
 # install, B upgrade from the previous release, C the lite (CPU-only, cloud-ASR)
-# deployment, and H the Helm chart on throwaway k3d clusters (CPU, then GPU). D runs first
+# deployment, O the offline package with no network, and H the Helm chart on throwaway k3d clusters (CPU, then GPU). D runs first
 # because A seeds its model cache from D's output.
 #
 # This is the stage that proves the release, and the only one that needs the live
@@ -523,6 +523,8 @@ fi
 fresh_rc=0
 upgrade_rc=0
 lite_rc=0
+# Scenario O, the offline package installed with no network.
+offline_rc=0
 # Scenario A once per footprint (plan 05, FP-5). `standard` is the run above, with no footprint named;
 # tiny and small are two more runs of the same scenario. Each writes one record to this file.
 fp_tiny_rc=0
@@ -648,7 +650,7 @@ if [[ "$MODE" == scenario ]]; then
         fi
     fi
     case "$SCENARIO_ID" in
-        D | H) ;;
+        D | H | O) ;; # D, H and O download nothing from the branch under test
         *)
             rehearse_prepare_source
             prepare_footprints
@@ -752,6 +754,7 @@ rh_load_verdict() {
     fp_small_rc="$(rh_read_rc A-small)"
     upgrade_rc="$(rh_upgrade_rc)"
     lite_rc="$(rh_read_rc C)"
+    offline_rc="$(rh_read_rc O)"
     fp_teardown_rc="$(rh_teardown_rc)"
     lite_teardown_rc=0
     mapfile -t upgrade_sources < <(rh_upgrade_sources)
@@ -820,6 +823,14 @@ record footprint-small "${fp_small_line%%$'\t'*}" "${fp_small_line#*$'\t'}" \
     "read the REPORT.md and footprints.tsv of the --footprint small run" "${PATCH_SKIP_REASON:+waived}"
 record footprint-standard "${fp_standard_line%%$'\t'*}" "${fp_standard_line#*$'\t'}" \
     "read the REPORT.md and footprints.tsv of Scenario A" "${PATCH_SKIP_REASON:+waived}"
+# All three footprints measured for this commit: land the round's records where the docs generator
+# reads them and regenerate the page, so the committed page shows numbers, not "not measured".
+if [[ -z "$PATCH_SKIP_REASON" && "${fp_standard_line%%$'\t'*}" == pass &&
+    "${fp_tiny_line%%$'\t'*}" == pass && "${fp_small_line%%$'\t'*}" == pass ]]; then
+    fpr_publish "$FOOTPRINT_RECORDS" "$REPO_ROOT/docs-site/docs/operations/_generated/footprints.tsv" &&
+        "$REPO_ROOT/backend/venv/bin/python" "$REPO_ROOT/scripts/build/generate-footprints-page.py" ||
+        echo "rehearse: could not publish the footprint records to the docs page" >&2
+fi
 # The stock chain's proof of a stock install on stock names and ports (plan 7.1).
 if [[ -n "$PATCH_SKIP_REASON" ]]; then
     stock_line="not-measured"$'\t'"$PATCH_SKIP_REASON"
@@ -886,6 +897,9 @@ demo_leg_outcome() {
 demo_line="$(demo_leg_outcome)"
 record lite-demo-overlay "${demo_line%%$'\t'*}" "${demo_line#*$'\t'}" \
     "read the demo leg lines of Scenario C's REPORT.md" "${PATCH_SKIP_REASON:+waived}"
+record offline-install "$(scenario_outcome "$offline_rc" "$PATCH_SKIP_REASON")" \
+    "${PATCH_SKIP_REASON:-test-offline-install.sh rc=$offline_rc}" \
+    "read the REPORT.md under the ot-reltest-o TEST_ROOT" "${PATCH_SKIP_REASON:+waived}"
 # Scenario H: one criterion per install. rc 3 (a tool, the host, the GPU or the legs missing) is
 # not-measured, which blocks like a failure: a release that ships the chart needs both green.
 record helm-cpu-install "$(scenario_outcome "$helm_cpu_rc" "$PATCH_SKIP_REASON")" \
@@ -956,14 +970,14 @@ criteria_assert_all_checked
 # rehearsal had run and failed, when none had run at all. `record` above reports; it
 # deliberately does not decide the exit code, so declaring criteria did not change 0/1/3/4.
 rc=0
-if [[ $fresh_rc -eq 4 || $upgrade_rc -eq 4 || $lite_rc -eq 4 || $lite_teardown_rc -eq 4 || $fp_teardown_rc -eq 4 || $fp_tiny_rc -eq 4 || $fp_small_rc -eq 4 || $cold_rc -eq 4 || $helm_cpu_rc -eq 4 || $helm_gpu_rc -eq 4 ]]; then
+if [[ $fresh_rc -eq 4 || $upgrade_rc -eq 4 || $lite_rc -eq 4 || $offline_rc -eq 4 || $lite_teardown_rc -eq 4 || $fp_teardown_rc -eq 4 || $fp_tiny_rc -eq 4 || $fp_small_rc -eq 4 || $cold_rc -eq 4 || $helm_cpu_rc -eq 4 || $helm_gpu_rc -eq 4 ]]; then
     rc=4
-elif [[ $fresh_rc -eq 3 || $upgrade_rc -eq 3 || $lite_rc -eq 3 || $lite_teardown_rc -eq 3 || $fp_teardown_rc -eq 3 || $fp_tiny_rc -eq 3 || $fp_small_rc -eq 3 || $cold_rc -eq 3 || $helm_cpu_rc -eq 3 || $helm_gpu_rc -eq 3 ]]; then
+elif [[ $fresh_rc -eq 3 || $upgrade_rc -eq 3 || $lite_rc -eq 3 || $offline_rc -eq 3 || $lite_teardown_rc -eq 3 || $fp_teardown_rc -eq 3 || $fp_tiny_rc -eq 3 || $fp_small_rc -eq 3 || $cold_rc -eq 3 || $helm_cpu_rc -eq 3 || $helm_gpu_rc -eq 3 ]]; then
     rc=3
-elif [[ $fresh_rc -ne 0 || $upgrade_rc -ne 0 || $lite_rc -ne 0 || $lite_teardown_rc -ne 0 || $fp_teardown_rc -ne 0 || $fp_tiny_rc -ne 0 || $fp_small_rc -ne 0 || $cold_rc -ne 0 || $helm_cpu_rc -ne 0 || $helm_gpu_rc -ne 0 ]]; then
+elif [[ $fresh_rc -ne 0 || $upgrade_rc -ne 0 || $lite_rc -ne 0 || $offline_rc -ne 0 || $lite_teardown_rc -ne 0 || $fp_teardown_rc -ne 0 || $fp_tiny_rc -ne 0 || $fp_small_rc -ne 0 || $cold_rc -ne 0 || $helm_cpu_rc -ne 0 || $helm_gpu_rc -ne 0 ]]; then
     rc=1
 fi
-[[ $rc -eq 0 ]] && echo -e "${GREEN}all five scenarios passed${NC}" >&2
+[[ $rc -eq 0 ]] && echo -e "${GREEN}all six scenarios passed${NC}" >&2
 
 if [[ "$JSON_OUT" == "true" ]]; then
     printf '{"stage":"rehearse","version":"%s","status":"%s","criteria":[%s],"next":%s}\n' \

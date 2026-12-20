@@ -10,10 +10,24 @@ name: Helm chart
 "on":
   pull_request:
     branches: [master, "release/**"]
-    paths: ["deploy/helm/**", "docker-compose.yml", "deploy/compose/docker-compose.prod.yml", "VERSION", ".github/workflows/helm.yml"]
+    paths:
+      [
+        "deploy/helm/**",
+        "docker-compose.yml",
+        "deploy/compose/docker-compose.prod.yml",
+        "VERSION",
+        ".github/workflows/helm.yml",
+      ]
   push:
     branches: [master, "release/**"]
-    paths: ["deploy/helm/**", "docker-compose.yml", "deploy/compose/docker-compose.prod.yml", "VERSION", ".github/workflows/helm.yml"]
+    paths:
+      [
+        "deploy/helm/**",
+        "docker-compose.yml",
+        "deploy/compose/docker-compose.prod.yml",
+        "VERSION",
+        ".github/workflows/helm.yml",
+      ]
   merge_group:
   workflow_dispatch:
 

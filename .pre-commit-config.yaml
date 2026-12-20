@@ -32,7 +32,7 @@ repos:
         exclude: ^(security/reports/|engine/upstream/patches/.*\.patch$|engine/THIRD_PARTY_LICENSES\.md$|engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3\.8\.0-tokenizer/|engine/crates/ot-engine-text/tests/fixtures/tokenizer/tokenizer\.json$|engine/crates/ot-engine-text/src/native/lexical/stopwords/|scripts/bench/parity/data/whisper_normalizer/)
       - id: check-yaml
         stages: [pre-commit]
-        args: [--unsafe]  # Allow custom YAML tags in docker-compose
+        args: [--unsafe] # Allow custom YAML tags in docker-compose
         # Helm templates are Go templates, not YAML; the helm-lint hook below checks the chart.
         exclude: ^deploy/helm/[^/]+/templates/
       - id: check-json
@@ -40,7 +40,7 @@ repos:
         exclude: ^security/reports/
       - id: check-added-large-files
         stages: [pre-commit]
-        args: [--maxkb=10240]  # 10MB max file size
+        args: [--maxkb=10240] # 10MB max file size
       - id: check-merge-conflict
         stages: [pre-commit]
       - id: check-case-conflict
@@ -157,7 +157,7 @@ repos:
           - pydantic==2.14.4
           - pydantic-settings==2.16.3
           - pyotp==2.12.4
-          - pytest==9.1.1  # held below 9.2: xdist_group broken (pytest-dev/pytest#15303)
+          - pytest==9.1.1 # held below 9.2: xdist_group broken (pytest-dev/pytest#15303)
           - pytest-asyncio==1.5.0
           # The speaker-bank vector tests read safetensors (pinned in requirements-test.txt).
           - safetensors==0.8.0
@@ -199,17 +199,33 @@ repos:
         name: prettier
         language: node
         entry: bash -c 'exec prettier --write --ignore-unknown --plugin "$(dirname "$(command -v prettier)")/../lib/node_modules/prettier-plugin-svelte/plugin.js" "$@"' --
-        additional_dependencies: ['prettier@3.1.0', 'prettier-plugin-svelte@4.2.0', 'svelte@5.60.2']
-        # docs-site/ TypeScript too (its own docs-site/.prettierrc, equal to frontend's). Not YAML yet:
-        # formatting the tracked YAML is its own format-only change.
-        files: ^(frontend/|docs-site/(src/|docusaurus\.config\.ts$|sidebars\.ts$))
+        additional_dependencies:
+          ["prettier@3.1.0", "prettier-plugin-svelte@4.2.0", "svelte@5.60.2"]
+        # docs-site/ TypeScript too (its own docs-site/.prettierrc, equal to frontend's), and every
+        # tracked YAML file at prettier's defaults (no root config; yamllint's rules in
+        # scripts/guards/config/yamllint.yaml leave line length, indentation and comment placement
+        # to prettier). Helm templates are Go templates, not YAML, and are excluded below.
+        files: ^(frontend/|docs-site/(src/|docusaurus\.config\.ts$|sidebars\.ts$))|\.ya?ml$
         # ffmpeg-wasm-build/ (issue #473): generated build output, vendored third-party
         # sources, and binary test fixtures (test/fixtures/ts_aac.ts is an MPEG transport
         # stream, not TypeScript — its .ts extension makes pre-commit misclassify it as a
         # prettier `ts` file regardless of .prettierignore, which only applies when prettier
         # resolves ignores itself, not to files pre-commit passes explicitly).
-        exclude: ^frontend/(ffmpeg-wasm-build/(src|test/fixtures)/|src/lib/(api|live)/generated/)
-        types_or: [javascript, jsx, ts, tsx, json, yaml, html, css, scss, markdown, svelte]
+        exclude: ^frontend/(ffmpeg-wasm-build/(src|test/fixtures)/|src/lib/(api|live)/generated/)|^deploy/helm/[^/]+/templates/
+        types_or:
+          [
+            javascript,
+            jsx,
+            ts,
+            tsx,
+            json,
+            yaml,
+            html,
+            css,
+            scss,
+            markdown,
+            svelte,
+          ]
 
   # Frontend type checking and build verification — TWO TIERS (issue #688).
   #
@@ -411,7 +427,16 @@ repos:
         # mutmut's generated tree is not enough. Without this, a mutation run left ~330k
         # lines of deliberately corrupted source that failed the commit on a finding
         # inside a mutant. This is the tier that walks, so this is the tier that needs it.
-        args: [-c, pyproject.toml, -x, backend/mutants, -r, backend/, .claude/skills/]
+        args:
+          [
+            -c,
+            pyproject.toml,
+            -x,
+            backend/mutants,
+            -r,
+            backend/,
+            .claude/skills/,
+          ]
         # -r already covers the trees; passing the changed files too would scan
         # them twice. `files:` still gates whether this tier runs at all.
         pass_filenames: false
@@ -491,7 +516,7 @@ repos:
         # so the app's runtime deps are NOT required.
         entry: bash -c 'cd backend && lint-imports --config pyproject.toml'
         language: python
-        additional_dependencies: ['import-linter==2.17']
+        additional_dependencies: ["import-linter==2.17"]
         pass_filenames: false
         # pyproject.toml too: the ignore lists live there, and a commit that only edits them
         # would otherwise skip the hook and be seen first by CI.
@@ -641,7 +666,7 @@ repos:
         name: GitHub Actions workflows pass the zizmor security audit
         entry: zizmor --offline --min-severity low .github
         language: python
-        additional_dependencies: ['zizmor==1.31.1']
+        additional_dependencies: ["zizmor==1.31.1"]
         pass_filenames: false
         files: ^\.github/((workflows|actions)/.*\.ya?ml|zizmor\.yml)$
       # Runs ruff itself, so it needs ruff importable by the interpreter that runs it, and the
@@ -652,7 +677,7 @@ repos:
         name: complexity and broad-except ratchet (baselined, ignores noqa)
         entry: python scripts/guards/check_ruff_ratchet.py
         language: python
-        additional_dependencies: ['ruff==0.17.6']
+        additional_dependencies: ["ruff==0.17.6"]
         pass_filenames: false
         files: ^((backend/app|backend/alembic|scripts)/.*\.py|scripts/guards/.*)$
       # pydocstyle (ruff `D`, Google convention) counted per file and rule; same pin and scope as
@@ -661,7 +686,7 @@ repos:
         name: docstring (pydocstyle D) ratchet (baselined, ignores noqa)
         entry: python scripts/guards/check_docstring_ratchet.py
         language: python
-        additional_dependencies: ['ruff==0.17.6']
+        additional_dependencies: ["ruff==0.17.6"]
         pass_filenames: false
         files: ^((backend/app|backend/alembic|scripts)/.*\.py|scripts/guards/.*)$
       # markdownlint-cli2 (a pinned node tool pre-commit installs) over every tracked .md with the
@@ -670,7 +695,7 @@ repos:
         name: Markdown defects ratchet (markdownlint, baselined)
         entry: python3 scripts/guards/check_markdown_lint.py
         language: node
-        additional_dependencies: ['markdownlint-cli2@0.24.2']
+        additional_dependencies: ["markdownlint-cli2@0.24.2"]
         pass_filenames: false
         files: ^(.*\.md|\.markdownlint-cli2\.jsonc|scripts/guards/(_baseline|check_markdown_lint)\.py|scripts/guards/baselines/markdown_lint\.txt)$
       # Runs vulture itself and refuses any version but the one pinned in
@@ -679,7 +704,7 @@ repos:
         name: unused functions, methods, classes and imports ratchet (baselined)
         entry: python scripts/guards/check_vulture.py
         language: python
-        additional_dependencies: ['vulture==2.16']
+        additional_dependencies: ["vulture==2.16"]
         pass_filenames: false
         files: ^((backend/app|backend/scripts|scripts|\.claude/skills|engine/crates)/.*\.py|scripts/guards/.*)$
       # Declared vs imported Python dependencies (deptry, https://deptry.com/). Config and the
@@ -690,7 +715,7 @@ repos:
         name: unused / missing / transitive / dev-only Python dependencies (deptry)
         entry: bash -c 'cd backend && deptry app alembic --config deptry.toml'
         language: python
-        additional_dependencies: ['deptry==0.25.1']
+        additional_dependencies: ["deptry==0.25.1"]
         pass_filenames: false
         files: ^(backend/(app|alembic)/.*\.py|backend/deptry\.toml|backend/requirements[^/]*\.txt)$
         stages: [pre-push]
@@ -918,7 +943,7 @@ repos:
         name: YAML lint ratchet (yamllint, baselined)
         entry: python scripts/guards/check_yaml_lint.py
         language: python
-        additional_dependencies: ['yamllint==1.38.0']
+        additional_dependencies: ["yamllint==1.38.0"]
         pass_filenames: false
         files: \.ya?ml$|^scripts/guards/(check_yaml_lint\.py|_baseline\.py|config/yamllint\.yaml|baselines/yaml_lint\.txt)$
       # SQLFluff (https://docs.sqlfluff.com/en/stable/, postgres dialect, the placeholder templater:
@@ -928,7 +953,7 @@ repos:
         name: SQL lint ratchet (sqlfluff, baselined)
         entry: python scripts/guards/check_sql_lint.py
         language: python
-        additional_dependencies: ['sqlfluff==4.6.1']
+        additional_dependencies: ["sqlfluff==4.6.1"]
         pass_filenames: false
         files: \.sql$|^scripts/guards/(check_sql_lint\.py|_baseline\.py|config/sqlfluff\.cfg|baselines/sql_lint\.txt)$
       # ShellCheck's dead-code findings, SC2329 (function never invoked) and SC2317 (unreachable
@@ -939,7 +964,7 @@ repos:
         name: shell dead code ratchet (shellcheck SC2329/SC2317, baselined)
         entry: python scripts/guards/check_shell_dead_code.py
         language: python
-        additional_dependencies: ['shellcheck-py==0.12.0.1']
+        additional_dependencies: ["shellcheck-py==0.12.0.1"]
         pass_filenames: false
         files: \.(sh|bash)$|^scripts/guards/(check_shell_dead_code\.py|_baseline\.py|baselines/shell_dead_code\.txt)$
         stages: [pre-push]
@@ -1075,19 +1100,19 @@ repos:
         pass_filenames: false
         files: ^(backend/tests/.*\.py|backend/tests/parity/audit-allowlist\.txt|scripts/guards/audit-tests\.py|scripts/guards/audit_tests/.*\.py)$
 
-  # DB session-lifetime gate (issue #440) — a session held across slow non-DB work keeps a
-  # transaction open, and a plain SELECT holds ACCESS SHARE for its life. That QUEUES
-  # `ALTER TABLE`, i.e. it hangs an Alembic upgrade mid-release (and dev migrates on backend
-  # startup), pins the VACUUM horizon on the largest table, and burns a pool connection.
-  # Measured live twice in one day on two different workers: 48 min and 1h26m
-  # idle-in-transaction, found only because DDL tests started failing with LockNotAvailable.
-  #
-  # Wired here on purpose. This audit's very first finding was that `audit-route-coverage.py`
-  # could never fail AND nothing invoked it — a gate nothing runs is documentation. Adding a
-  # detector without wiring it would have repeated that on the same day it was diagnosed.
-  #
-  # SELF-TEST FIRST, same rule as audit-tests above: a detector that silently stops matching
-  # reports zero findings, which is indistinguishable from a clean codebase.
+      # DB session-lifetime gate (issue #440) — a session held across slow non-DB work keeps a
+      # transaction open, and a plain SELECT holds ACCESS SHARE for its life. That QUEUES
+      # `ALTER TABLE`, i.e. it hangs an Alembic upgrade mid-release (and dev migrates on backend
+      # startup), pins the VACUUM horizon on the largest table, and burns a pool connection.
+      # Measured live twice in one day on two different workers: 48 min and 1h26m
+      # idle-in-transaction, found only because DDL tests started failing with LockNotAvailable.
+      #
+      # Wired here on purpose. This audit's very first finding was that `audit-route-coverage.py`
+      # could never fail AND nothing invoked it — a gate nothing runs is documentation. Adding a
+      # detector without wiring it would have repeated that on the same day it was diagnosed.
+      #
+      # SELF-TEST FIRST, same rule as audit-tests above: a detector that silently stops matching
+      # reports zero findings, which is indistinguishable from a clean codebase.
       - id: audit-session-lifetime-selftest
         name: session-lifetime self-test (every detector must still fire)
         entry: python3 scripts/guards/audit-session-lifetime.py --selftest
@@ -1198,7 +1223,7 @@ repos:
         name: ot-engine Python stubs match engine/proto (regenerate with scripts/build/gen-engine-proto.sh)
         entry: scripts/build/gen-engine-proto.sh --check --python python
         language: python
-        additional_dependencies: ['grpcio-tools==1.85.3']
+        additional_dependencies: ["grpcio-tools==1.85.3"]
         pass_filenames: false
         files: ^(engine/proto/|backend/app/engine_client/_gen/|scripts/build/gen-engine-proto\.sh$|backend/requirements-dev\.txt$)
 
@@ -1228,7 +1253,7 @@ repos:
         entry: python3 scripts/guards/check_buf_lint.py
         language: golang
         language_version: 1.26.7
-        additional_dependencies: ['github.com/bufbuild/buf/cmd/buf@v1.76.0']
+        additional_dependencies: ["github.com/bufbuild/buf/cmd/buf@v1.76.0"]
         pass_filenames: false
         files: ^(engine/proto/|scripts/guards/(_baseline|check_buf_lint)\.py$|scripts/guards/baselines/buf_lint\.txt$)
       - id: buf-format
@@ -1236,7 +1261,7 @@ repos:
         entry: buf format -d --exit-code engine/proto
         language: golang
         language_version: 1.26.7
-        additional_dependencies: ['github.com/bufbuild/buf/cmd/buf@v1.76.0']
+        additional_dependencies: ["github.com/bufbuild/buf/cmd/buf@v1.76.0"]
         pass_filenames: false
         files: ^engine/proto/
       - id: buf-breaking
@@ -1244,7 +1269,7 @@ repos:
         entry: scripts/guards/buf-breaking.sh
         language: golang
         language_version: 1.26.7
-        additional_dependencies: ['github.com/bufbuild/buf/cmd/buf@v1.76.0']
+        additional_dependencies: ["github.com/bufbuild/buf/cmd/buf@v1.76.0"]
         pass_filenames: false
         stages: [pre-push]
         files: ^(engine/proto/|scripts/guards/buf-breaking\.sh$)
@@ -1260,7 +1285,7 @@ repos:
     hooks:
       - id: shfmt
         stages: [pre-commit]
-        args: [--write, --indent, '4', --case-indent]
+        args: [--write, --indent, "4", --case-indent]
         # Keys of an associative-array literal that contain `-` or `.` must be quoted
         # (`["mock-llm"]=x`): shfmt parses an unquoted `[mock-llm]` subscript as arithmetic and
         # rewrites it to `[mock - llm]`, a different key.
@@ -1414,7 +1439,7 @@ repos:
         name: engine pub items nothing outside the crate uses
         entry: python scripts/guards/check_unused_pub.py --empty
         language: python
-        additional_dependencies: ['grpcio-tools==1.85.3', 'protobuf==7.36.2']
+        additional_dependencies: ["grpcio-tools==1.85.3", "protobuf==7.36.2"]
         pass_filenames: false
         files: ^engine/.*\.rs$
         stages: [pre-push]

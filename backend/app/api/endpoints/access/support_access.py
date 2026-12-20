@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps_context import get_base_context
 from app.api.deps_context import require_org_admin
+from app.api.deps_context import support_access_available
 from app.api.endpoints.auth import get_current_active_user
 from app.api.endpoints.auth import get_current_admin_user
 from app.api.endpoints.auth.dependencies import get_current_active_superuser
@@ -45,8 +46,6 @@ from app.schemas.support_access import OrgTargetOut
 from app.schemas.support_access import SupportGrantOut
 from app.schemas.support_access import UsePage
 from app.services.access import support_access_lifecycle as lifecycle
-from app.services.access.platform_access import TenancyMode
-from app.services.access.platform_access import tenancy_mode
 from app.services.access.request_context import RequestContext
 from app.services.access.support_access_queries import find_grant
 from app.services.access.support_access_queries import list_grants
@@ -61,11 +60,17 @@ GrantStatusQuery = Literal["pending", "active", "denied", "expired", "revoked", 
 
 
 def require_multi_tenant(
+    request: Request,
     db: Session = Depends(get_db),
     _user: User = Depends(get_current_active_user),
 ) -> None:
-    """404 outside multi-tenant mode: in single-tenant mode there is nothing to grant."""
-    if tenancy_mode(db) is not TenancyMode.MULTI:
+    """404 unless the ``organizations`` capability is on AND the deployment is multi-tenant.
+
+    In single-tenant mode there is nothing to grant. The capability is checked too, for every
+    caller including platform staff, so a database that still holds organization rows cannot
+    switch the surface on in a build that serves none.
+    """
+    if not support_access_available(request, db):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
 
 

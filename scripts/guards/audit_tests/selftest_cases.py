@@ -582,4 +582,37 @@ SELFTEST_TREE_CLEAN: tuple[dict[str, str], ...] = (
         'fixtures/cache.py': '@pytest.fixture\ndef seed_session():\n    return 1\n',
         'unit/test_q.py': 'def test_q(seed_session):\n    assert seed_session\n',
     },
+    {
+        # A plugin fixture requesting a fixture by argument resolves it from the REQUESTING
+        # test's scope, so a module-local override of it is used.
+        'conftest.py': 'pytest_plugins = ["fixtures.world"]\n',
+        'fixtures/world.py': '@pytest.fixture\ndef world(capability_on):\n    return capability_on\n',
+        'integration/test_w.py': (
+            '@pytest.fixture\ndef capability_on():\n    return 1\n\n\n'
+            'def test_w(world):\n    assert world\n'
+        ),
+    },
+    {
+        # A conftest fixture requesting a fixture covers definers below its folder only.
+        'integration/conftest.py': '@pytest.fixture\ndef world(capability_on):\n    return 1\n',
+        'integration/test_w.py': (
+            '@pytest.fixture\ndef capability_on():\n    return 1\n\n\n'
+            'def test_w(world):\n    assert world\n'
+        ),
+    },
+)
+
+#: Trees that must fire: the same shape, but the requester is a plain module's fixture that
+#: the defining module cannot see.
+SELFTEST_TREE_CASES += (
+    (
+        'orphan-fixture',
+        {
+            'api/conftest.py': '@pytest.fixture\ndef world(capability_on):\n    return 1\n',
+            'integration/test_w.py': (
+                '@pytest.fixture\ndef capability_on():\n    return 1\n\n\n'
+                'def test_w():\n    assert 1 == 1\n'
+            ),
+        },
+    ),
 )

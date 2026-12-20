@@ -250,9 +250,12 @@ fails when it is stale.
 |---|---|
 | `scripts/pipeline/cache.py` | Content keys and the PASS-only result store of the test pipeline. |
 | `scripts/pipeline/cli.py` | The command line of ``scripts/pipeline/ot-pipeline`` (its usage text is in that file). |
+| `scripts/pipeline/durations.py` | Measured leg walls: ``.test-matrix/pipeline/durations.json``, the median of each leg's last runs. |
 | `scripts/pipeline/hooks.py` | Shard the two pre-commit legs of test-matrix.sh into one pipeline leg per hook id. |
+| `scripts/pipeline/impact.py` | Changed paths to ``check`` legs, from ``impact.toml``. |
 | `scripts/pipeline/model.py` | The leg table of the pipeline: dataclasses, the ``legs.toml`` loader and its validator. |
 | `scripts/pipeline/ot-pipeline` | One entry point for the test and release pipeline: check, prep and round, run as one DAG. |
+| `scripts/pipeline/prewarm.py` | Make the upgrade-source images local before the rehearsal's B scenarios start. |
 | `scripts/pipeline/runner.py` | Run one leg as a subprocess and record what happened: its log, its verdict, the timeline rows. |
 | `scripts/pipeline/scenarios.py` | The rehearsal as one leg per scenario: ``legs.toml``'s serial ``rehearse-serial`` leg, expanded. |
 | `scripts/pipeline/scheduler.py` | Run the legs as a DAG under a resource pool: CPU tracks, GPU slots, singletons, a load gate. |
@@ -268,7 +271,7 @@ fails when it is stale.
 | `scripts/release/40-build.sh` | Build the release candidate LOCALLY. |
 | `scripts/release/50-scan.sh` | Scan the LOCALLY BUILT images. |
 | `scripts/release/60-test.sh` | The existing pre-merge gates, run against the release candidate. |
-| `scripts/release/65-rehearse.sh` | The five release scenarios: D the model downloader from a cold cache, then A fresh install, B upgrade from the previous release, C the lite (CPU-only, cloud-ASR) deployment, and H the Helm chart on throwaway k3d clusters (CPU, then GPU). |
+| `scripts/release/65-rehearse.sh` | The six release scenarios: D the model downloader from a cold cache, then A fresh install, B upgrade from the previous release, C the lite (CPU-only, cloud-ASR) deployment, O the offline package with no network, and H the Helm chart on throwaway k3d clusters (CPU, then GPU). |
 | `scripts/release/70-tag.sh` | Create and push the annotated release tag. |
 | `scripts/release/80-publish.sh` | Push of the ALREADY-BUILT :vX.Y.Z legs and assembly of the :vX.Y.Z indexes. |
 | `scripts/release/85-smoke.sh` | Install from Docker Hub and verify capability, post-publish. |
@@ -354,6 +357,7 @@ fails when it is stale.
 | `scripts/test/stack-images.py` | Record the image every service of a running stack runs, and later assert a stack runs the same. |
 | `scripts/test/test-all-auth.sh` | Comprehensive Authentication & Security Testing Suite Tests PKI, LDAP, OIDC (Keycloak), and FedRAMP security features |
 | `scripts/test/test-fedramp.sh` | FedRAMP Compliance Testing Script Tests all authentication and security features |
+| `scripts/test/test-frontend-dev-nonroot.sh` | Runtime proof for issue #1372: the dev frontend image drops root and starts Vite on a reused root-owned node_modules/.svelte-kit volume with no manual step, and on brand-new volumes too. |
 | `scripts/test/test-lan-install.sh` | test-lan-install.sh - check an OpenTranscribe LAN install FROM A CLIENT DEVICE (issue #1264). |
 | `scripts/test/test-ldap-auth.sh` | LDAP Authentication Testing Script for PR #119 |
 | `scripts/test/test-matrix.sh` | Dispatcher for the local full-application test matrix documented in docs-site/docs/developer-guide/full-test-matrix.md. |

@@ -114,7 +114,7 @@ def erase_org_member(
 ) -> ScheduledErasureReceipt:
     """Schedule the GDPR Art. 17 erasure of a member's data WITHIN the caller's organization.
 
-    The target must be a member of the caller's org (403 otherwise). When it runs, only the
+    The target must be a member of the caller's org (403 otherwise, also for an unknown uuid). When it runs, only the
     target's rows stamped with THIS org are destroyed; their account, personal-scope data and
     other organizations' data survive (an org admin has authority over the tenant's data, never
     over the person's account). Answers 202 with the request receipt; the erasure runs once
@@ -124,8 +124,7 @@ def erase_org_member(
     try:
         target = scheduled.member_of_organization(db, org_id, user_uuid)
     except scheduled.ScheduledErasureError as error:
-        if error.code == "user_not_found":
-            raise HTTPException(status_code=404, detail="User not found") from error
+        # An unknown user and another organization's user are one answer: no oracle for uuids.
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="User is not a member of your organization",

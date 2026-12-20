@@ -1424,6 +1424,7 @@ backend/tests/unit/asr/test_custom_vocabulary_query_plans.py	keep	keep	-	-	-	kee
 backend/tests/unit/asr/test_v504_migration_consistency.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/audit/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/audit/test_audit_cursor_paging.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/audit/test_audit_outbox_relay_task.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/audit/test_audit_retention_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/audit_bulk_fakes.py	backend/tests/unit/support/audit_bulk_fakes.py	move	TST-8	-	no	applied	rule: helper of 2 folders (2 users)
 backend/tests/unit/auth/__init__.py	keep	keep	-	-	-	keep	-
@@ -1476,6 +1477,7 @@ backend/tests/unit/engine_client/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/engine_roles/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/engine_roles/test_redrive_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/erasure_receipt/__init__.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/erasure_receipt/test_erasure_receipt_reverify_task.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/files/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/files/test_file_repository_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/files/test_file_task_query_plans.py	keep	keep	-	-	-	keep	-
@@ -1566,6 +1568,7 @@ backend/tests/unit/privacy/test_gdpr_erasure_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/privacy/test_identity_reverify_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/privacy/test_label_drift_outage.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/privacy/test_personal_tag_delete.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/privacy/test_privacy_export_task_body.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/privacy/test_privacy_sql_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/privacy/test_privacy_statement_counts.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/privacy/test_privacy_task_query_plans.py	keep	keep	-	-	-	keep	-
@@ -1576,6 +1579,7 @@ backend/tests/unit/privacy/test_purge_voiceprints_plans.py	keep	keep	-	-	-	keep	
 backend/tests/unit/privacy/test_purge_voiceprints_statement_count.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/privacy/test_scheduled_erasure_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/redaction/__init__.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/redaction/test_redaction_media_task_body.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/redaction/test_reindex_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/schemas/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/scim/__init__.py	keep	keep	-	-	-	keep	-
@@ -1587,9 +1591,11 @@ backend/tests/unit/scripts/test_scale_dataset_query_plans.py	keep	keep	-	-	-	kee
 backend/tests/unit/search/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_chunk_plane_write_lock.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_chunk_rebuild_task_bodies.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/search/test_chunk_rebuild_task_branches.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_language_filter.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_reindex_lock_lease.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_reindex_query_plans.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/search/test_search_maintenance_task_body.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_search_task_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_tenant_move_task_bodies.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/settings_sources/__init__.py	keep	keep	-	-	-	keep	-
@@ -1610,6 +1616,7 @@ backend/tests/unit/speakers/test_profile_similarity_characterisation.py	keep	kee
 backend/tests/unit/speakers/test_speaker_cleanup_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/speakers/test_speaker_cluster_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/speakers/test_speaker_matching_row_query_plans.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/speakers/test_speaker_profile_sync_task_body.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/speakers/test_speaker_support_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/speakers/test_speaker_task_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/startup/__init__.py	keep	keep	-	-	-	keep	-
@@ -1618,6 +1625,7 @@ backend/tests/unit/startup/test_seed_prebuild.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/storage/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/storage/test_recovery_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/storage/test_storage_keys.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/storage/test_storage_orphan_sweep_task_body.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/summaries/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/summaries/test_summary_statement_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/summaries/test_summary_task_query_plans.py	keep	keep	-	-	-	keep	-

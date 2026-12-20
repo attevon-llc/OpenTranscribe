@@ -1,11 +1,11 @@
 {
   "baseline": "__screenshots__/privacy_settings-dark.png",
-  "captured_at": "2026-12-20T11:45:00Z",
-  "git_sha": "edf9a4bb8e7a3f90ab5a94c8272d98a816bdf0bb",
+  "captured_at": "2026-12-20T19:42:28Z",
+  "git_sha": "adecbd64d68d52bd0709ff44330e2c0447177ab8",
   "git_branch": "release/v0.7.0",
-  "git_dirty": true,
-  "git_dirty_paths": 30,
-  "reason": "v0.7.0 UI at release state",
+  "git_dirty": false,
+  "git_dirty_paths": 0,
+  "reason": "v0.7.0 UI after the accessible-name fixes",
   "captured_by": "scripts/test/e2e/update-visual-baselines.sh",
   "stack": {
     "compose_project": "otfresh-visual",

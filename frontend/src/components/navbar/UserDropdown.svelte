@@ -398,7 +398,7 @@
     color: var(--primary-on-surface) !important;
     text-decoration: none !important;
     background-color: var(--hover-color) !important;
-    padding-inline-start: calc(var(--space-4) + 2px) !important;
+    padding-inline-start: calc(var(--space-4) + var(--space-nudge)) !important;
   }
 
   /* Entries contributed by child components (e.g. UserMenuExtras) live in their
@@ -410,7 +410,7 @@
     padding: var(--space-2) var(--space-4);
     color: var(--text-color);
     text-decoration: none;
-    font-size: 0.9rem;
+    font-size: var(--font-size-nav);
     font-weight: var(--font-weight-medium);
     border: none;
     width: calc(100% - 1rem);
@@ -473,7 +473,7 @@
   .dropdown-item:hover {
     background-color: var(--hover-color);
     color: var(--primary-on-surface);
-    padding-inline-start: calc(var(--space-4) + 2px);
+    padding-inline-start: calc(var(--space-4) + var(--space-nudge));
   }
 
   .dropdown-item:hover svg {
@@ -498,7 +498,7 @@
   .dropdown-item.logout:hover {
     background-color: var(--error-bg);
     color: var(--error-text);
-    padding-inline-start: calc(var(--space-4) + 2px);
+    padding-inline-start: calc(var(--space-4) + var(--space-nudge));
   }
 
   .dropdown-item.logout:hover svg {
@@ -552,7 +552,7 @@
     .dropdown-item {
       padding: var(--space-2-5) var(--space-4);
       margin: var(--space-0-5) var(--space-1);
-      font-size: 0.95rem;
+      font-size: var(--font-size-ui);
     }
 
     .dropdown-item:hover {

@@ -612,11 +612,11 @@
   /* Issue #837 — a ring is layered on the badge so a search match shows without fighting the
      speaker colour (src/styles/search.css's background would lose to the badge's own). */
   .segment-speaker.search-match {
-    box-shadow: 0 0 0 2px var(--highlight-search-ring);
+    box-shadow: var(--shadow-ring-search);
   }
 
   .segment-speaker.current-match {
-    box-shadow: 0 0 0 2px var(--highlight-current-ring);
+    box-shadow: var(--shadow-ring-current);
   }
 
   .dropdown-arrow {

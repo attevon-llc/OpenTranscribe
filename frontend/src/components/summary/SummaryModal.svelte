@@ -664,7 +664,7 @@
   }
 
   .error-icon {
-    font-size: 2rem;
+    font-size: var(--font-size-icon-lg);
     flex-shrink: 0;
   }
 

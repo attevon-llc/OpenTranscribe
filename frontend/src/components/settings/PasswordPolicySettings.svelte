@@ -422,7 +422,7 @@
 
   .tier-card.selected {
     border-color: var(--primary-color);
-    box-shadow: 0 0 0 2px var(--color-primary-alpha);
+    box-shadow: var(--shadow-ring-primary-alpha);
   }
 
   .tier-card.inert {

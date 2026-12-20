@@ -291,12 +291,12 @@
 
   .or-text {
     color: var(--text-secondary);
-    font-size: 0.85em;
+    font-size: var(--font-size-hint);
   }
 
   .multi-file-hint {
     color: var(--primary-on-surface);
-    font-size: 0.8em;
+    font-size: var(--font-size-hint-sm);
     font-weight: var(--font-weight-medium);
     margin-top: var(--space-0-5);
   }

@@ -195,7 +195,7 @@
   }
 
   .trace-badge {
-    padding: 0.02rem var(--space-1);
+    padding: var(--space-hairline-sm) var(--space-1);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-sm);
     background: var(--background-secondary);

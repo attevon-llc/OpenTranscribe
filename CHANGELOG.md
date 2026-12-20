@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Permanently deleting a file (purge) and emptying the trash now answer 403 while a support-access grant is active; a grant may still trash and restore.
 - Support access, organization erasure and ownership transfer now require the organizations capability for everyone, including platform staff, and the member-erasure route no longer reveals whether a user id exists.
 
 ### Fixed

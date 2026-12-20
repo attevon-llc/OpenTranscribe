@@ -70,10 +70,8 @@
       return !onFile.has(tag.uuid) && !onFileNames.includes(key) && !aiOffered.includes(key);
     });
   });
-  // `sort` is stable, so tags with equal usage keep the order the server sent them in.
-  const suggested = $derived(
-    [...offerable].sort((a, b) => b.usage_count - a.usage_count).slice(0, SUGGESTED_LIMIT)
-  );
+  // The server already lists the library most used first, then by name; the first few are offered.
+  const suggested = $derived(offerable.slice(0, SUGGESTED_LIMIT));
   const options = $derived(
     offerable.map((tag) => ({ id: tag.uuid, name: tag.name, count: tag.usage_count }))
   );

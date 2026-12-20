@@ -61,10 +61,12 @@ function makeFile(overrides: Partial<SegmentBearingFile> = {}): SegmentBearingFi
  * Read a segment positionally. The helper keeps the assertions readable now that
  * `transcript_segments` is optional on the payload type.
  */
-function seg(file: SegmentBearingFile, index: number): any {
+type Segment = NonNullable<SegmentBearingFile['transcript_segments']>[number];
+
+function seg(file: SegmentBearingFile, index: number): Segment {
   const segments = file.transcript_segments;
   if (!segments) throw new Error('expected transcript_segments');
-  return segments[index];
+  return defined(segments[index]);
 }
 
 describe('renameSpeakersInFile', () => {
@@ -75,7 +77,7 @@ describe('renameSpeakersInFile', () => {
     ]);
 
     expect(seg(next, 0).resolved_speaker_name).toBe('Joe Rogan');
-    expect(seg(next, 0).speaker.display_name).toBe('Joe Rogan');
+    expect(seg(next, 0).speaker?.display_name).toBe('Joe Rogan');
     expect(seg(next, 1).resolved_speaker_name).toBe('SPEAKER_02');
   });
 
@@ -100,7 +102,7 @@ describe('renameSpeakersInFile', () => {
     ]);
 
     expect(seg(next, 0).speaker_label).toBe('SPEAKER_01');
-    expect(seg(next, 0).speaker.name).toBe('SPEAKER_01');
+    expect(seg(next, 0).speaker?.name).toBe('SPEAKER_01');
   });
 
   it('keeps object identity for segments it does not touch', () => {
@@ -146,7 +148,7 @@ describe('renameSpeakersInFile', () => {
       0
     ).speaker;
 
-    expect(speaker.name).toBe('SPEAKER_07');
+    expect(speaker?.name).toBe('SPEAKER_07');
   });
 
   it('matches on speaker.uuid when speaker_id is absent', () => {
@@ -158,7 +160,7 @@ describe('renameSpeakersInFile', () => {
 
     const next = renameSpeakersInFile(file, [{ uuid: 'spk-1', displayName: 'Joe Rogan' }]);
 
-    expect(seg(next, 0).speaker.display_name).toBe('Joe Rogan');
+    expect(seg(next, 0).speaker?.display_name).toBe('Joe Rogan');
   });
 
   it('falls back to the SPEAKER_XX label when no uuid matches (bulk-save path)', () => {
@@ -187,7 +189,7 @@ describe('renameSpeakersInFile', () => {
     ]);
 
     expect(seg(next, 0).resolved_speaker_name).toBe('Joe Rogan');
-    expect(seg(next, 0).speaker.display_name).toBe('Joe Rogan');
+    expect(seg(next, 0).speaker?.display_name).toBe('Joe Rogan');
     expect(seg(next, 1).resolved_speaker_name).toBe('SPEAKER_02');
   });
 
@@ -197,7 +199,7 @@ describe('renameSpeakersInFile', () => {
       { uuid: 'spk-2', displayName: 'Lex' },
     ]);
 
-    expect(next.transcript_segments?.map((s: any) => s.resolved_speaker_name)).toEqual([
+    expect(next.transcript_segments?.map((s: Segment) => s.resolved_speaker_name)).toEqual([
       'Joe',
       'Lex',
     ]);
@@ -224,7 +226,7 @@ describe('patchSegmentInFile', () => {
     const segment = seg(next, 0);
 
     expect(segment.speaker_label).toBe('SPEAKER_01');
-    expect(segment.speaker.uuid).toBe('spk-1');
+    expect(segment.speaker?.uuid).toBe('spk-1');
   });
 
   it('does not mutate the input', () => {
@@ -255,7 +257,11 @@ describe('appendSegmentPage', () => {
   it('advances both representations together', () => {
     const next = appendSegmentPage(makeFile(), nextPage);
 
-    expect(next.transcript_segments?.map((x: any) => x.uuid)).toEqual(['seg-1', 'seg-2', 'seg-3']);
+    expect(next.transcript_segments?.map((x: Segment) => x.uuid)).toEqual([
+      'seg-1',
+      'seg-2',
+      'seg-3',
+    ]);
     expect(next.grouped_segments?.map((g) => g.segment_uuids)).toEqual([
       ['seg-1'],
       ['seg-2'],
@@ -275,7 +281,11 @@ describe('appendSegmentPage', () => {
     const once = appendSegmentPage(makeFile(), nextPage);
     const twice = appendSegmentPage(once, nextPage);
 
-    expect(twice.transcript_segments?.map((s: any) => s.uuid)).toEqual(['seg-1', 'seg-2', 'seg-3']);
+    expect(twice.transcript_segments?.map((s: Segment) => s.uuid)).toEqual([
+      'seg-1',
+      'seg-2',
+      'seg-3',
+    ]);
   });
 
   it('stitches an overlap run split across the page boundary', () => {

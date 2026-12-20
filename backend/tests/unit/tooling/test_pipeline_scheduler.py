@@ -12,6 +12,8 @@ import os
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from tests.unit.tooling._pipeline_pkg import load
 from tests.unit.tooling._pipeline_pkg import write_table
 
@@ -105,9 +107,91 @@ def test_gpu_legs_never_exceed_the_slots(tmp_path: Path) -> None:
 
 
 def test_a_two_card_leg_on_one_booked_card_is_not_run(tmp_path: Path) -> None:
-    got = _run(tmp_path, _leg("pair", resources=["gpu2"]), gpu={"1": 3})
+    """``gpu:2`` asks two slots; one booked card with one slot never fits it."""
+    got = _run(tmp_path, _leg("pair", resources=["gpu:2"]), gpu={"1": 1})
     assert got["pair"].verdict == V.NOT_RUN
-    assert "1 card(s) booked" in got["pair"].note
+    assert "needs 2 GPU slot(s); 1 slot(s) booked" in got["pair"].note
+
+
+def _env_of(tmp_path: Path, name: str, *names: str) -> list[str]:
+    return (tmp_path / f"{name}.env").read_text().rstrip("\n").split("|")[: len(names)]
+
+
+def _dump(name: str, tmp_path: Path, *names: str) -> str:
+    return 'echo "' + "|".join(f"${v}" for v in names) + f'" > {tmp_path}/{name}.env'
+
+
+SHARD_VARS = ("OT_TEST_SHARDS", "OT_TEST_SHARD_CARDS", "OT_TEST_DURATIONS_DIR")
+
+
+def test_gpu_n_takes_slots_on_any_cards(tmp_path: Path) -> None:
+    leg = _leg("pair", _dump("pair", tmp_path, "OT_PIPELINE_GPU_CARDS"), resources=["gpu:2"])
+    got = _run(tmp_path, leg, gpu={"1": 1, "2": 3})
+    assert got["pair"].verdict == V.PASS
+    assert _env_of(tmp_path, "pair", "OT_PIPELINE_GPU_CARDS") == ["2"]
+    assert [r for r in got["pair"].resources.split() if r.startswith("gpu")] == ["gpu:2", "gpu:2"]
+
+
+def _sharded(tmp_path: Path, gpu: dict[str, int]) -> tuple[Any, list[str]]:
+    leg = _leg(
+        "test",
+        _dump("test", tmp_path, *SHARD_VARS),
+        resources=["gpu:shards", "ports:test-1"],
+    )
+    got = _run(tmp_path, leg, gpu=gpu)
+    return got["test"], _env_of(tmp_path, "test", *SHARD_VARS)
+
+
+def test_the_sharded_leg_takes_four_slots_when_four_exist(tmp_path: Path) -> None:
+    result, (shards, cards, durations) = _sharded(tmp_path, {"1": 1, "2": 3})
+    assert result.verdict == V.PASS
+    assert shards == "4"
+    assert sorted(cards.split()) == ["1", "2", "2", "2"]
+    assert durations == ".test-matrix/durations"
+    assert {f"ports:test-{i}" for i in range(1, 5)} <= set(result.resources.split())
+
+
+def test_the_sharded_leg_takes_two_then_one_and_never_more_than_the_pool(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    result, (shards, cards, _) = _sharded(tmp_path / "a", {"1": 1, "2": 2})
+    assert (result.verdict, shards, len(cards.split())) == (V.PASS, "2", 2)
+    result, (shards, cards, _) = _sharded(tmp_path / "b", {"1": 1})
+    assert (result.verdict, shards, cards) == (V.PASS, "1", "1")
+    assert "ports:test-2" not in result.resources
+
+
+def test_every_leg_gets_the_run_id_its_artefact_dir_and_its_card(tmp_path: Path) -> None:
+    names = (
+        "OT_PIPELINE_RUN_ID",
+        "OT_ARTIFACTS_DIR",
+        "CUDA_DEVICE_ORDER",
+        "TEST_GPU_DEVICE_ID",
+        "GPU_DEVICE_ID",
+        "OT_PIPELINE_GPU_CARDS",
+    )
+    legs = _leg("one", _dump("one", tmp_path, *names), resources=["gpu"])
+    legs += _leg("cpu", _dump("cpu", tmp_path, *names))
+    got = _run(tmp_path, legs, gpu={"2": 1})
+    assert {r.verdict for r in got.values()} == {V.PASS}
+    one, cpu = _env_of(tmp_path, "one", *names), _env_of(tmp_path, "cpu", *names)
+    assert one[0] == cpu[0] and one[0].startswith("otp-")
+    out = tmp_path / "out"
+    assert one[1] == str(out / "artifacts" / "one")
+    assert cpu[1] == str(out / "artifacts" / "cpu")
+    assert one[2] == cpu[2] == "PCI_BUS_ID"
+    assert one[3:] == ["2", "2", "2"]
+    assert cpu[3:] == ["", "", ""]
+
+
+def test_an_after_leg_runs_after_its_leg_whatever_the_verdict(tmp_path: Path) -> None:
+    legs = _leg("a", "sleep 0.3; exit 1") + _leg("b", "true", after=["a"])
+    got = _run(tmp_path, legs)
+    assert got["a"].verdict == V.FAIL
+    assert got["b"].verdict == V.PASS
+    assert got["b"].start >= got["a"].end
 
 
 def test_a_pending_leg_is_reported_not_run(tmp_path: Path) -> None:
@@ -259,3 +343,47 @@ def test_simulate_predicts_the_same_packing(tmp_path: Path) -> None:
     assert rows["a"][1:3] == (0, 1)
     assert rows["b"][1] == 1, "two stock legs must not be predicted side by side"
     assert rows["c"][1] == 1
+
+
+def test_a_group_with_no_shard_fails(tmp_path: Path) -> None:
+    group = model.Leg("g", "", "", ("check",), 1, 1, group="pre-push")
+    table = model.Table({"g": group}, {})
+    ctx = scheduler.RunContext(
+        tmp_path / "out", {"version": "0", "head": "h"}, dict(os.environ), "h", True
+    )
+    sched = scheduler.Scheduler(table, ["g"], scheduler.ResourcePool({}, {}), ctx)
+    got = {r.leg: r for r in asyncio.run(sched.run())}
+    assert got["g"].verdict == V.FAIL
+    assert got["g"].note == "no shard ran"
+
+
+cli = load("cli")
+GPUS = "0, GPU-a, 49140\n1, GPU-b, 12288\n2, GPU-c, 49140\n"
+
+
+def _pool(env: dict[str, str], apps: str = "") -> Any:
+    return cli.gpu_pool({}, env, lambda: (GPUS, apps))
+
+
+def test_the_gpu_pool_defaults_to_cards_1_and_2_never_gpu_0() -> None:
+    pool = _pool({"OT_ENGINE_SLOT_MIB": "12720"})
+    assert pool.gpu_total == {"1": 1, "2": 3}
+    assert pool.uuids == {"1": "GPU-b", "2": "GPU-c"}
+    assert pool.env["OT_GPU_BOOKED"] == "1,2"
+    assert pool.env["OT_ENGINE__GPU__VRAM_BUDGET_MB"] == "12720"
+
+
+def test_the_gpu_pool_counts_foreign_use_and_refuses_gpu_0_without_a_relay() -> None:
+    pool = _pool({"OT_GPU_BOOKED": "2"}, "GPU-c, 77, 30000\n")
+    assert pool.gpu_total == {"2": 1}
+    lib = cli._gpu_slots_lib()
+    with pytest.raises(lib.CardRefusedError, match="OT_GPU0_RELAY_REF"):
+        _pool({"OT_GPU_BOOKED": "0,1"})
+    assert _pool({"OT_GPU_BOOKED": "0", "OT_GPU0_RELAY_REF": "m-1"}).gpu_total == {"0": 3}
+
+
+def test_gpu_pool_slots_override_wins_and_one_card_legs_get_the_helm_uuid(tmp_path: Path) -> None:
+    assert _pool({"OT_PIPELINE_GPU_SLOTS": "1:2,2:1"}).gpu_total == {"1": 2, "2": 1}
+    env = runner.leg_env({}, "rehearse", tmp_path, "otp-x", ("2",), {"2": "GPU-c"}, 0)
+    assert env["OT_HELM_GPU_UUID"] == "GPU-c"
+    assert "OT_TEST_SHARDS" not in env

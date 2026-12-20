@@ -18,10 +18,12 @@ never printed). The same functions are the fixture of ``test_watch_sources_impor
 from __future__ import annotations
 
 import argparse
+import io
 import os
 import sys
 import time
 import uuid
+import wave
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -39,7 +41,8 @@ if TYPE_CHECKING:
 MEDIA_DIR = Path(__file__).resolve().parents[1] / "fixtures" / "media"
 
 #: Two distinct clips: the import path de-duplicates by content hash, so identical bytes
-#: would turn the second file into a "duplicate" skip instead of an import.
+#: would turn the second file into a "duplicate" skip instead of an import. They are also never
+#: seeded as committed: see ``unique_clip``.
 SEED_FILES = ("sample_short.wav", "fox_speech.wav")
 
 BUCKET_PREFIX = "e2e-watch-"
@@ -105,11 +108,37 @@ def _host_client() -> Any:
     )
 
 
+#: Most frames ``unique_clip`` trims: 4000 frames is 0.25 s of 16 kHz audio, so the speech stays.
+_MAX_TRIM_FRAMES = 4000
+
+
+def unique_clip(name: str) -> bytes:
+    """The committed clip *name* with a random number of trailing frames cut off.
+
+    The import path de-duplicates against EVERY file the admin already holds by imohash, which
+    hashes the file size with sampled content. The committed clips are the same bytes every other
+    suite uploads (``sample_short.wav`` is the session-scoped owned file for the whole run), so
+    seeding them as they are makes the import a ``skipped_duplicate`` whenever any other test
+    still holds the clip. A different frame count is a different size and so a different hash,
+    and the result is still a valid WAV with the speech intact.
+    """
+    with wave.open(str(MEDIA_DIR / name), "rb") as src:
+        params = src.getparams()
+        frames = src.readframes(src.getnframes())
+    trim = 1 + uuid.uuid4().int % _MAX_TRIM_FRAMES
+    keep = (params.nframes - trim) * params.nchannels * params.sampwidth
+    out = io.BytesIO()
+    with wave.open(out, "wb") as dst:
+        dst.setparams(params)
+        dst.writeframes(frames[:keep])
+    return out.getvalue()
+
+
 def create_bucket(client: Any, bucket: str) -> None:
-    """Create the bucket and put the seed files in it."""
+    """Create the bucket and put the seed files in it, each with content no other test holds."""
     client.create_bucket(Bucket=bucket)
     for name in SEED_FILES:
-        client.put_object(Bucket=bucket, Key=name, Body=(MEDIA_DIR / name).read_bytes())
+        client.put_object(Bucket=bucket, Key=name, Body=unique_clip(name))
 
 
 def delete_bucket(client: Any, bucket: str) -> None:

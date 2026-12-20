@@ -14,12 +14,9 @@ from typing import Any
 
 import yaml
 
+from tests.fixtures.compose_tree import compose_files
+
 REPO_ROOT = Path(__file__).resolve().parents[4]
-
-
-def _compose_files() -> list[Path]:
-    folders = [REPO_ROOT, REPO_ROOT / "deploy" / "compose"]
-    return sorted(p for folder in folders for p in folder.rglob("docker-compose*.yml"))
 
 
 def missing_dockerfiles(doc: dict[str, Any], project_dir: Path = REPO_ROOT) -> list[str]:
@@ -51,7 +48,7 @@ def test_a_build_naming_a_renamed_dockerfile_is_reported() -> None:
 
 
 def test_every_compose_build_names_a_dockerfile_that_exists() -> None:
-    files = _compose_files()
+    files = compose_files(REPO_ROOT)
     assert len(files) > 10
     stale = {
         f"{path.relative_to(REPO_ROOT)} {entry}"

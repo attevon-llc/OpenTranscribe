@@ -48,8 +48,13 @@ def _is_exempt(ref: str) -> bool:
 
 
 def _parsed_uses(doc: dict[object, object]) -> list[str]:
-    """Every `uses` value in the parsed document (job-level and step-level)."""
+    """Every `uses` value in the parsed document (job-level and step-level).
+
+    A step reused through a YAML alias (`- *anchor`) is the same object as the anchored step, and
+    its `uses` is written on one line only, so it is counted once, the way the line scan sees it.
+    """
     refs: list[str] = []
+    seen: set[int] = set()
     jobs = doc.get("jobs")
     if not isinstance(jobs, dict):
         return refs
@@ -60,7 +65,12 @@ def _parsed_uses(doc: dict[object, object]) -> list[str]:
             refs.append(job["uses"])
         steps = job.get("steps")
         for step in steps if isinstance(steps, list) else []:
-            if isinstance(step, dict) and isinstance(step.get("uses"), str):
+            if (
+                isinstance(step, dict)
+                and isinstance(step.get("uses"), str)
+                and id(step) not in seen
+            ):
+                seen.add(id(step))
                 refs.append(step["uses"])
     return refs
 
@@ -235,6 +245,16 @@ def _write(tmp_path: Path, body: str) -> Path:
 
 def test_detector_accepts_a_compliant_workflow(tmp_path: Path) -> None:
     assert violations(_write(tmp_path, _GOOD)) == []
+
+
+def test_a_step_reused_through_a_yaml_alias_is_counted_once(tmp_path: Path) -> None:
+    anchored = _GOOD.replace(
+        "      - uses: actions/checkout", "      - &co\n        uses: actions/checkout"
+    )
+    reused = anchored + "  k:\n    runs-on: ubuntu-latest\n    steps:\n      - *co\n"
+    assert violations(_write(tmp_path, reused)) == []
+    unpinned = reused.replace("3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1", "v7")
+    assert any("not pinned" in f for f in violations(_write(tmp_path, unpinned)))
 
 
 @pytest.mark.parametrize(

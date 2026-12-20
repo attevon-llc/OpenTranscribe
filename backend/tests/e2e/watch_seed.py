@@ -88,7 +88,12 @@ def s3_credentials() -> tuple[str, str]:
 
 
 def _host_client() -> Any:
-    port = os.environ.get("OT_RESOLVED_MINIO_PORT") or os.environ.get("MINIO_PORT", "5178")
+    port = os.environ.get("OT_RESOLVED_MINIO_PORT") or os.environ.get("MINIO_PORT")
+    if not port:
+        raise RuntimeError(
+            "neither OT_RESOLVED_MINIO_PORT nor MINIO_PORT is set: the runner resolves the stack's "
+            "object-store port (scripts/lib/stack_target.py); this seed never guesses the live stack's."
+        )
     user, password = s3_credentials()
     return boto3.client(
         "s3",

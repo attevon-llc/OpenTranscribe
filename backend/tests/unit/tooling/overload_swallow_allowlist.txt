@@ -30,7 +30,6 @@ app/api/endpoints/summaries/prompts_sharing.py::get_shared_prompt_library  # the
 
 # Admin operations that report each failure in their own result.
 app/api/endpoints/files/management.py::recover_stuck_files_bulk  # per-file error list in the response
-app/api/endpoints/search/search_index_health.py::repair_indices  # per-index "failed" in the response
 app/api/endpoints/auth/auth_config_connection_tests.py::_test_ldap_connection  # an admin "test connection" result: success=False
 app/api/endpoints/llm/llm_connection_tests.py::_run_connection_test  # an admin "test connection" result: success=False (both handlers: stored-key lookup falls back to no key, the dial reports FAILED)
 app/api/endpoints/llm/llm_model_discovery.py::get_ollama_models  # model discovery answers success=False with a message

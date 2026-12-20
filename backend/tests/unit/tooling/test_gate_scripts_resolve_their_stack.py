@@ -191,11 +191,21 @@ def test_gpu_scale_smoke_uses_the_observed_flower_port_of_the_resolved_project(
             mk("otfresh-g-flower-1", "otfresh-g", "flower", "127.0.0.1:6175->5555/tcp"),
         ],
     )
-    env.update(FLOWER_REFRESH_ATTEMPTS="1", FLOWER_REFRESH_INTERVAL="0")
+    # No Flower answers: a fake curl records WHERE the script looked and fails. A real curl reached
+    # whatever listened on 6175 of the host (another stack of the pipeline), so the script went on
+    # and never named the port.
+    curl_log = tmp_path / "curl.log"
+    curl = Path(env["PATH"].split(os.pathsep)[0]) / "curl"
+    curl.write_text('#!/bin/bash\necho "$*" >> "$FAKE_CURL_LOG"\nexit 22\n')
+    curl.chmod(0o755)
+    env.update(
+        FLOWER_REFRESH_ATTEMPTS="1", FLOWER_REFRESH_INTERVAL="0", FAKE_CURL_LOG=str(curl_log)
+    )
     result = _run(
         [str(SCRIPTS / "test" / "gpu-scale-smoke.sh"), "--fresh", "g", "--check-only"], env
     )
-    # No Flower answers on the fake stack's 6175: what matters is WHERE it looked.
-    assert result.returncode != 0
+    assert result.returncode == 4, result.stdout + result.stderr
+    looked = curl_log.read_text()
+    assert "http://127.0.0.1:6175/" in looked
+    assert "5175" not in looked + result.stdout + result.stderr
     assert "6175" in result.stdout + result.stderr
-    assert "5175" not in result.stdout + result.stderr

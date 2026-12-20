@@ -73,6 +73,11 @@ STANDALONE: dict[str, tuple[str, str]] = {
         "scripts/bench/model_parity/requirements-datasets.txt",
         "requirements-datasets.txt",
     ),
+    # Hash-checked pytest wheels the v0.7.0 oracle wrapper downloads for its own PYTHONPATH.
+    "scripts/bench/v070-oracle/pytest-requirements.txt": (
+        "scripts/bench/run-in-v070.sh",
+        'pip_get() { "${pip[@]}" download --require-hashes --no-deps --only-binary :all: -r "$requirements"',
+    ),
 }
 
 #: The only files a workflow may ``pip install -r``. CI is the shipped pins plus the test tooling.
@@ -106,6 +111,7 @@ DEV_PIN_CONSUMERS: dict[str, tuple[str, str]] = {
     "python-slugify": ("backend/tests/e2e/trace_capture.py", "slugify"),
     "nvidia-ml-py": ("scripts/bench/bench_parallel/gpu_telemetry.py", "pynvml"),
     "pytest-testmon": ("scripts/test/run-backend-tests.sh", "testmon"),
+    "pip-licenses": ("scripts/security/generate-sbom-report.py", "pip-licenses-all.json"),
     "defusedxml": ("scripts/guards/check-docs-live.py", "from defusedxml.ElementTree import"),
 }
 

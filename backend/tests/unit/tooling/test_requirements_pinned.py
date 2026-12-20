@@ -250,8 +250,10 @@ def test_shared_packages_cannot_drift_across_prod_and_lite(package: str) -> None
 
 
 #: huggingface-hub release -> exclusive upper bound it declares on typer (its METADATA's
-#: ``Requires-Dist: typer<X``). Add a row when hub is bumped; the row is the evidence.
-HUB_TYPER_CAP = {"1.17.0": (0, 26)}
+#: ``Requires-Dist: typer<X``). Add a row when hub is bumped; the row is the evidence. ``None``
+#: means that release's METADATA declares no typer requirement at all (1.33.0 moved its CLI to
+#: click), so no hub bound can conflict with the pin.
+HUB_TYPER_CAP: dict[str, tuple[int, int] | None] = {"1.17.0": (0, 26), "1.33.0": None}
 
 
 def test_typer_stays_within_what_huggingface_hub_allows() -> None:
@@ -268,8 +270,11 @@ def test_typer_stays_within_what_huggingface_hub_allows() -> None:
         f"huggingface-hub=={hub} has no row in HUB_TYPER_CAP; read its typer bound from the "
         "wheel METADATA (Requires-Dist) and add it"
     )
+    cap = HUB_TYPER_CAP[hub]
+    if cap is None:
+        return
     major, minor = (int(part) for part in typer.split(".")[:2])
-    assert (major, minor) < HUB_TYPER_CAP[hub], (
+    assert (major, minor) < cap, (
         f"typer=={typer} conflicts with huggingface-hub=={hub} (typer must stay below "
-        f"{'.'.join(map(str, HUB_TYPER_CAP[hub]))})"
+        f"{'.'.join(map(str, cap))})"
     )

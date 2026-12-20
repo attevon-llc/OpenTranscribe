@@ -3993,10 +3993,12 @@ backend/tests/unit/tooling/test_pipeline_cache_release.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_cache_tidy.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_dry_run.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_hooks.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_pipeline_key_coverage.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_legs_sync.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_model.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_runner.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_scheduler.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_pipeline_store.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_port_blocks.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_port_defaults_agree.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_redis_probes_run_at_setup.py	keep	keep	-	-	-	keep	-

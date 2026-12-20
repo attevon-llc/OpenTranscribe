@@ -26,12 +26,15 @@ beforeEach(() => {
   mockInstance.delete.mockResolvedValue({ data: 'DELETE' });
 });
 
-/** The query string axios builds from the config a repeated-key call sent. */
+/** The query string axios builds from the path and config a repeated-key call sent. */
 function queryOf(call: unknown[]): string {
   const config = call[call.length - 1] as AxiosRequestConfig;
-  return axios
-    .getUri({ params: config.params, paramsSerializer: config.paramsSerializer })
-    .replace(/^\?/, '');
+  const uri = axios.getUri({
+    url: call[0] as string,
+    params: config.params,
+    paramsSerializer: config.paramsSerializer,
+  });
+  return uri.includes('?') ? uri.slice(uri.indexOf('?') + 1) : '';
 }
 
 describe('listTags query building', () => {

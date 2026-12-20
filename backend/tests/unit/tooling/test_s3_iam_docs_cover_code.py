@@ -14,6 +14,8 @@ import json
 import re
 from pathlib import Path
 
+from tests.fixtures.repo_scan import cached_scan
+
 REPO_ROOT = Path(__file__).resolve().parents[4]
 APP = REPO_ROOT / "backend" / "app"
 DOC = REPO_ROOT / "docs-site" / "docs" / "operations" / "s3-permissions.md"
@@ -85,7 +87,12 @@ S3ISH = re.compile(
 
 
 def _scan() -> tuple[dict[str, set[str]], set[str]]:
-    """Return ({action: {file:line, ...}}, {unclassified call names})."""
+    """Return ({action: {file:line, ...}}, {unclassified call names}); once per tree content."""
+    needed, unknown = cached_scan(f"{__name__}.scan", _sweep)
+    return {action: set(where) for action, where in needed.items()}, set(unknown)
+
+
+def _sweep() -> tuple[dict[str, list[str]], list[str]]:
     needed: dict[str, set[str]] = {}
     unknown: set[str] = set()
     for path in sorted(APP.rglob("*.py")):
@@ -118,7 +125,7 @@ def _scan() -> tuple[dict[str, set[str]], set[str]]:
                     needed.setdefault("s3:ListBucketVersions", set()).add(where)
             elif S3ISH.match(name) and name not in APP_WRAPPERS:
                 unknown.add(f"{name} ({where})")
-    return needed, unknown
+    return {a: sorted(w) for a, w in needed.items()}, sorted(unknown)
 
 
 def _is_client_receiver(value: ast.expr) -> bool:

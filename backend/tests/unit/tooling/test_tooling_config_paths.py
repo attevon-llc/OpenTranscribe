@@ -40,6 +40,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.fixtures.repo_scan import cached_scan
+
 REPO_ROOT = Path(__file__).resolve().parents[4]
 PYPROJECTS = [REPO_ROOT / "pyproject.toml", REPO_ROOT / "backend" / "pyproject.toml"]
 PRECOMMIT_CONFIG = REPO_ROOT / ".pre-commit-config.yaml"
@@ -375,6 +377,10 @@ def _requirements() -> list[str]:
 
 
 def _all_findings() -> set[str]:
+    return set(cached_scan(f"{__name__}.all_findings", lambda: sorted(_scan_findings())))
+
+
+def _scan_findings() -> set[str]:
     tracked = tracked_files()
     found: set[str] = set()
     imported = frozenset(_imported_top_levels(tracked, REPO_ROOT))

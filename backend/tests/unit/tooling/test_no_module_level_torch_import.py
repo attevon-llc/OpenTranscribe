@@ -16,6 +16,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.fixtures.repo_scan import cached_scan
+
 TESTS = Path(__file__).resolve().parents[2]
 GUARDED = ("unit", "api")
 
@@ -70,14 +72,21 @@ def test_detector_fires_and_stays_clean(source: str, expected: list[int]) -> Non
     assert _module_level_torch_imports(ast.parse(source)) == expected
 
 
-def test_no_module_level_torch_import_in_unit_or_api_tests() -> None:
-    files = [p for sub in GUARDED for p in sorted((TESTS / sub).rglob("*.py"))]
-    assert files, "guard scanned no files"
-    offenders = {
+def _guarded_files() -> list[Path]:
+    return [p for sub in GUARDED for p in sorted((TESTS / sub).rglob("*.py"))]
+
+
+def _tree_offenders() -> dict[str, list[int]]:
+    return {
         str(p.relative_to(TESTS)): lines
-        for p in files
+        for p in _guarded_files()
         if (lines := _module_level_torch_imports(ast.parse(p.read_text(encoding="utf-8"))))
     }
+
+
+def test_no_module_level_torch_import_in_unit_or_api_tests() -> None:
+    assert _guarded_files(), "guard scanned no files"
+    offenders = cached_scan(f"{__name__}.offenders", _tree_offenders)
     assert not offenders, (
         "module-level torch import under tests/unit or tests/api; import it inside the "
         f"test or fixture that uses it: {offenders}"

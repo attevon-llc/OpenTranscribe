@@ -28,6 +28,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.fixtures.repo_scan import cached_scan
+
 _TESTS_ROOT = Path(__file__).resolve().parents[2]
 _GATE_SCRIPT = _TESTS_ROOT.parents[1] / "scripts" / "test" / "run-integration-tests.sh"
 
@@ -45,6 +47,14 @@ _NARROWED_PHASES = [
 
 @cache
 def _marked_modules(marker: str) -> set[str]:
+    return set(
+        cached_scan(
+            f"{__name__}.marked_modules.{marker}", lambda: sorted(_sweep_marked_modules(marker))
+        )
+    )
+
+
+def _sweep_marked_modules(marker: str) -> set[str]:
     """Collectable test modules containing at least one ``marker``-marked test or module-level mark.
 
     Only files pytest collects count (its default ``test_*.py`` and ``*_test.py``): a fixture module

@@ -23,6 +23,8 @@ import ast
 from collections import defaultdict
 from pathlib import Path
 
+from tests.fixtures.repo_scan import cached_scan
+
 APP = Path(__file__).resolve().parents[3] / "app"
 EMITTERS = {"log", "record_content_event", "record_file_event", "audit_takedown", "audit_purge"}
 INT_FIELDS = {"user_id", "target_user_id", "organization_id"}
@@ -147,8 +149,29 @@ def clashes(kinds: dict[str, dict[str, set[str]]]) -> list[str]:
     return found
 
 
+def _tree_scan() -> tuple[dict[str, dict[str, set[str]]], list[str]]:
+    """``scan`` of the whole app, run once per tree content (repo_scan)."""
+
+    def sweep() -> list:
+        kinds, int_findings = scan(sorted(APP.rglob("*.py")))
+        return [
+            {
+                key: {kind: sorted(sites) for kind, sites in by_kind.items()}
+                for key, by_kind in kinds.items()
+            },
+            int_findings,
+        ]
+
+    raw_kinds, int_findings = cached_scan(f"{__name__}.tree_scan", sweep)
+    kinds = {
+        key: {kind: set(sites) for kind, sites in by_kind.items()}
+        for key, by_kind in raw_kinds.items()
+    }
+    return kinds, int_findings
+
+
 def test_no_audit_field_is_written_with_clashing_types():
-    kinds, int_findings = scan(sorted(APP.rglob("*.py")))
+    kinds, int_findings = _tree_scan()
     assert len(kinds) > 30, f"the scan found only {len(kinds)} details keys; it is not reading"
     assert not clashes(kinds), clashes(kinds)
     assert not int_findings, int_findings

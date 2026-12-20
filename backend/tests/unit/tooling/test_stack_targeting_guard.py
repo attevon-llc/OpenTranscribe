@@ -16,6 +16,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.fixtures.repo_scan import cached_scan
+
 REPO = Path(__file__).resolve().parents[4]
 LIBRARY_MARKERS = ("stack-target.sh", "stack_target")
 D1, D2, D3, D4 = "name-substring", "hardcoded-container", "live-port-default", "compose-no-project"
@@ -278,6 +280,11 @@ def tracked_files() -> list[str]:
 
 @functools.cache
 def scan() -> dict[tuple[str, str], bool]:
+    rows = cached_scan(f"{__name__}.scan", lambda: [list(key) for key in _sweep()])
+    return {(row[0], row[1]): True for row in rows}
+
+
+def _sweep() -> dict[tuple[str, str], bool]:
     hits: dict[tuple[str, str], bool] = {}
     for rel in tracked_files():
         try:

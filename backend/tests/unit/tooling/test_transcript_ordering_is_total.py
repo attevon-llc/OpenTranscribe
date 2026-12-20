@@ -35,6 +35,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.fixtures.repo_scan import cached_scan
+
 _APP = Path(__file__).resolve().parents[3] / "app"
 
 #: The model whose ordering must be total.
@@ -52,6 +54,12 @@ _ALLOWLIST: dict[str, str] = {}
 
 
 def _order_by_calls() -> list[tuple[Path, int, str]]:
+    """The sweep below, run once per tree content (repo_scan) and shared by every test."""
+    rows = cached_scan(f"{__name__}.order_by_calls", _sweep_order_by_calls)
+    return [(_APP / rel, lineno, rendered) for rel, lineno, rendered in rows]
+
+
+def _sweep_order_by_calls() -> list[list]:
     """Every ``.order_by(...)`` in app code that mentions the transcript model.
 
     Returns ``(path, lineno, unparsed-arguments)``. Matching on the model name inside the
@@ -59,7 +67,7 @@ def _order_by_calls() -> list[tuple[Path, int, str]]:
     about what it can see: a query built through a helper that hides the model is out of
     reach, and that limit is stated in the module docstring rather than pretended away.
     """
-    found: list[tuple[Path, int, str]] = []
+    found: list[list] = []
     for path in sorted(_APP.rglob("*.py")):
         try:
             tree = ast.parse(path.read_text(errors="ignore"))
@@ -74,7 +82,7 @@ def _order_by_calls() -> list[tuple[Path, int, str]]:
             ):
                 rendered = ", ".join(ast.unparse(a) for a in node.args)
                 if _MODEL in rendered:
-                    found.append((path, node.lineno, rendered))
+                    found.append([path.relative_to(_APP).as_posix(), node.lineno, rendered])
     return found
 
 

@@ -11,6 +11,8 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+from tests.fixtures.repo_scan import cached_scan
+
 APP = Path(__file__).resolve().parents[3] / "app"
 
 #: Every place ``app/`` dispatches the task, and how it names its template.
@@ -86,6 +88,10 @@ def test_the_scanner_tells_a_named_template_from_a_bare_dispatch():
 
 
 def _found_sites() -> dict[str, list[bool]]:
+    return cached_scan(f"{__name__}.found_sites", _sweep_sites)
+
+
+def _sweep_sites() -> dict[str, list[bool]]:
     found: dict[str, list[bool]] = {}
     for path in sorted(APP.rglob("*.py")):
         calls = _scan(path.read_text(encoding="utf-8"))

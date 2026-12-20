@@ -56,6 +56,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.fixtures.repo_scan import cached_scan
+
 #: backend/tests — the tree this rule governs.
 TESTS_ROOT = Path(__file__).resolve().parents[2]
 #: backend/ — the import root that `tests.a.b` module paths resolve against.
@@ -217,8 +219,14 @@ def test_the_detector_still_finds_docker_helpers_in_this_tree():
     )
 
 
+def _tree_findings() -> list[str]:
+    """Every finding of the tree, paths relative to ``backend/`` so the answer is shareable."""
+    prefix = f"{BACKEND_ROOT}/"
+    return [line.removeprefix(prefix) for path in _test_modules() for line in _findings(path)]
+
+
 def test_no_test_module_invokes_docker_at_import_time():
-    findings = [line for path in _test_modules() for line in _findings(path)]
+    findings = cached_scan(f"{__name__}.findings", _tree_findings)
     assert not findings, (
         "these expressions shell out to `docker` while the module is being IMPORTED, so every "
         "pytest process pays them during collection — one per xdist worker (-n auto = 48 here), "

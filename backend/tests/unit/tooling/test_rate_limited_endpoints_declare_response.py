@@ -28,6 +28,8 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+from tests.fixtures.repo_scan import cached_scan
+
 APP_ROOT = Path(__file__).resolve().parents[3] / "app"
 
 
@@ -48,13 +50,18 @@ def _annotations(node: ast.FunctionDef | ast.AsyncFunctionDef) -> dict[str, str]
 
 def _rate_limited_handlers() -> list[tuple[str, int, str, dict[str, str]]]:
     """Every ``@limiter.limit`` handler under ``app/``, with its parameters."""
-    found: list[tuple[str, int, str, dict[str, str]]] = []
+    rows = cached_scan(f"{__name__}.handlers", _sweep_handlers)
+    return [(rel, lineno, name, params) for rel, lineno, name, params in rows]
+
+
+def _sweep_handlers() -> list[list]:
+    found: list[list] = []
     for path in sorted(APP_ROOT.rglob("*.py")):
         tree = ast.parse(path.read_text(), filename=str(path))
         for node in ast.walk(tree):
             if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and _is_rate_limited(node):
                 rel = str(path.relative_to(APP_ROOT.parent))
-                found.append((rel, node.lineno, node.name, _annotations(node)))
+                found.append([rel, node.lineno, node.name, _annotations(node)])
     return found
 
 

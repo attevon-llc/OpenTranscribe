@@ -35,6 +35,8 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+from tests.fixtures.repo_scan import cached_scan
+
 _APP_ROOT = Path(__file__).resolve().parents[3] / "app"
 
 _SCANNED_DIRS = ("api", "services", "utils")
@@ -103,6 +105,10 @@ def scan_source(source: str, rel_path: str) -> set[str]:
 
 
 def scan_tree() -> set[str]:
+    return set(cached_scan(f"{__name__}.scan_tree", lambda: sorted(_sweep_tree())))
+
+
+def _sweep_tree() -> set[str]:
     found: set[str] = set()
     for sub in _SCANNED_DIRS:
         for path in sorted((_APP_ROOT / sub).rglob("*.py")):

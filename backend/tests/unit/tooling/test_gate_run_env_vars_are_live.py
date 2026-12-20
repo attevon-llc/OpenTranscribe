@@ -34,6 +34,8 @@ import re
 from functools import cache
 from pathlib import Path
 
+from tests.fixtures.repo_scan import cached_scan
+
 REPO_ROOT = Path(__file__).resolve().parents[4]
 SCRIPTS = REPO_ROOT / "scripts"
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
@@ -207,6 +209,10 @@ def _live_reads(source: str) -> set[str]:
 
 @cache
 def _all_live_reads() -> set[str]:
+    return set(cached_scan(f"{__name__}.all_live_reads", lambda: sorted(_scan_live_reads())))
+
+
+def _scan_live_reads() -> set[str]:
     live: set[str] = set()
     for path in sorted(BACKEND_TESTS.rglob("*.py")):
         rel = path.relative_to(BACKEND_TESTS).as_posix()

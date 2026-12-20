@@ -175,6 +175,18 @@ def test_dev_local_images_builds_the_keycloak_test_image_the_overlay_names(tmp_p
     assert "build frontend docs keycloak" in out, out
 
 
+def test_prod_lite_local_images_names_the_lite_backend_tag_under_test(tmp_path: Path) -> None:
+    """D-021: the lite compose file defaults its backend to :latest; the smoke ran that stale image."""
+    out = _ok(
+        _run(
+            tmp_path,
+            ["start", "prod", "--fresh", "li", "--port-offset", "4500"]
+            + ["--local-images", "v9.9.9", "--lite", "--dry-run"],
+        )
+    )
+    assert "BACKEND_LITE_IMAGE: davidamacey/opentranscribe-backend-lite:v9.9.9" in out, out
+
+
 def test_local_images_with_no_build_builds_nothing_at_all(tmp_path: Path) -> None:
     out = _ok(
         _run(tmp_path, ["start", "dev", "--local-images", "v9.9.9", "--no-build", "--dry-run"])

@@ -263,8 +263,11 @@ class TestTheSeedManifest:
         ) in proc.stdout
         assert "Expected seed corpus: 2 file(s), neutral-test v3" in proc.stderr
 
-    def test_no_bundle_is_refused_before_a_stack_is_started(self, sandbox):
-        proc = run_fn("(derive_seed_manifest)", sandbox, env={"DEMO_SEED_BUNDLE": ""})
+    def test_no_bundle_is_refused_before_a_stack_is_started(self, tmp_path: Path, sandbox):
+        # An unset variable falls back to benchmark/demo-seed-bundle of the main checkout, which exists on
+        # a host that holds the bundle; name a path with no manifest so the verdict never depends on the host.
+        env = {"DEMO_SEED_BUNDLE": str(tmp_path / "no-such-bundle")}
+        proc = run_fn("(derive_seed_manifest)", sandbox, env=env)
 
         assert rc_of(proc) == 3, proc.stdout
         assert "DEMO_SEED_BUNDLE must name the demo seed bundle" in proc.stderr

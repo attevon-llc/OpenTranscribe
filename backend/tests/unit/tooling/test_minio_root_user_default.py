@@ -1,4 +1,4 @@
-"""The bundled object store (Silo) must get a root user on a fresh install.
+"""A fresh install names the object store root user and the database the services need.
 
 2026-12-20: the lite smoke (2d) ran a prod stack from a generated ``.env`` built on ``.env.example``,
 which carried only ``MINIO_ROOT_PASSWORD``. Silo, unlike the MinIO it forked, exits with
@@ -25,6 +25,13 @@ def _minio_environment(compose_text: str) -> list[str]:
 def test_the_minio_service_sets_a_root_user_with_the_default_the_backend_uses() -> None:
     env = _minio_environment((REPO / "docker-compose.yml").read_text())
     assert "MINIO_ROOT_USER=${MINIO_ROOT_USER:-minioadmin}" in env
+
+
+def test_the_postgres_service_creates_the_database_the_backend_connects_to() -> None:
+    service = yaml.safe_load((REPO / "docker-compose.yml").read_text())["services"]["postgres"]
+    env = [str(item) for item in service["environment"]]
+    assert "POSTGRES_DB=${POSTGRES_DB:-opentranscribe}" in env
+    assert "POSTGRES_USER=${POSTGRES_USER:-postgres}" in env
 
 
 def test_the_env_example_names_the_root_user_beside_its_password() -> None:

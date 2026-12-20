@@ -17,6 +17,12 @@ services:
         required: false
     security_opt:
       - no-new-privileges:true
+    # The image creates the database named by POSTGRES_DB (default: the user's name, "postgres"),
+    # while the backend defaults to "opentranscribe"; .env.example no longer carries either, so
+    # the service names them with the backend's own defaults.
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+      - POSTGRES_DB=${POSTGRES_DB:-opentranscribe}
     # Performance tuning for transcription workloads (2500+ files, 1M+ segments)
     # All values configurable via .env, defaults tuned for 4-8GB RAM + SSD storage
     command: >

@@ -73,11 +73,9 @@ fn script() -> Script {
     Script::parse(&lines.join("\n")).unwrap()
 }
 
-#[tokio::test]
-async fn a_mix_plays_batch_and_live_together_and_the_report_has_both_sides() {
-    let dir = tempfile::tempdir().unwrap();
-    let (manifest, root) = common::corpus(dir.path(), 4, 3);
-    let mix = mix(&manifest, &root, true);
+/// The fake batch engine (100 ms jobs) and the scripted live engine for `mix`: the connected
+/// batch target and the live engine's WebSocket URL. The fake is returned to keep it alive.
+async fn batch_and_live_engines(mix: &LoadMix) -> (Fake, GrpcTarget, String) {
     let fake = Fake::new(SECRET.into(), Duration::from_millis(100));
     let addr = grpc(&fake).await;
     let live = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -86,6 +84,15 @@ async fn a_mix_plays_batch_and_live_together_and_the_report_has_both_sides() {
     let target = GrpcTarget::connect(&addr.to_string(), SECRET, mix.batch.as_ref().unwrap())
         .await
         .unwrap();
+    (fake, target, ws)
+}
+
+#[tokio::test]
+async fn a_mix_plays_batch_and_live_together_and_the_report_has_both_sides() {
+    let dir = tempfile::tempdir().unwrap();
+    let (manifest, root) = common::corpus(dir.path(), 4, 3);
+    let mix = mix(&manifest, &root, true);
+    let (_fake, target, ws) = batch_and_live_engines(&mix).await;
     let endpoint = LiveEndpoint {
         minter: Minter {
             source: Source::Local {
@@ -205,14 +212,7 @@ async fn a_live_side_refused_at_the_session_cap_stops_the_run_and_names_the_cap(
     let dir = tempfile::tempdir().unwrap();
     let (manifest, root) = common::corpus(dir.path(), 2, 20);
     let mix = mix(&manifest, &root, true);
-    let fake = Fake::new(SECRET.into(), Duration::from_millis(100));
-    let addr = grpc(&fake).await;
-    let live = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let ws = format!("ws://{}/v1/live", live.local_addr().unwrap());
-    tokio::spawn(serve(live, Arc::new(script())));
-    let target = GrpcTarget::connect(&addr.to_string(), SECRET, mix.batch.as_ref().unwrap())
-        .await
-        .unwrap();
+    let (_fake, target, ws) = batch_and_live_engines(&mix).await;
     let endpoint = LiveEndpoint {
         minter: Minter {
             source: Source::Api {

@@ -80,7 +80,7 @@ env:
   # paths of the `changes` job, and the toolchain, cargo tools and cargo cache steps are skipped
   # with them, so a PR that touches no Rust pays for none of it (pipeline review row N7).
   # test_superseded_hook_skips.py fails if the list or the filter stops covering a hook's files.
-  RUST_HOOKS: engine-spikes-fmt,engine-spikes-clippy,engine-spikes-test,engine-spikes-doc,engine-spikes-deny,engine-spikes-shear,whisper-native-fmt,whisper-native-clippy,whisper-native-shear,whisper-native-test,whisper-native-doc-deny,guard-rust-unused-pub
+  RUST_HOOKS: engine-spikes-fmt,engine-spikes-clippy,engine-spikes-test,engine-spikes-doc,engine-spikes-deny,engine-spikes-shear,guard-rust-unused-pub
   # The two hooks that install docs-site (docs-build at the push stage, docs-typecheck at the commit
   # stage) are skipped unless the PR touches the `docs` paths: a backend-only PR no longer pays an
   # uncached `npm ci` of docs-site and a Docusaurus build (pipeline review row N8).
@@ -134,7 +134,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install pre-commit
 
-      # The spike workspace hooks (engine-spikes-*, whisper-native-*) run cargo. rustup does not
+      # The spike workspace hooks (engine-spikes-*) run cargo. rustup does not
       # install the toolchain a rust-toolchain.toml names on its own (rustup book, "Overrides"),
       # so install it, and cargo-deny and cargo-shear, which are not on the runner image: without
       # them the deny and shear hooks fail on any PR touching tools/engine-spikes/. Both stages
@@ -157,8 +157,8 @@ jobs:
         with:
           shear: "true"
 
-      # The registry and the hooks' build output (.claude/tmp/cargo-target: the spike workspace,
-      # whisper-native and unused-pub targets), as engine.yml caches its own. Keyed per stage
+      # The registry and the hooks' build output (.claude/tmp/cargo-target: the spike workspace
+      # and unused-pub targets), as engine.yml caches its own. Keyed per stage
       # (the legs build different targets) on the lock and toolchain files that decide the build
       # (actions/cache docs: https://github.com/actions/cache#creating-a-cache-key).
       - name: Cache cargo registry and the hook build output
@@ -464,7 +464,7 @@ jobs:
       fail-fast: false
       matrix:
         group: [1, 2, 3, 4, 5, 6, 7, 8]
-    services:
+    services: &backend-ci-services
       postgres:
         image: postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325 # same reference as docker-compose.yml; test_workflows_pinned.py enforces it
         env:
@@ -511,7 +511,8 @@ jobs:
       # Downloaded .deb files, so a warm run does not re-download ffmpeg and its ~100 dependencies
       # (actions/cache docs: caching dependencies). `apt-get update` still runs, so the index is
       # current; the key changes whenever the package list in this workflow does.
-      - name: Cache apt archives
+      - &cache-apt-archives
+        name: Cache apt archives
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/apt-archives
@@ -519,7 +520,8 @@ jobs:
           restore-keys: |
             apt-ffmpeg-${{ runner.os }}-
 
-      - name: Install system dependencies
+      - &install-system-deps
+        name: Install system dependencies
         # Bounded separately from the job: a mirror that stops answering should fail this
         # step in minutes, not consume the whole job budget retrying (issue #493).
         # libpq-dev: requirements.txt pins psycopg2 (source build), not
@@ -635,20 +637,7 @@ jobs:
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    services:
-      postgres:
-        image: postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325 # same reference as docker-compose.yml; test_workflows_pinned.py enforces it
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: transcribe_app
-        ports:
-          - 5176:5432 # the port backend/tests/conftest.py expects
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
+    services: *backend-ci-services
     env:
       POSTGRES_HOST: localhost
       POSTGRES_PORT: "5176"
@@ -766,20 +755,7 @@ jobs:
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    services:
-      postgres:
-        image: postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325 # same reference as docker-compose.yml; test_workflows_pinned.py enforces it
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: transcribe_app
-        ports:
-          - 5176:5432 # the port backend/tests/conftest.py expects
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
+    services: *backend-ci-services
     env:
       POSTGRES_HOST: localhost
       POSTGRES_PORT: "5176"
@@ -810,34 +786,9 @@ jobs:
       # Downloaded .deb files, so a warm run does not re-download ffmpeg and its ~100 dependencies
       # (actions/cache docs: caching dependencies). `apt-get update` still runs, so the index is
       # current; the key changes whenever the package list in this workflow does.
-      - name: Cache apt archives
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/apt-archives
-          key: apt-ffmpeg-${{ runner.os }}-${{ hashFiles('.github/workflows/pre-commit.yml') }}
-          restore-keys: |
-            apt-ffmpeg-${{ runner.os }}-
+      - *cache-apt-archives
 
-      - name: Install system dependencies
-        # Bounded separately from the job: a mirror that stops answering should fail this
-        # step in minutes, not consume the whole job budget retrying (issue #493).
-        # libpq-dev: requirements.txt pins psycopg2 (source build), not
-        # psycopg2-binary -- the binary wheel vendors its own bundled libpq/pcre2
-        # via auditwheel, which is how a stale, CVE-flagged pcre2 ended up baked
-        # into the arm64 lite image (issue #951). Building against the system
-        # libpq here means CI actually exercises the same driver the images ship.
-        # libimage-exiftool-perl: every backend image ships exiftool, and the
-        # media-duration tests (#969/#974) run real files through it.
-        timeout-minutes: 10
-        run: |
-          mkdir -p "$HOME/apt-archives/partial"
-          sudo apt-get update
-          sudo apt-get -o Dir::Cache::archives="$HOME/apt-archives" install -y ffmpeg libpq-dev libimage-exiftool-perl
-          # apt ran as root: `lock` is root-owned 0640 and `partial/` is _apt-owned 0700, so
-          # the cache post-step's tar (running as the runner user) fails with "Permission
-          # denied" and only logs "Failed to save", leaving every run cold.
-          # https://github.com/actions/cache#readme
-          sudo chown -R "$(id -u):$(id -g)" "$HOME/apt-archives"
+      - *install-system-deps
 
       - name: Install Python dependencies (CPU wheels)
         run: |

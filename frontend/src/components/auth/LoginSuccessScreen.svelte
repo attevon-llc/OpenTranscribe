@@ -31,7 +31,7 @@
 
   .login-success-text {
     color: var(--text-secondary);
-    font-size: 0.95rem;
+    font-size: var(--font-size-ui);
     font-weight: var(--font-weight-medium);
     margin: 0;
   }

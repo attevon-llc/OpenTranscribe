@@ -32,13 +32,8 @@ backup_restore_run() {
         echo "🧪 ${action} targets ${RESTART_LABEL}"
     fi
     if [ "$action" = "backup" ]; then
-        # backup_database reads only $1 and silently ignored the rest; refuse extras instead.
-        if [ ${#rest[@]} -gt 1 ]; then
-            echo "❌ Error: unknown backup option: ${rest[1]}" >&2
-            echo "Usage: ./opentr.sh backup [--fresh <name>] [--encrypt]" >&2
-            return 2
-        fi
-        backup_database "$RESTART_CHAIN" "./opentr.sh" "${rest[0]:-}"
+        # backup_database validates its own options (--encrypt [--passphrase-file <path>]).
+        backup_database "$RESTART_CHAIN" "./opentr.sh" ${rest[@]+"${rest[@]}"}
     else
         restore_database "$RESTART_CHAIN" "./opentr.sh" ${rest[@]+"${rest[@]}"}
     fi

@@ -196,7 +196,6 @@ exit 0
 BASE_OVERLAYS = (
     "docker-compose.yml",
     "deploy/compose/dev/docker-compose.dev.yml",
-    "deploy/compose/docker-compose.gpu.yml",
     "deploy/compose/docker-compose.nas.yml",
 )
 

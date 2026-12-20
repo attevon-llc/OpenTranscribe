@@ -223,7 +223,7 @@
      the live indicator would train people to stop reading both. `help` cursor
      is what advertises that the title carries more. */
   .trace-beta {
-    padding: 0.05rem var(--space-1-5);
+    padding: var(--space-hairline) var(--space-1-5);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-pill);
     color: var(--text-secondary);
@@ -236,7 +236,7 @@
   }
 
   .trace-live {
-    padding: 0.05rem var(--space-1-5);
+    padding: var(--space-hairline) var(--space-1-5);
     border-radius: var(--radius-pill);
     background-color: rgba(var(--primary-color-rgb), 0.14);
     color: var(--primary-on-surface);

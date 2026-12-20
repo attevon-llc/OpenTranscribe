@@ -48,13 +48,6 @@ def _engine_reservation() -> str:
     return str(device_id)
 
 
-def _reported_card() -> str:
-    env = _services("deploy/compose/docker-compose.gpu.yml")["celery-cpu-worker"]["environment"]
-    (line,) = [item for item in env if item.startswith("ENGINE_GPU_CARDS=")]
-    return str(line.split("=", 1)[1])
-
-
-@pytest.mark.parametrize("resolve", [_engine_reservation, _reported_card])
 @pytest.mark.parametrize(
     ("env", "card"),
     [
@@ -66,8 +59,8 @@ def _reported_card() -> str:
         ({"GPU_DEVICE_ID": "", "ENGINE_GPU_DEVICE_ID": ""}, "0"),
     ],
 )
-def test_engine_card_resolution(resolve, env, card) -> None:
-    assert _interpolate(resolve(), env) == card
+def test_engine_card_resolution(env, card) -> None:
+    assert _interpolate(_engine_reservation(), env) == card
 
 
 def test_manager_message_names_the_real_fallback() -> None:

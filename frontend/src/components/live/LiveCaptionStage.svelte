@@ -184,7 +184,7 @@
   /* 10% inset from the bottom, left-justified (start, so it follows RTL). */
   .lines {
     max-inline-size: 68%;
-    margin-block-end: max(var(--space-6), 10vh);
+    margin-block-end: max(var(--space-6), var(--space-caption-lift));
     font-size: var(--caption-size);
     line-height: 1.35;
     text-align: start;

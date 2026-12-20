@@ -146,7 +146,7 @@ fails when it is stale.
 | `scripts/engine/engine-cargo-hook.sh` | Rust gates for the engine workspace (engine/): fmt, clippy, test, doc, deny, shear. |
 | `scripts/engine/engine-image-build.sh` | Build the engine image (engine/Dockerfile.prod). |
 | `scripts/engine/engine-smoke.sh` | Smoke check for the Rust engine (`ot-engine`) of an already-running stack (full-test-matrix.md, Stage 2, Cycle 2C). |
-| `scripts/engine/engine-spikes-gate.sh` | Rust gates for the engine spike workspace (tools/engine-spikes/): fmt, clippy, test, doc, deny, shear. |
+| `scripts/engine/engine-spikes-gate.sh` | Rust gates for the one remaining spike (tools/engine-spikes/, spike-diar): fmt, clippy, test, doc, deny, shear. |
 | `scripts/engine/engine-test-ffmpeg.sh` | Builds (once) and prints the path of the pinned FFmpeg the engine's tests run against. |
 | `scripts/engine/engine_probe_rss.py` | Host memory per in-flight engine job, sampled from ``/proc`` of the engine's container. |
 | `scripts/engine/engine_probes.py` | Probes of a running ot-engine: cancel latency, reattach, host memory per job, shadow diff. |
@@ -209,7 +209,7 @@ fails when it is stale.
 | `scripts/guards/check_stylelint_ratchet.py` | Ratchet for frontend Stylelint findings (global CSS and Svelte ``<style>`` blocks). |
 | `scripts/guards/check_suppressions.py` | Ratchet guard: every suppression names a rule and says why, in every language. |
 | `scripts/guards/check_svelte_unused.py` | Ratchet for unused locals, parameters and imports in ``.svelte`` files. |
-| `scripts/guards/check_test_skips.py` | Ratchet guard: skipped, ignored and expected-fail tests only fall in number. |
+| `scripts/guards/check_test_skips.py` | Rule guard: a skipped, ignored or expected-fail test must say why, and an xfail is debt. |
 | `scripts/guards/check_tier_matrix.py` | Every test file and pytest marker belongs to a tier of ``scripts/guards/tiers.toml``. |
 | `scripts/guards/check_unused_css.py` | Ratchet guard: global CSS classes that no frontend source references. |
 | `scripts/guards/check_unused_pub.py` | Ratchet guard: a ``pub`` item of an engine library that nothing outside its library uses. |
@@ -253,6 +253,7 @@ fails when it is stale.
 | `scripts/pipeline/model.py` | The leg table of the pipeline: dataclasses, the ``legs.toml`` loader and its validator. |
 | `scripts/pipeline/ot-pipeline` | One entry point for the test and release pipeline: check, prep and round, run as one DAG. |
 | `scripts/pipeline/runner.py` | Run one leg as a subprocess and record what happened: its log, its verdict, the timeline rows. |
+| `scripts/pipeline/scenarios.py` | The rehearsal as one leg per scenario: ``legs.toml``'s serial ``rehearse-serial`` leg, expanded. |
 | `scripts/pipeline/scheduler.py` | Run the legs as a DAG under a resource pool: CPU tracks, GPU slots, singletons, a load gate. |
 | `scripts/pipeline/store.py` | The scheduler's result store backed by ``cache.py``: content keys, PASS records, reuse. |
 
@@ -301,12 +302,15 @@ fails when it is stale.
 | `scripts/release-tests/provision-test-media.sh` | Provision the small real-speech clips both release scenarios upload. |
 | `scripts/release-tests/reap-abandoned-stacks.sh` | Tear down every release-test compose project whose recorded owner is no longer alive. |
 | `scripts/release-tests/rehearse-preflight.sh` | Refuse a rehearsal before it starts when the host holds residue every scenario's preflight refuses. |
+| `scripts/release-tests/selftest-backup-checks.sh` | Self-test for lib/backup-checks.sh: proves the encrypted-artifact check can FAIL. |
 | `scripts/release-tests/selftest-cleanup.sh` | Self-test for the release harness's own cleanup logic (issue #408). |
 | `scripts/release-tests/selftest-feature-checks.sh` | Self-test for lib/feature-checks.sh: proves each v0.6.0 rehearsal check can FAIL (task #14). |
+| `scripts/release-tests/selftest-offline.sh` | Self-test for scripts/release-tests/test-offline-install.sh (Scenario O), with a fake docker: no daemon, no network, no image. |
 | `scripts/release-tests/selftest-rollback-fault-injection.sh` | Self-test for the rollback tail's own failure detection (issue #598 §9.3). |
 | `scripts/release-tests/test-cold-model-download.sh` | test-cold-model-download.sh — Scenario D: model provisioning, from an EMPTY cache, on CPU, with the images being released. |
 | `scripts/release-tests/test-fresh-install.sh` | Scenario A — fresh-install via the one-liner setup script. |
 | `scripts/release-tests/test-lite-mode.sh` | Scenario C — lite-mode full pipeline rehearsal (mocked cloud ASR + mocked LLM). |
+| `scripts/release-tests/test-offline-install.sh` | Scenario O: install the offline package with no network and prove it runs (namespace ot-reltest-o). |
 | `scripts/release-tests/test-upgrade.sh` | Scenario B — in-place upgrade from the previous published release to this one. |
 
 ### `scripts/security/`

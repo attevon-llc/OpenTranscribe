@@ -41,26 +41,72 @@ _OT_BACKUP_SH_LOADED=1
 # (test_opentr_restore_safety.py, test_backup_restore_format_contract.py) keys on
 # extract_function(source, "restore_database") — a copy would be covered by none of them.
 
+# Unattended gpg (GnuPG manual, "Unattended usage of GPG"): --batch, loopback pinentry and a
+# passphrase FILE. The passphrase is never an argument or an environment value, so it cannot show in
+# `ps`. The file must be owner-only (mode 600) and owned by the caller. Without a file the
+# interactive prompt stays the default (GPG_AUTH is empty).
+GPG_AUTH=()
+gpg_auth_from_file() {
+    local file="$1"
+    GPG_AUTH=()
+    [[ -z "$file" ]] && return 0
+    if [[ ! -f "$file" ]]; then
+        echo "❌ Error: passphrase file not found: $file"
+        return 1
+    fi
+    local mode owner
+    mode="$(stat -c '%a' "$file")"
+    owner="$(stat -c '%u' "$file")"
+    if [[ "$mode" != "600" || "$owner" != "$(id -u)" ]]; then
+        echo "❌ Error: passphrase file must be mode 600 and owned by you (is $mode, owner uid $owner): $file"
+        return 1
+    fi
+    GPG_AUTH=(--batch --pinentry-mode loopback --passphrase-file "$file")
+}
+
 # Function to backup the database
-# Usage: backup_database COMPOSE_FILES FRONTEND_CMD [--encrypt]
+# Usage: backup_database COMPOSE_FILES FRONTEND_CMD [--encrypt [--passphrase-file <path>]]
 #   --encrypt: pipe pg_dump straight into gpg (AES-256, passphrase prompt) so the
 #              plaintext dump never touches disk. Backups contain every user's
 #              transcripts - encrypt anything that leaves this machine.
+#   --passphrase-file: read the passphrase from a mode-600 file instead of prompting (unattended).
 backup_database() {
     local compose_files="$1"; shift
     local frontend_cmd="$1"; shift
 
     ENCRYPT_BACKUP=false
-    if [[ "$1" == "--encrypt" ]]; then
-        ENCRYPT_BACKUP=true
+    local passphrase_file=""
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --encrypt)
+                ENCRYPT_BACKUP=true
+                shift
+                ;;
+            --passphrase-file)
+                if [[ -z "${2:-}" ]]; then
+                    echo "❌ Error: --passphrase-file needs a path."
+                    exit 1
+                fi
+                passphrase_file="$2"
+                shift 2
+                ;;
+            *)
+                echo "❌ Error: unknown backup option: $1"
+                echo "Usage: $frontend_cmd backup [--encrypt [--passphrase-file <path>]]"
+                exit 1
+                ;;
+        esac
+    done
+    if [[ -n "$passphrase_file" && "$ENCRYPT_BACKUP" != true ]]; then
+        echo "❌ Error: --passphrase-file only applies with --encrypt."
+        exit 1
+    fi
+    if [[ "$ENCRYPT_BACKUP" == true ]]; then
         if ! command -v gpg &>/dev/null; then
             echo "❌ Error: gpg is required for encrypted backups (e.g. 'apt install gnupg')."
             exit 1
         fi
-    elif [[ -n "$1" ]]; then
-        echo "❌ Error: unknown backup option: $1"
-        echo "Usage: $frontend_cmd backup [--encrypt]"
-        exit 1
+        gpg_auth_from_file "$passphrase_file" || exit 1
     fi
 
     TIMESTAMP=$(date +%Y%m%d_%H%M%S)
@@ -75,14 +121,16 @@ backup_database() {
 
     if [[ "$ENCRYPT_BACKUP" == true ]]; then
         echo "📦 Creating encrypted database backup: ${BACKUP_FILE}.gpg..."
-        echo "ℹ️  gpg will prompt for a passphrase TWICE — once for the database dump, once for the"
-        echo "   speaker-voiceprint artifact beside it. Use the same passphrase for both."
+        if [[ -z "$passphrase_file" ]]; then
+            echo "ℹ️  gpg will prompt for a passphrase TWICE — once for the database dump, once for the"
+            echo "   speaker-voiceprint artifact beside it. Use the same passphrase for both."
+        fi
         # Subshell with pipefail so a pg_dump failure isn't masked by gpg succeeding
         # shellcheck disable=SC2086 # the compose-files chain is a pre-split `-f a.yml -f b.yml` word list that must split here
         if (
             set -o pipefail
             docker compose $compose_files exec -T postgres pg_dump -U "$db_user" "$db_name" |
-                gpg --symmetric --cipher-algo AES256 --output "./backups/${BACKUP_FILE}.gpg"
+                gpg ${GPG_AUTH[@]+"${GPG_AUTH[@]}"} --symmetric --cipher-algo AES256 --output "./backups/${BACKUP_FILE}.gpg"
         ); then
             echo "✅ Encrypted backup created successfully: ./backups/${BACKUP_FILE}.gpg"
             echo "   Restore with: $frontend_cmd restore ./backups/${BACKUP_FILE}.gpg"
@@ -135,7 +183,7 @@ backup_database() {
     fi
 
     if [[ "$ENCRYPT_BACKUP" == true ]]; then
-        if ! gpg --symmetric --cipher-algo AES256 --output "${voiceprint_file}.gpg" "$voiceprint_file"; then
+        if ! gpg ${GPG_AUTH[@]+"${GPG_AUTH[@]}"} --symmetric --cipher-algo AES256 --output "${voiceprint_file}.gpg" "$voiceprint_file"; then
             rm -f "${voiceprint_file}.gpg"
             echo "❌ Could not encrypt the voiceprint artifact — leaving it unencrypted would write"
             echo "   biometric data beside an encrypted dump. Removing it; this backup is INCOMPLETE."
@@ -163,7 +211,7 @@ backup_database() {
 # than a hybrid schema), and verifying the result before ever reporting success.
 #
 # Usage: restore_database COMPOSE_FILES FRONTEND_CMD [--yes|-y] [--no-safety-dump] [--from-s3] \
-#                          [--migrate-forward|--no-restart] <file-or-object-name>
+#                          [--passphrase-file <path>] [--migrate-forward|--no-restart] <file-or-object-name>
 restore_database() {
     local compose_files="$1"; shift
     local frontend_cmd="$1"; shift
@@ -181,6 +229,7 @@ restore_database() {
     local migrate_forward=false
     local no_restart=false
     local backup_file=""
+    local passphrase_file=""
 
     while [ $# -gt 0 ]; do
         case "$1" in
@@ -195,6 +244,14 @@ restore_database() {
             --from-s3)
                 from_s3=true
                 shift
+                ;;
+            --passphrase-file)
+                if [ -z "${2:-}" ]; then
+                    echo "❌ Error: --passphrase-file needs a path."
+                    exit 1
+                fi
+                passphrase_file="$2"
+                shift 2
                 ;;
             --migrate-forward)
                 # The operator explicitly accepts that the running (currently newer, in a
@@ -213,7 +270,7 @@ restore_database() {
                 ;;
             -*)
                 echo "❌ Error: unknown restore option: $1"
-                echo "Usage: $frontend_cmd restore [--yes] [--no-safety-dump] [--from-s3] [--migrate-forward|--no-restart] <backup_file>"
+                echo "Usage: $frontend_cmd restore [--yes] [--no-safety-dump] [--from-s3] [--passphrase-file <path>] [--migrate-forward|--no-restart] <backup_file>"
                 exit 1
                 ;;
             *)
@@ -230,7 +287,7 @@ restore_database() {
 
     if [ -z "$backup_file" ]; then
         echo "❌ Error: Backup file not specified."
-        echo "Usage: $frontend_cmd restore [--yes] [--no-safety-dump] [--from-s3] [--migrate-forward|--no-restart] <backup_file>"
+        echo "Usage: $frontend_cmd restore [--yes] [--no-safety-dump] [--from-s3] [--passphrase-file <path>] [--migrate-forward|--no-restart] <backup_file>"
         exit 1
     fi
 
@@ -266,6 +323,8 @@ restore_database() {
         echo "✅ Fetched to $backup_file"
     fi
 
+    gpg_auth_from_file "$passphrase_file" || exit 1
+
     if [ ! -f "$backup_file" ]; then
         echo "❌ Error: Backup file not found: $backup_file"
         exit 1
@@ -282,7 +341,7 @@ restore_database() {
             fi
             echo "🔓 Decrypting backup..."
             temp_sql=$(mktemp ./backups/.restore_XXXXXX)
-            if ! gpg --yes --output "$temp_sql" --decrypt "$backup_file"; then
+            if ! gpg ${GPG_AUTH[@]+"${GPG_AUTH[@]}"} --yes --output "$temp_sql" --decrypt "$backup_file"; then
                 rm -f "$temp_sql"
                 echo "❌ Decryption failed."
                 exit 1
@@ -565,7 +624,7 @@ restore_database() {
         fi
         echo "🔓 Decrypting the voiceprint artifact..."
         voiceprint_temp=$(mktemp ./backups/.voiceprints_XXXXXX)
-        if ! gpg --yes --output "$voiceprint_temp" --decrypt "${voiceprint_plain}.gpg"; then
+        if ! gpg ${GPG_AUTH[@]+"${GPG_AUTH[@]}"} --yes --output "$voiceprint_temp" --decrypt "${voiceprint_plain}.gpg"; then
             rm -f "$voiceprint_temp"
             echo "❌ Could not decrypt ${voiceprint_plain}.gpg — voiceprints were NOT restored."
             echo "⏸️  Services left stopped."

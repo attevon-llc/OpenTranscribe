@@ -275,6 +275,7 @@ const sidebars: SidebarsConfig = {
             'developer-guide/styling-ab',
             'developer-guide/code-quality',
             'developer-guide/full-test-matrix',
+            'developer-guide/test-pipeline',
             'developer-guide/test-matrix-coverage',
             'developer-guide/performance-testing',
             'developer-guide/load-testing',

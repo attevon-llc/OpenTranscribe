@@ -936,7 +936,7 @@
   .video-column h4 {
     flex-shrink: 0;
     margin: 0;
-    font-size: 18px;
+    font-size: var(--font-size-heading-sm);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
   }

@@ -13,6 +13,9 @@ omission. Checks (no baseline; fix the file):
 
 Glob rules: ``**`` crosses directories, ``*`` does not. Pass ``--ids FILE`` to also require that
 every pytest node id in FILE (from ``pytest --collect-only -q``) lies under some tier path.
+Pass ``--junit DIR...`` (after a finished prep and round) to print every test id with no
+non-skipped result in any junit file under the directories, minus the ids listed in the
+``--round-only FILE`` (one id per line, ``classname::name``); it exits 1 when any id is printed.
 Exit codes: 0 clean, 1 a finding, 2 unusable input (missing or unparseable file, no git).
 """
 
@@ -155,12 +158,57 @@ def find_errors(root: Path, ids_file: Path | None) -> list[str]:
     return sorted(set(errors))
 
 
+def never_run_ids(junit_dirs: list[Path], round_only: Path | None) -> list[str]:
+    """Test ids that appear in the junit files but never with a non-skipped result."""
+    # Imported here: the default mode runs under the bare system python3 of the hook, which has no
+    # defusedxml; only the --junit mode (run from the project venv) needs it.
+    from defusedxml.ElementTree import ParseError
+    from defusedxml.ElementTree import parse as parse_xml
+
+    seen: set[str] = set()
+    ran: set[str] = set()
+    for directory in junit_dirs:
+        if not directory.is_dir():
+            msg = f'{directory} is not a directory'
+            raise bl.ScanError(msg)
+        for xml in sorted(directory.rglob('*.xml')):
+            try:
+                root = parse_xml(xml).getroot()
+            except (OSError, ParseError) as exc:
+                msg = f'cannot read junit file {xml}: {exc}'
+                raise bl.ScanError(msg) from exc
+            for case in root.iter('testcase'):
+                test_id = f'{case.get("classname", "")}::{case.get("name", "")}'
+                seen.add(test_id)
+                if case.find('skipped') is None:
+                    ran.add(test_id)
+    allowed: set[str] = set()
+    if round_only is not None:
+        try:
+            lines = round_only.read_text(encoding='utf-8').splitlines()
+        except OSError as exc:
+            msg = f'cannot read {round_only}: {exc}'
+            raise bl.ScanError(msg) from exc
+        allowed = {ln.strip() for ln in lines if ln.strip() and not ln.startswith('#')}
+    return sorted(seen - ran - allowed)
+
+
 def main(argv: list[str] | None = None) -> int:
     """Command-line entry; returns the process exit code."""
     parser = argparse.ArgumentParser(description=(__doc__ or '').strip().splitlines()[0])
     parser.add_argument('--root', type=Path, default=None, help='repository root (default: found)')
     parser.add_argument('--ids', type=Path, default=None)
+    parser.add_argument('--junit', type=Path, nargs='+', default=None, metavar='DIR')
+    parser.add_argument('--round-only', type=Path, default=None, metavar='FILE')
     args = parser.parse_args(argv)
+    if args.junit is not None:
+        try:
+            skipped = never_run_ids(args.junit, args.round_only)
+        except bl.ScanError as exc:
+            print(f'error: {exc}', file=sys.stderr)
+            return 2
+        print('\n'.join(skipped))
+        return 1 if skipped else 0
     try:
         root = args.root or bl.find_root(_HERE, ('scripts/guards/_baseline.py',))
         errors = find_errors(root, args.ids)

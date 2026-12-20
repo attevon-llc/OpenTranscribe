@@ -52,8 +52,16 @@ async fn grpc_serving(grpc: std::net::SocketAddr, want_serving: bool) -> Serving
     status
 }
 
-#[tokio::test]
-async fn unreaped_decoder_children_make_the_engine_not_ready_until_they_are_gone() {
+/// An engine serving on ephemeral ports, ready, with its metrics and the means to stop it.
+struct Running {
+    http: std::net::SocketAddr,
+    grpc: std::net::SocketAddr,
+    metrics: Arc<EngineMetrics>,
+    stop: oneshot::Sender<()>,
+    done: tokio::task::JoinHandle<serve::Exit>,
+}
+
+async fn start() -> Running {
     let seen: Arc<Mutex<Option<Arc<EngineMetrics>>>> = Arc::default();
     let slot = Arc::clone(&seen);
     let secret = Secret::from_bytes(SECRET.as_bytes()).unwrap();
@@ -76,6 +84,24 @@ async fn unreaped_decoder_children_make_the_engine_not_ready_until_they_are_gone
         }
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
+    Running {
+        http,
+        grpc,
+        metrics,
+        stop,
+        done,
+    }
+}
+
+#[tokio::test]
+async fn unreaped_decoder_children_make_the_engine_not_ready_until_they_are_gone() {
+    let Running {
+        http,
+        grpc,
+        metrics,
+        stop,
+        done,
+    } = start().await;
     assert_eq!(http_get(http, "/readyz", None).await.0, 200);
 
     metrics.decode_unreaped_children.inc();
@@ -108,27 +134,13 @@ async fn unreaped_decoder_children_make_the_engine_not_ready_until_they_are_gone
 async fn healthz_lists_the_ledgers_per_model_leases() {
     use ot_engine_core::metrics::LeaseRow;
 
-    let seen: Arc<Mutex<Option<Arc<EngineMetrics>>>> = Arc::default();
-    let slot = Arc::clone(&seen);
-    let secret = Secret::from_bytes(SECRET.as_bytes()).unwrap();
-    let bound = serve::bind(settings(), secret, move |ctx, _| {
-        *slot.lock().unwrap() = Some(Arc::clone(ctx.metrics));
-        Ok(())
-    })
-    .await
-    .unwrap();
-    let http = bound.http_addr().unwrap();
-    let (stop, stopped) = oneshot::channel::<()>();
-    let done = tokio::spawn(bound.run(async move {
-        let _ = stopped.await;
-    }));
-    let metrics = seen.lock().unwrap().take().unwrap();
-    for _ in 0..200 {
-        if http_get(http, "/readyz", None).await.0 == 200 {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
+    let Running {
+        http,
+        metrics,
+        stop,
+        done,
+        ..
+    } = start().await;
     let leases = |body: &str| -> serde_json::Value {
         serde_json::from_str::<serde_json::Value>(body).unwrap()["vram_leases"].clone()
     };

@@ -24,6 +24,7 @@
   --field-font-size: 0.875rem;
   --field-line-height: 1.25rem;
   --field-bg: var(--input-background);
+  --field-autofill-shadow: 0 0 0 1000px var(--field-bg) inset;
   --field-border: var(--control-border);
   --field-border-hover: var(--text-secondary);
   --field-focus-ring: var(--focus-ring);
@@ -156,7 +157,7 @@
     textarea,
     select
   ):where([aria-invalid='true']):where(:focus) {
-  box-shadow: 0 0 0 3px rgba(var(--error-color-rgb), 0.25);
+  box-shadow: var(--shadow-invalid-focus);
 }
 
 :where(
@@ -195,7 +196,7 @@
 /* The browser paints autofilled fields yellow/blue and ignores `background-color`. */
 :where(input):-webkit-autofill {
   -webkit-text-fill-color: var(--text-color);
-  box-shadow: 0 0 0 1000px var(--field-bg) inset;
+  box-shadow: var(--field-autofill-shadow);
   caret-color: var(--text-color);
 }
 
@@ -238,7 +239,7 @@ input[type='month']::-webkit-calendar-picker-indicator {
 /* Select: appearance is removed above, so the chevron is ours and identical everywhere.
    It sits on the inline-end side and mirrors in RTL. */
 :where(select) {
-  padding-inline-end: 2.25rem;
+  padding-inline-end: var(--space-field-icon);
   background-image: var(--field-chevron);
   background-repeat: no-repeat;
   background-position: right 0.75rem center;
@@ -314,7 +315,7 @@ button {
   cursor: pointer;
   transition: all var(--duration-base) ease;
   font-weight: var(--font-weight-medium);
-  font-size: 0.95rem;
+  font-size: var(--font-size-ui);
   box-shadow: var(--shadow-md);
 }
 
@@ -495,13 +496,13 @@ button.primary:hover:not(:disabled) {
   background-color: var(--warning-solid);
   color: var(--text-on-warning);
   border: none;
-  box-shadow: 0 2px 4px rgba(var(--warning-color-rgb), 0.2);
+  box-shadow: var(--shadow-warning);
 }
 .btn-warning:hover:not(:disabled) {
   background-color: var(--warning-solid-hover);
   color: var(--text-on-warning);
   transform: scale(1.02);
-  box-shadow: 0 4px 8px rgba(var(--warning-color-rgb), 0.3);
+  box-shadow: var(--shadow-warning-hover);
 }
 .btn-warning:active:not(:disabled) {
   transform: scale(1) !important;
@@ -588,7 +589,7 @@ button.primary:hover:not(:disabled) {
 .btn-lg {
   padding: var(--space-2-5) var(--space-5);
   border-radius: var(--radius-xl);
-  font-size: 0.95rem;
+  font-size: var(--font-size-ui);
   font-weight: var(--font-weight-medium);
   cursor: pointer;
   transition: all var(--duration-base) ease;

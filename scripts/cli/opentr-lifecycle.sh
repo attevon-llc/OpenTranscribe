@@ -178,7 +178,6 @@ stop_all_containers() {
     # only by the straggler loop below
     # (same fix shape fresh_destroy() already uses for the identical class of profile leak).
     local dev_chain="-f docker-compose.yml -f deploy/compose/dev/docker-compose.dev.yml \
-    -f deploy/compose/docker-compose.gpu.yml \
     -f deploy/compose/docker-compose.gpu-scale.yml \
     -f deploy/compose/docker-compose.nas.yml"
     local -a chain_args
@@ -188,7 +187,7 @@ stop_all_containers() {
 
     # Prod compose chain. Same N5 fix as the dev chain above.
     local prod_chain="-f docker-compose.yml -f deploy/compose/docker-compose.prod.yml \
-    -f deploy/compose/docker-compose.local.yml -f deploy/compose/docker-compose.gpu.yml \
+    -f deploy/compose/docker-compose.local.yml \
     -f deploy/compose/docker-compose.gpu-scale.yml \
     -f deploy/compose/docker-compose.nas.yml \
     -f deploy/compose/docker-compose.nginx.yml -f deploy/compose/docker-compose.pki.yml \

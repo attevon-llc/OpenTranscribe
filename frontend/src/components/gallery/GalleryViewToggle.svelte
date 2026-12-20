@@ -95,7 +95,7 @@
     background: color-mix(in srgb, var(--surface-color) 90%, transparent);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-xl);
-    padding: 0.1875rem;
+    padding: var(--space-toggle-inset);
     height: 30px;
     box-sizing: border-box;
     box-shadow: var(--shadow-md);
@@ -155,7 +155,7 @@
 
   @media (max-width: 768px) {
     .view-toggle {
-      padding: 0.15rem;
+      padding: var(--space-toggle-inset-sm);
     }
 
     .toggle-btn {

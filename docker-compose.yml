@@ -596,9 +596,8 @@ services:
     # (GPU_CONCURRENT_REQUESTS, an integer); the engine's own admission limits bound what it
     # runs, and jobs above them queue there.
     command: celery -A app.core.celery worker --loglevel=info -Q gpu --pool=${GPU_WORKER_POOL:-threads} --concurrency=${GPU_CONCURRENT_REQUESTS:-1} --max-tasks-per-child=${GPU_MAX_TASKS:-100000} --hostname gpu-transcription@%h -E
-    # GPU configuration is provided by deploy/compose/docker-compose.gpu.yml overlay
-    # when NVIDIA GPU is detected (automatically handled by opentr.sh)
-    # This allows the base file to work on macOS and CPU-only Linux systems
+    # No GPU reservation here: the engine's comes from deploy/compose/docker-compose.engine-gpu.yml
+    # when an NVIDIA runtime is detected, so the base file works on macOS and CPU-only Linux
     volumes:
       # Model cache directories - must be owned by UID 1000 on host
       - ${MODEL_CACHE_DIR:-./models}/huggingface:/home/appuser/.cache/huggingface
@@ -732,8 +731,7 @@ services:
   celery-cpu-worker:
     container_name: opentranscribe-celery-cpu-worker
     restart: always
-    # Holds no CUDA context: its only GPU reservation is the `utility` driver capability
-    # (nvidia-smi for the stats collector, deploy/compose/docker-compose.gpu.yml). Kept on the same grace
+    # Holds no CUDA context and no GPU reservation. Kept on the same grace
     # period as celery-worker (issue #782, see the comment there): it is the one grace
     # variable there is, and a `utility`/`cpu` task in flight (a backup, a sweep) is given the
     # same window to finish before the stop.
@@ -1168,7 +1166,7 @@ services:
   # OT_ENGINE_URL=http://ot-engine:8710 and the internal secret file (above).
   #
   # CPU-safe here: no device reservation and no `ports:`. The GPU reservation lives in
-  # deploy/compose/docker-compose.engine-gpu.yml, which opentr.sh loads next to deploy/compose/docker-compose.gpu.yml on a host
+  # deploy/compose/docker-compose.engine-gpu.yml, which opentr.sh loads on a host
   # with the nvidia runtime, never in lite (compose has no `if`; same reason as #660). No port is
   # published: the host reaches it through `./opentr.sh engine <args>`.
   #
@@ -1236,6 +1234,8 @@ services:
       # Live sessions burn each token id and hear revocations on the stack's Redis, which has a
       # password whenever REDIS_PASSWORD is set; the same URL shape as CELERY_BROKER_URL.
       - OT_ENGINE__LIVE__REDIS_URL=redis://${REDIS_PASSWORD:+:${REDIS_PASSWORD}@}redis:6379/0
+      # The engine writes its fleet registry record (and the admin GPU panel reads its card from it).
+      - OT_ENGINE__FLEET__ADVERTISE_URL=http://ot-engine:8710
       # Cross-origin pages that may open a live socket: the API's own CORS_ORIGINS, the list its
       # /api/ws check reuses, so the two never drift. Empty when unset; the page's own origin
       # (nginx or the Vite proxy, any port) is always allowed and needs no entry.

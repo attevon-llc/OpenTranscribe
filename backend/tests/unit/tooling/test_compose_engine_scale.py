@@ -137,6 +137,14 @@ def test_the_first_engine_advertises_the_address_the_clients_use() -> None:
     assert urls == {first}
 
 
+def test_the_base_engine_advertises_so_the_gpu_panel_has_a_record() -> None:
+    """A single engine writes its registry record too (routing stays off without OT_ENGINE_FLEET);
+    the admin GPU panel reads the engine's card from that record."""
+    base = _env_of(_services("docker-compose.yml")["ot-engine"])
+    assert base["OT_ENGINE__FLEET__ADVERTISE_URL"] == "http://ot-engine:8710"
+    assert "OT_ENGINE__LIVE__REDIS_URL" in base
+
+
 def test_every_engine_client_routes_by_the_registry() -> None:
     clients = sorted(
         name
@@ -149,19 +157,12 @@ def test_every_engine_client_routes_by_the_registry() -> None:
     assert missing == []
 
 
-def test_the_gpu_panel_reports_every_engines_card() -> None:
-    """The collector (``system.update_gpu_stats`` on the cpu worker) reads ENGINE_GPU_CARDS:
-    the one engine's card from the GPU overlay, every engine's from this one, which loads later
-    and so wins (Compose merges ``environment`` by name)."""
-    gpu = _env_of(_services("deploy/compose/docker-compose.gpu.yml")["celery-cpu-worker"])
-    assert gpu["ENGINE_GPU_CARDS"] == "${ENGINE_GPU_DEVICE_ID:-${GPU_DEVICE_ID:-0}}"
+def test_the_gpu_panel_reads_the_registry_not_a_card_list() -> None:
+    """The panel's numbers come from each engine's registry record; no overlay hands the cpu
+    worker no card list and no device."""
     engine_gpu = _services("deploy/compose/docker-compose.engine-gpu.yml")["ot-engine"]
     reserved = engine_gpu["deploy"]["resources"]["reservations"]["devices"][0]["device_ids"]
-    assert reserved == ["${ENGINE_GPU_DEVICE_ID:-${GPU_DEVICE_ID:-0}}"], (
-        "the panel's default is the engine's card"
-    )
-    scale = _env_of(_services(OVERLAY)["celery-cpu-worker"])
-    assert scale["ENGINE_GPU_CARDS"] == "${ENGINE_GPU_CARDS:-}"
+    assert reserved == ["${ENGINE_GPU_DEVICE_ID:-${GPU_DEVICE_ID:-0}}"]
 
 
 # --- the launcher ------------------------------------------------------------------------------
@@ -180,7 +181,6 @@ export COMPOSE_FILES="-f docker-compose.yml" COMPOSE_PROFILES=gpu-scale DOCKER_R
 engine_scale_configure 1>&2
 echo "first=$ENGINE_GPU_DEVICE_ID b=${{ENGINE_GPU_B_DEVICE_ID:-}} b_pci=${{ENGINE_GPU_B_DECLARED:-}}"
 echo "c=${{ENGINE_GPU_C_DEVICE_ID:-}} workers=${{GPU_SCALE_WORKERS:-}} image=${{OT_ENGINE_IMAGE:-}}"
-echo "cards=${{ENGINE_GPU_CARDS:-}}"
 echo "profiles=$COMPOSE_PROFILES"
 echo "files=$COMPOSE_FILES"
 """
@@ -221,8 +221,6 @@ def test_listed_cards_are_deduplicated_and_an_explicit_worker_count_wins() -> No
     assert out.returncode == 0, out.stderr
     assert "first=2 b=1 b_pci=pci-1\n" in out.stdout
     assert "c=3 workers=9 image=davidamacey/opentranscribe-engine:v9\n" in out.stdout
-    # The admin GPU panel reports these cards, one per engine, in engine order.
-    assert "cards=2,1,3\n" in out.stdout
     assert "profiles=gpu-scale,ot-engine-b,ot-engine-c\n" in out.stdout
 
 

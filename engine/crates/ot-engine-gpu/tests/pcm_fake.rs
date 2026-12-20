@@ -122,6 +122,22 @@ fn ratio_of_uploaded_to_pcm_bytes_is_at_most_1_05() {
     assert!(ratio <= 1.05, "uploaded {ratio}x the PCM");
 }
 
+type Rig = (
+    PinnedPool<FakeDevice, Upload>,
+    Arc<PcmArena>,
+    DevicePcm<FakeDevice>,
+);
+
+/// An upload pool, an arena of eight pages and an empty PCM over them, on a fake device.
+fn eight_page_rig() -> Result<Rig, GpuError> {
+    let dev = Arc::new(FakeDevice::default());
+    let meter = Arc::new(Meter::default());
+    let pool = PinnedPool::<_, Upload>::new(Arc::clone(&dev), 1 << 20, 2)?;
+    let arena = PcmArena::new(8 * PAGE_BYTES as u64);
+    let pcm = pcm(&dev, &arena, &meter);
+    Ok((pool, arena, pcm))
+}
+
 #[tokio::test(start_paused = true)]
 async fn full_arena_blocks_append() {
     let dev = Arc::new(FakeDevice::default());
@@ -147,11 +163,7 @@ async fn full_arena_blocks_append() {
 
 #[tokio::test]
 async fn advance_frees_pages_below_every_watermark() {
-    let dev = Arc::new(FakeDevice::default());
-    let meter = Arc::new(Meter::default());
-    let pool = PinnedPool::<_, Upload>::new(Arc::clone(&dev), 1 << 20, 2).unwrap();
-    let arena = PcmArena::new(8 * PAGE_BYTES as u64);
-    let mut pcm = pcm(&dev, &arena, &meter);
+    let (pool, arena, mut pcm) = eight_page_rig().unwrap();
     pcm.append(&pool, &samples(3 * PAGE_SAMPLES)).await.unwrap();
     assert_eq!(arena.pages_in_use(), 3);
 
@@ -180,11 +192,7 @@ async fn advance_frees_pages_below_every_watermark() {
 
 #[tokio::test]
 async fn no_page_leaks_after_drop() {
-    let dev = Arc::new(FakeDevice::default());
-    let meter = Arc::new(Meter::default());
-    let pool = PinnedPool::<_, Upload>::new(Arc::clone(&dev), 1 << 20, 2).unwrap();
-    let arena = PcmArena::new(8 * PAGE_BYTES as u64);
-    let mut pcm = pcm(&dev, &arena, &meter);
+    let (pool, arena, mut pcm) = eight_page_rig().unwrap();
     pcm.append(&pool, &samples(2 * PAGE_SAMPLES + 1))
         .await
         .unwrap();

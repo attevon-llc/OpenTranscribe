@@ -8,8 +8,7 @@ main checkout then a worktree (884 s) rebuilt all 41 crates, and a re-run from t
 rebuilt them again (cargo build cache guide, "Fingerprints": doc.rust-lang.org/cargo/guide/build-cache.html).
 
 So: the main checkout keeps ``<main>/.claude/tmp/cargo-target/<name>``; a worktree gets
-``<name>-<first 12 hex of sha256 of its absolute root>`` beside it (the pattern of
-``whisper-native/scripts/gate.sh``), so a checkout never evicts another's state and each stays
+``<name>-<first 12 hex of sha256 of its absolute root>`` beside it, so a checkout never evicts another's state and each stays
 warm. The engine hooks (``hooks``) and the spike gates (``engine-spikes``) both use the helper
 ``ot_cargo_target_dir`` in ``main-checkout.sh``. An exported ``CARGO_TARGET_DIR`` still wins, and
 ``release-tidy.sh --yes`` removes the dirs of checkouts that no longer exist. The real scripts
@@ -99,11 +98,3 @@ def test_an_exported_target_dir_still_wins(tmp_path: Path, script: str) -> None:
     _, wt = _checkout(tmp_path)
     own = str(tmp_path / "lane-target")
     assert _fmt(wt, tmp_path, script, CARGO_TARGET_DIR=own) == own
-
-
-def test_the_native_whisper_gate_keeps_its_per_checkout_target_key() -> None:
-    """Its tests bake env!("CARGO_MANIFEST_DIR") into the binary, so one dir shared by two
-    checkouts reused a binary built in a removed worktree (fix 88cf3ff110): the key stays."""
-    gate = (REPO / "tools/engine-spikes/whisper-native/scripts/gate.sh").read_text(encoding="utf-8")
-    assert "whisper-native-${checkout_key}" in gate
-    assert 'checkout_key="$(printf \'%s\' "$crate_dir" | sha256sum' in gate

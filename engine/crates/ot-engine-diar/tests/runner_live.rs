@@ -21,6 +21,10 @@ use ot_engine_diar::{DiarError, DiarOptions, DiarRequest, MaskedItem, Runner, Ru
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
+mod runner_support;
+
+use runner_support::spawn_runner;
+
 fn config() -> RunnerConfig {
     RunnerConfig {
         diar_queue_size: 4,
@@ -42,18 +46,7 @@ fn start() -> (Runner, Arc<FakeLog>, Admission) {
 }
 
 fn start_with(script: FakeScript, cfg: RunnerConfig) -> (Runner, Arc<FakeLog>, Admission) {
-    let log = FakeLog::new();
-    let metrics = Arc::new(EngineMetrics::default());
-    let readiness = Readiness::new();
-    readiness.set_ready();
-    let runner = Runner::spawn(
-        FakeBackend::new(script, Arc::clone(&log)),
-        cfg,
-        Arc::clone(&metrics),
-        readiness.fault_latch(),
-        tokio::runtime::Handle::current(),
-    )
-    .unwrap();
+    let (runner, log, metrics, readiness) = spawn_runner(script, cfg);
     let admission = Admission::new(
         AdmissionLimits {
             max_audio_seconds_in_flight: 1_000.0,

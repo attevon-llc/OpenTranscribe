@@ -14,11 +14,13 @@
 mod fixture;
 #[path = "common/pcm.rs"]
 mod pcm;
+#[path = "common/region_check.rs"]
+mod region_check;
 
 use std::path::{Path, PathBuf};
 
+use ot_engine_vad::VadScan;
 use ot_engine_vad::silero::{SILERO_V6_FILE, SileroV6};
-use ot_engine_vad::{VadFrames, VadScan, regions};
 
 fn model_path() -> Option<PathBuf> {
     std::env::var_os("OT_ENGINE_TEST_MODELS").map(|d| PathBuf::from(d).join(SILERO_V6_FILE))
@@ -71,10 +73,5 @@ fn silero_matches_faster_whisper() {
     // Per-window |delta| <= 1e-4.
     assert!(max_diff <= 1e-4, "max |p - p_fw| = {max_diff}");
 
-    let frames = VadFrames::from_parts(got.to_vec(), fx.audio_samples, true);
-    for case in &fx.cases {
-        let want: Vec<_> = case.regions.iter().map(|r| r[0]..r[1]).collect();
-        let params = case.params.region_params();
-        assert_eq!(regions(&frames, &params), want, "regions for {params:?}");
-    }
+    region_check::assert_regions(&fx, got);
 }

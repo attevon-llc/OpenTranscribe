@@ -483,10 +483,7 @@ mod tests {
         assert!(card.calls.contains(&(Engine::NvidiaStreaming, 26, 1)));
     }
 
-    const MIX: &str = r#"{"schema":"ot-load-mix/v1","seed":1,
-      "batch":{"arrival":{"kind":"closed_loop","clients":1},"source":{"kind":"scratch_path"},
-        "class":"bulk","asr":{"family":"auto"},"corpora":[{"manifest":"b.json","root":"/r"}]},
-      "live":[{"engine":"auto","sessions":1,"stagger_s":1,"corpus":{"manifest":"l.json","root":"/r"}}]}"#;
+    const MIX: &str = include_str!("../../tests/fixtures/capacity_mix.json");
 
     /// A cell runner that reads the slots from the engine file it is given and reports a chunk
     /// p95 of `20 + 5 * slots` ms, as a card whose latency grows with its sessions.

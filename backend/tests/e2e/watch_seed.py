@@ -25,12 +25,16 @@ import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import TYPE_CHECKING
 from typing import Any
 
 import boto3
 import requests
 from botocore.client import Config
 from botocore.exceptions import ClientError
+
+if TYPE_CHECKING:
+    from playwright.sync_api import Page
 
 MEDIA_DIR = Path(__file__).resolve().parents[1] / "fixtures" / "media"
 
@@ -42,6 +46,20 @@ BUCKET_PREFIX = "e2e-watch-"
 
 TEST_ADMIN_EMAIL = os.environ.get("E2E_ADMIN_EMAIL", "admin@example.com")
 TEST_ADMIN_PASSWORD = os.environ.get("E2E_ADMIN_PASSWORD", "password")
+
+
+def open_watch_sources(page: Page) -> None:
+    """Open Settings, then the Watch Sources panel (shared by the watch e2e files)."""
+    from playwright.sync_api import expect
+
+    page.locator(".user-button").click()
+    settings_item = page.locator(".dropdown-menu .dropdown-item", has_text="Settings")
+    expect(settings_item.first).to_be_visible(timeout=5000)
+    settings_item.first.click()
+    expect(page.locator(".settings-modal")).to_be_visible(timeout=10000)
+    nav = page.locator(".settings-sidebar .nav-item", has_text="Watch Sources")
+    expect(nav.first).to_be_visible(timeout=8000)
+    nav.first.click()
 
 
 def new_bucket_name() -> str:

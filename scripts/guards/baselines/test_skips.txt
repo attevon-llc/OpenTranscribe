@@ -10,3 +10,4 @@ backend/tests/unit/tooling/test_engine_sentences_goldens_current.py	2	reasonless
 backend/tests/unit/tooling/test_model_parity_harness.py	8	reasonless skip or xfail site found when the rule guard landed (A4); each must gain a written reason or be fixed, findings only fall
 backend/tests/unit/tooling/test_rttm_io.py	1	reasonless skip or xfail site found when the rule guard landed (A4); each must gain a written reason or be fixed, findings only fall
 backend/tests/unit/transcription/test_diarization_scoring.py	2	reasonless skip or xfail site found when the rule guard landed (A4); each must gain a written reason or be fixed, findings only fall
+backend/tests/unit/tooling/test_docs_screenshots.py	2	strict xfail on the two capture-dependent docs-shot tests; the capture commit removes both marks and this line (AUD-8)

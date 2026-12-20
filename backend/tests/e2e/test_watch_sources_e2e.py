@@ -25,6 +25,7 @@ from form_login import logged_in_storage_state
 from page_state import console_errors
 from playwright.sync_api import Page
 from playwright.sync_api import expect
+from watch_seed import open_watch_sources
 
 # This module used to define its own ``FRONTEND_URL``/``BACKEND_URL`` constants here.
 # A module constant is evaluated at import time, so it could not see ``--base-url`` /
@@ -49,21 +50,21 @@ def local_watch_capability(backend_url: str) -> bool:
     the form defaults to S3 (bucket+keys required), so the name-only stepper
     walkthroughs cannot advance — that's environment, not a bug.
     """
-    try:
-        resp = requests.post(
-            f"{backend_url}/api/auth/token",
-            data={"username": TEST_ADMIN_EMAIL, "password": TEST_ADMIN_PASSWORD},
-            timeout=15,
-        )
-        token = resp.json().get("access_token")
-        caps = requests.get(
-            f"{backend_url}/api/watch-sources/capabilities",
-            headers={"Authorization": f"Bearer {token}"},
-            timeout=15,
-        ).json()
-        return bool(caps.get("local_enabled"))
-    except Exception:
-        return False
+    # A probe that errors is a failure of the stack or the test, never "capability off": only a
+    # clean answer of local_enabled=false skips (in require_local_watch, with its reason).
+    login = requests.post(
+        f"{backend_url}/api/auth/token",
+        data={"username": TEST_ADMIN_EMAIL, "password": TEST_ADMIN_PASSWORD},
+        timeout=15,
+    )
+    login.raise_for_status()
+    caps = requests.get(
+        f"{backend_url}/api/watch-sources/capabilities",
+        headers={"Authorization": f"Bearer {login.json()['access_token']}"},
+        timeout=15,
+    )
+    caps.raise_for_status()
+    return bool(caps.json().get("local_enabled"))
 
 
 @pytest.fixture
@@ -160,20 +161,9 @@ def app_page(browser, auth_storage_state: str, base_url: str):
     yield from authenticated_app_page(browser, auth_storage_state, base_url)
 
 
-def _open_watch_sources(page: Page) -> None:
-    page.locator(".user-button").click()
-    settings_item = page.locator(".dropdown-menu .dropdown-item", has_text="Settings")
-    expect(settings_item.first).to_be_visible(timeout=5000)
-    settings_item.first.click()
-    expect(page.locator(".settings-modal")).to_be_visible(timeout=10000)
-    nav = page.locator(".settings-sidebar .nav-item", has_text="Watch Sources")
-    expect(nav.first).to_be_visible(timeout=8000)
-    nav.first.click()
-
-
 class TestWatchSourcesPanel:
     def test_panel_renders(self, app_page: Page) -> None:
-        _open_watch_sources(app_page)
+        open_watch_sources(app_page)
         title = app_page.locator(".settings-content .section-title").first
         expect(title).to_contain_text("Watch Sources", timeout=8000)
         # The "Add Watch Source" button should be present.
@@ -188,7 +178,7 @@ class TestWatchSourcesPanel:
         comes from ``watch_source_names``, because "this walkthrough never saves" is a
         property of today's assertions, not of the form.
         """
-        _open_watch_sources(app_page)
+        open_watch_sources(app_page)
         app_page.get_by_role("button", name="Add Watch Source").click()
         expect(app_page.get_by_text("Add Watch Source").first).to_be_visible(timeout=8000)
 
@@ -225,7 +215,7 @@ class TestWatchSourcesPanel:
         is the safety net for the case the UI path never reaches — a failure between Save
         and the delete click used to leave a live watch source configured on the stack.
         """
-        _open_watch_sources(app_page)
+        open_watch_sources(app_page)
         name = watch_source_names()
         app_page.get_by_role("button", name="Add Watch Source").click()
         dialog = app_page.locator(".modal-container")
@@ -299,7 +289,7 @@ def api_source(backend_url: str):
 
 def _open_files_modal(page: Page, source_name: str):
     """Open one source's Files modal and return the dialog locator."""
-    _open_watch_sources(page)
+    open_watch_sources(page)
     card = page.locator(".source-card", has_text=source_name).first
     expect(card).to_be_visible(timeout=10000)
     card.get_by_role("button", name="Files").click()
@@ -368,7 +358,7 @@ class TestPerSourceEmailLinks:
         concludes notifications are broken when one mail arrives for a scan in which
         three files failed.
         """
-        _open_watch_sources(app_page)
+        open_watch_sources(app_page)
         card = app_page.locator(".source-card", has_text=api_source).first
         expect(card).to_be_visible(timeout=10000)
         card.get_by_role("button", name="Notifications").click()
@@ -426,7 +416,7 @@ class TestPerSourceEmailLinks:
         cfg_uuid = cfg.json()["uuid"]
 
         try:
-            _open_watch_sources(app_page)
+            open_watch_sources(app_page)
             card = app_page.locator(".source-card", has_text=api_source).first
             expect(card).to_be_visible(timeout=10000)
             card.get_by_role("button", name="Notifications").click()

@@ -22,7 +22,6 @@ teardown) and never touches dev data or the real ``transcript_chunks`` / ``trans
 
 from __future__ import annotations
 
-import os
 import uuid as uuid_pkg
 from datetime import UTC
 from datetime import datetime
@@ -35,6 +34,8 @@ from app.models.media import MediaFile
 from app.services.ingest_artifacts import index_mapping as digest_mapping
 from app.services.trash import trash_service
 from tests.fixtures.availability_index_world import MARK
+from tests.fixtures.availability_index_world import OPENSEARCH_ABSENT
+from tests.fixtures.availability_index_world import OPENSEARCH_LIFECYCLE_MARKS
 from tests.fixtures.availability_index_world import PHRASE
 from tests.fixtures.availability_index_world import SPEAKER
 from tests.fixtures.availability_index_world import docs_of
@@ -43,17 +44,12 @@ from tests.fixtures.availability_index_world import make_media_file
 from tests.fixtures.availability_index_world import make_user
 from tests.fixtures.availability_index_world import visible_surfaces
 
-_OPENSEARCH_ABSENT = os.environ.get("SKIP_OPENSEARCH", "True").lower() == "true"
-
 pytestmark = [
-    pytest.mark.integration,
-    pytest.mark.xdist_group("opensearch_speaker_indices"),
+    *OPENSEARCH_LIFECYCLE_MARKS,
     pytest.mark.skipif(
-        _OPENSEARCH_ABSENT,
+        OPENSEARCH_ABSENT,
         reason=(
-            "No OpenSearch reachable (SKIP_OPENSEARCH). Start an isolated stack and export "
-            "OPENSEARCH_PORT: a stand-in index cannot prove that update_by_query stamps the "
-            "documents or that the must_not excludes them from hits, counts and kNN."
+            "No OpenSearch reachable (SKIP_OPENSEARCH): only a live index proves that the trash stamp and the readers' must_not agree."
         ),
     ),
 ]

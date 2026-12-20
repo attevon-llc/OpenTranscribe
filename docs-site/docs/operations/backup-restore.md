@@ -69,6 +69,22 @@ Store the passphrase in a password manager — an encrypted backup without its p
 unrecoverable. (`--encrypt` requires `gpg`; install with `apt install gnupg` /
 `brew install gnupg`.)
 
+#### Unattended encrypted backups
+
+For cron or other scripts, read the passphrase from a file instead of the prompt:
+
+```bash
+install -m 600 /dev/null /etc/opentranscribe/backup.pass     # then put the passphrase in it
+./opentranscribe.sh backup --encrypt --passphrase-file /etc/opentranscribe/backup.pass
+./opentranscribe.sh restore --yes --passphrase-file /etc/opentranscribe/backup.pass backups/<file>.sql.gpg
+```
+
+The file must be mode `600` and owned by the user running the command, or the command refuses. gpg runs
+in batch mode (`--batch --pinentry-mode loopback --passphrase-file`), so the passphrase never appears in
+the process list, the log or the environment. Without the option the interactive prompt stays the default.
+The release rehearsal proves this end to end: an encrypted backup leaves no plain dump, a wrong
+passphrase file restores nothing, and the right one restores the same content digest.
+
 ### Manual pg_dump
 
 For more control over the backup process:

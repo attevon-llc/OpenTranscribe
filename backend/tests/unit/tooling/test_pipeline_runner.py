@@ -106,6 +106,7 @@ def test_timeline_and_status_rows_have_their_columns() -> None:
         "resources",
         "key",
         "reused_from",
+        "note",
     )
     cells = runner.timeline_row(row).split("\t")
     assert len(cells) == len(runner.TIMELINE_COLUMNS)
@@ -168,3 +169,29 @@ def test_every_leg_env_points_its_artefacts_under_the_run_dir(tmp_path: Path) ->
     assert env["OT_TEST_SHARD_CARDS"] == "2 2"
     assert env["OT_PIPELINE_GPU_CARDS"] == "2"
     assert "GPU_DEVICE_ID" not in env, "a two-slot leg has no single card to name"
+
+
+def test_an_exit_three_with_no_output_still_leaves_its_reason_in_the_log(tmp_path: Path) -> None:
+    result = _run(_leg("exit 3"), tmp_path)
+    assert result.verdict == V.BLOCKED
+    log = (tmp_path / "x.log").read_text()
+    assert log.strip(), "a BLOCKED leg left an empty log (defect D-023)"
+    assert "exit 3" in log
+    assert result.note in log
+
+
+def test_a_leg_that_printed_something_keeps_its_own_log_untouched(tmp_path: Path) -> None:
+    _run(_leg("echo refused; exit 3"), tmp_path)
+    assert (tmp_path / "x.log").read_text() == "refused\n"
+
+
+def test_the_timeline_row_carries_the_reason_of_a_leg_that_did_not_pass() -> None:
+    start = runner.utcnow()
+    blocked = runner.LegResult("b", V.BLOCKED, start, start, 3, "precondition unmet (exit 3)")
+    cells = runner.timeline_row(blocked).split("\t")
+    assert runner.TIMELINE_COLUMNS[-1] == "note"
+    assert len(cells) == len(runner.TIMELINE_COLUMNS)
+    assert cells[-1] == "precondition unmet (exit 3)"
+    odd = runner.LegResult("o", V.FAIL, start, start, 1, "a\tb\nc")
+    assert "\n" not in runner.timeline_row(odd)
+    assert len(runner.timeline_row(odd).split("\t")) == len(runner.TIMELINE_COLUMNS)

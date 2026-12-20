@@ -6,6 +6,7 @@ itself in its header and with `--help`; the index below is generated from those 
 
 | Folder | What lives there |
 |---|---|
+| `pipeline/` | the one entry point for the test and release pipeline (`ot-pipeline`) and its legs |
 | `build/` | image, package and docs builds, and the generators of checked-in files |
 | `release/`, `release-tests/` | the release pipeline (`release/release.sh`) and its rehearsals |
 | `test/` | test gates and runners, mock servers, smoke checks and e2e drivers |
@@ -107,6 +108,7 @@ fails when it is stale.
 | `scripts/build/generate-pipeline-docs.py` | Generate or verify the docs-site tables that describe the processing pipeline (#1230). |
 | `scripts/build/generate-platform-access-matrix.py` | Regenerate or verify docs/security/platform-access-matrix.tsv (issue #1281). |
 | `scripts/build/generate-queue-map.py` | Generate the queue map page, and check that it and the queue wiring are current. |
+| `scripts/build/generate-readme-badges.py` | Generate the badge block under the logo in ``README.md`` from values read out of the tree. |
 | `scripts/build/generate-roadmap.py` | Generate docs-site/src/data/roadmap.json from GitHub issues. |
 | `scripts/build/generate-scripts-index.py` | Generate the script index in ``scripts/README.md`` from each script's own header. |
 | `scripts/build/generate-transcript-schema.py` | Generate or verify the published JSON Schema of the transcript export (v0.10.0, plan 11.2). |
@@ -214,6 +216,7 @@ fails when it is stale.
 | `scripts/guards/check_usage.py` | Ratchet guard: endpoints nothing calls or tests, and Celery tasks nothing dispatches. |
 | `scripts/guards/check_vulture.py` | Guard: no new unused code (vulture, min confidence 60) in production sources. |
 | `scripts/guards/check_yaml_lint.py` | Ratchet guard: yamllint findings in the tracked YAML may not grow. |
+| `scripts/guards/dockerfile-build-check.sh` | Build-check every published Dockerfile with BuildKit's own rules, without building anything. |
 | `scripts/guards/mypy-hook-negative-control.sh` | Negative control for the mypy pre-commit hook (issue #1271). |
 | `scripts/guards/size_report.py` | Report file-size distribution, suggested limits and remaining split work, per group. |
 | `scripts/guards/validate-deployments.sh` | Validate that every documented deployment permutation produces a compose configuration Docker will actually accept. |
@@ -248,6 +251,7 @@ fails when it is stale.
 | `scripts/pipeline/cli.py` | The command line of ``scripts/pipeline/ot-pipeline`` (its usage text is in that file). |
 | `scripts/pipeline/hooks.py` | Shard the two pre-commit legs of test-matrix.sh into one pipeline leg per hook id. |
 | `scripts/pipeline/model.py` | The leg table of the pipeline: dataclasses, the ``legs.toml`` loader and its validator. |
+| `scripts/pipeline/ot-pipeline` | One entry point for the test and release pipeline: check, prep and round, run as one DAG. |
 | `scripts/pipeline/runner.py` | Run one leg as a subprocess and record what happened: its log, its verdict, the timeline rows. |
 | `scripts/pipeline/scheduler.py` | Run the legs as a DAG under a resource pool: CPU tracks, GPU slots, singletons, a load gate. |
 | `scripts/pipeline/store.py` | The scheduler's result store backed by ``cache.py``: content keys, PASS records, reuse. |

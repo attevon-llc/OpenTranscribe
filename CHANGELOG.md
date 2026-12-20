@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Tags follow the server's order.** The suggested tags and the merge-survivor picker list tags most used first, then by name, the same order the server uses.
 - **The test pipeline reuses passed legs.** A leg that already passed on identical inputs is reused, and a verdict that contradicts a stored pass for the same inputs fails the run.
 - **The test pipeline grants engine slots on the booked GPUs.** Default cards are 1 and 2; the release test leg runs on 4, 2 or 1 shards to match, every leg gets one run id and its own artefact folder, and a hook group that ran no shard fails.
+- **Developer tooling.** Oracle pytest wheels are pinned by hash, the engine VRAM sampler and the lane worktree helper ship as scripts, the port-block registry covers the ZAP, wizard, validator, capture, audit, real-model, offline and mutation stacks, and `release.sh bump` does nothing on a tree that already carries the version.
+- **Accessibility.** Search results and the live transcript no longer rely on suppressed accessibility warnings, the frontend check now fails on any warning, and every page has an automated axe scan in both themes.
+- **README badges and a Dockerfile check.** The README header shows badges generated from the pinned versions, and a push-stage check runs BuildKit's Dockerfile rules.
 - The scan setting `FAIL_ON_CRITICAL` is now `FAIL_ON_FIXABLE_HIGH`, which says what it gates on
   (HIGH and CRITICAL findings with a published fix). The old name is no longer read.
 

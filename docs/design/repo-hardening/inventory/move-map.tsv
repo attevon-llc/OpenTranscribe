@@ -315,6 +315,7 @@ scripts/guards/allowlists/layout_root.txt	keep	keep	-	-	-	keep	added after the m
 scripts/guards/allowlists/migration_safety.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/allowlists/naming_leaks.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/allowlists/shell_helpers.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/guards/allowlists/status_writes.txt	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/guards/allowlists/suppressions.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/allowlists/unused_css.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/allowlists/usage.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -356,6 +357,7 @@ scripts/guards/baselines/shell_helpers.txt	keep	keep	-	-	-	keep	-	confirmed (old
 scripts/guards/baselines/size_stats.json	scripts/guards/reports/size_stats.json	move	-	-	-	applied	moved out of baselines (c881370a6d), not a ratchet	wavefix-14: checked against git log on hardening/phase-2
 scripts/guards/baselines/sql_layer.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/baselines/sql_lint.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/guards/baselines/status_writes.txt	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/guards/baselines/style_literals.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/baselines/stylelint.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/baselines/suppression_counts.txt	scripts/guards/limits/suppression_counts.txt	move	-	-	-	applied	moved out of baselines (c881370a6d), a limit not a ratchet	wavefix-14: checked against git log on hardening/phase-2
@@ -400,6 +402,7 @@ scripts/guards/check_shell_dead_code.py	keep	keep	-	-	y	keep	-	confirmed (old pa
 scripts/guards/check_shell_helpers.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/check_sql_layer.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/check_sql_lint.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/guards/check_status_writes.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/guards/check_style_literals.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/check_stylelint_ratchet.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/check_suppressions.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)

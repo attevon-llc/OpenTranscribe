@@ -1,7 +1,11 @@
 """One upload, one trace: the request's ``traceparent`` reaches the engine's job span (OBS-4).
 
-Needs the ``test`` stack started with the monitoring profile and ``TRACING_ENABLED=true`` (the
-collector and Jaeger services of ``deploy/compose/services/docker-compose.monitoring.yml``). The
+Opt-in (``opt_in_gate``): the release gate's shard stacks do not start the monitoring profile, and
+tracing is off by default, so there is no Jaeger to ask and the test would fail on every shard.
+Run it by hand against a stack started with ``./opentr.sh start dev --with-monitoring`` and
+``TRACING_ENABLED=true`` (the collector and Jaeger services of
+``deploy/compose/services/docker-compose.monitoring.yml``; ``JAEGER_PORT`` names Jaeger's published
+port, which ``--fresh`` does not offset), with ``-m 'integration and opt_in_gate'``. The
 test sends one upload carrying a W3C ``traceparent`` it made up, waits for the file to finish
 (the pipeline calls the engine from a Celery worker), then asks Jaeger's query API for that trace
 id and checks both ends of the chain are in it:
@@ -34,7 +38,7 @@ import requests
 
 from tests.fixtures.stack_preflight import stack_port
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.opt_in_gate]
 
 SAMPLE_WAV = Path(__file__).resolve().parents[1] / "fixtures" / "media" / "sample_short.wav"
 ADMIN_EMAIL = "admin@example.com"

@@ -110,7 +110,13 @@ def test_script_paths_reads_the_invoked_paths_only() -> None:
 
 def test_the_smoke_wrapper_runs_the_matrix_smoke_of_its_leg() -> None:
     matrix = _matrix()
-    wrapped = [leg for leg in _table().legs.values() if "smoke-on-built.sh" in leg.command]
+    # llm-real has no test-matrix row (it is the pipeline-only real-model leg), so it is checked
+    # by test_pipeline_llm_leg.py and test_smoke_on_built.py instead of against the matrix.
+    wrapped = [
+        leg
+        for leg in _table().legs.values()
+        if "smoke-on-built.sh" in leg.command and leg.id != "llm-real"
+    ]
     assert {leg.id for leg in wrapped} == {"2b", "2c", "2d"}
     for leg in wrapped:
         mode = shlex.split(leg.command)[1]

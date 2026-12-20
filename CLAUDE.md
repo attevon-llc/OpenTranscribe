@@ -49,7 +49,7 @@ Instead:
 
 ## Project Overview
 
-Containerized transcription app. The Rust engine (`ot-engine`, a service in `docker-compose.yml`) does the model work: Whisper and Parakeet transcription (about 99 languages), speaker detection with a Rust reimplementation of the pyannote community-1 pipeline (speakrs), voiceprints, alignment and redaction detectors; the Python backend is the control plane, with optional LLM features. The engine is in every stack and is the only processing path: no `--with-engine` flag, no sidecar, no fallback (a missing or unready engine fails jobs visibly). Its secret file is created by every launcher; page: `docs-site/docs/operations/engine-preview.md`. Service inventory lives in `docker-compose.yml`; stacks in the package manifests.
+Containerized transcription app. The Rust engine (`ot-engine`, a service in `docker-compose.yml`) does the model work: Whisper and Parakeet transcription (about 99 languages), speaker detection with a Rust reimplementation of the pyannote community-1 pipeline (speakrs), voiceprints, alignment and redaction detectors; the Python backend is the control plane, with optional LLM features. The engine is in every stack and is the only processing path: no `--with-engine` flag, no sidecar, no fallback (a missing or unready engine fails jobs visibly). Its secret file is created by every launcher; page: `docs-site/docs/operations/engine-preview.md`. Service inventory lives in `docker-compose.yml`; footprints in `deploy/footprints.tsv`.
 
 ## Development Commands
 
@@ -84,7 +84,7 @@ Skill: `.claude/skills/docker-build-push/SKILL.md`; any build including `linux/a
 
 ### Cutting a release — `./scripts/release/release.sh`, never by hand
 
-**Do not hand-run git tag / docker push / gh release.** `./scripts/release/release.sh status | explain <stage> | preflight <v> | run <v> [--dry-run]`; stages are `preflight, bump, verify, build, test, scan, rehearse, tag, publish, smoke, promote, finish`, and `tag` / `publish` / `promote` / `finish` reach outside the repo (they need `--yes` and their `ask` rule in `.claude/settings.json`). Gates are overridable only with `--force-<stage> "reason"`, recorded in the ledger. `rehearse` requires the live stack stopped. Stage contracts, exit codes, the four rehearsal scenarios and the version-facts rule: `scripts/release/CLAUDE.md` `docs-site/docs/developer-guide/releasing.md`, `.claude/skills/release/SKILL.md`.
+**Do not hand-run git tag / docker push / gh release.** `./scripts/release/release.sh status | explain <stage> | preflight <v> | run <v> [--dry-run]`; stages are `preflight, bump, verify, build, test, scan, rehearse, tag, publish, smoke, promote, finish`, and `tag` / `publish` / `promote` / `finish` reach outside the repo (they need `--yes` and their `ask` rule in `.claude/settings.json`). Gates are overridable only with `--force-<stage> "reason"`, recorded in the ledger. `rehearse` requires the live stack stopped. Stage contracts, exit codes, the four rehearsal scenarios and the version-facts rule: `scripts/release/CLAUDE.md`, `docs-site/docs/developer-guide/releasing.md`, `.claude/skills/release/SKILL.md`.
 
 ### Backend / venv
 
@@ -132,14 +132,14 @@ Manual frontend check: `./scripts/dev/frontend-check.sh [--no-claude] [--check-o
 
 - `./scripts/test/run-integration-tests.sh` is THE pre-merge gate (unit/API suite, the security suites re-run under `FIPS_MODE=true`, integration and gpu marked tests, schema drift; flags in its header).
 - Without the dev stack (a worktree): `scripts/test/run-backend-tests.sh --throwaway-db <pytest args>`.
-- A quick branch check: `./scripts/test/run-dev-tests.sh --full` (or `--fast`, `--backend-only`, `--e2e-only`, `--frontend-only`); flags in `scripts/notes/dev-test-gate.md`. It is not `scripts/test/test-matrix.sh`, the release-time deployment-mode rehearsal.
+- A quick branch check: `./scripts/test/run-dev-tests.sh --full` (or `--fast`, `--backend-only`, `--e2e-only`, `--frontend-only`); flags in `scripts/notes/dev-test-gate.md`. `scripts/pipeline/ot-pipeline check|prep|round` is the entry for the merged-tree test and the release round (guide: `docs-site/docs/developer-guide/test-pipeline.md`).
 - MinIO/OpenSearch-backed tests auto-enable when the dev stack is reachable and skip otherwise. Backend coverage is ENFORCED: `fail_under = 86` in `backend/pyproject.toml` is a ratchet floor; raise it when coverage rises, never lower it to pass. Frontend coverage is report-only.
 - A test that cannot fail is worse than no test: `python3 scripts/guards/audit-tests.py backend/tests`, `cd frontend && npm run test:audit`, `scripts/test/run-mutation-tests.sh --module <m>` (detail: `scripts/guards/audit_tests/CLAUDE.md`).
-- E2E (pytest + Playwright): `./scripts/test/e2e/run-e2e.sh` (full, headless), `run-e2e-smoke.sh`, `DISPLAY=:11 pytest backend/tests/e2e/ -v --headed`. **E2E suites must never persist changes to dev data**; negative login tests use a nonexistent account. Fixtures and gates: `backend/tests/CLAUDE.md`, `backend/tests/e2e/CLAUDE.md`.
+- E2E (pytest + Playwright): `./scripts/test/e2e/run-e2e.sh` (full, headless), `scripts/test/e2e/run-e2e-smoke.sh`, `DISPLAY=:11 pytest backend/tests/e2e/ -v --headed`. **E2E suites must never persist changes to dev data**; negative login tests use a nonexistent account. Fixtures and gates: `backend/tests/CLAUDE.md`, `backend/tests/e2e/CLAUDE.md`.
 
 ### Browser automation (interactive debugging)
 
-System tool at `~/bin/browser-tools/browse.js` — opens URL, runs actions (`fill:`, `click:`, `screenshot:`, `wait:`, `eval:`), captures console errors. Full action list and setup in `~/bin/browser-tools/README.md`. On XRDP, pass `--display=:13`.
+System tool at `~/bin/browser-tools/browse.js` — opens URL, runs actions (`fill:`, `click:`, `screenshot:`, `wait:`, `eval:`), captures console errors. Full action list and setup in `~/bin/browser-tools/README.md`. On XRDP, pass `--display=<live display>` (`:11` on this host today).
 
 ## Model Caching
 
@@ -162,10 +162,10 @@ subsystem, and put new subsystem detail **there**, not in this file.
 | RAG chat pipeline (retrieval, masking, prompting) | `backend/app/services/chat/CLAUDE.md` |
 | **RAG design: the standard patterns and what runs them** | `docs-site/docs/developer-guide/rag-design-and-validation.md` |
 | **RAG evaluation: how quality is measured, and the traps** | `docs-site/docs/developer-guide/rag-evaluation.md` |
-| **RAG/chat: what is measured, what is NOT, and what to do next** | issue [#461](https://github.com/attevon-llc/OpenTranscribe/issues/461) (CLOSED, still the map: read its phased execution order before touching retrieval). Of its six deferred `epic:rag-quality` issues only #532 is open: implemented and unit/oracle-tested (`docs/design/532_hybrid_summary_synthesis_plan.md`), its GPU validation deferred pending GPU-2 capacity. |
+| **RAG/chat: what is measured, what is NOT, and what to do next** | issue [#461](https://github.com/attevon-llc/OpenTranscribe/issues/461) (CLOSED, still the map: read its phased execution order before touching retrieval). #532 (hybrid summary synthesis) is CLOSED: it was measured, lost and deleted on 2026-10-09 (`docs/design/532_hybrid_summary_synthesis_plan.md`). |
 | **Release themes: what each version is FOR, and its exit criteria** | `docs-site/docs/developer-guide/roadmap.md` (Developer Guide → Release Themes). The **live** issue/milestone view is the generated `/roadmap` page — never hand-edit its data, run `python3 scripts/build/generate-roadmap.py`. |
 | Test suite: markers, gates, E2E fixtures | `backend/tests/CLAUDE.md` |
-| Repo scripts + destructive-op warnings (detail moved down: `scripts/{audit_tests,e2e,pki,release,release-tests}/CLAUDE.md`, `scripts/notes/`) | `scripts/CLAUDE.md` |
+| Repo scripts + destructive-op warnings (detail moved down: `scripts/{guards/audit_tests,test/e2e,ops/pki,release,release-tests,bench/speaker_bank}/CLAUDE.md`, `scripts/notes/`) | `scripts/CLAUDE.md` |
 | Release pipeline (12 stages, ledger, gates) | `docs-site/docs/developer-guide/releasing.md` |
 | Full local test matrix (4 stages, overlay sub-matrix) | `docs-site/docs/developer-guide/full-test-matrix.md` |
 | Frontend SPA (+ one file per folder under `frontend/src/`: `git ls-files 'frontend/src/**/CLAUDE.md'`) | `frontend/CLAUDE.md` |

@@ -12,9 +12,12 @@
 #   group        pre-commit | pre-push instead of a command: the hook shards of that stage
 #   modes        check | prep | round
 #   deps         legs that must end PASS (or REUSED) first; otherwise this leg is NOT-RUN
+#   after        legs that must have ended first, whatever their verdict (ordering only)
 #   cpu, track   cores taken from a track ([tracks]); no track: the best-fitting one
-#   resources    gpu | gpu2 (one slot on each of two cards) | stock | docker-build | browser |
-#                release-gate | ports:<block>; all but gpu and gpu2 are held by one leg at a time
+#   resources    gpu (one engine slot) | gpu:N (N slots on the booked cards) | gpu:shards (4, 2
+#                or 1 slots, as many as the pool holds; ports:<x>-1 then holds <x>-1..<x>-N) |
+#                stock | docker-build | browser | release-gate | ports:<block>; all but the gpu
+#                forms are held by one leg at a time
 #   contract     standard (0 pass, 3 blocked, 4 abort, 5 not measured, 70 harness failed) or
 #                smoke (0 pass, 4 not measured)
 #   inputs       what a result-reuse key covers: L1 tree, L2 input_globs, S tree plus images, none
@@ -27,8 +30,9 @@
 #   expected_s   for `plan` and the longest-first order
 #
 # release-gate: fresh_stack_check_no_competitors (scripts/release/fresh-stack-lib.sh) refuses a
-# second release.sh stage (other than build, scan, status, explain) beside a gate run, so the legs
-# that run one hold this singleton. Drop it from a leg when that guard allows its siblings.
+# second release.sh stage (other than build, scan, status, explain) beside a gate run, unless the
+# other process carries this run's OT_PIPELINE_RUN_ID (every leg gets it). Only preflight and
+# verify, which check the whole host, still hold this singleton.
 
 [tracks]
 A = { cores = "0-15", pin = true }
@@ -70,10 +74,22 @@ modes = ["prep", "round"]
 cpu = 10
 track = "B"
 inputs = "L2"
-input_globs = ["engine/**", "rust-toolchain*", "scripts/engine/**", ".github/workflows/engine.yml", ".pre-commit-config.yaml"]
+input_globs = ["engine/**", "rust-toolchain*", "scripts/engine/**", "scripts/release-tests/lib/main-checkout.sh", ".github/workflows/engine.yml", ".pre-commit-config.yaml"]
 env_class = "rust"
 expected_s = 900
 timeout_s = 5400
+
+[[leg]]
+id = "l2-closure"
+description = "dep-info closure of leg 1.1e: the cargo build reads nothing outside the L2 globs of its result key"
+command = 'python3 scripts/pipeline/cache.py closure --leg 1.1e --dep-info-dir "${CARGO_TARGET_DIR:-engine/target}" --glob="engine/**" --glob="rust-toolchain*" --glob="scripts/engine/**" --glob=".github/workflows/engine.yml" --glob=".pre-commit-config.yaml"'
+modes = ["prep"]
+deps = ["1.1e"]
+cpu = 1
+inputs = "none"
+cacheable = false
+expected_s = 5
+timeout_s = 120
 
 [[leg]]
 id = "1.2"
@@ -204,7 +220,7 @@ modes = ["prep", "round"]
 deps = ["build"]
 cpu = 4
 track = "D"
-resources = ["gpu", "ports:test-1", "browser", "release-gate"]
+resources = ["gpu:shards", "ports:test-1", "browser"]
 inputs = "S"
 env_class = "stack"
 proof_env = { OT_FRONTEND_PROVEN_BY = "1.1b" }
@@ -215,16 +231,15 @@ timeout_s = 14400
 id = "2b"
 matrix = "2b"
 description = "GPU scaling smoke on its own fresh stack"
-command = 'scripts/test/gpu-scale-smoke.sh --fresh smoke2b'
+command = 'scripts/test/smoke-on-built.sh 2b {version}'
 modes = ["prep", "round"]
 deps = ["build"]
 cpu = 2
 track = "D"
-resources = ["gpu2", "ports:smoke-b"]
+resources = ["gpu:2", "ports:smoke-b"]
 contract = "smoke"
 inputs = "S"
 env_class = "stack"
-pending = "no step starts the fresh stack of the built legs on its port block yet"
 expected_s = 480
 timeout_s = 2700
 
@@ -232,7 +247,7 @@ timeout_s = 2700
 id = "2c"
 matrix = "2c"
 description = "engine readiness smoke on its own fresh stack"
-command = 'scripts/engine/engine-smoke.sh --fresh smoke2c'
+command = 'scripts/test/smoke-on-built.sh 2c {version}'
 modes = ["prep", "round"]
 deps = ["build"]
 cpu = 2
@@ -241,7 +256,6 @@ resources = ["gpu", "ports:smoke-c"]
 contract = "smoke"
 inputs = "S"
 env_class = "stack"
-pending = "no step starts the fresh stack of the built legs on its port block yet"
 expected_s = 180
 timeout_s = 1800
 
@@ -249,7 +263,7 @@ timeout_s = 1800
 id = "2d"
 matrix = "2d"
 description = "lite (CPU-only) topology smoke on its own fresh stack"
-command = 'scripts/test/lite-smoke.sh --fresh smoke2d'
+command = 'scripts/test/smoke-on-built.sh 2d {version}'
 modes = ["prep", "round"]
 deps = ["build"]
 cpu = 2
@@ -258,7 +272,6 @@ resources = ["ports:smoke-d"]
 contract = "smoke"
 inputs = "S"
 env_class = "stack"
-pending = "no step starts the fresh stack of the built legs on its port block yet"
 expected_s = 300
 timeout_s = 1800
 
@@ -271,7 +284,7 @@ modes = ["round"]
 deps = ["build", "preflight"]
 cpu = 4
 track = "D"
-resources = ["stock", "gpu", "release-gate"]
+resources = ["stock", "gpu"]
 inputs = "S"
 env_class = "stack"
 expected_s = 5300
@@ -286,7 +299,7 @@ modes = ["round"]
 deps = ["build", "preflight"]
 cpu = 2
 track = "D"
-resources = ["stock", "browser"]
+resources = ["ports:pki", "browser"]
 inputs = "S"
 env_class = "stack"
 expected_s = 300

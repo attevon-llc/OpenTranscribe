@@ -40,11 +40,8 @@ Pull requests are read as suggestions; the maintainer will implement accepted ch
 
 1. **Prerequisites**
    ```bash
-   # Required software
-   - Docker and Docker Compose
+   # Required software: see the Host prerequisites table below
    - Git
-   - Node.js (v20+) for frontend development (`engines` in frontend/package.json)
-   - Python (3.12+) for backend development outside Docker (the images use 3.13)
 
    # Recommended
    - NVIDIA GPU with CUDA support (for AI processing)
@@ -55,6 +52,20 @@ Pull requests are read as suggestions; the maintainer will implement accepted ch
    # ./opentr.sh start dev --lite   uses cloud ASR providers instead of a local GPU.
    # This is the fastest way to run a working dev environment without GPU hardware.
    ```
+
+   **Host prerequisites**
+
+   | Tool | Needed for | Version comes from |
+   |---|---|---|
+   | Docker with Compose 2.24.0 or newer | every stack | `OT_COMPOSE_MIN_VERSION` in `opentranscribe.sh` |
+   | NVIDIA Container Toolkit | GPU work | the toolkit's own install guide |
+   | Python 3.13 or 3.12 | `backend/venv` (hooks, mypy, pytest outside Docker) | `backend/requirements-dev.txt` |
+   | Node | frontend and docs site | `frontend/.nvmrc` |
+   | Rust (rustup installs it) | `engine/` | `engine/rust-toolchain.toml` |
+   | `cargo-nextest` | engine tests | the header of `scripts/engine/engine-cargo-hook.sh` |
+   | pre-commit | every commit | `backend/venv/bin/pre-commit install --install-hooks`, once per checkout |
+   | k3d | the chart install tests | its release page |
+   | shellcheck, helm, kubeconform | shell and chart hooks | pinned hook environments or images, nothing to install |
 
 2. **Fork and Clone**
    ```bash
@@ -302,7 +313,7 @@ try {
 - **Every commit must pass pre-commit; never use `--no-verify`.** Run both tiers through the
   concurrency-guarded wrapper before pushing (CI runs both):
   ```bash
-  pip install pre-commit && pre-commit install --install-hooks   # once per checkout
+  backend/venv/bin/pre-commit install --install-hooks   # once per checkout
   scripts/dev/safe-precommit.sh run --all-files                       # commit-stage tier
   scripts/dev/safe-precommit.sh run --all-files --hook-stage pre-push # push-stage tier
   ```

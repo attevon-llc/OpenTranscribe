@@ -54,14 +54,13 @@
 </script>
 
 <div class="wrap">
-  <!-- A scrolling log must be reachable by keyboard (WCAG 2.1.1). -->
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <!-- A scrolling log is keyboard-focusable by the browser itself (scroll containers take focus
+       natively), so it needs no tabindex (WCAG 2.1.1). -->
   <div
     class="log"
     role="log"
     aria-live="off"
     aria-label={$t('live.transcript.label')}
-    tabindex="0"
     bind:this={container}
     data-testid="live-transcript"
   >

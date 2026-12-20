@@ -111,7 +111,7 @@ start_app() {
         if [ -n "$WITH_PKI_FLAG" ]; then
             if [ "$ENVIRONMENT" = "dev" ]; then # prod's PKI overlay is recorded by fresh_prod_dispatch
                 _port_vars+=("${FRESH_PKI_PORT_VARS[@]}")
-                _aux_files+=("deploy/compose/dev/docker-compose.pki-dev.yml" "scripts/ops/pki/test-certs/pki-test.compose.yml")
+                _aux_files+=("deploy/compose/dev/docker-compose.pki-dev.yml" "deploy/compose/services/docker-compose.pki-certs.yml" "scripts/ops/pki/test-certs/pki-test.compose.yml")
             fi
         fi
         fresh_prod_dispatch

@@ -12,9 +12,10 @@
 # Columns: ts, phase, kind (gpu = one row per card, app = one row per compute process), idx_or_pid,
 # mib, container (the container found through /proc/<pid>/cgroup, "?" when none matches).
 #
-# What it feeds: OT_ENGINE_SLOT_MIB in scripts/lib/gpu_slots.py is the peak engine MiB (the largest `app`
-# row of the engine container over a full run) x 1.2. Re-run it whenever the default model set changes,
-# then update the default there.
+# What it feeds: LAZY_CLASS_SLOT_MIB in scripts/lib/gpu_slots.py (the slot of a card under 20 GiB) is the
+# peak engine MiB (the largest `app` row of the engine container over a full run) x 1.2. Re-run it on that
+# card class whenever its model set changes, then update the value there (OT_ENGINE_SLOT_MIB overrides
+# every class's slot for one run).
 #
 # OT_PROC_ROOT overrides /proc (tests only).
 #

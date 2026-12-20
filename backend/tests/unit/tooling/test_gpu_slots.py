@@ -1,7 +1,9 @@
 """scripts/lib/gpu_slots.py: how many engine stacks a booked GPU holds.
 
 The 2026-12-02 failure (two engines on the 12 GB 3080 Ti ran out of VRAM) must stay impossible
-while a 48 GB A6000 may hold several. GPU 0 is another project's card and is refused unless a relay
+while a 48 GB A6000 may hold several, each slot as large as what an engine on THAT card commits
+(2026-12-20: the A6000's profile commits 15966 MB, so a 12720 MiB slot put three stacks on a card
+with room for two). GPU 0 is another project's card and is refused unless a relay
 booking reference is set; GPU 2 is refused unless it is booked.
 """
 
@@ -35,14 +37,26 @@ def _gpus() -> list[Any]:
     return gpus
 
 
-def test_a_3080ti_holds_one_stack_and_an_a6000_three() -> None:
+def test_a_3080ti_holds_one_stack_and_an_a6000_two() -> None:
     assert gpu_slots.slots(_gpus()[1], foreign_used_mib=0) == 1
-    assert gpu_slots.slots(_gpus()[2], foreign_used_mib=0) == 3
+    # floor((49140 - 1024) / 16384): three stacks would need 49152 MiB.
+    assert gpu_slots.slots(_gpus()[2], foreign_used_mib=0) == 2
+
+
+def test_the_slot_size_follows_the_card_class() -> None:
+    """A card of 20 GiB or more runs a profile that pins every model; a smaller one loads lazily."""
+    a6000, ti = _gpus()[2], _gpus()[1]
+    # The engine's own validator, 2026-12-20 on the A6000: committed 15966 MB.
+    assert gpu_slots.slot_mib(a6000, {}) == 16384 > 15966
+    assert gpu_slots.slot_mib(ti, {}) == 12720
+    l4 = gpu_slots.Gpu(3, "GPU-l4", 23034)
+    assert gpu_slots.slot_mib(l4, {}) == 16384
+    assert gpu_slots.slots(l4, foreign_used_mib=0, env={}) == 1
 
 
 def test_foreign_memory_shrinks_the_slots_and_can_remove_the_last() -> None:
     a6000 = _gpus()[2]
-    assert gpu_slots.slots(a6000, foreign_used_mib=12288) == 2
+    assert gpu_slots.slots(a6000, foreign_used_mib=20000) == 1
     # Another project fills the card: even the single-stack floor does not apply.
     assert gpu_slots.slots(_gpus()[1], foreign_used_mib=9000) == 0
 
@@ -50,6 +64,7 @@ def test_foreign_memory_shrinks_the_slots_and_can_remove_the_last() -> None:
 def test_the_slot_size_is_a_parameter(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("OT_ENGINE_SLOT_MIB", "6144")
     assert gpu_slots.slots(_gpus()[2], foreign_used_mib=0) == 7
+    assert gpu_slots.slot_mib(_gpus()[1], {"OT_ENGINE_SLOT_MIB": "6144"}) == 6144
 
 
 def test_gpu0_is_refused_even_when_booked_without_a_relay_reference() -> None:
@@ -84,12 +99,12 @@ def test_a_card_may_be_booked_by_uuid() -> None:
 
 
 def test_capacity_refuses_a_second_stack_on_a_one_slot_card() -> None:
-    three = _gpus()[2]
+    two = _gpus()[2]
     one = _gpus()[1]
     assert gpu_slots.capacity_ok(one, foreign_used_mib=0, holders=1) is True
     assert gpu_slots.capacity_ok(one, foreign_used_mib=0, holders=2) is False
-    assert gpu_slots.capacity_ok(three, foreign_used_mib=0, holders=3) is True
-    assert gpu_slots.capacity_ok(three, foreign_used_mib=0, holders=4) is False
+    assert gpu_slots.capacity_ok(two, foreign_used_mib=0, holders=2) is True
+    assert gpu_slots.capacity_ok(two, foreign_used_mib=0, holders=3) is False
 
 
 def test_foreign_memory_counts_only_processes_outside_ot_containers() -> None:
@@ -121,7 +136,7 @@ def test_cli_prints_slots_from_csv_files(tmp_path: Path) -> None:
         env={"OT_GPU_BOOKED": "1,2"},
     )
     assert out.returncode == 0, out.stderr
-    assert out.stdout.strip() == "3"
+    assert out.stdout.strip() == "2"
 
 
 def test_cli_refuses_an_unbooked_card_with_exit_3(tmp_path: Path) -> None:

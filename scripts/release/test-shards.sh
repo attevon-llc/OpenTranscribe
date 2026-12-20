@@ -20,7 +20,8 @@
 #
 # Environment (all optional):
 #   OT_TEST_SHARD_CARDS   one card per shard, e.g. "1 2 2 2" (default: the booked cards in
-#                         OT_GPU_BOOKED, each repeated by its slot count)
+#                         OT_GPU_BOOKED, each repeated by its slot count: GPU 1 one, the 48 GB
+#                         GPU 2 two, so 4 shards need a third card or OT_TEST_SHARD_CARDS)
 #   OT_TEST_DURATIONS_DIR pytest-split durations (default .test-matrix/durations, untracked)
 #   OT_PIPELINE_RUN_ID    sibling identity for the competitor check (default: derived per run)
 

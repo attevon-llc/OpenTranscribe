@@ -3,7 +3,8 @@
 # Sourced by the pipeline scheduler and the stack preflight; never run on its own.
 #   gpu_slots_count <card>            prints the slots (exit 3: card refused, 2: GPUs unreadable)
 #   gpu_slots_check <card> <holders>  exit 1 when <holders> stacks exceed the card's slots
-# Rules and environment (OT_GPU_BOOKED, OT_GPU0_RELAY_REF, OT_ENGINE_SLOT_MIB): gpu_slots.py header.
+# Rules, the per-card slot size and environment (OT_GPU_BOOKED, OT_GPU0_RELAY_REF, OT_ENGINE_SLOT_MIB):
+# gpu_slots.py header.
 
 _GPU_SLOTS_PY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/gpu_slots.py"
 

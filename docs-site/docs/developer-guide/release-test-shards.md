@@ -12,6 +12,12 @@ same commands it always did. Each shard `rel-<version>-s<i>` takes the port bloc
 its slot count (`scripts/lib/gpu-slots.sh`), or an explicit `OT_TEST_SHARD_CARDS="1 2 2 2"`. Too few
 slots is exit 3.
 
+A slot is what one engine needs on that card's class (header of `scripts/lib/gpu_slots.py`): a
+48 GB card holds two stacks and a 12 GB card one. Booking one card of each therefore gives three
+slots: `OT_TEST_SHARDS=4` stops at exit 3, and the pipeline's sharded leg runs 2 shards. No stack
+gets an engine VRAM budget from its caller. Each engine takes the budget of its card's profile, and
+its governor takes off what the other stacks on that card hold.
+
 | Shard (k=4) | Work |
 |---|---|
 | 1 | first-run wizard e2e, the backend gate (every phase, live integration lane group 1 of 2), the frontend check |

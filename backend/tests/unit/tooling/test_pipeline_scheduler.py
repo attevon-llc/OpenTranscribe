@@ -374,17 +374,34 @@ def _pool(env: dict[str, str], apps: str = "") -> Any:
 
 
 def test_the_gpu_pool_defaults_to_cards_1_and_2_never_gpu_0() -> None:
-    pool = _pool({"OT_ENGINE_SLOT_MIB": "12720"})
-    assert pool.gpu_total == {"1": 1, "2": 3}
+    pool = _pool({})
+    # Each card's slot is what an engine on it commits: one on the 12 GB card, two on the A6000.
+    assert pool.gpu_total == {"1": 1, "2": 2}
     assert pool.uuids == {"1": "GPU-b", "2": "GPU-c"}
     assert pool.env["OT_GPU_BOOKED"] == "1,2"
-    # D-021: the 12 GB card cannot hold a 12720 MB budget; the engine refuses to start with it.
-    assert pool.env["OT_ENGINE__GPU__VRAM_BUDGET_MB"] == "11264"
 
 
-def test_the_engine_vram_budget_is_one_slot_when_every_booked_card_can_hold_it() -> None:
-    pool = _pool({"OT_ENGINE_SLOT_MIB": "12720", "OT_GPU_BOOKED": "2"})
-    assert pool.env["OT_ENGINE__GPU__VRAM_BUDGET_MB"] == "12720"
+@pytest.mark.parametrize("booked", ["1", "2", "1,2"])
+def test_the_pool_exports_no_engine_vram_budget(booked: str) -> None:
+    """2026-12-20: one budget for every stack was over the 3080 Ti's total or under the A6000's need.
+
+    Unset, each engine takes its card's profile budget and its governor takes what the other
+    stacks on the card hold off it (engine/crates/ot-engine-gpu/src/governor.rs).
+    """
+    pool = _pool({"OT_GPU_BOOKED": booked})
+    assert "OT_ENGINE__GPU__VRAM_BUDGET_MB" not in pool.env
+    assert "OT_ENGINE_SLOT_MIB" not in pool.env, "per-card defaults: nothing to pass on"
+    assert _pool({"OT_ENGINE_SLOT_MIB": "6144"}).env["OT_ENGINE_SLOT_MIB"] == "6144"
+
+
+def test_this_hosts_cards_run_the_release_test_as_two_shards_on_the_a6000(tmp_path: Path) -> None:
+    """GPU 1 holds one stack and GPU 2 two: 3 slots, so 2 shards (SHARD_COUNTS is 4, 2, 1)."""
+    table = model.load(
+        write_table(tmp_path / "legs.toml", _leg("test", resources=["gpu:shards", "ports:test-1"]))
+    )
+    pool = cli.gpu_pool(table.tracks, {}, lambda: (GPUS, ""))
+    grant = pool.try_acquire(table.legs["test"])
+    assert grant is not None and grant.cards == ("2", "2")
 
 
 def test_the_gpu_pool_counts_foreign_use_and_refuses_gpu_0_without_a_relay() -> None:
@@ -393,7 +410,7 @@ def test_the_gpu_pool_counts_foreign_use_and_refuses_gpu_0_without_a_relay() -> 
     lib = cli._gpu_slots_lib()
     with pytest.raises(lib.CardRefusedError, match="OT_GPU0_RELAY_REF"):
         _pool({"OT_GPU_BOOKED": "0,1"})
-    assert _pool({"OT_GPU_BOOKED": "0", "OT_GPU0_RELAY_REF": "m-1"}).gpu_total == {"0": 3}
+    assert _pool({"OT_GPU_BOOKED": "0", "OT_GPU0_RELAY_REF": "m-1"}).gpu_total == {"0": 2}
 
 
 def test_gpu_pool_slots_override_wins_and_one_card_legs_get_the_helm_uuid(tmp_path: Path) -> None:

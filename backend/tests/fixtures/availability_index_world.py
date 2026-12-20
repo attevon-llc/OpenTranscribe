@@ -11,6 +11,7 @@ Opt-in (``availability_indices``); nothing autouse.
 from __future__ import annotations
 
 import contextlib
+import os
 import uuid as uuid_pkg
 from typing import Any
 
@@ -30,6 +31,12 @@ MARK = RUN_TOKEN[:8]
 SPEAKER = f"Zzyzx-{MARK}"
 TAG = f"zzyzx-tag-{MARK}"
 PHRASE = "quarterly budget review"
+OPENSEARCH_ABSENT = os.environ.get("SKIP_OPENSEARCH", "True").lower() == "true"
+# The marks of both lifecycle suites; each suite adds its own skipif on OPENSEARCH_ABSENT.
+OPENSEARCH_LIFECYCLE_MARKS = [
+    pytest.mark.integration,
+    pytest.mark.xdist_group("opensearch_speaker_indices"),
+]
 SUMMARY = {"bluf": f"The {PHRASE} cuts travel costs by twenty percent ({MARK})."}
 
 

@@ -1,0 +1,1356 @@
+# Capture manifest for the docs screenshots, read by .claude/skills/docs-screenshots/scripts/capture.py.
+# One [[shot]] per image the docs reference, plus marker ids and GIFs. `file` is relative to this folder;
+# `pages` are relative to docs-site/docs (a leading ../ means relative to docs-site).
+# `requires` names the setup script the capture run executes first (and with --undo after):
+# none | llm | watch | mic | grafana | share. `crop` is a CSS selector or "" for the full window.
+# `actions` are capture.py steps; the route-level steps are refined by the first capture run.
+
+[[shot]]
+id = "08-summary-panel-light"
+file = "ai-features/08-summary-panel-light.png"
+pages = ["user-guide/ai-summarization.md"]
+route = "/files"
+actions = []
+theme = "light"
+crop = ""
+requires = "llm"
+
+[[shot]]
+id = "ai-summary"
+file = "ai-features/ai-summary.png"
+pages = ["getting-started/first-transcription.md", "user-guide/ai-summarization.md"]
+route = "/files"
+actions = []
+theme = "dark"
+crop = ""
+requires = "llm"
+
+[[shot]]
+id = "auth-change-history"
+file = "auth/auth-change-history.png"
+pages = ["authentication/overview.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "auth-directory-sync"
+file = "auth/auth-directory-sync.png"
+pages = ["authentication/ldap.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "auth-email-designated"
+file = "auth/auth-email-designated.png"
+pages = ["authentication/email-delivery.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "auth-email-warning"
+file = "auth/auth-email-warning.png"
+pages = ["authentication/email-delivery.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = "[role=dialog]"
+requires = "none"
+
+[[shot]]
+id = "auth-first-run-wizard"
+file = "auth/auth-first-run-wizard.png"
+pages = ["user-guide/admin-panel.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "auth-group-mappings"
+file = "auth/auth-group-mappings.png"
+pages = ["authentication/groups.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "auth-ldap"
+file = "auth/auth-ldap.png"
+pages = ["authentication/ldap.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "auth-local-tab"
+file = "auth/auth-local-tab.png"
+pages = ["authentication/overview.md", "configuration/password-policy.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "auth-login"
+file = "auth/auth-login.png"
+pages = ["getting-started/quick-start.md"]
+route = "/login"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "auth-oidc"
+file = "auth/auth-oidc.png"
+pages = ["authentication/oidc.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "auth-password-custom"
+file = "auth/auth-password-custom.png"
+pages = ["configuration/password-policy.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = "[role=dialog]"
+requires = "none"
+
+[[shot]]
+id = "auth-password-policy-picker"
+file = "auth/auth-password-policy-picker.png"
+pages = ["configuration/password-policy.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = "[role=dialog]"
+requires = "none"
+
+[[shot]]
+id = "auth-pki"
+file = "auth/auth-pki.png"
+pages = ["authentication/pki.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "auth-proxy"
+file = "auth/auth-proxy.png"
+pages = ["authentication/proxy.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "auth-saml"
+file = "auth/auth-saml.png"
+pages = ["authentication/saml.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "auth-scim"
+file = "auth/auth-scim.png"
+pages = ["authentication/scim.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "auth-service-tokens"
+file = "auth/auth-service-tokens.png"
+pages = ["authentication/service-tokens.md", "user-guide/admin-authentication-settings.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "auth-sessions-tab"
+file = "auth/auth-sessions-tab.png"
+pages = ["authentication/overview.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "auth-settings-tabs"
+file = "auth/auth-settings-tabs.png"
+pages = ["user-guide/admin-authentication-settings.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "legal-operator-acknowledgment"
+file = "auth/legal-operator-acknowledgment.png"
+pages = ["legal/legal-documents.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "02-chat-conversation-with-citations"
+file = "chat/02-chat-conversation-with-citations.png"
+pages = ["features/rag-chat.md", "user-guide/chatting-with-transcripts.md"]
+route = "/chat"
+actions = []
+theme = "dark"
+crop = ""
+requires = "llm"
+
+[[shot]]
+id = "03-chat-scope-picker"
+file = "chat/03-chat-scope-picker.png"
+pages = ["features/rag-chat.md", "user-guide/chatting-with-transcripts.md"]
+route = "/chat"
+actions = []
+theme = "dark"
+crop = ""
+requires = "llm"
+
+[[shot]]
+id = "04-projects-sidebar"
+file = "chat/04-projects-sidebar.png"
+pages = ["user-guide/chatting-with-transcripts.md"]
+route = "/chat"
+actions = []
+theme = "dark"
+crop = ""
+requires = "llm"
+
+[[shot]]
+id = "chat-empty-state"
+file = "chat/chat-empty-state.png"
+pages = ["features/rag-chat.md", "user-guide/chatting-with-transcripts.md"]
+route = "/chat"
+actions = []
+theme = "dark"
+crop = ""
+requires = "llm"
+
+[[shot]]
+id = "chat-scope-picker"
+file = "chat/chat-scope-picker.png"
+pages = ["features/rag-chat.md", "user-guide/chatting-with-transcripts.md"]
+route = "/chat"
+actions = []
+theme = "dark"
+crop = ""
+requires = "llm"
+
+[[shot]]
+id = "34-legal-hold-badge"
+file = "gallery/34-legal-hold-badge.png"
+pages = ["user-guide/legal-holds.md"]
+route = "/"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "collections-add-files"
+file = "gallery/collections-add-files.png"
+pages = ["user-guide/collections.md"]
+route = "/"
+actions = []
+theme = "dark"
+crop = "[role=dialog]"
+requires = "none"
+
+[[shot]]
+id = "collections-manage"
+file = "gallery/collections-manage.png"
+pages = ["user-guide/collections.md"]
+route = "/"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "collections-share-dialog"
+file = "gallery/collections-share-dialog.png"
+pages = ["user-guide/collections.md"]
+route = "/"
+actions = []
+theme = "dark"
+crop = "[role=dialog]"
+requires = "none"
+
+[[shot]]
+id = "gallery-bulk-actions"
+file = "gallery/gallery-bulk-actions.png"
+pages = ["user-guide/managing-files.md"]
+route = "/"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "gallery-empty-first-login"
+file = "gallery/gallery-empty-first-login.png"
+pages = ["getting-started/quick-start.md"]
+route = "/"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "gallery-filter-sidebar"
+file = "gallery/gallery-filter-sidebar.png"
+pages = ["user-guide/search-and-filters.md"]
+route = "/"
+actions = []
+theme = "dark"
+crop = "[role=dialog]"
+requires = "none"
+
+[[shot]]
+id = "gallery-overview"
+file = "gallery/gallery-overview.png"
+pages = ["installation/small-business-lan.md", "user-guide/search-and-filters.md"]
+route = "/"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "gallery-processing-notifications"
+file = "gallery/gallery-processing-notifications.png"
+pages = ["getting-started/first-transcription.md"]
+route = "/"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "tags-manager"
+file = "gallery/tags-manager.png"
+pages = ["user-guide/tags.md"]
+route = "/"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "trash-page"
+file = "gallery/trash-page.png"
+pages = ["user-guide/trash.md"]
+route = "/"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "about-dialog"
+file = "info/about-dialog.png"
+pages = ["user-guide/notifications-and-about.md"]
+route = "/file-status"
+actions = []
+theme = "dark"
+crop = "[role=dialog]"
+requires = "none"
+
+[[shot]]
+id = "file-status-dashboard"
+file = "info/file-status-dashboard.png"
+pages = ["user-guide/managing-files.md"]
+route = "/file-status"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "file-status-task-details"
+file = "info/file-status-task-details.png"
+pages = ["user-guide/managing-files.md"]
+route = "/file-status"
+actions = []
+theme = "dark"
+crop = "[role=dialog]"
+requires = "none"
+
+[[shot]]
+id = "notifications-panel"
+file = "info/notifications-panel.png"
+pages = ["getting-started/first-transcription.md", "user-guide/notifications-and-about.md"]
+route = "/file-status"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "delete-confirmation"
+file = "llm-connections/delete-confirmation.png"
+pages = ["features/bring-your-own-model.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "llm"
+
+[[shot]]
+id = "model-step"
+file = "llm-connections/model-step.png"
+pages = ["features/bring-your-own-model.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "llm"
+
+[[shot]]
+id = "task-panel"
+file = "llm-connections/task-panel.png"
+pages = ["features/bring-your-own-model.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "llm"
+
+[[shot]]
+id = "test-failure"
+file = "llm-connections/test-failure.png"
+pages = ["features/bring-your-own-model.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "llm"
+
+[[shot]]
+id = "test-success"
+file = "llm-connections/test-success.png"
+pages = ["features/bring-your-own-model.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "llm"
+
+[[shot]]
+id = "file-processing-details"
+file = "processing/file-processing-details.png"
+pages = ["user-guide/uploading-files.md"]
+route = "/files"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "search-empty"
+file = "search/search-empty.png"
+pages = ["user-guide/search-and-filters.md"]
+route = "/search"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "search-results"
+file = "search/search-results.png"
+pages = ["user-guide/search-and-filters.md"]
+route = "/search"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "24-tag-delete-confirmation"
+file = "settings/24-tag-delete-confirmation.png"
+pages = ["user-guide/tags.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "admin-chat-settings"
+file = "settings/admin-chat-settings.png"
+pages = ["features/chat-settings.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "llm"
+
+[[shot]]
+id = "admin-data-integrity"
+file = "settings/admin-data-integrity.png"
+pages = ["user-guide/admin-search-and-data.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "admin-file-retention"
+file = "settings/admin-file-retention.png"
+pages = ["user-guide/admin-search-and-data.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "admin-invite-user"
+file = "settings/admin-invite-user.png"
+pages = ["authentication/email-delivery.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = "[role=dialog]"
+requires = "none"
+
+[[shot]]
+id = "admin-legal-hold-place"
+file = "settings/admin-legal-hold-place.png"
+pages = ["user-guide/legal-holds.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "admin-legal-holds-list"
+file = "settings/admin-legal-holds-list.png"
+pages = ["user-guide/legal-holds.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "admin-search-indexing"
+file = "settings/admin-search-indexing.png"
+pages = ["configuration/neural-search-hybrid.md", "configuration/neural-search-setup.md", "configuration/neural-search-troubleshooting.md", "user-guide/admin-search-and-data.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "admin-settings-sidebar"
+file = "settings/admin-settings-sidebar.png"
+pages = ["operations/support-access.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "admin-system-stats"
+file = "settings/admin-system-stats.png"
+pages = ["user-guide/admin-panel.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "admin-task-health"
+file = "settings/admin-task-health.png"
+pages = ["user-guide/admin-search-and-data.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "admin-users"
+file = "settings/admin-users.png"
+pages = ["operations/org-content-transfer.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "admin-voiceprint-upgrade"
+file = "settings/admin-voiceprint-upgrade.png"
+pages = ["operations/voiceprint-upgrade.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "audit-log-record-protection"
+file = "settings/audit-log-record-protection.png"
+pages = ["operations/audit-integrity.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = "[role=dialog]"
+requires = "none"
+
+[[shot]]
+id = "legal-documents-settings"
+file = "settings/legal-documents-settings.png"
+pages = ["legal/legal-documents.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "legal-processing-gate"
+file = "settings/legal-processing-gate.png"
+pages = ["configuration/legal-processing-gate.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = "[role=dialog]"
+requires = "none"
+
+[[shot]]
+id = "llm-connections-connect"
+file = "settings/llm-connections-connect.png"
+pages = ["features/bring-your-own-model.md", "operations/self-hosted-llm.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "llm"
+
+[[shot]]
+id = "llm-connections-list"
+file = "settings/llm-connections-list.png"
+pages = ["features/bring-your-own-model.md", "features/llm-integration.md", "user-guide/without-an-ai-model.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "llm"
+
+[[shot]]
+id = "llm-connections-provider-picker"
+file = "settings/llm-connections-provider-picker.png"
+pages = ["features/bring-your-own-model.md", "features/llm-provider-notes.md", "operations/self-hosted-llm.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "llm"
+
+[[shot]]
+id = "privacy-consent-tab"
+file = "settings/privacy-consent-tab.png"
+pages = ["compliance/admin-guide.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "privacy-my-data"
+file = "settings/privacy-my-data.png"
+pages = ["compliance/user-guide.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "privacy-my-exports"
+file = "settings/privacy-my-exports.png"
+pages = ["compliance/user-guide.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = "[role=dialog]"
+requires = "none"
+
+[[shot]]
+id = "privacy-notice-override"
+file = "settings/privacy-notice-override.png"
+pages = ["compliance/templates/consent-wording.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = "[role=dialog]"
+requires = "none"
+
+[[shot]]
+id = "privacy-policy-tab"
+file = "settings/privacy-policy-tab.png"
+pages = ["compliance/admin-guide.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "privacy-presets-preview"
+file = "settings/privacy-presets-preview.png"
+pages = ["compliance/admin-guide.md", "compliance/presets.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = "[role=dialog]"
+requires = "none"
+
+[[shot]]
+id = "privacy-requests-tab"
+file = "settings/privacy-requests-tab.png"
+pages = ["compliance/admin-guide.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "privacy-retention-tab"
+file = "settings/privacy-retention-tab.png"
+pages = ["compliance/admin-guide.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "settings-ai-summarization-prompts"
+file = "settings/settings-ai-summarization-prompts.png"
+pages = ["operations/prompt-engineering.md", "user-guide/ai-summarization.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "llm"
+
+[[shot]]
+id = "settings-ai-usage"
+file = "settings/settings-ai-usage.png"
+pages = ["features/usage-tracking.md", "user-guide/ai-summarization.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "llm"
+
+[[shot]]
+id = "settings-asr-engine"
+file = "settings/settings-asr-engine.png"
+pages = ["features/transcription.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "settings-cloud-asr-providers"
+file = "settings/settings-cloud-asr-providers.png"
+pages = ["features/cloud-asr-providers.md", "features/cloud-asr-setup-api-key.md", "features/cloud-asr-setup-openai.md", "features/cloud-asr-setup-platforms.md", "features/cloud-asr-testing.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "settings-content-redaction"
+file = "settings/settings-content-redaction.png"
+pages = ["features/content-redaction.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "settings-erase-my-account"
+file = "settings/settings-erase-my-account.png"
+pages = ["authentication/mfa.md", "user-guide/erase-my-account.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "settings-interface-language"
+file = "settings/settings-interface-language.png"
+pages = ["user-guide/admin-panel.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "settings-licence-dialog"
+file = "settings/settings-licence-dialog.png"
+pages = ["features/local-transcription-models.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = "[role=dialog]"
+requires = "none"
+
+[[shot]]
+id = "settings-media-playback"
+file = "settings/settings-media-playback.png"
+pages = ["user-guide/playing-media.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = "[role=dialog]"
+requires = "none"
+
+[[shot]]
+id = "settings-model-library"
+file = "settings/settings-model-library.png"
+pages = ["features/local-transcription-models.md", "features/model-precision.md", "features/whisper-models.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "settings-model-precision"
+file = "settings/settings-model-precision.png"
+pages = ["features/model-precision.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "settings-processing-pipeline"
+file = "settings/settings-processing-pipeline.png"
+pages = ["getting-started/first-transcription.md", "user-guide/uploading-files.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "settings-redaction-policy"
+file = "settings/settings-redaction-policy.png"
+pages = ["features/content-redaction.md", "features/privacy-controls.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "settings-search-spaces"
+file = "settings/settings-search-spaces.png"
+pages = ["operations/embedding-spaces.md", "operations/embeddings-server.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "settings-speaker-detection"
+file = "settings/settings-speaker-detection.png"
+pages = ["features/speaker-diarization.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "settings-speaker-engine-boundary"
+file = "settings/settings-speaker-engine-boundary.png"
+pages = ["features/boundary-correction.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "settings-speaker-recognition-card"
+file = "settings/settings-speaker-recognition-card.png"
+pages = ["features/privacy-controls.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = "[role=dialog]"
+requires = "none"
+
+[[shot]]
+id = "settings-speaker-voice-attributes"
+file = "settings/settings-speaker-voice-attributes.png"
+pages = ["features/privacy-controls.md", "features/speaker-diarization.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "settings-usage-report"
+file = "settings/settings-usage-report.png"
+pages = ["operations/telemetry.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "watch-sources-add"
+file = "settings/watch-sources-add.png"
+pages = ["user-guide/watch-sources.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "watch"
+
+[[shot]]
+id = "watch-sources-global-settings"
+file = "settings/watch-sources-global-settings.png"
+pages = ["user-guide/watch-sources.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "watch"
+
+[[shot]]
+id = "watch-sources-list"
+file = "settings/watch-sources-list.png"
+pages = ["user-guide/watch-sources.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "watch"
+
+[[shot]]
+id = "privacy-speaker-profile-consent"
+file = "speakers/privacy-speaker-profile-consent.png"
+pages = ["compliance/user-guide.md"]
+route = "/speakers"
+actions = []
+theme = "dark"
+crop = "[role=dialog]"
+requires = "none"
+
+[[shot]]
+id = "speakers-clusters"
+file = "speakers/speakers-clusters.png"
+pages = ["user-guide/speaker-management.md"]
+route = "/speakers"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "speakers-editor-panel"
+file = "speakers/speakers-editor-panel.png"
+pages = ["getting-started/first-transcription.md", "user-guide/speaker-management.md"]
+route = "/speakers"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "speakers-merge-dialog"
+file = "speakers/speakers-merge-dialog.png"
+pages = ["user-guide/speaker-management.md"]
+route = "/speakers"
+actions = []
+theme = "dark"
+crop = "[role=dialog]"
+requires = "none"
+
+[[shot]]
+id = "speakers-review-tab"
+file = "speakers/speakers-review-tab.png"
+pages = ["user-guide/speaker-management.md"]
+route = "/speakers"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "speakers-voice-match-suggestions"
+file = "speakers/speakers-voice-match-suggestions.png"
+pages = ["getting-started/first-transcription.md", "user-guide/speaker-management.md"]
+route = "/speakers"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "09-legal-hold-banner"
+file = "transcript/09-legal-hold-banner.png"
+pages = ["user-guide/legal-holds.md"]
+route = "/files"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "10-comment-with-timestamp"
+file = "transcript/10-comment-with-timestamp.png"
+pages = ["user-guide/search-and-filters.md"]
+route = "/files"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "12-document-export-dialog"
+file = "transcript/12-document-export-dialog.png"
+pages = ["user-guide/exporting-transcripts.md"]
+route = "/files"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "transcript-collections-panel"
+file = "transcript/transcript-collections-panel.png"
+pages = ["user-guide/collections.md"]
+route = "/files"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "transcript-export-menu"
+file = "transcript/transcript-export-menu.png"
+pages = ["getting-started/first-transcription.md"]
+route = "/files"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "transcript-file-page"
+file = "transcript/transcript-file-page.png"
+pages = ["getting-started/first-transcription.md", "user-guide/playing-media.md"]
+route = "/files"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "transcript-tag-editor"
+file = "transcript/transcript-tag-editor.png"
+pages = ["user-guide/tags.md"]
+route = "/files"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "02-move-to-trash-confirm"
+file = "trash/02-move-to-trash-confirm.png"
+pages = ["user-guide/trash.md"]
+route = "/trash"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "import-transcript-dialog"
+file = "upload/import-transcript-dialog.png"
+pages = ["features/transcript-import.md"]
+route = "/"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "upload-add-media-file"
+file = "upload/upload-add-media-file.png"
+pages = ["getting-started/first-transcription.md", "user-guide/uploading-files.md"]
+route = "/"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "upload-add-media-record"
+file = "upload/upload-add-media-record.png"
+pages = ["getting-started/first-transcription.md", "user-guide/uploading-files.md"]
+route = "/"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "upload-add-media-review"
+file = "upload/upload-add-media-review.png"
+pages = ["getting-started/first-transcription.md", "user-guide/uploading-files.md"]
+route = "/"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "upload-add-media-url"
+file = "upload/upload-add-media-url.png"
+pages = ["getting-started/first-transcription.md", "user-guide/uploading-files.md"]
+route = "/"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "upload-speakers-consent-step"
+file = "upload/upload-speakers-consent-step.png"
+pages = ["features/privacy-controls.md"]
+route = "/"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"
+
+[[shot]]
+id = "live-start"
+file = "workflow/live-start.png"
+pages = ["user-guide/live-transcription.md"]
+route = "/live"
+actions = []
+theme = "dark"
+crop = ""
+requires = "mic"
+
+# marker id: image link replaces the marker once the file exists
+[[shot]]
+id = "watch-sources-history"
+file = "settings/watch-sources-history.png"
+pages = ["user-guide/watch-sources.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "watch"
+
+# marker id: image link replaces the marker once the file exists
+[[shot]]
+id = "grafana-dashboards"
+file = "operations/grafana-dashboards.png"
+pages = ["operations/monitoring.md"]
+route = "/"
+actions = []
+theme = "dark"
+crop = ""
+requires = "grafana"
+
+# marker id: image link replaces the marker once the file exists
+[[shot]]
+id = "grafana-backend-ops"
+file = "operations/grafana-backend-ops.png"
+pages = ["operations/monitoring.md"]
+route = "/"
+actions = []
+theme = "dark"
+crop = ""
+requires = "grafana"
+
+# marker id: image link replaces the marker once the file exists
+[[shot]]
+id = "transcript-ai-summary"
+file = "ai-features/transcript-ai-summary.png"
+pages = ["getting-started/first-transcription.md", "user-guide/ai-summarization.md"]
+route = "/files"
+actions = []
+theme = "dark"
+crop = ""
+requires = "llm"
+
+# marker id: image link replaces the marker once the file exists
+[[shot]]
+id = "ai-summary-sections"
+file = "ai-features/ai-summary-sections.png"
+pages = ["user-guide/ai-summarization.md"]
+route = "/files"
+actions = []
+theme = "dark"
+crop = ""
+requires = "llm"
+
+# marker id: image link replaces the marker once the file exists
+[[shot]]
+id = "live-session"
+file = "workflow/live-session.png"
+pages = ["user-guide/live-transcription.md"]
+route = "/live"
+actions = []
+theme = "dark"
+crop = ""
+requires = "mic"
+
+# marker id: image link replaces the marker once the file exists
+[[shot]]
+id = "chat-conversation-citations"
+file = "chat/chat-conversation-citations.png"
+pages = ["features/rag-chat.md", "user-guide/chatting-with-transcripts.md"]
+route = "/chat"
+actions = []
+theme = "dark"
+crop = ""
+requires = "llm"
+
+# marker id: image link replaces the marker once the file exists
+[[shot]]
+id = "chat-projects-sidebar"
+file = "chat/chat-projects-sidebar.png"
+pages = ["user-guide/chatting-with-transcripts.md"]
+route = "/chat"
+actions = []
+theme = "dark"
+crop = ""
+requires = "llm"
+
+# marker id: image link replaces the marker once the file exists
+[[shot]]
+id = "chat-sources-panel"
+file = "chat/chat-sources-panel.png"
+pages = ["user-guide/chatting-with-transcripts.md"]
+route = "/chat"
+actions = []
+theme = "dark"
+crop = ""
+requires = "llm"
+
+[[shot]]
+id = "sharing-groups"
+file = "sharing/sharing-groups.png"
+pages = ["user-guide/collections.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "share"
+
+[[shot]]
+id = "sharing-shared-collection"
+file = "sharing/sharing-shared-collection.png"
+pages = ["user-guide/collections.md"]
+route = "/"
+actions = []
+theme = "dark"
+crop = ""
+requires = "share"
+
+[[shot]]
+id = "sharing-shared-speakers"
+file = "sharing/sharing-shared-speakers.png"
+pages = ["user-guide/collections.md"]
+route = "/speakers"
+actions = []
+theme = "dark"
+crop = ""
+requires = "share"
+
+[[shot]]
+id = "sharing-shared-prompts"
+file = "sharing/sharing-shared-prompts.png"
+pages = ["user-guide/collections.md"]
+route = "/settings"
+actions = []
+theme = "dark"
+crop = ""
+requires = "share"
+
+# GIF assembled with capture-gif.sh from the gallery, add-media and notifications scenes
+[[shot]]
+id = "opentranscribe-workflow"
+file = "../opentranscribe-workflow.gif"
+pages = ["../src/pages/index.tsx", "../../README.md"]
+route = "/"
+actions = []
+theme = "dark"
+crop = ""
+requires = "none"

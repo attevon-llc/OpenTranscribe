@@ -9,7 +9,8 @@
 # podcast clips with political talk whose filenames leaked into the images (#43). The slice is
 # imported with its PRECOMPUTED transcripts and conversations (`demo_seed import`), so the seed
 # runs no speech recognition and needs no GPU. The bundle lives outside the repository, like the
-# demo's: name it with DEMO_SEED_BUNDLE (the variable scripts/ops/demo/demo-reset.sh reads).
+# demo's: name it with DEMO_SEED_BUNDLE (the variable scripts/ops/demo/demo-reset.sh reads); unset, it
+# defaults to <main checkout>/benchmark/demo-seed-bundle when that folder holds manifest.json.
 #
 # REPORT_PY is enough here: `demo_seed subset` is stdlib-only, so the manifest can be derived in
 # CI and in a checkout without backend/venv.
@@ -38,11 +39,18 @@ _demo_seed_subset() {
 # and refused HERE, before a multi-minute stack start, when the bundle is missing, is another
 # version than the corpus pins, or does not hold every item with an allowed licence.
 derive_seed_manifest() {
-    local bundle="${DEMO_SEED_BUNDLE:-}" fields lines line count=0
+    local bundle="${DEMO_SEED_BUNDLE:-}" fields lines line count=0 home
+    if [[ -z "$bundle" ]]; then
+        # shellcheck source=scripts/lib/model-cache-dir.sh
+        source "$REPO_ROOT/scripts/lib/model-cache-dir.sh"
+        home="$(model_cache_main_root "$REPO_ROOT")/benchmark/demo-seed-bundle"
+        if [[ -f "$home/manifest.json" ]]; then bundle="$home"; fi
+    fi
     [[ -n "$REPORT_PY" ]] || die "no python interpreter for the seed corpus (neither \
 backend/venv nor python3 on PATH)" "$EXIT_PRECONDITION"
     if [[ -z "$bundle" || ! -f "$bundle/manifest.json" ]]; then
-        die "DEMO_SEED_BUNDLE must name the demo seed bundle (a directory with manifest.json); \
+        die "DEMO_SEED_BUNDLE must name the demo seed bundle (a directory with manifest.json; unset, \
+benchmark/demo-seed-bundle in the main checkout is used when it holds one); \
 baselines are photographed against its neutral slice in ${VISUAL_SEED_CORPUS#"$REPO_ROOT"/}, \
 never the benchmark corpus. Example: DEMO_SEED_BUNDLE=/path/to/demo-bundle $0 --reason ..." \
             "$EXIT_PRECONDITION"

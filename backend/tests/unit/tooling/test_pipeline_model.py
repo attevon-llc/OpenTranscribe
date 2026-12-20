@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -57,7 +58,11 @@ def test_a_good_table_loads_with_its_deps(tmp_path: Path) -> None:
         (_row("a", 'deps = ["nope"]'), "unknown dependency 'nope'"),
         (_row("a") + _row("a"), "duplicate leg ids: a"),
         (_row("a", 'resources = ["gpu3"]'), "unknown resource 'gpu3'"),
-        (_row("a", 'resources = ["gpu", "gpu2"]'), "name one of gpu, gpu2"),
+        (_row("a", 'resources = ["gpu", "gpu:2"]'), "name one GPU resource"),
+        (_row("a", 'resources = ["gpu2"]'), "unknown resource 'gpu2'"),
+        (_row("a", 'resources = ["gpu:0"]'), "unknown resource 'gpu:0'"),
+        (_row("a", 'after = ["ghost"]'), "unknown after leg 'ghost'"),
+        (_row("a", 'after = ["b"]') + _row("b", 'deps = ["a"]'), "dependency cycle"),
         (_row("a", 'track = "A"\ncpu = 5'), "cpu 5 exceeds track A (4)"),
         (_row("a", 'track = "Z"'), "unknown track 'Z'"),
         (_row("a", 'contract = "loose"'), "contract 'loose'"),
@@ -115,3 +120,20 @@ def test_a_group_leg_gets_one_shard_per_hook_of_its_stage(tmp_path: Path) -> Non
     assert first.modes == ("prep",)
     assert first.command.startswith("env OT_PRECOMMIT_LOCK=.test-matrix/pipeline/locks/")
     assert model.duplicate_commands(list(table.legs.values()), {"version": "1", "head": "h"}) == []
+
+
+def test_the_shipped_table_holds_release_gate_only_on_preflight_and_verify() -> None:
+    """Siblings of one run share OT_PIPELINE_RUN_ID, which the competitor check accepts."""
+    table = model.load(PIPELINE / "legs.toml")
+    gated = sorted(leg.id for leg in table.legs.values() if "release-gate" in leg.resources)
+    assert gated == ["preflight", "verify"]
+    assert table.legs["2b"].gpu_slots == 2
+    assert table.legs["test"].sharded
+
+
+def test_gpu_resources_name_their_slot_count() -> None:
+    def leg(*resources: str) -> Any:
+        return model.Leg("x", "", "true", ("check",), 10, 1, resources=resources)
+
+    assert [leg(*r).gpu_slots for r in ((), ("gpu",), ("gpu:3",), ("gpu:shards",))] == [0, 1, 3, 4]
+    assert leg("gpu:2", "stock", "ports:a-1").singletons == ("stock", "ports:a-1")

@@ -4052,6 +4052,7 @@ backend/tests/unit/tooling/test_pipeline_cache_matrix.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_cache_release.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_cache_tidy.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_dry_run.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_pipeline_early.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_exclusive.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_hooks.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_pipeline_impact.py	keep	keep	-	-	-	keep	-

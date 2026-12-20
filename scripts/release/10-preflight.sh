@@ -196,29 +196,12 @@ fi
 # missing or silent fixture fails the rehearsal for a reason unrelated to the
 # release — after the stack is already up and an upload has been attempted.
 TEST_MEDIA_DIR="${TEST_MEDIA_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/test-media}"
-if [[ ! -d "$TEST_MEDIA_DIR" ]]; then
-    record release-test-media fail \
-        "no fixtures at $TEST_MEDIA_DIR (rehearse would fail at upload)" \
-        "./scripts/release-tests/provision-test-media.sh"
+# The rule (audio and a video under 5 MB, the video for the thumbnail check) lives once, in
+# scripts/pipeline/early.py, which the pipeline's early-check leg runs as well.
+if media_problem="$(python3 scripts/pipeline/early.py media "$TEST_MEDIA_DIR")"; then
+    record release-test-media pass
 else
-    media_count=$(find "$TEST_MEDIA_DIR" -maxdepth 1 -type f \
-        \( -iname '*.mp3' -o -iname '*.m4a' -o -iname '*.mp4' -o -iname '*.wav' \
-        -o -iname '*.flac' -o -iname '*.ogg' \) -size -5M 2>/dev/null | wc -l)
-    video_count=$(find "$TEST_MEDIA_DIR" -maxdepth 1 -type f \
-        \( -iname '*.mp4' -o -iname '*.mov' -o -iname '*.webm' -o -iname '*.mkv' -o -iname '*.m4v' \) \
-        -size -5M 2>/dev/null | wc -l)
-    if [[ "$media_count" -ge 1 && "$video_count" -ge 1 ]]; then
-        record release-test-media pass
-    elif [[ "$media_count" -ge 1 ]]; then
-        # Thumbnails are only generated for video; no video means fc_check_thumbnail fails in rehearse.
-        record release-test-media fail \
-            "$TEST_MEDIA_DIR has no video under 5 MB (the thumbnail check needs one)" \
-            "./scripts/release-tests/provision-test-media.sh"
-    else
-        record release-test-media fail \
-            "$TEST_MEDIA_DIR has no media under 5 MB" \
-            "./scripts/release-tests/provision-test-media.sh"
-    fi
+    record release-test-media fail "$media_problem" "./scripts/release-tests/provision-test-media.sh"
 fi
 
 # ── Disk ───────────────────────────────────────────────────────────────────

@@ -8,80 +8,41 @@ env file the generator writes, and against the same file with one value made ins
 
 from __future__ import annotations
 
-import os
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
 from tests.unit.tooling._pipeline_pkg import ROOT
+from tests.unit.tooling._pipeline_pkg import load
 
-TEMPLATE_LIB = ROOT / "scripts/release-tests/lib/env-template.sh"
-BACKEND = ROOT / "backend"
-
-_CHECK = (
-    "from app.core.startup_validation import _validate_production_secrets as check\n"
-    "check()\n"
-    "print('ok')\n"
-)
+early = load("early")
 
 
-def _generate(dest: Path, example: Path | None = None) -> dict[str, str]:
-    """Run the shell generator on .env.example and parse the file it wrote."""
-    src = example or ROOT / ".env.example"
-    subprocess.run(
-        ["bash", "-c", f'source "{TEMPLATE_LIB}" && et_write_prod_env "{src}" "{dest}"'],
-        check=True,
-        capture_output=True,
-        timeout=60,
-    )
-    return _parse(dest)
+def _generate(dest: Path) -> dict[str, str]:
+    values: dict[str, str] = early.generate_prod_env(dest)
+    return values
 
 
 def _parse(path: Path) -> dict[str, str]:
-    out: dict[str, str] = {}
+    values: dict[str, str] = {}
     for line in path.read_text().splitlines():
         if line and not line.startswith("#") and "=" in line:
             key, _, value = line.partition("=")
-            out[key] = value
-    return out
+            values[key] = value
+    return values
 
 
 def _boot_check(values: dict[str, str], tmp_path: Path) -> subprocess.CompletedProcess[str]:
-    """What the container sees: the .env values as environment, nothing from the caller's environment.
-
-    Runs in a directory with no ``.env`` of its own: Settings reads ``./.env`` too and treats an empty
-    variable as unset, so a stray file would fill in the value a case blanked.
-    """
-    workdir = tmp_path / "cwd"
-    workdir.mkdir(exist_ok=True)
-    env = {
-        "PATH": os.environ["PATH"],
-        "PYTHONPATH": str(BACKEND),
-        "PYTHONWARNINGS": "ignore",
-        # Settings creates its working directories at import; the container's /app is not on this host.
-        "DATA_DIR": str(tmp_path / "data"),
-        "MODELS_DIR": str(tmp_path / "models"),
-        "TEMP_DIR": str(tmp_path / "temp"),
-        **values,
-    }
-    return subprocess.run(
-        [sys.executable, "-c", _CHECK],
-        cwd=workdir,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=120,
-        check=False,
-    )
+    done: subprocess.CompletedProcess[str] = early.boot_check(values, tmp_path)
+    return done
 
 
 def test_the_generated_env_boots_the_hardened_backend(tmp_path: Path) -> None:
     values = _generate(tmp_path / "generated.env")
     assert values["ENVIRONMENT"] == "production"
     res = _boot_check(values, tmp_path)
-    assert res.returncode == 0 and "ok" in res.stdout, res.stderr[-800:]
+    assert res.returncode == 0, res.stderr[-800:]
 
 
 def test_the_untouched_template_is_refused(tmp_path: Path) -> None:

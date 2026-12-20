@@ -242,6 +242,7 @@ include_router_with_consistency(
     prefix="/org-admin",
     tags=["org-admin"],
     capability="organizations",
+    platform_admin_bypass=False,
     refuse_under_grant=True,
 )
 
@@ -261,6 +262,7 @@ include_router_with_consistency(
     prefix="/org-admin",
     tags=["org-admin"],
     capability="organizations",
+    platform_admin_bypass=False,
     refuse_under_grant=True,
 )
 # Hand the organization to another administrator (v468): owner only, refused under a grant.
@@ -269,6 +271,7 @@ include_router_with_consistency(
     prefix="/org-admin",
     tags=["org-admin"],
     capability="organizations",
+    platform_admin_bypass=False,
     refuse_under_grant=True,
 )
 # Organization-scoped quarantine/release (issue #1253). Its own capability so a deployment

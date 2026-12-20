@@ -341,6 +341,7 @@ def get_capabilities(request: RequestScope | None = None) -> dict[str, bool]:
 #: for the same reason.
 NO_PLATFORM_BYPASS: frozenset[str] = frozenset(
     {
+        "organizations",  # org erasure and ownership: no organization mode, no staff exception
         "org.takedown",
         "org.audit_logs",
         "org.legal_hold",

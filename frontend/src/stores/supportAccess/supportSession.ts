@@ -131,8 +131,14 @@ async function load(uuid: string): Promise<{ grant: SupportGrant; skewMs: number
   return { grant, skewMs: Number.isNaN(serverMs) ? 0 : serverMs - Date.now() };
 }
 
+/** Support access exists only on a multi-tenant deployment with `organizations` on (fail-closed). */
+function supportAccessAvailable(): boolean {
+  const caps = get(capabilities);
+  return caps.tenancyMode === 'multi' && caps.capabilities?.organizations === true;
+}
+
 async function start(uuid: string, redirect: boolean): Promise<boolean> {
-  if (get(capabilities).tenancyMode !== 'multi') return false;
+  if (!supportAccessAvailable()) return false;
   let loaded: { grant: SupportGrant; skewMs: number };
   try {
     loaded = await load(uuid);
@@ -170,7 +176,7 @@ async function start(uuid: string, redirect: boolean): Promise<boolean> {
 
 /** Begin acting under `grantUuid`. Returns false (after a toast) when it cannot start. */
 async function activate(grantUuid: string): Promise<boolean> {
-  if (get(capabilities).tenancyMode !== 'multi') return false;
+  if (!supportAccessAvailable()) return false;
   const ok = await start(grantUuid, true);
   if (!ok) toastStore.error(get(t)('supportAccess.session.activateFailed'));
   return ok;

@@ -46,7 +46,11 @@ function grant(over: Record<string, unknown> = {}) {
 }
 
 function setMode(mode: 'multi' | 'single' | undefined) {
-  capabilities.update((s) => ({ ...s, tenancyMode: mode }));
+  capabilities.update((s) => ({
+    ...s,
+    tenancyMode: mode,
+    capabilities: { ...s.capabilities, organizations: true },
+  }));
 }
 
 beforeEach(() => {
@@ -84,6 +88,22 @@ describe('supportSession.activate', () => {
     expect(h.getGrant).not.toHaveBeenCalled();
     expect(get(supportSession).active).toBe(false);
     expect(getSupportAccessHeaders('/files/x')).toEqual({});
+  });
+
+  it('refuses on a multi-tenant stack whose organizations capability is off', async () => {
+    capabilities.update((s) => ({
+      ...s,
+      capabilities: { ...s.capabilities, organizations: false },
+    }));
+    expect(await supportSession.activate(UUID)).toBe(false);
+    expect(h.getGrant).not.toHaveBeenCalled();
+    expect(get(supportSession).active).toBe(false);
+  });
+
+  it('refuses when the organizations capability is missing (fail closed)', async () => {
+    capabilities.update((s) => ({ ...s, capabilities: {} }));
+    expect(await supportSession.activate(UUID)).toBe(false);
+    expect(h.getGrant).not.toHaveBeenCalled();
   });
 
   it('refuses when the mode is not yet known (fail closed)', async () => {
@@ -291,7 +311,11 @@ describe('supportSession.restoring (reload hold)', () => {
   async function freshStore() {
     vi.resetModules();
     const caps = await import('$stores/capabilities');
-    caps.capabilities.update((s) => ({ ...s, tenancyMode: 'multi' }));
+    caps.capabilities.update((s) => ({
+      ...s,
+      tenancyMode: 'multi',
+      capabilities: { ...s.capabilities, organizations: true },
+    }));
     const headers = await import('$lib/supportAccess/headers');
     return { ...(await import('./supportSession')), headers };
   }

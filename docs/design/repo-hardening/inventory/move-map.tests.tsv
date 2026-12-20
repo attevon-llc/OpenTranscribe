@@ -99,6 +99,7 @@ backend/tests/api/privacy_purge/test_privacy_purge_reverify_command.py	keep	keep
 backend/tests/api/privacy_purge/test_privacy_purge_scopes.py	keep	keep	-	-	-	keep	-
 backend/tests/api/public_api/test_file_and_task_routes.py	keep	keep	-	-	-	keep	-
 backend/tests/api/public_api/test_maintenance_routes.py	keep	keep	-	-	-	keep	-
+backend/tests/api/public_api/test_org_and_erasure_routes.py	keep	keep	-	-	-	keep	-
 backend/tests/api/public_api/test_timing_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_admin_approvals.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_admin_audit_export.py	keep	keep	-	-	-	keep	-
@@ -1228,6 +1229,7 @@ backend/tests/parity/ledger/README.md	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/a8b2.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/a8p.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/a9a.tsv	keep	keep	-	-	-	keep	-
+backend/tests/parity/ledger/a9b.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/a9c2.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/b4-spikes.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/be-10a.tsv	keep	keep	-	-	-	keep	-

@@ -9,8 +9,9 @@ The rule, in one place:
 
 * the file's owner (uploader);
 * an ``org:admin`` of the file's organization, acting in that organization;
-* a platform admin, in single-tenant mode only (``PlatformBypass``; in multi-tenant mode
-  only through a support-access grant with write access).
+* a platform admin, in single-tenant mode only (``PlatformBypass``). In multi-tenant mode a
+  support-access grant with write access may move a file to the trash, but never deletes it
+  forever: ``DELETE /files/{uuid}/purge`` and ``POST /files/trash/empty`` refuse under a grant.
 
 A personal (org-less) file therefore has exactly one non-admin deleter: its
 owner. An editor share keeps every edit right and loses only delete.

@@ -75,7 +75,8 @@ the target take effect on the next request.
 
 Under a grant, these answer `403 support_grant_action_not_permitted` (the attempt is still
 recorded): creating tenant content (uploads, URL ingestion, collections, tags, speaker profiles,
-watch sources, shares), chat and search, every download and export, and every `/api/admin` route.
+watch sources, shares), chat and search, every download and export, deleting a trashed file forever
+(`DELETE /api/files/{uuid}/purge`, `POST /api/files/trash/empty`), and every `/api/admin` route.
 
 ## Break glass
 

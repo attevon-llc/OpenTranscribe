@@ -6108,7 +6108,8 @@ export interface paths {
          * Empty Trash
          * @description Delete forever everything in the caller's trash they may purge (held files stay).
          *
-         *     403 for an organization member: in an organization only an admin deletes forever.
+         *     403 for an organization member: in an organization only an admin deletes forever, and 403
+         *     under a support-access grant (owner ruling D-009).
          */
         post: operations["empty_trash_api_files_trash_empty_post"];
         delete?: never;
@@ -6539,6 +6540,8 @@ export interface paths {
         /**
          * Purge File
          * @description Delete a trashed file forever. 409 when it is not in the trash, held or under takedown.
+         *
+         *     403 under a support-access grant: a grant never destroys tenant data (owner ruling D-009).
          */
         delete: operations["purge_file_api_files__file_uuid__purge_delete"];
         options?: never;

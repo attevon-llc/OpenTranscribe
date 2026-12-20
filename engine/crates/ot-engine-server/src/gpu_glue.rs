@@ -94,7 +94,7 @@ impl CardLedger {
         let probe: Arc<dyn VramProbe> = device.clone();
         let governor = EvictingGovernor::new(budget, probe)
             .map_err(|e| format!("the VRAM budget is not usable: {e}"))?
-            .with_events(Arc::new(MetricsSink(Arc::clone(metrics))));
+            .with_events(Arc::new(MetricsSink::new(Arc::clone(metrics), None)));
         // The live reserve is committed before any model loads, as the budget check counts it;
         // the live mount lowers it to the slots it serves.
         governor.set_live_reserve(cfg.live.reserve_mb().saturating_mul(1024 * 1024));
@@ -193,7 +193,10 @@ pub(crate) fn sampler_over(
             nvml,
             &identity,
             governor,
-            Arc::new(MetricsSink(Arc::clone(metrics))),
+            Arc::new(MetricsSink::new(
+                Arc::clone(metrics),
+                Some((identity.name.clone(), identity.uuid.clone())),
+            )),
             period,
         )
         .with_context_bytes(card.context_bytes),
@@ -207,11 +210,38 @@ fn gauge_value(bytes: u64) -> i64 {
 /// NVML samples into `ot_engine_vram_bytes{kind}`, `ot_engine_gpu_utilization_ratio` and
 /// `ot_engine_gpu_memory_used_bytes`.
 #[derive(Debug, Clone)]
-pub(crate) struct MetricsSink(pub Arc<EngineMetrics>);
+pub(crate) struct MetricsSink {
+    metrics: Arc<EngineMetrics>,
+    /// The card's name and UUID, published with each sample in the registry record.
+    card: Option<(String, String)>,
+}
+
+impl MetricsSink {
+    /// A sink over `metrics`; `card` is the name and UUID to publish samples under.
+    pub(crate) fn new(metrics: Arc<EngineMetrics>, card: Option<(String, String)>) -> Self {
+        Self { metrics, card }
+    }
+}
+
+/// Consecutive failed NVML samples after which the card is published as "not sampled".
+const SAMPLE_FAILURES_BEFORE_NOT_SAMPLED: u32 = 3;
 
 impl GpuMetricsSink for MetricsSink {
+    fn sample_failed(&self, consecutive: u32) {
+        if self.card.is_some() && consecutive == SAMPLE_FAILURES_BEFORE_NOT_SAMPLED {
+            crate::state::GPU_CARD.clear();
+            tracing::warn!(
+                consecutive,
+                "NVML sampler failing: the card is no longer published in the fleet record"
+            );
+        }
+    }
+
     fn record(&self, s: &GpuSample) {
-        let m = &self.0;
+        let m = &self.metrics;
+        if let Some((name, uuid)) = &self.card {
+            crate::state::GPU_CARD.set(crate::registry_record::GpuCard::from_sample(name, uuid, s));
+        }
         for (kind, bytes) in [
             (VramKind::NvmlUsed, s.nvml_used_bytes),
             (VramKind::NvmlTotal, s.nvml_total_bytes),
@@ -243,17 +273,17 @@ fn model_label(model: &ModelId) -> Option<ModelLabels> {
 impl ModelEvents for MetricsSink {
     fn vram_overrun(&self, model: &ModelId) {
         if let Some(labels) = model_label(model) {
-            self.0.vram_overrun.get_or_create(&labels).inc();
+            self.metrics.vram_overrun.get_or_create(&labels).inc();
         }
     }
 
     fn model_loaded(&self, model: &ModelId, loaded: bool) {
-        self.0.model_residency(model.as_str(), loaded);
+        self.metrics.model_residency(model.as_str(), loaded);
     }
 
     fn load_took(&self, model: &ModelId, took: Duration) {
         if let Some(labels) = model_label(model) {
-            self.0
+            self.metrics
                 .model_load_seconds
                 .get_or_create(&labels)
                 .observe(took.as_secs_f64());
@@ -267,7 +297,7 @@ impl ModelEvents for MetricsSink {
             EvictReason::Workspace => EvictionReasonLabel::Workspace,
         };
         if let Some(ModelLabels { model }) = model_label(model) {
-            self.0
+            self.metrics
                 .model_evictions
                 .get_or_create(&ModelEvictionLabels { model, reason })
                 .inc();
@@ -276,7 +306,7 @@ impl ModelEvents for MetricsSink {
 
     fn waited(&self, model: &ModelId, waited: Duration) {
         if let Some(labels) = model_label(model) {
-            self.0
+            self.metrics
                 .registry_wait_seconds
                 .get_or_create(&labels)
                 .observe(waited.as_secs_f64());
@@ -290,7 +320,7 @@ impl ModelEvents for MetricsSink {
             _ => LoadFailureLabel::LoadFailed,
         };
         if let Some(ModelLabels { model }) = model_label(model) {
-            self.0
+            self.metrics
                 .model_load_failures
                 .get_or_create(&ModelFailureLabels { model, reason })
                 .inc();
@@ -375,10 +405,46 @@ mod tests {
         }
     }
 
+    fn a_sample() -> GpuSample {
+        GpuSample {
+            status: ot_engine_gpu::nvml::NvmlStatus::default(),
+            nvml_used_bytes: 1,
+            nvml_total_bytes: 2,
+            leased_weights_bytes: 0,
+            leased_workspace_bytes: 0,
+            leased_index_bytes: 0,
+            external_bytes: 0,
+            pool_used_bytes: 0,
+            pool_used_high_bytes: 0,
+            pool_reserved_bytes: 0,
+            utilization: 0.0,
+        }
+    }
+
+    #[test]
+    fn a_dead_sampler_clears_the_published_card_and_a_sample_restores_it() {
+        let metrics = Arc::new(EngineMetrics::default());
+        let sink = MetricsSink::new(metrics, Some(("Card".to_owned(), "GPU-x".to_owned())));
+        sink.record(&a_sample());
+        assert!(crate::state::GPU_CARD.get().is_some());
+        for n in 1..SAMPLE_FAILURES_BEFORE_NOT_SAMPLED {
+            sink.sample_failed(n);
+            assert!(
+                crate::state::GPU_CARD.get().is_some(),
+                "failure {n} keeps it"
+            );
+        }
+        sink.sample_failed(SAMPLE_FAILURES_BEFORE_NOT_SAMPLED);
+        assert_eq!(crate::state::GPU_CARD.get(), None);
+        sink.record(&a_sample());
+        assert!(crate::state::GPU_CARD.get().is_some());
+    }
+
     #[test]
     fn samples_set_the_vram_gauges() {
         let metrics = Arc::new(EngineMetrics::default());
-        MetricsSink(Arc::clone(&metrics)).record(&GpuSample {
+        MetricsSink::new(Arc::clone(&metrics), None).record(&GpuSample {
+            status: ot_engine_gpu::nvml::NvmlStatus::default(),
             nvml_used_bytes: 3000,
             nvml_total_bytes: 12000,
             leased_weights_bytes: 1000,
@@ -403,7 +469,7 @@ mod tests {
     #[test]
     fn model_events_set_the_overrun_counter_and_the_loaded_gauge() {
         let metrics = Arc::new(EngineMetrics::default());
-        let sink = MetricsSink(Arc::clone(&metrics));
+        let sink = MetricsSink::new(Arc::clone(&metrics), None);
         let speakrs = ModelId::new("speakrs-community1");
         sink.vram_overrun(&speakrs);
         sink.model_loaded(&speakrs, true);
@@ -567,7 +633,7 @@ mod tests {
     #[test]
     fn a_failed_load_counts_by_model_and_reason() {
         let metrics = Arc::new(EngineMetrics::default());
-        let sink = MetricsSink(Arc::clone(&metrics));
+        let sink = MetricsSink::new(Arc::clone(&metrics), None);
         let embed = ModelId::new("embed-minilm-l6");
         sink.load_failed(&embed, FailureReason::OutOfMemory);
         sink.load_failed(&embed, FailureReason::OutOfMemory);

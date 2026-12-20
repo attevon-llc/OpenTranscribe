@@ -32,10 +32,7 @@
   /* --warning-dark (#b45309) is 4.2:1 on the banner's amber tint; amber-800 clears 6:1. */
   .warning {
     background: rgba(var(--warning-color-rgb), 0.14);
-    color: #92400e;
-  }
-  :global([data-theme='dark']) .warning {
-    color: var(--warning-dark);
+    color: var(--warning-text-strong);
   }
   .error {
     background: rgba(var(--error-color-rgb), 0.12);

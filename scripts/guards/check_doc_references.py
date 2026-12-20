@@ -198,12 +198,31 @@ def _package_file_ok(ref: str) -> bool:
     return ref in OFFLINE_PACKAGE_FILES and (ROOT / OFFLINE_PACKAGE_FILES[ref]).is_file()
 
 
+_BRACE_RE = re.compile(r'([\w./$@-]*)\{([^{}\s]+)\}([\w./$@-]*)')
+
+
+def expand_braces(text: str) -> str:
+    """Spell out each ``prefix{a,b}suffix`` list as separate paths, so each one is checked.
+
+    A brace group with no comma (``{name}``) is a placeholder and stays as it is.
+    """
+
+    def spell(match: re.Match[str]) -> str:
+        head, body, tail = match.groups()
+        if ',' not in body:
+            return match.group(0)
+        return ' '.join(f'{head}{part}{tail}' for part in body.split(','))
+
+    return _BRACE_RE.sub(spell, text)
+
+
 def find_stale(text: str, offline: bool = False) -> list[str]:
     """Return the path and module references in ``text`` that no longer exist.
 
     ``offline`` reads an offline-package page: ``opentr.sh`` is the package's own wrapper and
     the package's file names map to their sources (``OFFLINE_PACKAGE_FILES``).
     """
+    text = expand_braces(text)
     stale = [
         m.group(1)
         for m in PATH_RE.finditer(text)
@@ -255,6 +274,7 @@ def selftest() -> int:
     ok &= find_stale('prose ./opentr.sh for the stack') == []
     ok &= find_stale('```bash\n./opentr.sh no-such-sub-zzz\n```') == ['./opentr.sh no-such-sub-zzz']
     ok &= find_stale('run `./opentr.sh start dev`') == []
+    ok &= find_stale('`backend/app/{main,no_such_zzz}.py`') == ['backend/app/no_such_zzz.py']
     print('selftest', 'ok' if ok else 'FAILED')
     return 0 if ok else 1
 

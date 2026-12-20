@@ -71,12 +71,7 @@ describe('nothing is heavier than semibold', () => {
   // The heaviest weight in the UI is 600 (`--font-weight-semibold`); 700/bold resolves to Poppins
   // Bold, which is most of why pages read as all-bold (owner review item 12).
   const HEAVY = /font-weight:\s*(?:[789]00|bold(?:er)?)\b/g;
-  const ALLOW: Record<string, string> = {
-    'components/auth/LoginBanner.svelte':
-      'classification marking: security banners are bold-caps by regulation convention, not UI emphasis',
-    'components/auth/ClassificationBanner.svelte':
-      'classification marking: security banners are bold-caps by regulation convention, not UI emphasis',
-  };
+  const ALLOW: Record<string, string> = {};
   const SRC = path.resolve(FRONTEND, 'src');
   const files: string[] = [];
   const walk = (dir: string) => {

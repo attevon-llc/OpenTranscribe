@@ -148,3 +148,21 @@ def test_shot_marker_in_a_code_fence_is_not_a_finding(tmp_path: Path) -> None:
         "# Shot\n\n![x](/img/b.png)\n\n```md\n{/*shot: sharing-groups*/}\n```\n"
     )
     assert _run(root) == 0
+
+
+def test_page_in_no_sidebar_and_linked_from_nowhere_is_an_orphan(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _tree(tmp_path, [])
+    (root / "docs-site" / "docs" / "dev" / "lost.md").write_text("# Lost\n")
+    assert _run(root) == 1
+    assert "orphan::dev/lost" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("link", ["[x](lost.md)", "[x](../dev/lost.md#top)", "[x](/docs/dev/lost)"])
+def test_a_page_linked_from_another_page_is_not_an_orphan(tmp_path: Path, link: str) -> None:
+    root = _tree(tmp_path, [])
+    docs = root / "docs-site" / "docs"
+    (docs / "dev" / "lost.md").write_text("# Lost\n")
+    (docs / "dev" / "long.md").write_text(f"# Long\n\nSee {link}\n")
+    assert _run(root) == 0

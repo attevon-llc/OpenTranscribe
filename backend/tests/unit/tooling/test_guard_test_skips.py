@@ -11,7 +11,7 @@ import pytest
 _REPO = Path(__file__).resolve().parents[4]
 _SCRIPT = _REPO / "scripts" / "guards" / "check_test_skips.py"
 # Built from pieces so this file carries no skip site of its own.
-_PY_SKIP = "def test_a():\n    pytest." + "skip('no')\n"
+_PY_SKIP = "import pytest\ndef test_a():\n    pytest." + "skip()\n"
 _RS_SKIP = "#[" + "ignore]\n#[test]\nfn t() {}\n"
 _TS_SKIP = "it." + "skip('x', () => {});\n"
 _CLEAN = "def test_a():\n    assert 1\n"
@@ -48,8 +48,11 @@ def _run(root: Path, *extra: str) -> subprocess.CompletedProcess[str]:
     ("rel", "text"),
     [
         ("backend/tests/test_a.py", _PY_SKIP),
-        ("backend/tests/test_a.py", "@pytest.mark." + "xfail\ndef test_a():\n    assert 1\n"),
-        ("backend/tests/test_a.py", "x = pytest." + "importorskip('y')\n"),
+        (
+            "backend/tests/test_a.py",
+            "import pytest\n@pytest.mark." + "xfail\ndef test_a():\n    assert 1\n",
+        ),
+        ("backend/tests/test_a.py", "import pytest\nx = pytest." + "importorskip('y')\n"),
         ("engine/crates/c/tests/t.rs", _RS_SKIP),
         ("frontend/src/a.test.ts", _TS_SKIP),
         ("frontend/src/a.test.ts", "it." + "todo('later');\n"),
@@ -105,3 +108,81 @@ def test_not_a_git_tree_exits_two(tmp_path: Path) -> None:
     (tmp_path / "scripts/guards/_baseline.py").write_text("", encoding="utf-8")
     result = _run(tmp_path)
     assert result.returncode == 2, result.stderr
+
+
+_CLEAN_SITES = [
+    pytest.param(
+        "import pytest\n@pytest.mark.skipif(\n    sys.platform == 'win32',\n"
+        "    reason='posix only',\n)\ndef test_a():\n    assert 1\n",
+        id="multi-line-skipif-with-reason",
+    ),
+    pytest.param(
+        "import pytest\nx = pytest.importorskip('y', reason='optional')\n", id="importorskip-reason"
+    ),
+    pytest.param(
+        "import pytest\ndef test_a():\n    pytest.skip('needs a GPU')\n", id="skip-with-reason"
+    ),
+    pytest.param(
+        "# pytest.skip() is mentioned here\ns = 'pytest.skip()'\n", id="comment-and-string"
+    ),
+]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("text", _CLEAN_SITES)
+def test_a_skip_with_a_reason_or_a_comment_about_one_is_clean(tmp_path: Path, text: str) -> None:
+    root = _tree(tmp_path, {"backend/tests/test_a.py": text})
+    result = _run(root)
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "text",
+    [
+        "import pytest\nx = pytest.importorskip('y', reason='')\n",
+        "import pytest\n@pytest.mark.skipif(\n    cond,\n)\ndef test_a():\n    assert 1\n",
+        "import pytest\n@pytest.mark.skip(reason='later')\ndef test_a():\n    assert 1\n",
+        "import pytest\n@pytest.mark.xfail(strict=True, reason='bug')\ndef test_a():\n    assert 1\n",
+    ],
+)
+def test_a_reasonless_conditional_skip_an_unconditional_skip_and_an_xfail_fail(
+    tmp_path: Path, text: str
+) -> None:
+    root = _tree(tmp_path, {"backend/tests/test_a.py": text})
+    assert _run(root).returncode == 1
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("rel", "text", "clean"),
+    [
+        ("engine/crates/c/tests/t.rs", '#[ignore = "needs a GPU"]\nfn t() {}\n', True),
+        ("engine/crates/c/tests/t.rs", "// #[ignore] in a comment\nfn t() {}\n", True),
+        ("frontend/src/a.test.ts", "it.skip('x', () => {}); // blocked on an upstream fix\n", True),
+        ("frontend/src/a.test.ts", "// it.skip('x') was removed\n", True),
+        ("frontend/src/a.test.ts", "it.skipIf(cond)('x', () => {});\n", False),
+    ],
+)
+def test_rust_and_frontend_sites_follow_the_reason_rule(
+    tmp_path: Path, rel: str, text: str, clean: bool
+) -> None:
+    root = _tree(tmp_path, {rel: text})
+    assert (_run(root).returncode == 0) is clean
+
+
+@pytest.mark.unit
+def test_selftest_and_report_run() -> None:
+    selftest = subprocess.run(
+        [sys.executable, str(_SCRIPT), "--selftest"], capture_output=True, text=True, check=False
+    )
+    assert selftest.returncode == 0, selftest.stderr
+
+
+@pytest.mark.unit
+def test_report_counts_per_class_and_file(tmp_path: Path) -> None:
+    root = _tree(tmp_path, {"backend/tests/test_a.py": _PY_SKIP})
+    result = _run(root, "--report")
+    assert result.returncode == 0
+    assert "skip\t1" in result.stdout
+    assert "backend/tests/test_a.py\t1" in result.stdout

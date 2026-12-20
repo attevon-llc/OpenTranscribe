@@ -209,7 +209,7 @@ fails when it is stale.
 | `scripts/guards/check_stylelint_ratchet.py` | Ratchet for frontend Stylelint findings (global CSS and Svelte ``<style>`` blocks). |
 | `scripts/guards/check_suppressions.py` | Ratchet guard: every suppression names a rule and says why, in every language. |
 | `scripts/guards/check_svelte_unused.py` | Ratchet for unused locals, parameters and imports in ``.svelte`` files. |
-| `scripts/guards/check_test_skips.py` | Ratchet guard: skipped, ignored and expected-fail tests only fall in number. |
+| `scripts/guards/check_test_skips.py` | Rule guard: a skipped, ignored or expected-fail test must say why, and an xfail is debt. |
 | `scripts/guards/check_tier_matrix.py` | Every test file and pytest marker belongs to a tier of ``scripts/guards/tiers.toml``. |
 | `scripts/guards/check_unused_css.py` | Ratchet guard: global CSS classes that no frontend source references. |
 | `scripts/guards/check_unused_pub.py` | Ratchet guard: a ``pub`` item of an engine library that nothing outside its library uses. |
@@ -253,6 +253,7 @@ fails when it is stale.
 | `scripts/pipeline/model.py` | The leg table of the pipeline: dataclasses, the ``legs.toml`` loader and its validator. |
 | `scripts/pipeline/ot-pipeline` | One entry point for the test and release pipeline: check, prep and round, run as one DAG. |
 | `scripts/pipeline/runner.py` | Run one leg as a subprocess and record what happened: its log, its verdict, the timeline rows. |
+| `scripts/pipeline/scenarios.py` | The rehearsal as one leg per scenario: ``legs.toml``'s serial ``rehearse-serial`` leg, expanded. |
 | `scripts/pipeline/scheduler.py` | Run the legs as a DAG under a resource pool: CPU tracks, GPU slots, singletons, a load gate. |
 | `scripts/pipeline/store.py` | The scheduler's result store backed by ``cache.py``: content keys, PASS records, reuse. |
 

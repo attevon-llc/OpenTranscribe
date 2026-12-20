@@ -332,7 +332,12 @@ describe('find marks and rings (WCAG 2.2 AA)', () => {
       if (prefix) selector = selector.slice(prefix.length);
       for (const decl of body.split(';')) {
         const [prop = '', ...rest] = decl.split(':');
-        const value = rest.join(':');
+        const value = rest
+          .join(':')
+          .replace(
+            /var\((--shadow-ring-(?:search|current))\)/,
+            (m, name) => sets.root.get(name) ?? m
+          );
         const token = value.match(HIGHLIGHT)?.[1];
         if (token === undefined) continue;
         const role = /^\s*background/.test(prop) ? 'fill' : 'ring';

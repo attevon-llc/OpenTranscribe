@@ -1304,44 +1304,40 @@ theme = "dark"
 crop = ""
 requires = "llm"
 
-# sharing page not yet chosen; pages is filled in when the coordinator names the page
 [[shot]]
 id = "sharing-groups"
 file = "sharing/sharing-groups.png"
-pages = []
+pages = ["user-guide/collections.md"]
 route = "/settings"
 actions = []
 theme = "dark"
 crop = ""
 requires = "share"
 
-# sharing page not yet chosen; pages is filled in when the coordinator names the page
 [[shot]]
 id = "sharing-shared-collection"
 file = "sharing/sharing-shared-collection.png"
-pages = []
+pages = ["user-guide/collections.md"]
 route = "/"
 actions = []
 theme = "dark"
 crop = ""
 requires = "share"
 
-# sharing page not yet chosen; pages is filled in when the coordinator names the page
 [[shot]]
 id = "sharing-shared-speakers"
 file = "sharing/sharing-shared-speakers.png"
-pages = []
+pages = ["user-guide/collections.md"]
 route = "/speakers"
 actions = []
 theme = "dark"
 crop = ""
 requires = "share"
 
-# sharing page not yet chosen; pages is filled in when the coordinator names the page
 [[shot]]
 id = "sharing-shared-prompts"
 file = "sharing/sharing-shared-prompts.png"
-pages = []
+pages = ["user-guide/collections.md"]
 route = "/settings"
 actions = []
 theme = "dark"

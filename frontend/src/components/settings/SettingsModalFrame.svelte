@@ -125,7 +125,7 @@
 
   .settings-header-title {
     font-weight: var(--font-weight-semibold);
-    font-size: 1.1rem;
+    font-size: var(--font-size-title-sm);
     color: var(--text-color);
     margin: 0;
     margin-inline-end: auto;

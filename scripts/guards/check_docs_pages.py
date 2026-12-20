@@ -12,6 +12,9 @@ Four checks over ``docs-site/docs/`` on one shared baseline (``baselines/docs_pa
 * ``marker::<page id>::<shot id>``: a ``{/*shot: id*/}`` marker is still on a page, waiting for its
   capture. Each capture replaces a marker with the image link, so the baseline shrinks to zero.
 
+* ``orphan::<page id>``: a page is in no sidebar of ``docs-site/sidebars.ts`` and no other page
+  links to it, so no reader can reach it. Add it to a sidebar category; never baseline it.
+
 Partials (any path part starting with ``_``) are not pages. Generated pages are exempt by rule:
 a page whose first lines say it is generated (``GENERATED``) is not length-checked.
 
@@ -20,6 +23,7 @@ Usage: check_docs_pages.py [--root DIR] [--tighten] [--empty] [--write-baseline 
 
 from __future__ import annotations
 
+import os
 import re
 import sys
 from pathlib import Path
@@ -59,6 +63,7 @@ _IMAGE = re.compile(
 )
 _MOVED_BLOCK = re.compile(r'const movedPages[^=]*=\s*\[(.*?)\n\];', re.DOTALL)
 _MOVED_ROW = re.compile(r"\[\s*'([^']+)'\s*,\s*'([^']+)'\s*\]")
+_LINK_TARGET = re.compile(r'\]\(\s*<?([^)\s>]+)|\b(?:to|href)=["\']([^"\']+)')
 _SIDEBAR_TOKEN = re.compile(r"'([^'\n]*)'|\"([^\"\n]*)\"|([\[\]{}])|\blabel\s*:")
 
 
@@ -131,6 +136,26 @@ def sidebar_sections(text: str) -> dict[str, str]:
     return found
 
 
+def linked_ids(pages: dict[str, Path]) -> set[str]:
+    """Page ids that some other page links to (relative or ``/docs/...`` link, no anchor)."""
+    found: set[str] = set()
+    for pid, path in pages.items():
+        base = Path(pid).parent
+        for match in _LINK_TARGET.finditer(path.read_text(encoding='utf-8')):
+            target = (match.group(1) or match.group(2)).split('#')[0].split('?')[0]
+            if not target or '://' in target or target.startswith('mailto:'):
+                continue
+            if target.startswith('/'):
+                resolved = Path(target.removeprefix('/docs').lstrip('/'))
+            else:
+                resolved = Path(os.path.normpath(base / target))
+            stem = resolved.with_suffix('') if resolved.suffix in ('.md', '.mdx') else resolved
+            for cand in (stem.as_posix(), (stem / 'index').as_posix()):
+                if cand != pid:
+                    found.add(cand)
+    return found
+
+
 def has_image(text: str) -> bool:
     """Whether the page shows an image outside code fences."""
     return _IMAGE.search(_FENCE.sub('', text)) is not None
@@ -153,7 +178,13 @@ def scan(root: Path) -> dict[str, int]:
     for route in snapshot_routes(root):
         if route not in routes and route not in redirects:
             findings[f'route::{route}'] = 1
-    sections = sidebar_sections((root / SIDEBARS).read_text(encoding='utf-8'))
+    sidebar_text = (root / SIDEBARS).read_text(encoding='utf-8')
+    sections = sidebar_sections(sidebar_text)
+    in_sidebar = {m.group(1) or m.group(2) for m in _SIDEBAR_TOKEN.finditer(sidebar_text)} - {None}
+    linked = linked_ids(pages)
+    for pid in pages:
+        if pid not in in_sidebar and pid not in linked:
+            findings[f'orphan::{pid}'] = 1
     for pid, path in pages.items():
         text = path.read_text(encoding='utf-8')
         lines = text.count('\n') + (1 if text and not text.endswith('\n') else 0)
@@ -177,7 +208,7 @@ def main(argv: list[str] | None = None) -> int:
         scan=scan,
         unit='lines',
         heading=(
-            'ERROR: docs pages ratchet failed (a snapshot route must answer, a page has at most '
+            'ERROR: docs pages ratchet failed (a snapshot route must answer, no page is an orphan, a page has at most '
             f'{MAX_LINES} lines, a screen page shows an image).'
         ),
         ok_message=lambda f: f'docs pages ok ({len(f)} baselined)',

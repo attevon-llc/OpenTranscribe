@@ -153,7 +153,7 @@
 
   .source-badge {
     margin-inline-start: var(--space-1-5);
-    padding: 0.05rem var(--space-1-5);
+    padding: var(--space-hairline) var(--space-1-5);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-2xl);
     background: var(--surface-color);

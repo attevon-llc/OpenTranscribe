@@ -57,6 +57,56 @@ SEMVER="$(ver_semver "$VERSION")"
 NO_COMMIT="${NO_COMMIT:-false}"
 
 CURRENT="$(ver_to_version)"
+
+# Already at the requested version: every source carries it and CHANGELOG.md has its section. Writing
+# again would add a second `## [X.Y.Z]` section and commit after the tested tree, so the stage only
+# verifies, and fails when bookkeeping is still owed (entries left under [Unreleased], or a roadmap
+# snapshot that differs from the tracker).
+bump_tree_is_at_version() {
+    [[ "$CURRENT" == "$VERSION" ]] || return 1
+    python3 - "$SEMVER" "$VERSION" <<'PY' || return 1
+import json, pathlib, re, sys
+semver, version = sys.argv[1:3]
+project = re.search(r'\[project\](?:[^\[]|\n)*?\nversion\s*=\s*"([^"]+)"', pathlib.Path("pyproject.toml").read_text(encoding="utf-8"))
+ok = project is not None and project.group(1) == semver
+ok = ok and json.loads(pathlib.Path("frontend/package.json").read_text(encoding="utf-8")).get("version") == semver
+lock = json.loads(pathlib.Path("frontend/package-lock.json").read_text(encoding="utf-8"))
+ok = ok and lock.get("version") == semver and lock.get("packages", {}).get("", {}).get("version") == semver
+chart = pathlib.Path("deploy/helm/opentranscribe/Chart.yaml")
+if chart.is_file():
+    ok = ok and re.search(rf'^appVersion:\s*"?{re.escape(version)}"?\s*$', chart.read_text(encoding="utf-8"), re.M) is not None
+ok = ok and re.search(rf"^## \[{re.escape(semver)}\]", pathlib.Path("CHANGELOG.md").read_text(encoding="utf-8"), re.M) is not None
+sys.exit(0 if ok else 1)
+PY
+}
+
+if bump_tree_is_at_version; then
+    tag_log "already at $VERSION — verifying only, writing nothing"
+    unreleased="$(awk '/^## \[Unreleased\]/{f=1; next} /^## \[/{f=0} f && NF' CHANGELOG.md)"
+    if [[ -n "$unreleased" ]]; then
+        record changelog-promoted fail "[Unreleased] still has entries" "promote them into the [$SEMVER] section (release bookkeeping) before bump"
+        bump_die "CHANGELOG.md [Unreleased] still has entries: promote them into [$SEMVER] first"
+    fi
+    if ! python3 scripts/build/generate-roadmap.py --check >/dev/null 2>&1; then
+        record roadmap-regenerated fail "docs-site/src/data/roadmap.json differs from the tracker" "python3 scripts/build/generate-roadmap.py, then commit docs-site/src/data/roadmap.json"
+        bump_die "roadmap.json is out of date: run python3 scripts/build/generate-roadmap.py and commit it first"
+    fi
+    if ! python3 scripts/release/check-version-consistency.py --mode ci >/dev/null; then
+        record post-bump-consistency fail "version sources disagree" "python3 scripts/release/check-version-consistency.py --mode ci"
+        bump_die "version sources disagree at $VERSION"
+    fi
+    for id in version-increases all-sources-written package-lock-regenerated changelog-promoted \
+        roadmap-regenerated post-bump-consistency bump-committed; do
+        record "$id" pass "already at $VERSION"
+    done
+    criteria_assert_all_checked
+    tag_ok "already at $VERSION: nothing written, nothing committed"
+    if [[ "$JSON_OUT" == "true" ]]; then
+        printf '{"stage":"bump","version":"%s","status":"pass","criteria":[%s],"next":["verify"]}\n' \
+            "$VERSION" "$(criteria_json)"
+    fi
+    exit 0
+fi
 if ! ver_lt "$CURRENT" "$VERSION"; then
     record version-increases fail "$CURRENT -> $VERSION is not an increase" \
         "pick a version above $CURRENT — the migration chain is one-way"

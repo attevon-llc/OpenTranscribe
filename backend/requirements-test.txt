@@ -21,7 +21,7 @@
 # pytest-dev/pytest-xdist#1407). Held at 9.1.1 until an xdist release carries the fix (#1388).
 pytest==9.1.1
 # Reads the text back out of generated PDFs (BSD-3-Clause) for the document-export suites.
-pypdf==7.1.1
+pypdf==7.2.0
 pytest-asyncio==1.5.0  # For testing async code
 pytest-xdist==3.8.0  # Parallel execution — pyproject addopts uses "-n auto"
 # REQUIRED, not optional: pyproject addopts passes --timeout, so a missing plugin is a
@@ -58,14 +58,14 @@ import-linter==2.17
 # (issue #492). meeteval and kaldialign ship as sdists only: backend/Dockerfile.test compiles
 # them in a builder stage, so the test image itself still carries no compiler.
 meeteval==0.4.3
-cython==3.3.1  # via meeteval
+cython==3.3.2  # via meeteval
 kaldialign==0.12.0  # via meeteval
 scipy==1.18.1  # via meeteval; imported by tests/fixtures/diarization_scoring.py
-pyannote-metrics==4.2.0
+pyannote-metrics==4.3.0
 pyannote-core==6.1.0  # via pyannote-metrics
 pyannote-database==6.2.0  # via pyannote-metrics
 sortedcontainers==2.4.0  # via pyannote-core
-pandas==3.1.1  # via pyannote-core
+pandas==3.1.2  # via pyannote-core
 python-dateutil==2.9.0.post0  # via pandas
 six==1.17.0  # via python-dateutil
 scikit-learn==1.9.1  # via pyannote-metrics

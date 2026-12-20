@@ -455,3 +455,17 @@ def test_only_no_action_and_restrict_are_treated_as_blocking_fks() -> None:
     assert "confdeltype <> 'c'" not in normalized, (
         "'<> c' counts SET NULL and SET DEFAULT as blockers; both permit the delete"
     )
+
+
+def test_the_llm_sweep_catches_the_pipeline_smoke_anthropic_connection_by_name() -> None:
+    """The llm-real connection has no test hostname and holds the encrypted real key.
+
+    The URL patterns cannot see it (api.anthropic.com is a real host), so a killed run would
+    leave an active remote connection behind unless the sweep also matches its unique name.
+    """
+    assert cleanup.LLM_TEST_NAME_PATTERNS == ["Pipeline smoke Anthropic %"]
+    like = re.compile(re.escape(cleanup.LLM_TEST_NAME_PATTERNS[0]).replace("%", ".*"))
+    assert like.fullmatch("Pipeline smoke Anthropic 0a1b2c3d")
+    assert not like.fullmatch("Pipeline smoke vLLM 0a1b2c3d")
+    source = _SCRIPT.read_text(encoding="utf-8")
+    assert "name LIKE ANY(:names)" in " ".join(source.split())

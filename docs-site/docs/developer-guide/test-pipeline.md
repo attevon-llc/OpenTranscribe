@@ -89,7 +89,7 @@ The scheduler starts each ready leg as soon as its resources are free, longest e
 | Resource | Meaning |
 |---|---|
 | `cpu` + `track` | cores taken from a CPU track (`[tracks]`: A 0-15, B 16-25, C 26-37, D 38-47); pinned tracks run the leg under `taskset -c` |
-| `gpu`, `gpu:N`, `gpu:shards`, `gpu:card+1` | one GPU slot, one slot on each of N distinct booked cards, as many slots (4, 2 or 1) as the pool holds (several on one card allowed: each shard is its own stack), or every slot of one card plus one slot of another (`llm-real`: its vLLM takes 0.85 of its card's memory, its engine one slot elsewhere). A leg's `after` list is ordering only (those legs must have ended, whatever their verdict) and holds no resource. The cards are `OT_GPU_BOOKED` (default `1,2`); `OT_PIPELINE_GPU_SLOTS` (`card:slots,...`) overrides cards and slots, for tests |
+| `gpu`, `gpu:N`, `gpu:shards`, `gpu:card+1` | one GPU slot, one slot on each of N distinct booked cards, as many slots (4, 2 or 1) as the pool holds (several on one card allowed: each shard is its own stack), or every slot of one card plus one slot of another (for a model server that takes most of a card beside an engine; no leg uses it today). A leg's `after` list is ordering only (those legs must have ended, whatever their verdict) and holds no resource. The cards are `OT_GPU_BOOKED` (default `1,2`); `OT_PIPELINE_GPU_SLOTS` (`card:slots,...`) overrides cards and slots, for tests |
 | `stock` | the stock container names and ports; one leg at a time |
 | `docker-build` | one image build at a time |
 | `browser` | a Playwright phase (see below) |
@@ -149,7 +149,7 @@ interrupt, running legs are recorded ABORT and legs that never started NOT-RUN.
   `scripts/lib/port_blocks.py`) from the built images (`--local-images`), runs the existing smoke against it,
   and always removes the stack from an `EXIT` trap with `--keep-images`, so later legs keep the images. The
   exit code is the smoke's (0 pass, 4 not measured). `2b` adds `--gpu-scale` on the granted cards, `2d`
-  starts the lite (CPU-only) profile.
+  starts the lite (CPU-only) profile. `llm-real` (`smoke-on-built.sh llm`) runs the full pipeline smoke on one card with the LLM provider set to Anthropic, key read by name from the main `.env` (no key: NOT MEASURED); the local vLLM is the opt-in `llm-local` mode, no leg ([detail](./testing.md)).
 - `3-pki` runs on the `pki` port block of its own fresh stack with one GPU slot, not the stock names.
 - `l2-closure` (prep, after the `1.1e` legs) runs `cache.py closure` over the cargo dep-info files and
   demotes the engine leg's result key from L2 to L1 when the build read a file outside its globs;
@@ -170,7 +170,7 @@ distinct cards. `OT_PIPELINE_GPU_SLOTS=1:1,2:1` overrides the cards and slots, f
 |---|---|
 | `OT_PIPELINE_GPU_SLOTS` | input: booked cards and slots, `card:slots,...` |
 | `OT_PIPELINE_LEG`, `OT_PIPELINE_OUT` | set for every leg: its id and the run directory |
-| `OT_PIPELINE_GPU_CARDS` | read by `smoke-on-built.sh 2b`: the granted cards, a space list (default `1 2`) |
+| `OT_PIPELINE_GPU_CARDS` | read by `smoke-on-built.sh`: the granted cards, a space list (default `1 2` for `2b`, `1` for `2e` and `llm`) |
 | `OT_ARTIFACTS_DIR` | read by `scripts/lib/artifacts-dir.sh`: where a runner writes its artifacts |
 | `OT_SMOKE_OPENTR` | tests only: the `opentr.sh` that `smoke-on-built.sh` calls |
 

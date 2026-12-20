@@ -1368,6 +1368,10 @@ services:
       - DO_NOT_TRACK=${DO_NOT_TRACK:-1}
       - DENO_NO_UPDATE_CHECK=${DENO_NO_UPDATE_CHECK:-1}
       - CELERY_BROKER_URL=redis://${REDIS_PASSWORD:+:${REDIS_PASSWORD}@}redis:6379/0
+      # The result backend is built from these (REDIS_PASSWORD comes from .env); without them it is
+      # redis://localhost, and a fresh .env.example no longer carries REDIS_HOST.
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
       # The "flower" default is for development only: deploy/compose/docker-compose.prod.yml refuses
       # to render without FLOWER_PASSWORD, and production startup validation rejects
       # known defaults.

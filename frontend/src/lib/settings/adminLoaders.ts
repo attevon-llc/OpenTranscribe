@@ -116,6 +116,8 @@ interface GpuStats {
   utilization_percent: string;
   temperature_celsius: number | null;
   loading?: boolean;
+  /** The engine that reported this card (its registry id). */
+  engine?: string;
 }
 
 /** A row of `GET /admin/users`; the users table reads the fields it needs. */

@@ -474,7 +474,11 @@
             <div class="stat-detail">
               <span>
                 {$t('settings.statistics.gpu')}:
-                <bdi dir="ltr">{activeGpu.name || $t('common.unknown')}</bdi>
+                <bdi dir="ltr">
+                  {activeGpu.name || $t('common.unknown')}{activeGpu.engine
+                    ? ` (${activeGpu.engine})`
+                    : ''}
+                </bdi>
               </span>
               <span>
                 {$t('settings.statistics.total')}:

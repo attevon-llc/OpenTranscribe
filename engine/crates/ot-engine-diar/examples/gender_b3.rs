@@ -27,6 +27,7 @@ use ot_engine_diar::gender::{
     GenderClassifier, GenderPolicy, Probabilities, SAMPLE_RATE, select_windows, vote,
 };
 use ot_engine_diar::gender_model::{GenderDevice, GenderProvenance, Wav2vec2Gender};
+use ot_test_support::shared_wav::read_mono_16k_wav;
 use serde_json::{Value, json};
 
 type Result<T = (), E = Box<dyn std::error::Error>> = std::result::Result<T, E>;
@@ -51,18 +52,6 @@ struct Args {
     repository: String,
     #[arg(long, default_value = "ebbf41293c8dbea45c5bb0de6e3ef77bf89cc2ee")]
     revision: String,
-}
-
-fn read_wav(path: &PathBuf) -> Result<Vec<f32>> {
-    let mut reader = hound::WavReader::open(path)?;
-    let spec = reader.spec();
-    if spec.sample_rate != 16_000 || spec.channels != 1 || spec.bits_per_sample != 16 {
-        return Err(format!("{}: expected 16 kHz mono s16, got {spec:?}", path.display()).into());
-    }
-    Ok(reader
-        .samples::<i16>()
-        .map(|s| s.map(|v| f32::from(v) / 32768.0))
-        .collect::<Result<Vec<f32>, _>>()?)
 }
 
 fn read_turns(path: &PathBuf) -> Result<BTreeMap<String, Vec<(f64, f64)>>> {
@@ -116,7 +105,7 @@ fn main() -> Result {
         else {
             return Err(format!("--file {spec}: want NAME=AUDIO=LABELS").into());
         };
-        let pcm = read_wav(&PathBuf::from(audio))?;
+        let pcm = read_mono_16k_wav(&PathBuf::from(audio))?;
         let mut speakers = Vec::new();
         for (speaker, turns) in read_turns(&PathBuf::from(labels))? {
             let windows = select_windows(&turns, policy);

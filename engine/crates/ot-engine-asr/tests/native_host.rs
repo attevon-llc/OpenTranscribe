@@ -26,8 +26,10 @@ use ot_engine_asr::{
 };
 use tokio_util::sync::CancellationToken;
 
+mod native_pair;
 mod native_support;
 
+use native_pair::solo_and_together;
 use native_support::{Res, audio, batcher, descriptor, model, options, run, windows};
 
 fn backend(dir: &Path) -> Res<NativeWhisper> {
@@ -61,17 +63,7 @@ fn two_jobs_at_once_share_one_model_and_equal_their_solo_runs() -> Res {
     let dir = model()?;
     let whisper = Arc::new(backend(dir.path())?);
     let (pcm, chunks) = audio()?;
-    let (a, b) = (windows(&chunks, 1), windows(&chunks, 2));
-    let solo_a = run(&whisper, &pcm, a.clone())?;
-    let solo_b = run(&whisper, &pcm, b.clone())?;
-    let together = std::thread::scope(|s| {
-        let ja = s.spawn(|| run(&whisper, &pcm, a.clone()).map_err(|e| e.to_string()));
-        let jb = s.spawn(|| run(&whisper, &pcm, b.clone()).map_err(|e| e.to_string()));
-        (ja.join(), jb.join())
-    });
-    let (Ok(Ok(ta)), Ok(Ok(tb))) = together else {
-        return Err(format!("a concurrent job failed: {together:?}").into());
-    };
+    let [(solo_a, ta), (solo_b, tb)] = solo_and_together(&whisper, &pcm, &chunks)?;
     for (solo, both) in [(&solo_a, &ta), (&solo_b, &tb)] {
         let segs = |r: &[WindowResult]| r.iter().map(|w| w.segments.clone()).collect::<Vec<_>>();
         assert_eq!(segs(solo), segs(both));

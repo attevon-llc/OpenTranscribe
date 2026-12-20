@@ -20,8 +20,10 @@ use ot_engine_asr::whisper::native::{
 use ot_engine_asr::{AsrBackend, Segment, WindowResult};
 use ot_whisper::cpu::Compute;
 
+mod native_pair;
 mod native_support;
 
+use native_pair::solo_and_together;
 use native_support::{Res, audio, batcher, descriptor, model, run, windows};
 
 /// Word times may move by one 20 ms alignment frame where two DTW paths tie within the CPU
@@ -111,17 +113,7 @@ fn concurrent_jobs_on_the_cpu_equal_their_solo_runs() -> Res {
     let dir = model()?;
     let whisper = Arc::new(backend(dir.path(), cpu()?)?);
     let (pcm, chunks) = audio()?;
-    let (a, b) = (windows(&chunks, 1), windows(&chunks, 2));
-    let solo_a = run(&whisper, &pcm, a.clone())?;
-    let solo_b = run(&whisper, &pcm, b.clone())?;
-    let together = std::thread::scope(|s| {
-        let ja = s.spawn(|| run(&whisper, &pcm, a.clone()).map_err(|e| e.to_string()));
-        let jb = s.spawn(|| run(&whisper, &pcm, b.clone()).map_err(|e| e.to_string()));
-        (ja.join(), jb.join())
-    });
-    let (Ok(Ok(ta)), Ok(Ok(tb))) = together else {
-        return Err(format!("a concurrent job failed: {together:?}").into());
-    };
+    let [(solo_a, ta), (solo_b, tb)] = solo_and_together(&whisper, &pcm, &chunks)?;
     assert_eq!(segments(&solo_a), segments(&ta));
     assert_eq!(segments(&solo_b), segments(&tb));
     whisper.shutdown(Duration::from_secs(30))?;

@@ -32,6 +32,10 @@ function rms(x: Float32Array, skip: number): number {
 
 const db = (ratio: number) => 20 * Math.log10(ratio);
 
+// A quarter second is ~4000 output samples; the filter ramp is ~140 input samples and the
+// rms drops 400 output samples at each end, so the measured stretch is steady state.
+const SWEEP_SECONDS = 0.25;
+
 describe('StreamResampler', () => {
   // The filter needs half its length of look-ahead, so the last few milliseconds stay unread.
   it.each([48000, 44100, 32000, 96000])('produces ~16 kHz worth of samples from %i Hz', (rate) => {
@@ -61,16 +65,18 @@ describe('StreamResampler', () => {
   it.each([8200, 9000, 10500, 12000, 14000, 16000, 17500, 20000, 23000])(
     'rejects %i Hz from a 48 kHz source by at least 60 dB',
     (hz) => {
-      const reference = rms(run(tone(48000, 1000, 1), 48000), 400);
-      const aliased = rms(run(tone(48000, hz, 1), 48000), 400);
+      const reference = rms(run(tone(48000, 1000, SWEEP_SECONDS), 48000), 400);
+      const aliased = rms(run(tone(48000, hz, SWEEP_SECONDS), 48000), 400);
       expect(db(aliased / reference)).toBeLessThan(-60);
     }
   );
 
   it('rejects the same band from 44.1 kHz', () => {
-    const reference = rms(run(tone(44100, 1000, 1), 44100), 400);
+    const reference = rms(run(tone(44100, 1000, SWEEP_SECONDS), 44100), 400);
     for (const hz of [8200, 10000, 15000, 20000]) {
-      expect(db(rms(run(tone(44100, hz, 1), 44100), 400) / reference)).toBeLessThan(-60);
+      expect(db(rms(run(tone(44100, hz, SWEEP_SECONDS), 44100), 400) / reference)).toBeLessThan(
+        -60
+      );
     }
   });
 

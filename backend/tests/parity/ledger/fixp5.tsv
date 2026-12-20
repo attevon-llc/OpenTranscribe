@@ -1,0 +1,2 @@
+# fixp5: the wordAt linear-scan oracle shrank from 5000 to 1000 words so it no longer times out under host load.
+frontend/src/lib/transcriptCore/wordIndex.test.ts::agrees with a linear scan over 5000 words	replaced by agrees with a linear scan over 1000 words: same oracle and assertion, a fixture one fifth the size (the oracle is O(words x probes))

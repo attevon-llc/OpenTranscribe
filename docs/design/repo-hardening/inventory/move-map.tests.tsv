@@ -1258,6 +1258,7 @@ backend/tests/parity/ledger/fe-8.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/fe-9.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/fix-docs.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/fix-pipe.tsv	keep	keep	-	-	-	keep	-
+backend/tests/parity/ledger/fixp5.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/fx-0b-harness.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/fx-0b-moves.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/fx-0l.tsv	keep	keep	-	-	-	keep	-

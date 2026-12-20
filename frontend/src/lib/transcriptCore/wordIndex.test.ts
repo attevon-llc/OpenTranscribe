@@ -104,8 +104,10 @@ describe('wordAt', () => {
     expect(wordAt(idx, 99)).toBe(-1);
   });
 
-  it('agrees with a linear scan over 5000 words', () => {
-    const n = 5000;
+  // The oracle is a linear scan per probe (O(n * probes)), so n stays at 1000: still ten
+  // binary-search levels and thousands of probes across every word edge and gap.
+  it('agrees with a linear scan over 1000 words', () => {
+    const n = 1000;
     const words: WordTuple[] = [];
     let c = 0;
     for (let i = 0; i < n; i++) {

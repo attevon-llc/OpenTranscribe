@@ -84,7 +84,7 @@ The scheduler starts each ready leg as soon as its resources are free, longest e
 | Resource | Meaning |
 |---|---|
 | `cpu` + `track` | cores taken from a CPU track (`[tracks]`: A 0-15, B 16-25, C 26-37, D 38-47); pinned tracks run the leg under `taskset -c` |
-| `gpu`, `gpu:N`, `gpu:shards` | one GPU slot, one slot on each of N distinct booked cards, or as many slots (4, 2 or 1) as the pool holds (several on one card allowed: each shard is its own stack). A leg's `after` list is ordering only (those legs must have ended, whatever their verdict) and holds no resource. The cards are `OT_GPU_BOOKED` (default `1,2`); `OT_PIPELINE_GPU_SLOTS` (`card:slots,...`) overrides cards and slots, for tests |
+| `gpu`, `gpu:N`, `gpu:shards`, `gpu:card+1` | one GPU slot, one slot on each of N distinct booked cards, as many slots (4, 2 or 1) as the pool holds (several on one card allowed: each shard is its own stack), or every slot of one card plus one slot of another (`llm-real`: its vLLM takes 0.85 of its card's memory, its engine one slot elsewhere). A leg's `after` list is ordering only (those legs must have ended, whatever their verdict) and holds no resource. The cards are `OT_GPU_BOOKED` (default `1,2`); `OT_PIPELINE_GPU_SLOTS` (`card:slots,...`) overrides cards and slots, for tests |
 | `stock` | the stock container names and ports; one leg at a time |
 | `docker-build` | one image build at a time |
 | `browser` | a Playwright phase (see below) |

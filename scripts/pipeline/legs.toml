@@ -16,6 +16,7 @@
 #   cpu, track   cores taken from a track ([tracks]); no track: the best-fitting one
 #   resources    gpu (one engine slot) | gpu:N (one slot on each of N distinct cards) | gpu:shards (4, 2
 #                or 1 slots, as many as the pool holds; ports:<x>-1 then holds <x>-1..<x>-N) |
+#                gpu:card+1 (every slot of one card, then one slot of another: a vLLM beside an engine) |
 #                stock | docker-build | browser | release-gate | ports:<block>; all but the gpu
 #                forms are held by one leg at a time
 #   contract     standard (0 pass, 3 blocked, 4 abort, 5 not measured, 70 harness failed) or
@@ -286,7 +287,8 @@ modes = ["prep", "round"]
 deps = ["build"]
 cpu = 2
 track = "D"
-resources = ["gpu:2", "ports:llm"]
+# The vLLM takes --gpu-memory-utilization 0.85 of its card (docker-compose.llm-test.yml): the whole card.
+resources = ["gpu:card+1", "ports:llm"]
 contract = "smoke"
 inputs = "S"
 env_class = "stack"
@@ -317,7 +319,8 @@ modes = ["round"]
 deps = ["build", "preflight"]
 cpu = 2
 track = "D"
-resources = ["ports:pki", "browser"]
+# A GPU prod stack: its engine takes one slot (GPU_DEVICE_ID is the granted card).
+resources = ["gpu", "ports:pki", "browser"]
 inputs = "S"
 env_class = "stack"
 expected_s = 300

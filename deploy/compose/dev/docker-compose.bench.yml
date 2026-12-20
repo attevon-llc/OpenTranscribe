@@ -12,14 +12,14 @@
 #
 # Usage (master baseline):
 #   git checkout master
-#   docker compose -f docker-compose.yml -f deploy/compose/docker-compose.gpu.yml \
+#   docker compose -f docker-compose.yml \
 #     -f deploy/compose/dev/docker-compose.bench.yml up -d --build
 #
 # Usage (branch after):
 #   git checkout feat/upload-speed-improvement
-#   docker compose -f docker-compose.yml -f deploy/compose/docker-compose.gpu.yml \
+#   docker compose -f docker-compose.yml \
 #     -f deploy/compose/dev/docker-compose.bench.yml down -v
-#   docker compose -f docker-compose.yml -f deploy/compose/docker-compose.gpu.yml \
+#   docker compose -f docker-compose.yml \
 #     -f deploy/compose/dev/docker-compose.bench.yml up -d --build
 #
 # The NAS bind mounts in deploy/compose/docker-compose.nas.yml are NOT loaded here, so the

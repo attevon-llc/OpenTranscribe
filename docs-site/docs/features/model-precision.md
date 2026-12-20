@@ -107,29 +107,24 @@ model. The script prints each model's measured trade (or "not measured") before 
 interactive installer (`setup-opentranscribe.sh`) asks the same question, default **no**. Writing
 the INT8 copy does not switch the model to it: choose INT8 for the model in Settings.
 
-## What earlier versions ran
+## Every model's precision
 
-Before v0.7.0 the Python pipeline chose the precision itself (`COMPUTE_TYPE=auto`): CTranslate2's
-`int8_float16` on Turing and newer cards, `float16` on Volta, `int8` on the CPU. So a GPU install of
-v0.6.x already served Whisper in INT8, without a choice or a disclosure. v0.7.0 serves FP16 on a
-card and FP32 on the CPU unless you choose otherwise: a higher precision than the old automatic choice, using more GPU
-memory. (The engine's own INT8 costs +0.18 points of WER on AMI dev, above; CTranslate2's INT8 was
-not measured against its FP16 on the same files.) The old `COMPUTE_TYPE` and `WHISPER_COMPUTE_TYPE` variables are no
-longer read.
+The engine loads each model at one precision. FP16 and FP32 are each used where they fit the
+model, decided by measured accuracy and speed; only Whisper's precision is a choice. The last
+column names the committed constant, setting or test that holds the decision.
 
-## The other models' precision
-
-Only Whisper's precision is a choice. The engine runs the other models at a fixed precision, set per
-model where a measurement showed it costs nothing in accuracy:
-
-| Model | On a card | On the CPU | Why |
-|---|---|---|---|
-| Parakeet TDT (scriptrs) | FP16 encoder weights, FP32 accumulation (fixed) | not offered | scriptrs' default; its maintainers report the same WER as FP32 on 31.6 h of FLEURS and MLS (scriptrs README, "CUDA") |
-| Nemotron streaming (live) | FP16 encoder products (`live.streaming.precision = "fp16"`); `"fp32"` reproduces NeMo's streaming tokens exactly | not offered | scriptrs reports FP16 1.4 to 1.9 times as fast as FP32 with WER within 0.003 points (scriptrs README, streaming) |
-| Speaker detection (speakrs) | segmentation FP32; embeddings TF32 on the Ampere-and-newer profiles, FP32 on the T4 | FP32 | On the RTX 3080 Ti, TF32 embeddings agreed with FP32 to a cosine of at least 0.9999975 and ran at 475 to 498x real time against 333x, with AMI DER 0.1859 against 0.1857 (`engine/config/profiles/rtx3080ti-12g.toml`, row S4) |
-| Text models (embeddings, reranker, toxicity) | FP16 storage, FP32 accumulation | FP32 | `ot-encoder`'s default |
-| PII detection (GLiNER) | FP32 | FP32 | Keeps every span probability within 2e-3 of gliner's own FP32 model; at FP16 a few spans in ten thousand miss that bound (`ot-engine-text/src/native/placement.rs`) |
-| Voiceprint search (live) | a half-precision copy proposes candidates, the host re-scores them in FP32 | FP32 | The scores a session sees do not change (`[live.voiceprint]` in `engine/config/defaults.toml`) |
+| Model | On a card | On the CPU | Why | Evidence |
+|---|---|---|---|---|
+| Whisper (every size) | FP16 (default); INT8 opt-in (encoder linear layers W8A8, FP16 elsewhere) | FP32 arithmetic from the FP16 export | The CUDA kernels have no FP32 path; INT8's measured trade is shown before it is chosen (above) | `Lane::precisions` in `engine/crates/ot-engine-server/src/models/precision.rs`; test `the_precisions_listed_are_the_lanes_and_only_for_a_native_whisper_set`; `backend/app/services/local_models/local_asr_precision.py` |
+| Parakeet TDT (scriptrs) | FP16 encoder weights, FP32 accumulation | not offered | scriptrs' default; its maintainers report the same WER as FP32 on 31.6 h of FLEURS and MLS (scriptrs README, "CUDA") | `.with_precision(Precision::Fp16)` in `engine/crates/ot-engine-asr/src/parakeet/scriptrs_glue.rs`; the accuracy figure is upstream's, no committed measurement of ours |
+| Nemotron streaming (live) | FP16 encoder products; `"fp32"` reproduces NeMo's streaming tokens exactly | not offered | FP16 is 1.4 to 1.9 times as fast with WER within 0.003 points (scriptrs README, streaming) | `[live.streaming] precision = "fp16"` in `engine/config/defaults.toml`; the accuracy figure is upstream's, no committed measurement of ours |
+| Speaker segmentation (speakrs) | FP32 | FP32 | The shipped setting; TF32 is selectable | `segmentation_math = "fp32"` in `engine/config/defaults.toml` |
+| Speaker embeddings (speakrs) | TF32 on the Ampere-and-newer profiles, FP32 on the T4 | FP32 | On the RTX 3080 Ti, TF32 agreed with FP32 to a cosine of at least 0.9999975 and ran at 475 to 498x real time against 333x, with AMI DER 0.1859 against 0.1857 | `embedding_math` in `engine/config/profiles/*.toml`; row S4 of `engine/config/profiles/rtx3080ti-12g.toml` |
+| Voice activity (Silero) | FP32 products and FP32 speech head | FP32 | At FP16 the hidden state misses the 1e-4 probability bar on a long recording; FP32 meets it | `BAR` and test `on_a_long_recording_the_fp32_head_meets_the_bar_and_the_fp16_hidden_misses_it` in `engine/crates/ot-engine-vad/src/silero/host_parity.rs` |
+| Text models (embeddings, reranker, toxicity) | FP16 storage, FP32 accumulation | FP32 | Meets each model's parity bar against its reference at FP16 | `Precision::Fp16` (the default) in `engine/crates/ot-encoder/src/program.rs`; tests `toxic_bert_scores_within_the_plan_threshold`, `the_ms_marco_cross_encoder_logits_within_the_plan_threshold`, `all_minilm_rows_reach_the_cosine_bar` in `engine/crates/ot-encoder/tests/device_gpu.rs` |
+| PII detection (GLiNER) | FP32 | FP32 | Keeps every span probability within 2e-3 of gliner's FP32 model; at FP16 a few spans in ten thousand miss that bound | `GLINER_PRECISION` in `engine/crates/ot-engine-text/src/native/placement.rs` |
+| Word alignment and voice classifier (wav2vec2) | FP16 storage, FP32 accumulation | FP32 host reference | Matches the host reference and PyTorch at FP16 | `AlignDevice` in `engine/crates/ot-engine-align/src/load.rs`; tests `device_ctc_model_matches_the_host_reference_and_pytorch`, `device_gender_model_matches_the_host_reference_and_pytorch` in `engine/crates/ot-encoder/tests/device_wav2vec2.rs` |
+| Voiceprint search (live) | a half-precision copy proposes candidates, the host re-scores them in FP32 | FP32 | The scores a session sees do not change | `[live.voiceprint] device_index_above_profiles` in `engine/config/defaults.toml`; `engine/crates/ot-engine-live/src/voiceprint/device.rs` |
 
 ## How the trade is measured
 

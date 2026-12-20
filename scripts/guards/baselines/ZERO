@@ -36,7 +36,6 @@ sql_layer.txt
 query_bounds.txt
 plan_coverage.txt
 style_literals.txt
-docs_pages.txt
 docs_vs_code.txt
 markdown_lint.txt
 shell_helpers.txt
@@ -45,3 +44,4 @@ usage.txt
 yaml_lint.txt
 layout_root.txt
 file_size.txt
+duplicates.txt

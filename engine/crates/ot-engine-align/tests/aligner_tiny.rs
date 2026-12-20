@@ -101,10 +101,9 @@ fn check_words(seg: &AlignSegment) {
     }
 }
 
-#[test]
-fn words_are_retimed_inside_their_chunks() -> TestResult {
-    let pcm = pcm()?;
-    let mut segments = vec![
+/// A three-word segment and a six-word one, the second long enough to be cut into chunks.
+fn two_segments() -> Vec<AlignSegment> {
+    vec![
         AlignSegment {
             start_s: 0.5,
             end_s: 3.0,
@@ -121,7 +120,13 @@ fn words_are_retimed_inside_their_chunks() -> TestResult {
                 .map(|i| word(" hole", 3.5 + f64::from(i), 4.4 + f64::from(i)))
                 .collect(),
         },
-    ];
+    ]
+}
+
+#[test]
+fn words_are_retimed_inside_their_chunks() -> TestResult {
+    let pcm = pcm()?;
+    let mut segments = two_segments();
     let before = segments.clone();
     let report = aligner(2.5)?.align(&pcm, &mut segments)?;
     // the second segment (6 s) is cut into chunks of at most 2.5 s
@@ -193,26 +198,7 @@ impl AudioBackend for Counting {
 #[test]
 fn the_chunks_go_to_the_model_together_and_are_retimed_as_alone() -> TestResult {
     let pcm = pcm()?;
-    let segments = || {
-        vec![
-            AlignSegment {
-                start_s: 0.5,
-                end_s: 3.0,
-                words: vec![
-                    word(" Hello,", 0.5, 1.0),
-                    word(" hola", 1.0, 2.0),
-                    word(" 42", 2.0, 3.0),
-                ],
-            },
-            AlignSegment {
-                start_s: 3.5,
-                end_s: 9.5,
-                words: (0..6)
-                    .map(|i| word(" hole", 3.5 + f64::from(i), 4.4 + f64::from(i)))
-                    .collect(),
-            },
-        ]
-    };
+    let segments = two_segments;
     let exported = export_encoder(
         &tiny_dir(),
         &ExportOptions {

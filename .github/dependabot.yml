@@ -412,22 +412,6 @@ updates:
         patterns:
           - "*"
 
-  - package-ecosystem: "cargo"
-    directory: "/tools/engine-spikes/whisper-native"
-    schedule:
-      interval: "weekly"
-    cooldown:
-      default-days: 7
-    groups:
-      whisper-native-cargo:
-        applies-to: version-updates
-        patterns:
-          - "*"
-      whisper-native-cargo-security:
-        applies-to: security-updates
-        patterns:
-          - "*"
-
   # Dockerfiles outside the three service directories above.
 
   - package-ecosystem: "docker"

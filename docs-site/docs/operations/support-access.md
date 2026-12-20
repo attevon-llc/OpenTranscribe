@@ -16,7 +16,7 @@ instance-wide access and none of the routes on this page exist.
 
 ## Which mode am I in?
 
-{/*shot: admin-support-access-grants*/}
+This screen belongs to the organization administration of the managed edition. The open-source build shares through groups, shared collections, shared speaker profiles and shared prompts.
 
 `TENANCY_MODE` (environment variable, default `auto`):
 

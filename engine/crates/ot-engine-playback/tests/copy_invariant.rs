@@ -24,21 +24,16 @@
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::Arc;
-use std::time::Duration;
 
 #[path = "common/mp4.rs"]
 mod mp4;
 
-use mp4::{Track, ffmpeg, init_of, segments, tracks};
+use mp4::{
+    Track, backend, command, ffmpeg, first_sample_flags, fragment_start, init_of, segments, tracks,
+};
 use mp4_atom::{DecodeMaybe as _, Moof};
-use ot_engine_audio::ffmpeg::args::PLAYBACK_TIMELINE_ORIGIN_S as TIMELINE_ORIGIN_S;
 use ot_engine_audio::ffmpeg::args::PlaybackPipeline;
-use ot_engine_audio::ffmpeg::runner::{Runner, RunnerSettings};
-use ot_engine_audio::source::HttpTimeouts;
-use ot_engine_audio::ssrf::SsrfPolicy;
 use ot_engine_playback::backend::{ChildOutput, JobLimits, MediaBackend as _};
-use ot_engine_playback::child::ChildBackend;
 use ot_engine_playback::keyframes::KeyframeScan;
 use ot_engine_playback::playlist::SegmentPlan;
 use ot_engine_playback::rendition::{Rendition, Route};
@@ -53,22 +48,18 @@ const LIMITS: SplitLimits = SplitLimits {
     max_box_bytes: 64 << 20,
     max_segment_bytes: 64 << 20,
 };
-fn command() -> Command {
-    let program = ffmpeg();
-    let mut c = Command::new(&program);
-    if let Some(lib) = program
-        .parent()
-        .and_then(Path::parent)
-        .map(|p| p.join("lib"))
-    {
-        c.env("LD_LIBRARY_PATH", lib);
-    }
+fn command_with_defaults() -> Command {
+    let mut c = command(&ffmpeg());
     c.args(["-nostdin", "-hide_banner", "-loglevel", "error"]);
     c
 }
 
 fn run(args: &[String]) -> Vec<u8> {
-    let out = command().args(args).stdin(Stdio::null()).output().unwrap();
+    let out = command_with_defaults()
+        .args(args)
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
     assert!(
         out.status.success(),
         "ffmpeg {args:?}: {}",
@@ -124,30 +115,6 @@ fn make_source(dir: &Path, name: &str, extra: &[&str]) -> PathBuf {
     path
 }
 
-/// The backend the engine serves with: the pinned ffmpeg in the sandbox.
-fn backend(dir: &Path) -> ChildBackend {
-    let runner = Runner::new(RunnerSettings {
-        ffmpeg: ffmpeg(),
-        input_spool_dir: dir.join("input"),
-        input_spool_max_bytes: 1 << 30,
-        output_dir: dir.join("output"),
-        read_chunk_bytes: 1 << 20,
-        reap_grace: Duration::from_secs(2),
-        max_concurrent: 2,
-    });
-    let http = HttpTimeouts {
-        connect: Duration::from_secs(1),
-        read: Duration::from_secs(1),
-        total: Duration::from_secs(1),
-        max_retries: 0,
-    };
-    ChildBackend::new(
-        Arc::new(runner),
-        Arc::new(SsrfPolicy::new(Vec::<String>::new(), false)),
-        http,
-    )
-}
-
 const JOB_LIMITS: JobLimits = JobLimits {
     cpu_seconds: 120,
     address_space_mib: 3072,
@@ -161,7 +128,7 @@ async fn read_all(mut output: ChildOutput) -> Vec<u8> {
 }
 
 async fn scan(source: &Path) -> SegmentPlan {
-    let backend = backend(source.parent().unwrap());
+    let backend = backend(source.parent().unwrap(), ffmpeg());
     let stream = read_all(backend.scan_keyframes(source, JOB_LIMITS).await.unwrap()).await;
     let mut s = KeyframeScan::new(TARGET_S, LIMITS.max_box_bytes);
     for chunk in stream.chunks(4096) {
@@ -171,7 +138,7 @@ async fn scan(source: &Path) -> SegmentPlan {
 }
 
 async fn job(source: &Path, plan: &SegmentPlan, start: u32) -> Vec<Piece> {
-    let backend = backend(source.parent().unwrap());
+    let backend = backend(source.parent().unwrap(), ffmpeg());
     let rendition = Rendition {
         route: Route::Copy,
         audio_stream: 0,
@@ -196,22 +163,14 @@ fn first_video(segment: &[u8], tracks: &[Track]) -> (f64, u32) {
         .iter()
         .find(|t| tracks.iter().any(|k| k.id == t.tfhd.track_id && k.video))
         .unwrap();
-    let t = tracks.iter().find(|t| t.id == traf.tfhd.track_id).unwrap();
-    let start = traf.tfdt.as_ref().unwrap().base_media_decode_time as f64 / f64::from(t.timescale)
-        - TIMELINE_ORIGIN_S as f64;
-    let flags = traf
-        .trun
-        .first()
-        .and_then(|r| r.samples.iter().next())
-        .and_then(|e| e.flags)
-        .or(traf.tfhd.default_sample_flags)
-        .unwrap();
+    let start = fragment_start(traf, tracks);
+    let flags = first_sample_flags(traf).unwrap();
     (start, flags)
 }
 fn decodes_cleanly(dir: &Path, bytes: &[u8]) {
     let path = dir.join("spliced.mp4");
     std::fs::write(&path, bytes).unwrap();
-    let out = command()
+    let out = command_with_defaults()
         .args(["-v", "error", "-i"])
         .arg(&path)
         .args(["-f", "null", "-"])

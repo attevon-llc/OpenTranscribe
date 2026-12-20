@@ -31,25 +31,21 @@
 mod native_support;
 
 mod native_gpu_support;
+mod native_pinned;
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use native_gpu_support::{model_dir, number, open_card};
-use native_support::{Res, audio, batcher, descriptor, windows};
+use native_gpu_support::model_dir;
+use native_pinned::pinned_backend;
+use native_support::{Res, audio, windows};
 use ot_engine_asr::testing::{FakePcm, job_ctx_for};
-use ot_engine_asr::whisper::native::{
-    Budget, LaneSizes, NativeConfig, NativeDevice, NativeResidence, NativeWhisper, OnFault,
-};
+use ot_engine_asr::whisper::native::{Budget, NativeWhisper};
 use ot_engine_asr::{
     AsrBackend, AsrOptions, PcmRead, Submission, WindowResult, WindowSpec, window_channel,
 };
 use ot_engine_core::{Class, FairnessKey};
 use ot_engine_gpu::pcm::{PAGE_BYTES, PcmArena};
-use ot_engine_gpu::{
-    EvictingGovernor, ModelRegistry, RegistrySettings, Residency, SystemClock, VramBudget,
-    VramProbe,
-};
 use ot_whisper::observe::{Direction, TransferCounts, TransferKind};
 use tokio_util::sync::CancellationToken;
 
@@ -63,51 +59,16 @@ struct Job {
 /// The backend as the engine serves it: pinned in the card's registry, the decode lane of the
 /// engine's defaults (8 groups, beam width 5, graphs) and a DevicePcm arena of one page.
 fn backend(observer: Arc<TransferCounts>) -> Res<(NativeWhisper, tempfile::TempDir)> {
-    let device = open_card()?;
     let dir = model_dir()?;
-    let probe: Arc<dyn VramProbe> = device;
-    let registry = ModelRegistry::new(
-        Arc::new(EvictingGovernor::new(
-            VramBudget {
-                vram_budget_mb: number("OT_ENGINE_TEST_BUDGET_MB", 5120)?,
-                headroom_mb: 256,
-                reserved_external_mb: 0,
-                pcm_arena_mb: 0,
-            },
-            probe,
-        )?),
-        Arc::new(SystemClock),
-        RegistrySettings {
-            min_residency: Duration::ZERO,
-            load_wait: Duration::from_secs(60),
-            load_order: Vec::new(),
+    let whisper = pinned_backend(
+        &dir,
+        false,
+        Budget {
+            observer,
+            pcm_arena: Some(PcmArena::new(PAGE_BYTES as u64)),
+            ..Budget::default()
         },
-    );
-    let on_fault: OnFault = Arc::new(|reason| eprintln!("FAULT: {reason}"));
-    let whisper = NativeWhisper::start(
-        descriptor()?,
-        &NativeConfig {
-            dir: dir.path().to_path_buf(),
-            device: NativeDevice::Cuda { graphs: true },
-            sizes: LaneSizes {
-                groups: 8,
-                width: 5,
-                steps_per_check: 8,
-                decode_capture: false,
-            },
-            batcher: batcher(256),
-            budget: Budget {
-                observer,
-                pcm_arena: Some(PcmArena::new(PAGE_BYTES as u64)),
-                ..Budget::default()
-            },
-            residence: NativeResidence::Registry {
-                registry,
-                residency: Residency::Pinned,
-                class: Class::Bulk,
-            },
-        },
-        on_fault,
+        Class::Bulk,
     )?;
     Ok((whisper, dir))
 }

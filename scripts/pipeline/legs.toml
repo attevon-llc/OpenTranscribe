@@ -95,7 +95,7 @@ timeout_s = 120
 id = "1.2"
 matrix = "1.2"
 description = "backend unit/API suite (throwaway DB)"
-command = 'scripts/test/run-backend-tests.sh --throwaway-db'
+command = 'OT_TEST_OUT_DIR="${OT_TEST_OUT_DIR:-$PWD/.test-matrix/out}/1.2" scripts/test/run-backend-tests.sh --throwaway-db'
 modes = ["prep", "round"]
 cpu = 16
 track = "A"
@@ -138,7 +138,7 @@ timeout_s = 600
 id = "1.10"
 matrix = "1.10"
 description = "migration gate (throwaway DB)"
-command = 'scripts/test/run-backend-tests.sh --throwaway-db tests/integration/test_migrations.py -m integration'
+command = 'OT_TEST_OUT_DIR="${OT_TEST_OUT_DIR:-$PWD/.test-matrix/out}/1.10" scripts/test/run-backend-tests.sh --throwaway-db tests/integration/test_migrations.py -m integration'
 modes = ["prep", "round"]
 cpu = 2
 env_class = "python"

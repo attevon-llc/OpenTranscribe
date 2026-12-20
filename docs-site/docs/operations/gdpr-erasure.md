@@ -12,8 +12,7 @@ Requesting an erasure is API-only and irreversible. Settings has views for the f
 
 ## What can be erased
 
-{/*shot: settings-scheduled-erasures*/}
-{/*shot: settings-removed-members*/}
+This screen belongs to the organization administration of the managed edition. The open-source build shares through groups, shared collections, shared speaker profiles and shared prompts.
 
 | Scope | Call | Who | What goes |
 |---|---|---|---|

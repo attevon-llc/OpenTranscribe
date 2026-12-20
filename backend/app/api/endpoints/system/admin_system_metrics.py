@@ -7,9 +7,8 @@ from typing import Any
 
 import psutil
 
-from app.core.queues import CeleryQueues
-from app.services.system.gpu_stats import engine_gpu_device_id
-from app.services.system.gpu_stats import query_gpu_stats
+from app.services.system.gpu_stats import cache_ttl_s
+from app.services.system.gpu_stats import collect_gpu_stats
 from app.services.system.stats_helpers import format_bytes
 
 # No basicConfig here — this module is imported via the API router before
@@ -118,11 +117,9 @@ def get_disk_usage() -> dict[str, Any]:
 
 
 def get_gpu_usage() -> list[dict[str, Any]]:
-    """Get GPU usage array from Redis cache, falling back to direct nvidia-smi query.
+    """Get GPU usage array from Redis cache, falling back to the engines' registry records.
 
-    Returns a list of GPU stat dicts — one per active GPU device.  In normal
-    mode this is a single-element list; in --gpu-scale dual-worker mode it
-    contains one entry per active GPU worker.
+    Returns a list of GPU stat dicts, one per engine that reports a card.
     """
     try:
         import json
@@ -137,30 +134,11 @@ def get_gpu_usage() -> list[dict[str, Any]]:
             # Migrate legacy single-dict format to list
             return data if isinstance(data, list) else [data]
 
-        # Redis empty — try nvidia-smi directly (works if backend host has NVIDIA drivers)
-        direct_stats = query_gpu_stats(engine_gpu_device_id())
-        if direct_stats:
-            result = [direct_stats]
-            redis_client.setex("gpu_stats", 600, json.dumps(result))
-            return result
+        # Cache empty: read the engines' registry records directly.
+        result = collect_gpu_stats()
+        redis_client.setex("gpu_stats", cache_ttl_s(result), json.dumps(result))
+        return result
 
-        # nvidia-smi not available — dispatch to cpu worker (debounced)
-        lock_acquired = redis_client.set("gpu_stats_pending", "1", nx=True, ex=30)
-        if lock_acquired:
-            celery_app.send_task("system.update_gpu_stats", queue=CeleryQueues.CPU)
-            logger.info("Dispatched on-demand GPU stats collection")
-
-        return [
-            {
-                "available": False,
-                "loading": True,
-                "name": "Loading GPU stats...",
-                "memory_total": "N/A",
-                "memory_used": "N/A",
-                "memory_free": "N/A",
-                "memory_percent": "N/A",
-            }
-        ]
     except Exception as e:
         logger.exception(f"Error getting GPU usage from Redis: {e}")
         return [

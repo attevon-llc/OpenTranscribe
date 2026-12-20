@@ -110,6 +110,15 @@ Shared collections appear in recipients' collection lists. **Speaker profiles** 
 2. Under **Current Shares**, click **Revoke access** next to the user or group and confirm
 3. Access is revoked immediately
 
+## Sharing with your team
+
+Groups, shared collections, shared speaker profiles and shared prompts cover what a small business needs to work together. Organization administration is a capability of the managed edition, not of the open-source build.
+
+{/*shot: sharing-groups*/}
+{/*shot: sharing-shared-collection*/}
+{/*shot: sharing-shared-speakers*/}
+{/*shot: sharing-shared-prompts*/}
+
 ## File retention
 
 Administrators can delete old files automatically; see [File retention](./admin-search-and-data.md#file-retention).

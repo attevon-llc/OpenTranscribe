@@ -1,9 +1,9 @@
 # deploy/compose/docker-compose.gpu.yml
-# Optional overlay for NVIDIA hosts
+# Retired by lanes A8b1 and A8b2.
 #
 # Every model runs in the engine (deploy/compose/docker-compose.engine-gpu.yml reserves its card), so no Python
-# service opens a CUDA context and none reserves a compute device. The one thing left here is
-# NVML access for the admin GPU panel (`system.update_gpu_stats` runs `nvidia-smi`).
+# service opens a CUDA context and none reserves a device. The admin GPU panel reads each engine's card from the
+# fleet registry, so the cpu worker no longer holds a GPU reservation or runs `nvidia-smi`.
 #
 # It is automatically detected and loaded by opentr.sh when NVIDIA Container Toolkit is available.
 #
@@ -16,25 +16,6 @@
 # On macOS or systems without NVIDIA GPU, this file is not loaded, allowing the base
 # docker-compose.yml to work on CPU-only systems.
 #
-# Configuration:
-#   ENGINE_GPU_DEVICE_ID    - the engine's card, which the admin panel reports (default: GPU_DEVICE_ID, the
-#                             card the installer wrote, else 0; as in deploy/compose/docker-compose.engine-gpu.yml). With --gpu-scale the panel reports
-#                             every engine's card instead (deploy/compose/docker-compose.engine-scale.yml).
-
 ---
 services:
-  celery-cpu-worker:
-    # nvidia-smi for the stats collector, and nothing else: the `utility` driver capability
-    # mounts nvidia-smi and NVML but gives the process no compute context (NVIDIA Container
-    # Toolkit, "Driver capabilities"). `count: all` because the collector reads the engines'
-    # cards by host index, one per engine with --gpu-scale. This worker runs on the cpu queue,
-    # so a long GPU-queue job never delays the periodic read.
-    environment:
-      - ENGINE_GPU_CARDS=${ENGINE_GPU_DEVICE_ID:-${GPU_DEVICE_ID:-0}}
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              capabilities: [utility]
-              count: all
+  celery-cpu-worker: {}

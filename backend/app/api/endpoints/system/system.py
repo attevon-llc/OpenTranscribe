@@ -121,9 +121,8 @@ def _device_mode_info(gpu_stats: list[dict[str, Any]]) -> dict[str, Any]:
     force_cpu = env_bool("FORCE_CPU_MODE", False)
     first_gpu = gpu_stats[0] if gpu_stats else {}
     gpu_available = first_gpu.get("available") is True
-    # On fresh GPU-host startup, get_gpu_usage() returns
-    # {"available": False, "loading": True} until the worker pushes its
-    # first stats. Treat that transient state as "unknown — assume GPU"
+    # A GPU engine that has not published its card yet reads
+    # {"available": False, "loading": True, "status": "waiting"}. Treat that transient state as "unknown — assume GPU"
     # so the CPU banner doesn't flash on every cold start.
     gpu_loading = first_gpu.get("loading") is True
 

@@ -298,6 +298,7 @@ module = [
     "threadpoolctl.*",
     "tldextract.*",
     "torchaudio.*",
+    "watch_seed.*",
     "websocket.*",
     "whisperx.*",
 ]

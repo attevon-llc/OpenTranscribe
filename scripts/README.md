@@ -108,6 +108,7 @@ fails when it is stale.
 | `scripts/build/generate-pipeline-docs.py` | Generate or verify the docs-site tables that describe the processing pipeline (#1230). |
 | `scripts/build/generate-platform-access-matrix.py` | Regenerate or verify docs/security/platform-access-matrix.tsv (issue #1281). |
 | `scripts/build/generate-queue-map.py` | Generate the queue map page, and check that it and the queue wiring are current. |
+| `scripts/build/generate-readme-badges.py` | Generate the badge block under the logo in ``README.md`` from values read out of the tree. |
 | `scripts/build/generate-roadmap.py` | Generate docs-site/src/data/roadmap.json from GitHub issues. |
 | `scripts/build/generate-scripts-index.py` | Generate the script index in ``scripts/README.md`` from each script's own header. |
 | `scripts/build/generate-transcript-schema.py` | Generate or verify the published JSON Schema of the transcript export (v0.10.0, plan 11.2). |

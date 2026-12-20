@@ -17,9 +17,10 @@
 //! the inputs and replay. A stage run is always eager, reading each [`Op::Mark`] back.
 
 use cudakit::cudarc::driver::{CudaSlice, CudaView};
-use cudakit::{Epilogue, Graph, Math, Matmul, Operands, Output, Scale};
+use cudakit::{Epilogue, Graph, Math, Matmul, MatmulPlan, Operands, Output, Scale};
 use half::f16;
-use ot_nn::kernels::deberta::DebertaInputs;
+use ot_nn::kernels::Act;
+use ot_nn::kernels::deberta::{DebertaInputs, DebertaScratch};
 use ot_nn::kernels::embed::{EmbedIds, EmbedTables};
 use ot_nn::reference::attn::LenAttention;
 use ot_nn::reference::deberta::DebertaAttention;
@@ -66,6 +67,50 @@ fn half_index(buf: Buf) -> Result<usize, EncoderError> {
 
 fn float_index(buf: Buf) -> Result<usize, EncoderError> {
     index(&Buf::FLOAT, buf).ok_or_else(|| missing("such FP32 buffer"))
+}
+
+/// The position of an activation buffer in one of the arena's sets.
+pub(super) type Slot = fn(Buf) -> Result<usize, EncoderError>;
+
+/// One activation precision's buffers in the arena and the model's weights at that precision:
+/// FP16 (`u16`, here) or the FP32 mode's (`f32`, in `exec32`), so an operation whose launch is
+/// generic over [`Act`] is written once for both.
+pub(super) trait ActSet: Act {
+    /// What the refusal calls the set's disentangled scratch when it is missing.
+    const SCRATCH: &'static str;
+    /// The model's weight `name` at this precision.
+    fn weight<'w>(w: &'w DeviceWeights, name: &str) -> Result<CudaView<'w, Self>, EncoderError>;
+    /// The set's buffers in `a`.
+    fn parts(a: &mut DeviceArena) -> ActParts<'_, Self>;
+    /// The position of an activation buffer in the set.
+    fn slot(buf: Buf) -> Result<usize, EncoderError>;
+}
+
+/// The arena fields one operation of an [`ActSet`] borrows at once.
+pub(super) struct ActParts<'a, T: Act> {
+    pub(super) buffers: &'a mut [CudaSlice<T>; 4],
+    pub(super) scratch: &'a mut Option<DebertaScratch<T>>,
+    pub(super) lens: &'a CudaSlice<u32>,
+}
+
+impl ActSet for u16 {
+    const SCRATCH: &'static str = "disentangled scratch";
+
+    fn weight<'w>(w: &'w DeviceWeights, name: &str) -> Result<CudaView<'w, u16>, EncoderError> {
+        w.half(name)
+    }
+
+    fn parts(a: &mut DeviceArena) -> ActParts<'_, u16> {
+        ActParts {
+            buffers: &mut a.half,
+            scratch: &mut a.rel,
+            lens: &a.lens,
+        }
+    }
+
+    fn slot(buf: Buf) -> Result<usize, EncoderError> {
+        half_index(buf)
+    }
 }
 
 /// The first `len` elements of `slice` as a view.
@@ -136,7 +181,7 @@ impl Exec<'_> {
             Op::LinearF32(gemm) => self.classifier(gemm)?,
             Op::DenseF32(gemm) => self.dense(gemm)?,
             Op::Attention { .. } | Op::RelBiasAttention { .. } => self.attention(op, key)?,
-            Op::Disentangled { .. } => self.disentangled(op, key)?,
+            Op::Disentangled { .. } => self.disentangled::<u16>(op, key)?,
             Op::AddLayerNorm { .. } => self.add_layernorm(op)?,
             Op::Gelu { x } | Op::Tanh { x } => {
                 let s = &mut self.arena.half[half_index(x.buf)?];
@@ -236,8 +281,13 @@ impl Exec<'_> {
     }
 
     /// One chunk of DeBERTa-v2's disentangled attention: the pass's rows
-    /// `first..first + items` through the shared scratch.
-    fn disentangled(&mut self, op: &Op, key: PassKey) -> Result<(), EncoderError> {
+    /// `first..first + items` through the shared scratch, in the activation set of `T` (FP16, or
+    /// the FP32 mode's).
+    pub(super) fn disentangled<T: ActSet>(
+        &mut self,
+        op: &Op,
+        key: PassKey,
+    ) -> Result<(), EncoderError> {
         let Op::Disentangled {
             qkv,
             out,
@@ -253,14 +303,15 @@ impl Exec<'_> {
         };
         let (d, seq, rows) = (*d, key.bucket, *first..first + items);
         let w = self.weights;
-        let pos_q = w.half(&layout::layer(*layer, layout::part::POS_Q))?;
-        let pos_k = w.half(&layout::layer(*layer, layout::part::POS_K))?;
+        let pos_q = T::weight(w, &layout::layer(*layer, layout::part::POS_Q))?;
+        let pos_k = T::weight(w, &layout::layer(*layer, layout::part::POS_K))?;
         let index = w.index(seq)?;
-        let a = &mut *self.arena;
-        let scratch = a
-            .rel
-            .as_mut()
-            .ok_or_else(|| missing("disentangled scratch"))?;
+        let ActParts {
+            buffers,
+            scratch,
+            lens,
+        } = T::parts(self.arena);
+        let scratch = scratch.as_mut().ok_or_else(|| missing(T::SCRATCH))?;
         scratch.reshape(DebertaAttention {
             batch: *items,
             seq,
@@ -268,9 +319,9 @@ impl Exec<'_> {
             head_dim: *head_dim,
             positions: *positions,
         })?;
-        let (q, o) = split(&mut a.half, half_index(qkv.buf)?, half_index(out.buf)?)
+        let (q, o) = split(buffers, T::slot(qkv.buf)?, T::slot(out.buf)?)
             .ok_or_else(|| missing("distinct attention buffers"))?;
-        let (q, lens) = (view(q, qkv.len)?, view(&a.lens, key.class)?);
+        let (q, lens) = (view(q, qkv.len)?, view(lens, key.class)?);
         check(out.len, o.len())?;
         let (qr, or) = (seq * 3 * d, seq * d);
         if rows.end * qr > q.len() || rows.end * or > out.len || rows.end > lens.len() {
@@ -477,20 +528,38 @@ impl Exec<'_> {
             spec = spec.with_epilogue(Epilogue::Bias);
         }
         let plan = device.plans.plan(gpu, spec)?;
-        let w = self.weights.float(&g.w)?;
-        let bias = g.b.as_deref().map(|b| self.weights.float(b)).transpose()?;
-        let a = &mut *self.arena;
-        let (x, y) = split(&mut a.float, float_index(g.x.buf)?, float_index(g.y.buf)?)
-            .ok_or_else(|| missing("distinct dense buffers"))?;
-        let x = view(x, g.x.len)?;
-        check(g.y.len, y.len())?;
-        let mut y = y.slice_mut(..g.y.len);
-        match bias {
-            Some(bias) => gpu.matmul_bias(&plan, Scale::OVERWRITE, &x, &w, &bias, &mut y)?,
-            None => gpu.matmul(&plan, Scale::OVERWRITE, &x, &w, &mut y)?,
-        }
-        Ok(())
+        product_f32(
+            (device, self.weights),
+            g,
+            &plan,
+            (&mut self.arena.float, float_index),
+            "distinct dense buffers",
+        )
     }
+}
+
+/// `y = x · wᵀ` (with the bias when `g` has one) through `plan` with FP32 operands and
+/// output, `x` and `y` in `set` at the positions `slot` gives (the dense pair, or the FP32
+/// mode's activation set); `distinct` names the refusal when they are the same buffer.
+pub(super) fn product_f32(
+    (device, weights): (&EncoderDevice, &DeviceWeights),
+    g: &Gemm,
+    plan: &MatmulPlan,
+    (set, slot): (&mut [CudaSlice<f32>], Slot),
+    distinct: &str,
+) -> Result<(), EncoderError> {
+    let gpu = device.runtime.gpu();
+    let w = weights.float(&g.w)?;
+    let bias = g.b.as_deref().map(|b| weights.float(b)).transpose()?;
+    let (x, y) = split(set, slot(g.x.buf)?, slot(g.y.buf)?).ok_or_else(|| missing(distinct))?;
+    let x = view(x, g.x.len)?;
+    check(g.y.len, y.len())?;
+    let mut y = y.slice_mut(..g.y.len);
+    match bias {
+        Some(bias) => gpu.matmul_bias(plan, Scale::OVERWRITE, &x, &w, &bias, &mut y)?,
+        None => gpu.matmul(plan, Scale::OVERWRITE, &x, &w, &mut y)?,
+    }
+    Ok(())
 }
 
 impl Executor for Exec<'_> {

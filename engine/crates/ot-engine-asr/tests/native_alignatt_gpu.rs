@@ -25,25 +25,20 @@
 mod native_support;
 
 mod native_gpu_support;
+mod native_pinned;
 
 use std::path::Path;
-use std::sync::Arc;
 use std::time::Duration;
 
-use native_gpu_support::{PENDING, model_dir, number, open_card, var};
-use native_support::{Res, batcher, descriptor};
+use native_gpu_support::{PENDING, model_dir, var};
+use native_pinned::pinned_backend;
+use native_support::Res;
 use ot_engine_asr::testing::{FakePcm, job_ctx};
-use ot_engine_asr::whisper::native::{
-    Budget, LaneSizes, NativeConfig, NativeDevice, NativeResidence, NativeWhisper, OnFault,
-};
+use ot_engine_asr::whisper::native::{Budget, NativeWhisper};
 use ot_engine_asr::{
     AlignAttRequest, AsrBackend, AsrOptions, PcmSource, Submission, WindowSpec, window_channel,
 };
 use ot_engine_core::Class;
-use ot_engine_gpu::{
-    EvictingGovernor, ModelRegistry, RegistrySettings, Residency, SystemClock, VramBudget,
-    VramProbe,
-};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use tokio_util::sync::CancellationToken;
@@ -121,48 +116,8 @@ fn clip(golden: &Golden) -> Res<FakePcm> {
 
 /// The backend as the engine serves it: pinned in the card's registry, the engine's lane.
 fn backend() -> Res<(NativeWhisper, tempfile::TempDir)> {
-    let device = open_card()?;
     let dir = model_dir()?;
-    let probe: Arc<dyn VramProbe> = device;
-    let registry = ModelRegistry::new(
-        Arc::new(EvictingGovernor::new(
-            VramBudget {
-                vram_budget_mb: number("OT_ENGINE_TEST_BUDGET_MB", 5120)?,
-                headroom_mb: 256,
-                reserved_external_mb: 0,
-                pcm_arena_mb: 0,
-            },
-            probe,
-        )?),
-        Arc::new(SystemClock),
-        RegistrySettings {
-            min_residency: Duration::ZERO,
-            load_wait: Duration::from_secs(60),
-            load_order: Vec::new(),
-        },
-    );
-    let on_fault: OnFault = Arc::new(|reason| eprintln!("FAULT: {reason}"));
-    let whisper = NativeWhisper::start(
-        descriptor()?,
-        &NativeConfig {
-            dir: dir.path().to_path_buf(),
-            device: NativeDevice::Cuda { graphs: true },
-            sizes: LaneSizes {
-                groups: 8,
-                width: 5,
-                steps_per_check: 8,
-                decode_capture: true,
-            },
-            batcher: batcher(256),
-            budget: Budget::default(),
-            residence: NativeResidence::Registry {
-                registry,
-                residency: Residency::Pinned,
-                class: Class::Live,
-            },
-        },
-        on_fault,
-    )?;
+    let whisper = pinned_backend(&dir, true, Budget::default(), Class::Live)?;
     Ok((whisper, dir))
 }
 

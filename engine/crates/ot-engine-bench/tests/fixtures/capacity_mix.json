@@ -1,0 +1,4 @@
+{"schema":"ot-load-mix/v1","seed":1,
+  "batch":{"arrival":{"kind":"closed_loop","clients":1},"source":{"kind":"scratch_path"},
+    "class":"bulk","asr":{"family":"auto"},"corpora":[{"manifest":"b.json","root":"/r"}]},
+  "live":[{"engine":"auto","sessions":1,"stagger_s":1,"corpus":{"manifest":"l.json","root":"/r"}}]}

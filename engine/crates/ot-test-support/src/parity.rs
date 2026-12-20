@@ -14,7 +14,7 @@ pub fn parity_root() -> PathBuf {
 
 /// [`parity_root`] with the variable's value given, so a test needs no environment change.
 #[must_use]
-pub fn parity_root_from(variable: Option<OsString>) -> PathBuf {
+pub(crate) fn parity_root_from(variable: Option<OsString>) -> PathBuf {
     variable.map_or_else(
         || {
             PathBuf::from(concat!(

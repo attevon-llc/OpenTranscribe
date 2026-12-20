@@ -1,4 +1,4 @@
-path	shot_id	pages	source_commit	stack	date	viewport_theme
+path	shot_id	pages	source_commit	stack	date	viewport_theme	commit	seed_bundle	utc
 ai-features/08-summary-panel-light.png	-	user-guide/ai-summarization.md	legacy	pre-AUD-8 capture, not recaptured	unknown	unknown
 ai-features/ai-summary.png	-	getting-started/first-transcription.md;user-guide/ai-summarization.md	legacy	pre-AUD-8 capture, not recaptured	unknown	unknown
 auth/auth-change-history.png	auth-change-history	authentication/overview.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
@@ -119,3 +119,4 @@ upload/upload-add-media-review.png	upload-add-media-review	getting-started/first
 upload/upload-add-media-url.png	upload-add-media-url	getting-started/first-transcription.md;user-guide/uploading-files.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
 upload/upload-speakers-consent-step.png	upload-speakers-consent-step	features/privacy-controls.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
 workflow/live-start.png	live-start	user-guide/live-transcription.md	fc3150873	otfresh-docs080 (demo seed, 56 items)	2026-12-18	1280x800 dark
+../opentranscribe-workflow.gif	hero-workflow	README.md;docs-site/src/pages/index.tsx	legacy	re-record with capture-gif.sh from the capture stack	unknown	gif

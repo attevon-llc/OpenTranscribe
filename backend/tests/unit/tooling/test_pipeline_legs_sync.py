@@ -106,3 +106,21 @@ def test_script_paths_reads_the_invoked_paths_only() -> None:
     command = 'SKIP=$X scripts/dev/a.sh run; for x in y; do deploy/b.sh "$x"; done'
     assert _script_paths(command) == ["scripts/dev/a.sh", "deploy/b.sh"]
     assert Path(ROOT / "scripts/pipeline/legs.toml").is_file()
+
+
+def test_the_smoke_wrapper_runs_the_matrix_smoke_of_its_leg() -> None:
+    matrix = _matrix()
+    wrapped = [leg for leg in _table().legs.values() if "smoke-on-built.sh" in leg.command]
+    assert {leg.id for leg in wrapped} == {"2b", "2c", "2d"}
+    for leg in wrapped:
+        mode = shlex.split(leg.command)[1]
+        assert mode == leg.id, f"leg {leg.id} passes mode {mode}"
+        dry = subprocess.run(
+            [str(ROOT / "scripts/test/smoke-on-built.sh"), mode, "v0", "--dry-run"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=60,
+        ).stdout.splitlines()
+        assert matrix[leg.matrix][1].split()[-1] in dry[1], f"leg {leg.id}: wrong smoke {dry[1]!r}"

@@ -1,14 +1,14 @@
 # scripts: gates, build tooling and operations
 
 Scripts are grouped by job under `scripts/<group>/`: `build`, `dev`, `test`, `ops`, `security`, `guards`, `bench`,
-`release`, `release-tests`, `engine`, `lib`, `cli`. `scripts/README.md` is the generated index of every script, taken from
+`release`, `release-tests`, `engine`, `pipeline`, `lib`, `cli`. `scripts/README.md` is the generated index of every script, taken from
 its header. The per-script catalogue, scale testing and the full destructive-operation text moved to
 `scripts/notes/scripts-reference.md`; read its "DESTRUCTIVE" section before running a cleanup or teardown script.
 
 ## Entry points
 
 - Whole-tree fast checks: `scripts/dev/lane-check.sh` (run before reporting a lane); commit gate `scripts/dev/safe-precommit.sh`; frontend `scripts/dev/frontend-check.sh`.
-- Backend tests: `scripts/test/run-integration-tests.sh` (the pre-merge gate), `scripts/test/run-dev-tests.sh` (branch check), `scripts/test/run-backend-tests.sh --throwaway-db` (no stack), `scripts/test/e2e/run-e2e.sh`, `scripts/test/test-matrix.sh` (release rehearsal). Flags: `scripts/notes/dev-test-gate.md`.
+- Backend tests: `scripts/test/run-integration-tests.sh` (the pre-merge gate), `scripts/test/run-dev-tests.sh` (branch check), `scripts/test/run-backend-tests.sh --throwaway-db` (no stack), `scripts/test/e2e/run-e2e.sh`, `scripts/test/test-matrix.sh` (deployment-mode rehearsal); merged-tree test and release round: `scripts/pipeline/ot-pipeline check|prep|round` (`docs-site/docs/developer-guide/test-pipeline.md`). Flags: `scripts/notes/dev-test-gate.md`.
 - Mock servers: `scripts/test/mock-llm-server.py`, `scripts/test/mock-asr-server.py`; start them only through `./opentr.sh start dev --with-mock-llm` or `--with-mock-asr`. Overlays: `scripts/notes/test-overlays.md`.
 - Build and docs generators: `scripts/build/` (`docker-build-push.sh`, `generate-openapi.py`, `generate-roadmap.py`, `generate-queue-map.py`). Tag grammar and platforms: `scripts/notes/docker-build-push.md`.
 - Release: `scripts/release/release.sh` (never by hand), contract in `scripts/release/CLAUDE.md`; rehearsal harness `scripts/release-tests/CLAUDE.md`; PKI `scripts/ops/pki/CLAUDE.md`.

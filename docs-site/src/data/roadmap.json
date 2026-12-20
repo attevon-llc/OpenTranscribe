@@ -932,7 +932,7 @@
             },
             {
               "number": 608,
-              "title": "deploy/compose/dev/docker-compose.llm-test.yml's default Gemma-4-E4B-AWQ config does not fit a 12GB GPU even with the entire card free — full-test-matrix.md's <=0.45 guidance is insufficient",
+              "title": "docker-compose.llm-test.yml's default Gemma-4-E4B-AWQ config does not fit a 12GB GPU even with the entire card free — full-test-matrix.md's <=0.45 guidance is insufficient",
               "done": true
             },
             {
@@ -962,7 +962,7 @@
             },
             {
               "number": 616,
-              "title": "fix(docker): deploy/compose/docker-compose.backup.yml is not shipped, so the in-app scheduled/S3 backup has no mounted destination in production",
+              "title": "fix(docker): docker-compose.backup.yml is not shipped, so the in-app scheduled/S3 backup has no mounted destination in production",
               "done": true
             },
             {
@@ -1007,7 +1007,7 @@
             },
             {
               "number": 640,
-              "title": "setup-opentranscribe.sh doesn't read release-manifest.txt — fresh installs never get docker-compose.blackwell.yml or deploy/compose/docker-compose.backup.yml despite the manifest's own header claiming it's a consumer",
+              "title": "setup-opentranscribe.sh doesn't read release-manifest.txt — fresh installs never get docker-compose.blackwell.yml or docker-compose.backup.yml despite the manifest's own header claiming it's a consumer",
               "done": true
             },
             {
@@ -1087,7 +1087,7 @@
             },
             {
               "number": 895,
-              "title": "fix(deploy): deploy/compose/docker-compose.lite.yml ignores OT_IMAGE_TAG, so a lite install cannot be pinned or upgraded",
+              "title": "fix(deploy): docker-compose.lite.yml ignores OT_IMAGE_TAG, so a lite install cannot be pinned or upgraded",
               "done": true
             }
           ]
@@ -2344,11 +2344,11 @@
     {
       "version": "v0.7.0",
       "headline": "Run it in public",
-      "summary": "Publish the inert public demo, and put in place the spend limits, alerting and dependency hygiene you only miss once strangers are using it.",
+      "summary": "The inert public demo, spend limits, alerting, signed images and data-safety controls, released together with the v0.8.0 and v0.10.0 themes.",
       "stage": "now",
       "released": false,
       "scheduled": true,
-      "total": 46,
+      "total": 55,
       "closed": 8,
       "areas": [
         {
@@ -2566,7 +2566,7 @@
             },
             {
               "number": 1369,
-              "title": "chore(docker): deploy/compose/docker-compose.nginx.yml still pins nginx 1.27-alpine",
+              "title": "chore(docker): docker-compose.nginx.yml still pins nginx 1.27-alpine",
               "done": false
             },
             {
@@ -2680,17 +2680,72 @@
               "done": false
             }
           ]
+        },
+        {
+          "key": "repo-hardening",
+          "name": "repo-hardening",
+          "scope": "",
+          "known": false,
+          "total": 9,
+          "closed": 0,
+          "issues": [
+            {
+              "number": 1397,
+              "title": "docs: make every doc match the shipped app (user docs, docs/ layout, agent docs)",
+              "done": false
+            },
+            {
+              "number": 1398,
+              "title": "task(testing): trim, speed up and harden the test suite and the gate harness",
+              "done": false
+            },
+            {
+              "number": 1399,
+              "title": "task(deps): remove unused dependencies, add licence and SBOM gates",
+              "done": false
+            },
+            {
+              "number": 1400,
+              "title": "task(repo): short repo root, compose under deploy/, one CLI core, settings tiers, installer and doctor",
+              "done": false
+            },
+            {
+              "number": 1401,
+              "title": "refactor(backend): split mixed-concern modules, enforce layering, remove dead code",
+              "done": false
+            },
+            {
+              "number": 1402,
+              "title": "refactor(tasks): Celery queue map, one retry policy, one job state machine",
+              "done": false
+            },
+            {
+              "number": 1403,
+              "title": "feat(deploy): deployment footprints from a homelab laptop (tiny/small) to scale-out",
+              "done": false
+            },
+            {
+              "number": 1404,
+              "title": "refactor(frontend): split large components, shared design system, accessibility allowlist to zero",
+              "done": false
+            },
+            {
+              "number": 1405,
+              "title": "feat(observability): OpenTelemetry tracing across API, Celery, engine and database",
+              "done": false
+            }
+          ]
         }
       ]
     },
     {
       "version": "v0.8.0",
       "headline": "Native inference, and small GPUs",
-      "summary": "Replace the Python/PyTorch inference stack end to end, and prove it on the cards people actually have.",
+      "summary": "One native engine replaces the Python/PyTorch inference stack, with live transcription and on-demand playback, measured on the cards people actually have. Released as part of v0.7.0.",
       "stage": "next",
       "released": false,
       "scheduled": true,
-      "total": 23,
+      "total": 26,
       "closed": 1,
       "areas": [
         {
@@ -2698,7 +2753,7 @@
           "name": "ASR Engines",
           "scope": "Alternative and native transcription engines",
           "known": true,
-          "total": 7,
+          "total": 8,
           "closed": 0,
           "issues": [
             {
@@ -2732,8 +2787,28 @@
               "done": false
             },
             {
+              "number": 882,
+              "title": "refactor(asr): port assign/smooth/segments/words into the diar-native workspace behind a golden-fixture gate",
+              "done": false
+            },
+            {
               "number": 883,
               "title": "feat(asr): add an OpenAI-compatible BYO ASR provider",
+              "done": false
+            }
+          ]
+        },
+        {
+          "key": "frontend-ui",
+          "name": "Frontend & UI",
+          "scope": "App surfaces, admin screens, and interface defects",
+          "known": true,
+          "total": 1,
+          "closed": 0,
+          "issues": [
+            {
+              "number": 1055,
+              "title": "Video playback: transcode undecodable video (AVI/WMV/MPEG/FLV/…) to H.264/AAC — costs, NVENC, plan",
               "done": false
             }
           ]
@@ -2834,6 +2909,21 @@
           ]
         },
         {
+          "key": "speaker-persona",
+          "name": "Speaker Intelligence",
+          "scope": "Voiceprints, personas, cross-file identity",
+          "known": true,
+          "total": 1,
+          "closed": 0,
+          "issues": [
+            {
+              "number": 624,
+              "title": "task(speakers): profile speaker-matching kNN performance at scale + add a decision-parity fixture",
+              "done": false
+            }
+          ]
+        },
+        {
           "key": "test-suite-health",
           "name": "Test Suite Health",
           "scope": "Coverage, gates, and verification matrices",
@@ -2915,7 +3005,7 @@
     {
       "version": "v0.10.0",
       "headline": "Bring your own model, and your own format",
-      "summary": "Use the LLM you already pay for, and get transcripts out in the shape your workflow wants.",
+      "summary": "Use the LLM you already pay for, and move transcripts in and out in the shape your workflow wants. Released as part of v0.7.0.",
       "stage": "later",
       "released": false,
       "scheduled": true,
@@ -3048,7 +3138,7 @@
       "stage": "later",
       "released": false,
       "scheduled": true,
-      "total": 4,
+      "total": 3,
       "closed": 0,
       "areas": [
         {
@@ -3086,17 +3176,12 @@
           "name": "Speaker Intelligence",
           "scope": "Voiceprints, personas, cross-file identity",
           "known": true,
-          "total": 2,
+          "total": 1,
           "closed": 0,
           "issues": [
             {
               "number": 550,
               "title": "feat(speakers): add corpus-level speaker persona profiles grounded in deterministic conversation metrics",
-              "done": false
-            },
-            {
-              "number": 624,
-              "title": "task(speakers): profile speaker-matching kNN performance at scale + add a decision-parity fixture",
               "done": false
             }
           ]
@@ -3183,11 +3268,11 @@
     {
       "version": "v1.0.0",
       "headline": "Commit to it",
-      "summary": "Interfaces, platform support and performance become promises: native engines, live transcription, and a desktop application.",
+      "summary": "Interfaces, platform support and performance become promises: native Apple Silicon support and a desktop application.",
       "stage": "later",
       "released": false,
       "scheduled": true,
-      "total": 8,
+      "total": 6,
       "closed": 0,
       "areas": [
         {
@@ -3195,7 +3280,7 @@
           "name": "ASR Engines",
           "scope": "Alternative and native transcription engines",
           "known": true,
-          "total": 3,
+          "total": 2,
           "closed": 0,
           "issues": [
             {
@@ -3206,11 +3291,6 @@
             {
               "number": 879,
               "title": "task(asr): run a P0 engine bake-off on the M2 Max to decide the macOS Whisper runtime",
-              "done": false
-            },
-            {
-              "number": 882,
-              "title": "refactor(asr): port assign/smooth/segments/words into the diar-native workspace behind a golden-fixture gate",
               "done": false
             }
           ]
@@ -3231,21 +3311,6 @@
             {
               "number": 888,
               "title": "feat(frontend): desktop-edition capability map must fail closed, and the session needs a platform field",
-              "done": false
-            }
-          ]
-        },
-        {
-          "key": "frontend-ui",
-          "name": "Frontend & UI",
-          "scope": "App surfaces, admin screens, and interface defects",
-          "known": true,
-          "total": 1,
-          "closed": 0,
-          "issues": [
-            {
-              "number": 1055,
-              "title": "Video playback: transcode undecodable video (AVI/WMV/MPEG/FLV/…) to H.264/AAC — costs, NVENC, plan",
               "done": false
             }
           ]
@@ -3504,5 +3569,5 @@
       ]
     }
   ],
-  "unmappedEpics": []
+  "unmappedEpics": ["repo-hardening"]
 }

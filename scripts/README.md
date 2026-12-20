@@ -249,9 +249,12 @@ fails when it is stale.
 |---|---|
 | `scripts/pipeline/cache.py` | Content keys and the PASS-only result store of the test pipeline. |
 | `scripts/pipeline/cli.py` | The command line of ``scripts/pipeline/ot-pipeline`` (its usage text is in that file). |
+| `scripts/pipeline/durations.py` | Measured leg walls: ``.test-matrix/pipeline/durations.json``, the median of each leg's last runs. |
 | `scripts/pipeline/hooks.py` | Shard the two pre-commit legs of test-matrix.sh into one pipeline leg per hook id. |
+| `scripts/pipeline/impact.py` | Changed paths to ``check`` legs, from ``impact.toml``. |
 | `scripts/pipeline/model.py` | The leg table of the pipeline: dataclasses, the ``legs.toml`` loader and its validator. |
 | `scripts/pipeline/ot-pipeline` | One entry point for the test and release pipeline: check, prep and round, run as one DAG. |
+| `scripts/pipeline/prewarm.py` | Make the upgrade-source images local before the rehearsal's B scenarios start. |
 | `scripts/pipeline/runner.py` | Run one leg as a subprocess and record what happened: its log, its verdict, the timeline rows. |
 | `scripts/pipeline/scenarios.py` | The rehearsal as one leg per scenario: ``legs.toml``'s serial ``rehearse-serial`` leg, expanded. |
 | `scripts/pipeline/scheduler.py` | Run the legs as a DAG under a resource pool: CPU tracks, GPU slots, singletons, a load gate. |

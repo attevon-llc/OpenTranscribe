@@ -160,16 +160,17 @@ LEGS=(
     # Legs 1.3, 1.4, 1.5 and 1.7 are not here: each ran a check one of the two hook legs above
     # already runs, so a stage-1 run executed it twice or three times (REMOVED_LEGS names the
     # covering hook). A check lives in exactly one leg of a stage-1 run.
+    # Legs 1.2 and 1.10 each publish last.* of one checkout, so each gets its own OT_TEST_OUT_DIR.
     # The backend unit/API suite, run here, not re-reported: a stage-1 run has no stack, so it
     # migrates a throwaway Postgres with this tree's alembic, as leg 1.10 does. (It used to be
     # `--require-fresh --summary`, which needed a run nobody had made and ran no test itself.)
-    "1.2|1|backend unit/API suite (throwaway DB)|scripts/test/run-backend-tests.sh --throwaway-db|standard"
+    "1.2|1|backend unit/API suite (throwaway DB)|OT_TEST_OUT_DIR=\"\${OT_TEST_OUT_DIR:-\$PWD/.test-matrix/out}/1.2\" scripts/test/run-backend-tests.sh --throwaway-db|standard"
     # No --json: the flag changes only the output, and without it the command is the one `verify` runs.
     "1.6|1|deployment matrix validation|scripts/guards/validate-deployments.sh|standard"
     "1.8|1|route coverage|backend/venv/bin/python3 scripts/guards/audit-route-coverage.py --json|standard"
     "1.9|1|dependency advisory audit|python3 scripts/security/dependency-audit.py|standard"
     # Needs no stack: --throwaway-db migrates a disposable Postgres with this tree's own alembic.
-    "1.10|1|migration gate (throwaway DB)|scripts/test/run-backend-tests.sh --throwaway-db tests/integration/test_migrations.py -m integration|standard"
+    "1.10|1|migration gate (throwaway DB)|OT_TEST_OUT_DIR=\"\${OT_TEST_OUT_DIR:-\$PWD/.test-matrix/out}/1.10\" scripts/test/run-backend-tests.sh --throwaway-db tests/integration/test_migrations.py -m integration|standard"
     # Step 1 of the chart test leg, from pinned images; no cluster. The two installs are Scenario H of leg 3.
     "1.11|1|helm chart static checks|deploy/helm/tests/static.sh|standard"
     "2b|2|Cycle 2B — GPU scaling|scripts/test/gpu-scale-smoke.sh|smoke"

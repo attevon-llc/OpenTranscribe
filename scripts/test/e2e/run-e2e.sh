@@ -531,6 +531,7 @@ if [[ -n "${E2E_SPLIT:-}" ]]; then
     PHASE1_SPLIT=(-p tests.shard_manifest --splits "${BASH_REMATCH[2]}" --group "${BASH_REMATCH[1]}"
         --splitting-algorithm duration_based_chunks
         --durations-path "${E2E_DURATIONS_PATH:-$E2E_ARTIFACT_DIR/no-durations.json}")
+    [[ "${OT_TEST_STORE_DURATIONS:-}" != 1 ]] || PHASE1_SPLIT+=(--store-durations)
     # The shard manifest plugin is backend/tests/shard_manifest.py; this suite runs from the repo root.
     export PYTHONPATH="$PROJECT_ROOT/backend${PYTHONPATH:+:$PYTHONPATH}"
     # The reference: the same phase-1 selection, unsplit, collected only (its `-m` comes before the

@@ -80,4 +80,8 @@ def test_leg_1_2_runs_the_suite_itself_without_a_stack() -> None:
     assert block
     leg = re.search(r'^\s*"1\.2\|1\|[^|]*\|([^|]*)\|standard"', block.group(1), re.MULTILINE)
     assert leg, "leg 1.2 is missing"
-    assert leg.group(1) == "scripts/test/run-backend-tests.sh --throwaway-db", leg.group(1)
+    # Its own output dir: legs 1.2 and 1.10 must not publish last.* into one checkout directory.
+    assert leg.group(1) == (
+        'OT_TEST_OUT_DIR=\\"\\${OT_TEST_OUT_DIR:-\\$PWD/.test-matrix/out}/1.2\\" '
+        "scripts/test/run-backend-tests.sh --throwaway-db"
+    ), leg.group(1)

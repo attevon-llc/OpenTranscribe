@@ -41,6 +41,8 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     root = tmp_path / "repo"
     (root / "scripts").mkdir(parents=True)
     (root / "scripts" / "leg.sh").write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
+    # As in the real repo: the pipeline's own records (durations.json) must not dirty the tree.
+    (root / ".gitignore").write_text(".test-matrix/\n", encoding="utf-8")
     git(root, "init", "-q")
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "c")

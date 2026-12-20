@@ -89,6 +89,13 @@ PLATFORM_OP_RULES: tuple[tuple[str, str, str], ...] = (
         "returns content; by design it needs no grant (the operator must always be able to act)",
     ),
     (
+        r"^\w+ /api/admin/files/\{file_uuid\}/remove$",
+        "takedown-removal",
+        "destroys a named file whose takedown was upheld and answers ids and counts, never "
+        "content; the operator acts in their own role, and a support grant is refused like on "
+        "every /admin route (a grant never destroys tenant data)",
+    ),
+    (
         r"^\w+ /api/admin/holds",
         "legal-hold-action",
         "the operator's own legal holds (v467): places, lists and releases holds on named files "
@@ -264,6 +271,7 @@ CATEGORY_TESTS = {
     "metadata-audited": f"{MATRIX_TEST}::test_cross_tenant_filename_listings_are_audited",
     "grant-lifecycle": "tests/api/test_support_access_lifecycle.py",
     "takedown-action": "tests/api/test_takedown_quarantine.py",
+    "takedown-removal": "tests/api/test_takedown_remove.py",
     "legal-hold-action": "tests/api/test_admin_holds.py",
 }
 

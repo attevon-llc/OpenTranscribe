@@ -25,6 +25,7 @@ COMPLIANCE_EVENTS: frozenset[str] = frozenset(
     {
         "ADMIN_FILE_QUARANTINE",
         "ADMIN_FILE_RELEASE",
+        "ADMIN_FILE_REMOVE",
         "ADMIN_TAKEDOWN_NOTICE_CREATE",
         "ADMIN_TAKEDOWN_NOTICE_UPDATE",
         "ADMIN_TAKEDOWN_NOTICE_NOTIFY",
@@ -61,7 +62,7 @@ COMPLIANCE_EVENTS: frozenset[str] = frozenset(
 COMPLIANCE_PATH_FAMILIES: tuple[re.Pattern[str], ...] = tuple(
     re.compile(p)
     for p in (
-        r"^/api/(admin|org-admin)/files/\{file_uuid\}/(quarantine|release)$",
+        r"^/api/(admin|org-admin)/files/\{file_uuid\}/(quarantine|release|remove)$",
         r"^/api/org-admin/holds",
         r"^/api/admin/holds",
         r"/gdpr/",
@@ -112,6 +113,9 @@ AUDITED_ROUTES: dict[tuple[str, str], Audited] = {
         ("ADMIN_FILE_QUARANTINE",), "quarantine"
     ),
     ("POST", "/api/admin/files/{file_uuid}/release"): A(("ADMIN_FILE_RELEASE",), "release"),
+    ("POST", "/api/admin/files/{file_uuid}/remove"): A(
+        ("ADMIN_FILE_REMOVE",), pinned_by="api/test_takedown_remove.py"
+    ),
     ("POST", "/api/org-admin/files/{file_uuid}/quarantine"): A(
         ("ADMIN_FILE_QUARANTINE",), "org-quarantine"
     ),

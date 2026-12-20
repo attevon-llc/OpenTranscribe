@@ -1026,6 +1026,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/files/{file_uuid}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Media File
+         * @description Destroy a file whose takedown was upheld, and the chat content derived from it.
+         *
+         *     The end of a notice-and-takedown, and irreversible: the file, its transcript and every
+         *     stored copy go, and the chat answers that drew on it are withdrawn. Needs an ``upheld``
+         *     notice record (409 ``takedown_removal_not_upheld`` otherwise) and refuses while another
+         *     legal hold covers the file (409 ``FILE_UNDER_LEGAL_HOLD``); the takedown's own hold is lifted
+         *     for the destroy and put back if it fails. Releasing a takedown and deleting the file
+         *     afterwards is an ordinary delete and keeps the chat.
+         */
+        post: operations["remove_media_file_api_admin_files__file_uuid__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/first-run-wizard/complete": {
         parameters: {
             query?: never;
@@ -23042,6 +23069,51 @@ export interface components {
             reason?: string | null;
         };
         /**
+         * RemoveActionResponse
+         * @description What a removal did. Ids and counts only; the file no longer exists.
+         */
+        RemoveActionResponse: {
+            /**
+             * Chat Messages Withdrawn
+             * @description Chat answers that drew on the file and were emptied with it.
+             */
+            chat_messages_withdrawn: number;
+            /**
+             * Complete
+             * @description Every stored copy is gone and the notice record says so. False when a copy in object storage or the search index survived (see ``residual_errors``) or the records could not be closed.
+             */
+            complete: boolean;
+            /**
+             * Link Uuids
+             * @description The takedown notice records the removal closed as ``removed``.
+             */
+            link_uuids: string[];
+            /**
+             * Removed
+             * @description The file row is gone.
+             * @default true
+             */
+            removed: boolean;
+            /**
+             * Residual Errors
+             * @description Copies the destroy could not remove.
+             */
+            residual_errors: number;
+            /** Uuid */
+            uuid: string;
+        };
+        /**
+         * RemoveRequest
+         * @description Remove a file whose takedown was upheld. Irreversible.
+         */
+        RemoveRequest: {
+            /**
+             * Reason
+             * @description Why the file is being removed. Recorded in the audit log and as the outcome note on every takedown notice record the removal closes.
+             */
+            reason?: string | null;
+        };
+        /**
          * RemovedMember
          * @description One removal waiting out its grace period. Ids, times and the display label only.
          */
@@ -30369,6 +30441,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuarantineActionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_media_file_api_admin_files__file_uuid__remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RemoveRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoveActionResponse"];
                 };
             };
             /** @description Validation Error */

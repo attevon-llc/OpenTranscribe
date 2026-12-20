@@ -212,6 +212,11 @@ ROUTE_DESTROY_GUARDED: dict[str, tuple[str, str]] = {
         _DESTROY,
     ),
     _r("files/trash.py::purge_file"): (_r("files/trash.py::purge_file"), _DESTROY),
+    _r("takedown/admin_quarantine.py::remove_media_file"): (
+        "services/files/file_cleanup_service.py::_lock_and_recheck",
+        _DESTROY + " (removal under an upheld takedown lifts only the takedown's own hold and "
+        "refuses any other first)",
+    ),
     _r("files/trash.py::empty_trash"): ("services/trash/trash_queries.py::due_predicate", _DESTROY),
     _r("erasure_receipt/erasure_receipts.py::admin_erase_file"): (
         "services/files/file_cleanup_service.py::_lock_and_recheck",

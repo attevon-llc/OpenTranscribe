@@ -20,6 +20,8 @@ from app.schemas.admin import QuarantinedFilesList
 from app.schemas.admin import QuarantineNoticeRef
 from app.schemas.admin import QuarantineRequest
 from app.schemas.admin import ReleaseRequest
+from app.schemas.takedown_removal import RemoveActionResponse
+from app.schemas.takedown_removal import RemoveRequest
 from app.services.access.platform_bypass import audit_metadata_access
 from app.services.files.admin_file_queries import list_quarantined_files as query_quarantined_files
 from app.utils.client_ip import known_client_ip
@@ -203,3 +205,67 @@ def release_media_file(
         user_agent=user_agent,
     )
     return QuarantineActionResponse.from_action(file)
+
+
+@router.post("/files/{file_uuid}/remove", response_model=RemoveActionResponse)
+def remove_media_file(
+    file_uuid: str,
+    request: Request,
+    request_body: RemoveRequest | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_admin_user),
+) -> Any:
+    """Destroy a file whose takedown was upheld, and the chat content derived from it.
+
+    The end of a notice-and-takedown, and irreversible: the file, its transcript and every
+    stored copy go, and the chat answers that drew on it are withdrawn. Needs an ``upheld``
+    notice record (409 ``takedown_removal_not_upheld`` otherwise) and refuses while another
+    legal hold covers the file (409 ``FILE_UNDER_LEGAL_HOLD``); the takedown's own hold is lifted
+    for the destroy and put back if it fails. Releasing a takedown and deleting the file
+    afterwards is an ordinary delete and keeps the chat.
+    """
+    from app.api.endpoints.takedown.admin_takedown_notices import takedown_notice_http_error
+    from app.services.access.uuid_helpers import get_file_by_uuid
+    from app.services.holds.hold_guard import HoldRefusedError
+    from app.services.holds.hold_guard import refusal_detail
+    from app.services.takedown.takedown_notice_service import TakedownNoticeError
+    from app.services.takedown.takedown_removal import REMOVAL_HOLD_REFUSAL
+    from app.services.takedown.takedown_removal import remove_file
+    from app.services.takedown.takedown_service import TakedownActor
+    from app.services.takedown.takedown_service import TakedownRefusedError
+
+    file = get_file_by_uuid(db, file_uuid)
+    source_ip, user_agent = _request_meta(request)
+    try:
+        result = remove_file(
+            db,
+            file,
+            actor=TakedownActor.platform(current_user),
+            reason=request_body.reason if request_body is not None else None,
+            source_ip=source_ip,
+            user_agent=user_agent,
+        )
+    except TakedownNoticeError as error:
+        raise takedown_notice_http_error(error) from None
+    except TakedownRefusedError as refusal:
+        raise HTTPException(
+            status_code=refusal.status_code,
+            detail={"code": refusal.code, "message": refusal.message},
+        ) from None
+    except HoldRefusedError as refused:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=refusal_detail(
+                refused.merged(),
+                reveal_uuids=False,
+                reveal_platform_uuids=True,
+                message=REMOVAL_HOLD_REFUSAL,
+            ),
+        ) from None
+    return RemoveActionResponse(
+        uuid=result.file_uuid,
+        complete=result.complete,
+        link_uuids=list(result.link_uuids),
+        chat_messages_withdrawn=result.chat_messages_withdrawn,
+        residual_errors=result.residual_errors,
+    )

@@ -111,6 +111,32 @@ def test_the_reads_are_served_by_indexes(db_session, world):
         assert_indexed(db_session, capture(db_session, call))
 
 
+def test_closing_links_as_removed_is_one_statement_served_by_the_key(db_session, world):
+    _, _, _, _, link, _ = world
+    link_id, when = link.id, datetime.now(UTC)
+
+    captured = capture(
+        db_session, lambda: tq.mark_links_removed(db_session, [link_id], when=when, note="removed")
+    )
+
+    statements = assert_indexed(db_session, captured, "takedown_notice_file")
+    assert len(statements) == 1, statements
+    db_session.refresh(link)
+    assert (link.status, link.outcome_at, link.outcome_note) == ("removed", when, "removed")
+    assert tq.mark_links_removed(db_session, [], when=when, note=None) == 0
+
+
+def test_a_removal_without_a_note_keeps_the_outcome_note_it_had(db_session, world):
+    _, _, _, _, link, _ = world
+    link.outcome_note = "upheld by counsel"
+    db_session.commit()
+
+    tq.mark_links_removed(db_session, [link.id], when=datetime.now(UTC), note=None)
+
+    db_session.refresh(link)
+    assert (link.status, link.outcome_note) == ("removed", "upheld by counsel")
+
+
 def test_a_notice_over_many_owners_looks_the_recipients_up_once(db_session, world):
     _, org, _, notice, _, _ = world
     for i in range(3):

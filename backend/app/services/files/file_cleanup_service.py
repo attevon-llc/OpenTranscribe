@@ -380,7 +380,7 @@ def purge_media_file(
 
     ``trigger``: why the file is destroyed, for the chat answers derived from it
     (``chat/derived_message_policy``). ``None`` is an ordinary delete (answers kept, marked);
-    the GDPR erasure path passes ``DestroyTrigger.ERASURE`` (answers withdrawn, scopes stripped). The policy runs
+    the GDPR erasure path passes ``DestroyTrigger.ERASURE`` and the removal of an upheld takedown ``DestroyTrigger.LEGAL_REMOVAL`` (answers withdrawn, scopes stripped). The policy runs
     in the row delete's own transaction, per file even for a batch caller: the delete NULLs the
     link it reads. ``chat_messages_marked`` / ``chat_messages_withdrawn`` report the counts.
 

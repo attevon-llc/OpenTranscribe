@@ -74,6 +74,7 @@ __all__ = [
     "TakedownRefusedError",
     "apply_processing_status",
     "is_review_admin",
+    "lock_and_authorize",
     "quarantine_exempt",
     "quarantine_file",
     "release_file",
@@ -178,7 +179,7 @@ def _revocation_outcome(report: MediaRevocationReport) -> AuditOutcome:
     return AuditOutcome.SUCCESS if report.complete else AuditOutcome.PARTIAL
 
 
-def _lock_and_authorize(
+def lock_and_authorize(
     db: Session,
     file: MediaFile,
     *,
@@ -293,7 +294,7 @@ def quarantine_file(
     """
     if (notice is None) == (operator_action_reason is None):
         raise ValueError("quarantine needs exactly one of notice or operator_action_reason")
-    previous_origin = _lock_and_authorize(
+    previous_origin = lock_and_authorize(
         db,
         file,
         actor=actor,
@@ -470,7 +471,7 @@ def release_file(
     Raises:
         TakedownRefusedError: The actor may not release this file.
     """
-    previous_origin = _lock_and_authorize(
+    previous_origin = lock_and_authorize(
         db,
         file,
         actor=actor,

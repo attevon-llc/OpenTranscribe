@@ -10,9 +10,14 @@ from __future__ import annotations
 import uuid as uuid_pkg
 from collections.abc import Collection
 from collections.abc import Iterable
+from datetime import datetime
+from typing import Any
+from typing import cast
 
 from sqlalchemy import exists
 from sqlalchemy import select
+from sqlalchemy import update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
 from app.core.enums import TakedownLinkStatus
@@ -60,6 +65,30 @@ def links_in_force_of_file(db: Session, file_id: int) -> list[TakedownNoticeFile
             .order_by(TakedownNoticeFile.id)
         )
     )
+
+
+def mark_links_removed(
+    db: Session, link_ids: Collection[int], *, when: datetime, note: str | None
+) -> int:
+    """Close these links as ``removed`` in one statement (no commit); the rows touched.
+
+    ``outcome_at`` is the removal time (the link's check requires one for ``removed``). An
+    existing outcome note is kept unless ``note`` is given. Rows already loaded in the session
+    are not updated in place; the caller commits next.
+    """
+    if not link_ids:
+        return 0
+    values: dict[str, object] = {"status": TakedownLinkStatus.REMOVED.value, "outcome_at": when}
+    if note:
+        values["outcome_note"] = note[:2000]
+    # No session synchronisation: the caller commits next, which expires every loaded row.
+    result = db.execute(
+        update(TakedownNoticeFile)
+        .where(TakedownNoticeFile.id.in_(list(link_ids)))
+        .values(**values)
+        .execution_options(synchronize_session=False)
+    )
+    return int(cast(CursorResult[Any], result).rowcount or 0)
 
 
 def lock_file_row(db: Session, file_id: int) -> MediaFile | None:

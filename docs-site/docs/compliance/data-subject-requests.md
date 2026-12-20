@@ -39,7 +39,8 @@ withdrawn so chat refuses it instead of searching everything; the cached search 
 invalidated. This applies to other users' conversations as well, because a shared recording is
 quoted in their history. The person's own questions stay. A takedown hides the same answers
 reversibly (in the list, in the model's history and in the subject-access export) without rewriting
-them. An ordinary delete, trash, a purge from the trash, or retention changes none of it: the answer
+them. Removing a recording after its takedown was upheld takes the chat content exactly as an
+erasure does. An ordinary delete, trash, a purge from the trash, or retention changes none of it: the answer
 stays, marked as based on a deleted recording. The written policy is in
 [chat after a recording is deleted](../features/rag-chat.md#when-a-recording-is-deleted).
 

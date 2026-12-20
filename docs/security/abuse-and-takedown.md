@@ -146,15 +146,56 @@ and **never blocks the takedown or the release**.
 | `GET  /api/admin/files/quarantined` | List taken-down files for review (newest first). |
 | `POST /api/admin/files/{uuid}/quarantine` | Take a file down. `reason` is what the owner is shown; **exactly one** of `notice_uuid` (a recorded notice) or `operator_action_reason` (the explicit "no notice" reason) is required; optional `legal_hold`. |
 | `POST /api/admin/files/{uuid}/release` | Release a file (restore access, optional clear legal-hold, optional `reason`, kept on the notice record as the outcome note). |
+| `POST /api/admin/files/{uuid}/remove` | Destroy a file whose takedown was upheld, and the chat content derived from it (see [Removal under an upheld takedown](#removal-under-an-upheld-takedown-issue-1213)). Irreversible. Optional `reason`. |
 
-Audit event types: `admin.file.quarantine`, `admin.file.release` (in the FedRAMP
+Audit event types: `admin.file.quarantine`, `admin.file.release`, `admin.file.remove` (in the FedRAMP
 AU-2/AU-3 audit log). Every event records `actor_role` (`platform_admin` or `org_admin`),
-`authority` (`platform` or `organization`) and `previous_origin`; a release also records the
-optional `reason`.
+`authority` (`platform` or `organization`) and `previous_origin`; a release or a removal also
+records the optional `reason`.
 
 The platform routes need **no support-access grant** and accept none: every `/api/admin`
 route answers `support_grant_action_not_permitted` to a request carrying a grant header, and
 they are deliberately **not** behind a capability, so the operator can always act on a notice.
+
+### Removal under an upheld takedown (issue #1213)
+
+A takedown hides a file and keeps it, so it can be reversed. When a notice is **upheld** the file
+has to go: notice-and-action systems (DMCA 17 U.S.C. 512, the EU DSA Articles 16 and 17) end an
+upheld notice with removal, and a platform that keeps upheld material hidden but stored keeps the
+liability and the data. `POST /api/admin/files/{uuid}/remove` is that end.
+
+What it needs, checked under the file's row lock before anything is written:
+
+- the file is quarantined and at least one of its notice records is `upheld` (otherwise 409
+  `takedown_removal_not_upheld`; an open or contested notice, a released takedown and a file never
+  taken down are all refused);
+- the actor's authority covers the takedown: the operator removes any, an organization only its
+  own tenant's takedown and never the operator's ("platform wins", 403 `takedown_platform_origin`);
+  there is no organization route for it yet;
+- no hold other than the takedown's own covers the file. An organization's hold or the operator's
+  own `content_hold` refuses the removal (409 `FILE_UNDER_LEGAL_HOLD`), because a hold exists to
+  keep the file; release that hold first. Nothing is changed by a refusal.
+
+What it does: lifts the takedown's own hold (the `legal_hold` flag and the storage object lock),
+destroys the file through the one canonical purge with the legal tier, then closes every notice
+record of the file as `removed` with the removal time and the optional reason. A destroy that fails
+puts the takedown's own hold back (500 `takedown_removal_failed`): a file that survives never loses
+the hold it had. If a copy in object storage or the search index survives, the response says
+`complete: false` and the audit outcome is `partial`; the file row is gone either way. The notice
+records outlive the file (they name it by its snapshot uuid), and a removal is audited as
+`admin.file.remove` with the link uuids and counts, never the file's name or content.
+
+**Chat content.** The file's derived chat content goes with it, in the same transaction as the file
+row: every answer that drew on the file is emptied with its reasoning and the speaker names it
+resolved, the file is removed from every conversation and project scope that named it (a scope left
+with nothing is refused, never widened), and the retrieval cache is invalidated. This is the same
+legal tier as a GDPR erasure. It is the only takedown path that does so: releasing a takedown and
+then deleting the file is an ordinary delete, which keeps the chat answers and marks them as based on
+a deleted recording. The written policy is the "When a recording is deleted" section of the chat
+feature page (`docs-site/docs/features/rag-chat.md`).
+
+Like every `/api/admin` route it refuses a request carrying a support-access grant: a grant never
+destroys tenant data.
 
 ### Takedown notice records (issue #1254)
 

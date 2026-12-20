@@ -7,7 +7,7 @@ destroy entry points and compares the trigger each passes with the table: a new 
 a person has written down which tier it belongs to.
 
 Wrappers that pass no ``trigger`` are the ordinary tier by construction (the default); the
-only erasure caller is the GDPR step.
+only erasure caller is the GDPR step, and the only legal-removal caller is the takedown removal.
 """
 
 from __future__ import annotations
@@ -52,6 +52,11 @@ EXPECTED: dict[tuple[str, str, str], str] = {
         "purge_media_file",
         "trigger=DestroyTrigger.ERASURE",
     ): "GDPR erasure: the legal tier",
+    (
+        "services/takedown/takedown_removal.py",
+        "purge_media_file",
+        "trigger=DestroyTrigger.LEGAL_REMOVAL",
+    ): "removal under an upheld takedown: the legal tier, the only takedown path that takes the chat",
 }
 
 
@@ -98,3 +103,9 @@ def test_the_only_erasure_caller_is_the_gdpr_step():
     erasers = {key[0] for key in EXPECTED if "ERASURE" in key[2]}
     assert erasers == {"services/privacy/gdpr_erasure_steps.py"}
     assert {key[0] for key in _calls() if "ERASURE" in key[2]} == erasers
+
+
+def test_the_only_legal_removal_caller_is_the_takedown_removal():
+    removers = {key[0] for key in EXPECTED if "LEGAL_REMOVAL" in key[2]}
+    assert removers == {"services/takedown/takedown_removal.py"}
+    assert {key[0] for key in _calls() if "LEGAL_REMOVAL" in key[2]} == removers

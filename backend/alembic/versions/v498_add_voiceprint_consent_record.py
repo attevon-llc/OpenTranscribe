@@ -92,12 +92,12 @@ RETENTION_SETTING_KEY = "privacy.consent_record_retention_days"
 #: Module-level so the consistency test replays the real statements.
 TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS voiceprint_consent_record (
-  id                  SERIAL PRIMARY KEY,
-  uuid                UUID NOT NULL UNIQUE,
-  organization_id     INTEGER REFERENCES organization(id) ON DELETE SET NULL,
+  id                  SERIAL CONSTRAINT voiceprint_consent_record_pkey PRIMARY KEY,
+  uuid                UUID NOT NULL CONSTRAINT voiceprint_consent_record_uuid_key UNIQUE,
+  organization_id     INTEGER CONSTRAINT voiceprint_consent_record_organization_id_fkey REFERENCES organization(id) ON DELETE SET NULL,
   subject_kind        VARCHAR(16) NOT NULL,
-  media_file_id       INTEGER REFERENCES media_file(id) ON DELETE SET NULL,
-  speaker_profile_id  INTEGER REFERENCES speaker_profile(id) ON DELETE SET NULL,
+  media_file_id       INTEGER CONSTRAINT voiceprint_consent_record_media_file_id_fkey REFERENCES media_file(id) ON DELETE SET NULL,
+  speaker_profile_id  INTEGER CONSTRAINT voiceprint_consent_record_speaker_profile_id_fkey REFERENCES speaker_profile(id) ON DELETE SET NULL,
   subject_uuid        UUID NOT NULL,
   action              VARCHAR(16) NOT NULL,
   purpose             VARCHAR(40) NOT NULL,
@@ -108,7 +108,7 @@ CREATE TABLE IF NOT EXISTS voiceprint_consent_record (
   notice_sha256       CHAR(64),
   locale              VARCHAR(35),
   evidence_reference  VARCHAR(200),
-  recorded_by_user_id INTEGER REFERENCES "user"(id) ON DELETE SET NULL,
+  recorded_by_user_id INTEGER CONSTRAINT voiceprint_consent_record_recorded_by_user_id_fkey REFERENCES "user"(id) ON DELETE SET NULL,
   recorded_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
   subject_erased_at   TIMESTAMPTZ,
   retain_until        TIMESTAMPTZ,

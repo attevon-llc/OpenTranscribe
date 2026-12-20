@@ -41,10 +41,10 @@ depends_on = None
 #: CHECK body with ``app.models.llm_task_assignment``.
 UPGRADE_SQL = """
 CREATE TABLE IF NOT EXISTS llm_task_assignment (
-    id SERIAL PRIMARY KEY,
-    user_id INTEGER NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+    id SERIAL CONSTRAINT llm_task_assignment_pkey PRIMARY KEY,
+    user_id INTEGER NOT NULL CONSTRAINT llm_task_assignment_user_id_fkey REFERENCES "user"(id) ON DELETE CASCADE,
     task VARCHAR(32) NOT NULL,
-    llm_config_id INTEGER NOT NULL REFERENCES user_llm_settings(id) ON DELETE CASCADE,
+    llm_config_id INTEGER NOT NULL CONSTRAINT llm_task_assignment_llm_config_id_fkey REFERENCES user_llm_settings(id) ON DELETE CASCADE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT uq_llm_task_assignment_user_task UNIQUE (user_id, task)

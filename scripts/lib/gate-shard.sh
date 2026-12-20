@@ -5,7 +5,13 @@
 #   GATE_LIVE_SPLIT=<group>/<splits>  run only that pytest-split group of the LIVE integration lane, and
 #                                     write its node ids and the unsplit lane's (integration.manifest,
 #                                     integration.full.manifest) for scripts/guards/check_shard_coverage.py
-#   GATE_DURATIONS_PATH=<json>        pytest-split durations (missing: an even split by test count)
+#   GATE_DURATIONS_PATH=<json>        pytest-split durations (missing: an even split by test count). A relative
+#                                     path is read from the repo root, as test-shards.sh names it, not from
+#                                     backend/ where the lane's pytest runs. With OT_TEST_STORE_DURATIONS=1
+#                                     its directory is created here: pytest-split opens the file for writing
+#                                     at session finish and makes no directory, so a missing one failed the
+#                                     phase after every test had passed (D-026). A run that does not store
+#                                     only reads the file and creates nothing.
 #   GATE_PHASES=live-integration      run only the sweep, the engine probe and the live lane; every other
 #                                     phase (and the self-contained lane) runs on the shard with the
 #                                     default GATE_PHASES=all
@@ -37,9 +43,16 @@ gate_shard_split() {
     fi
     # duration_based_chunks keeps the collection order in contiguous ranges, so a live module stays on
     # one shard except at a cut (its module-scoped state, e.g. the fusion index-counter check, with it).
-    printf '%s\n' -p tests.shard_manifest --splits "${BASH_REMATCH[2]}" --group "${BASH_REMATCH[1]}" \
-        --splitting-algorithm duration_based_chunks \
-        --durations-path "${GATE_DURATIONS_PATH:-$GATE_ARTIFACT_DIR/no-durations.json}"
+    local splits="${BASH_REMATCH[2]}" group="${BASH_REMATCH[1]}" durations="${GATE_DURATIONS_PATH:-$GATE_ARTIFACT_DIR/no-durations.json}"
+    if [[ "$durations" != /* ]]; then
+        durations="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/$durations"
+    fi
+    if [[ "${OT_TEST_STORE_DURATIONS:-}" == 1 ]]; then
+        # Same-path mount: the gate container (uid 1000, as the checkout's owner) writes it.
+        mkdir -p -- "$(dirname -- "$durations")" || return 1
+    fi
+    printf '%s\n' -p tests.shard_manifest --splits "$splits" --group "$group" \
+        --splitting-algorithm duration_based_chunks --durations-path "$durations"
     [[ "${OT_TEST_STORE_DURATIONS:-}" != 1 ]] || printf '%s\n' --store-durations
 }
 

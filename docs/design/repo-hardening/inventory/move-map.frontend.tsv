@@ -612,9 +612,11 @@ frontend/src/components/settings/LegalProcessingGateCard.svelte	keep	keep	-	-	-	
 frontend/src/components/settings/LegalSettings.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/LegalSettings.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/LocalAuthSettings.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/settings/LocalAuthSettings.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/settings/LockedAccountsPanel.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/LockedAccountsPanel.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/MediaMirrorSettings.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/settings/MediaMirrorSettings.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/settings/MediaPrivateHostsCard.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/MediaPrivateHostsCard.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/MediaSourcesSettings.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -660,6 +662,7 @@ frontend/src/components/settings/PromptCopyButton.test.ts	keep	keep	-	-	-	propos
 frontend/src/components/settings/PromptSettings.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/PromptSettings.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/ProxySettings.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/settings/ProxySettings.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/settings/PyannoteCredentialForm.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/PyannoteCredentialForm.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/QuarantinePanel.cells.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -676,6 +679,7 @@ frontend/src/components/settings/RetentionSettings.svelte	keep	keep	-	-	-	propos
 frontend/src/components/settings/RetentionSettings.swr.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/RetrySettings.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/SAMLSettings.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/settings/SAMLSettings.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/settings/SCIMTokenSettings.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/SearchChunkingProvenance.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/SearchChunkingProvenance.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)

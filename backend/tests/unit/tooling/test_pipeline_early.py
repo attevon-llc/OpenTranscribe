@@ -148,9 +148,10 @@ def _gpus(csv: str, apps: str = ""):
 
 
 def test_enough_slots_for_the_requested_shards_pass() -> None:
-    env = {"OT_GPU_BOOKED": "1,2", "OT_TEST_SHARDS": "2"}
+    """GPU 1 holds one stack and the A6000 two pinned and one lazy: four shards fit."""
+    env = {"OT_GPU_BOOKED": "1,2", "OT_TEST_SHARDS": "4"}
     found = early.check_gpu_slot_plan(env, _gpus(BIG_CARDS))
-    assert found.ok is True and found.detail.startswith("3 slot(s) for 2 shard(s)"), found
+    assert found.ok is True and found.detail.startswith("4 slot(s) for 4 shard(s)"), found
 
 
 def test_more_shards_than_slots_is_refused_with_the_count_that_fits() -> None:

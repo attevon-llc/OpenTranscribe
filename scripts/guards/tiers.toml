@@ -93,6 +93,14 @@ paths = [
 ]
 markers = ["gpu", "multi_gpu"]
 
+[tier.engine-profile-pinned]
+description = "The A6000's pinned engine profile (a6000-48g) keeps running in the round now that GPU 2's third stack runs the lazy rtx3080ti-12g profile (owner decision 2026-12-20). Every leg in `legs` takes an own slot of a 20 GiB or larger card when it is placed alone; leg 2a always does (k=4 puts shards 1 and 2 on GPU 2's own slots). Held by backend/tests/unit/tooling/test_pinned_profile_coverage.py; a row, not a file set."
+runs = "leg 2a (release.sh test, shards 1 and 2 on GPU 2); leg 2c (scripts/test/smoke-on-built.sh 2c); rehearsal A-std (scripts/release/65-rehearse.sh --scenario A-std)"
+needs = ["gpu", "stack"]
+paths = []
+markers = []
+legs = ["test", "2c", "rh-A-std"]
+
 [tier.model-matrix]
 description = "Each small Whisper and Parakeet model transcribes a known clip on the card of a dedicated fresh stack, inside the profile's VRAM budget; every gate phase deselects it."
 runs = "leg 2e (scripts/test/smoke-on-built.sh 2e: scripts/test/model-matrix-smoke.sh)"

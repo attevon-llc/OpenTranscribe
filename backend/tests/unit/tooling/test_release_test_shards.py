@@ -18,6 +18,7 @@ pytestmark = pytest.mark.unit
 
 _ENV = (
     "FRESH_STACK_DEFER_FIRST_RUN=1 ENGINE_GPU_DEVICE_ID= OT_ENGINE__GPU__VRAM_BUDGET_MB= "
+    "OT_ENGINE_GPU_PROFILE= ENGINE_RESERVED_EXTERNAL_MB= "
     "GATE_PHASES= GATE_LIVE_SPLIT= "
     "E2E_PHASES= E2E_SPLIT="
 )
@@ -39,6 +40,22 @@ GOLDEN = [
 #: here, and the scratch's nvidia-smi fails, so a missed host read cannot pass.
 CARDS_FOUR = "1 2 2 2"
 CARDS_TWO = "1 2"
+#: This host's two OT cards as the scratch's nvidia-smi reports them (STUB_GPUS): the 12 GB 3080 Ti
+#: and the 48 GB A6000. A lazy slot's overrides are computed from them.
+HOST_GPUS = "1, GPU-3080ti, 12288\\n2, GPU-a6000, 49140"
+#: Four shards as the pipeline grants them on this host (scripts/pipeline/scheduler.py).
+FOUR = {
+    "OT_TEST_SHARDS": "4",
+    "OT_TEST_SHARD_CARDS": CARDS_FOUR,
+    "OT_TEST_SHARD_KINDS": "own own own lazy",
+    "OT_GPU_BOOKED": "1,2",
+    "STUB_GPUS": HOST_GPUS,
+}
+LAZY_ENV = {
+    "OT_ENGINE_GPU_PROFILE": "rtx3080ti-12g",
+    "ENGINE_RESERVED_EXTERNAL_MB": "32768",
+    "OT_ENGINE__GPU__VRAM_BUDGET_MB": "44676",
+}
 
 
 def _norm(line: str) -> str:
@@ -65,9 +82,7 @@ def _starts(calls: list[str]) -> list[str]:
 
 
 def test_four_shards_start_four_stacks_on_distinct_blocks_and_slots(tmp_path: Path) -> None:
-    proc, calls, root = run_stage(
-        tmp_path, {"OT_TEST_SHARDS": "4", "OT_TEST_SHARD_CARDS": CARDS_FOUR}
-    )
+    proc, calls, root = run_stage(tmp_path, FOUR)
     assert proc.returncode == 0, proc.stderr
     starts = _starts(calls)
     assert len(starts) == 4
@@ -167,11 +182,61 @@ def test_a_step_that_prints_to_stdout_does_not_corrupt_the_shard_verdict(tmp_pat
 
 
 def test_a_failing_shard_fails_the_stage_and_every_shard_still_runs(tmp_path: Path) -> None:
-    env = {"OT_TEST_SHARDS": "4", "OT_TEST_SHARD_CARDS": CARDS_FOUR, "STUB_RC": "1"}
+    env = {**FOUR, "STUB_RC": "1"}
     proc, calls, _ = run_stage(tmp_path, env)
     assert proc.returncode == 1
     assert len(_starts(calls)) == 4
     assert sum(c.startswith("run-dev-tests.sh") for c in calls) == 5
+
+
+def _engine(start: str) -> dict[str, str]:
+    return {name: _field(start, name) for name in (*LAZY_ENV, "ENGINE_GPU_DEVICE_ID")}
+
+
+def test_the_lazy_shard_alone_runs_the_lazy_profile_on_the_a6000(tmp_path: Path) -> None:
+    """Owner decision 2026-12-20: GPU 2's third stack runs rtx3080ti-12g with its neighbours reserved.
+
+    Every other shard keeps its card's own profile (no override), so the A6000's pinned profile
+    still runs in the test stage on the two own slots of GPU 2.
+    """
+    proc, calls, _ = run_stage(tmp_path, FOUR)
+    assert proc.returncode == 0, proc.stderr
+    by_project = {
+        f" {s} ".split(" COMPOSE_PROJECT_NAME=")[1].split()[0]: _engine(s) for s in _starts(calls)
+    }
+    assert by_project["otfresh-rel-9-9-9-s4"] == {**LAZY_ENV, "ENGINE_GPU_DEVICE_ID": "2"}
+    for project in ("otfresh-rel-9-9-9-s1", "otfresh-rel-9-9-9-s2", "otfresh-rel-9-9-9-s3"):
+        assert {k: v for k, v in by_project[project].items() if k in LAZY_ENV} == dict.fromkeys(
+            LAZY_ENV, ""
+        ), project
+    assert sorted(e["ENGINE_GPU_DEVICE_ID"] for e in by_project.values()) == ["1", "2", "2", "2"]
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        # Cards named by hand: a card's third shard takes its lazy slot.
+        {"OT_TEST_SHARDS": "4", "OT_TEST_SHARD_CARDS": CARDS_FOUR},
+        # No cards named: the booked cards' layouts, own slots then lazy ones.
+        {"OT_TEST_SHARDS": "4"},
+    ],
+)
+def test_the_lazy_slot_is_derived_from_the_cards_layout_outside_the_pipeline(
+    tmp_path: Path, env: dict[str, str]
+) -> None:
+    proc, calls, _ = run_stage(tmp_path, {**env, "OT_GPU_BOOKED": "1,2", "STUB_GPUS": HOST_GPUS})
+    assert proc.returncode == 0, proc.stderr
+    lazy = [s for s in _starts(calls) if _field(s, "OT_ENGINE_GPU_PROFILE")]
+    assert len(lazy) == 1 and _engine(lazy[0]) == {**LAZY_ENV, "ENGINE_GPU_DEVICE_ID": "2"}
+
+
+def test_a_lazy_shard_whose_slot_cannot_be_read_does_not_start(tmp_path: Path) -> None:
+    """No pinned stack is ever started in a lazy slot: an unreadable card is a precondition."""
+    env = {k: v for k, v in FOUR.items() if k != "STUB_GPUS"}
+    proc, calls, _ = run_stage(tmp_path, env)
+    assert proc.returncode == 3, proc.stderr
+    assert "shard 4: could not start" in proc.stderr
+    assert not [s for s in _starts(calls) if "otfresh-rel-9-9-9-s4" in s]
 
 
 @pytest.mark.parametrize(
@@ -179,6 +244,10 @@ def test_a_failing_shard_fails_the_stage_and_every_shard_still_runs(tmp_path: Pa
     [
         ({"OT_TEST_SHARDS": "4", "OT_TEST_SHARD_CARDS": "1"}, "only 1 GPU slot(s) for 4 shards"),
         ({"OT_TEST_SHARDS": "3", "OT_TEST_SHARD_CARDS": CARDS_TWO}, "must be 1, 2 or 4"),
+        (
+            {**FOUR, "OT_TEST_SHARD_KINDS": "own lazy"},
+            "OT_TEST_SHARD_KINDS names 2 slot(s) for 4 card(s)",
+        ),
     ],
 )
 def test_shards_without_slots_or_with_an_odd_count_are_a_precondition(

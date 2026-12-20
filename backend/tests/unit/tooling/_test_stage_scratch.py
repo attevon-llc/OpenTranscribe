@@ -1,7 +1,7 @@
 """A scratch repository that runs the REAL release ``test`` stage (``60-test.sh``) with every runner stubbed.
 
-The stage, its criteria, the fresh-stack library, the shard library and the GPU-slot and port-block
-registries are the real files; ``opentr.sh``, the test runners, ``stack-images.py``, the stack
+The stage, its criteria, the fresh-stack library, the shard library, the GPU-slot and port-block
+registries and the engine profiles the slot registry reads are the real files; ``opentr.sh``, the test runners, ``stack-images.py``, the stack
 target and ``docker``/``nvidia-smi``/``curl``/``ps`` are stubs that append one line per call to
 ``calls.log`` (argv plus the environment a shard's slice travels in). Shared by the golden
 ``OT_TEST_SHARDS=1`` test and the sharded-stage tests.
@@ -26,6 +26,8 @@ LOGGED_ENV = (
     "FRESH_STACK_DEFER_FIRST_RUN",
     "ENGINE_GPU_DEVICE_ID",
     "OT_ENGINE__GPU__VRAM_BUDGET_MB",
+    "OT_ENGINE_GPU_PROFILE",
+    "ENGINE_RESERVED_EXTERNAL_MB",
     "GATE_PHASES",
     "GATE_LIVE_SPLIT",
     "E2E_PHASES",
@@ -135,6 +137,14 @@ def scratch_stage(tmp_path: Path, stage_text: str | None = None) -> Path:
     ):
         if (REPO / "scripts" / "lib" / name).exists():
             _write(lib / name, (REPO / "scripts" / "lib" / name).read_text(encoding="utf-8"))
+    # gpu_slots.py reads the lazy profile's budget from the shipped profile files.
+    profiles = REPO / "engine" / "config" / "profiles"
+    for profile in profiles.glob("*.toml"):
+        _write(
+            root / "engine" / "config" / "profiles" / profile.name,
+            profile.read_text(encoding="utf-8"),
+            0o644,
+        )
     _write(lib / "stack-target.sh", _STACK_TARGET)
     _write(root / "opentr.sh", _PLAIN + "\n" + _fresh_port_tables())
     test = root / "scripts" / "test"
@@ -153,12 +163,19 @@ def scratch_stage(tmp_path: Path, stage_text: str | None = None) -> Path:
     _write(pbin / "curl", _CURL)
     _write(pbin / "ps", '#!/bin/bash\necho "    1     0 /sbin/init"\n')
     # A unit test never reads the host's GPUs: the slots come from OT_TEST_SHARD_CARDS, and a read
-    # that slips through fails here instead of passing on whatever the host reports. The shebang is
-    # load-bearing: Python's subprocess skips a PATH entry that fails with ENOEXEC and runs the next
-    # `nvidia-smi`, the host's (the stub used to have none, so gpu_slots.py read the real cards).
+    # that slips through fails here instead of passing on whatever the host reports. STUB_GPUS (the
+    # `--query-gpu` rows, `\n` separated) answers for a test that plants the cards itself; no
+    # compute app then runs on them. The shebang is load-bearing: Python's subprocess skips a PATH
+    # entry that fails with ENOEXEC and runs the next `nvidia-smi`, the host's (the stub used to
+    # have none, so gpu_slots.py read the real cards).
     _write(
         pbin / "nvidia-smi",
-        '#!/bin/bash\necho "nvidia-smi: not available in a unit test" >&2\nexit 9\n',
+        "#!/bin/bash\n"
+        'if [[ -n "${STUB_GPUS:-}" ]]; then\n'
+        '    case "$*" in *query-gpu*) printf "%b\\n" "$STUB_GPUS" ;; esac\n'
+        "    exit 0\n"
+        "fi\n"
+        'echo "nvidia-smi: not available in a unit test" >&2\nexit 9\n',
     )
     (tmp_path / "loadavg").write_text("1.00 1.00 1.00 1/1 1\n")
     return root

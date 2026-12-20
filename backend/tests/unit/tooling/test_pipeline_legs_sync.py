@@ -9,6 +9,7 @@ scripts that exist. Each failure names the leg to fix.
 from __future__ import annotations
 
 import functools
+import os
 import re
 import shlex
 import subprocess
@@ -124,6 +125,11 @@ def test_the_smoke_wrapper_runs_the_matrix_smoke_of_its_leg() -> None:
         dry = subprocess.run(
             [str(ROOT / "scripts/test/smoke-on-built.sh"), mode, "v0", "--dry-run"],
             cwd=ROOT,
+            # 2b needs two distinct cards (exit 4 otherwise); a pipeline run exports its own OT_*
+            env={
+                **{k: v for k, v in os.environ.items() if not k.startswith(("OT_", "RELEASE_"))},
+                "OT_PIPELINE_GPU_CARDS": "1 2",
+            },
             capture_output=True,
             text=True,
             check=True,

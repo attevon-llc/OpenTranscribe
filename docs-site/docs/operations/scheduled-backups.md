@@ -37,7 +37,9 @@ A `backup.check_schedule` beat task evaluates the cron every few minutes and dis
 which runs `pg_dump --format=custom` from the worker, optionally encrypts, uploads and prunes by the GFS
 policy. An unreachable destination records a clear status and never crashes the task.
 
-Restore an in-app backup with `./opentranscribe.sh restore` like any other: see
+Restore an in-app backup with `./opentranscribe.sh restore` like any other (for an encrypted one add
+`--passphrase-file <the passphrase file>`; the release rehearsal restores both the plain and the encrypted
+scheduled dump to the same content digest): see
 [Restoring a custom-format (-Fc) or scheduled-backup dump](./restore.md#restoring-a-custom-format--fc-or-scheduled-backup-dump)
 and, for an S3 destination (`--from-s3`),
 [Restoring an S3-destination backup](./restore.md#restoring-an-s3-destination-backup).

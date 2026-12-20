@@ -119,12 +119,45 @@ def test_the_main_checkouts_git_ignored_data_is_mounted_read_only_from_a_worktre
     assert any((main / "benchmark").is_relative_to(source) for source in sources)
 
 
-def test_pytest_comes_from_a_hash_pinned_read_only_wheelhouse_not_a_derived_image() -> None:
-    sums = (WRAPPER.parent / "v070-oracle" / "pytest-wheels.sha256").read_text().split("\n")
-    wheels = [line.split()[1] for line in sums if line.strip()]
-    assert all(re.fullmatch(r"[0-9a-f]{64}  \S+\.whl", line) for line in sums if line.strip())
-    assert any(w.startswith("pytest-") for w in wheels)
-    argv = _argv("--pytest", "-m", "pytest")
+ORACLE_DIR = WRAPPER.parent / "v070-oracle"
+REQUIREMENTS = ORACLE_DIR / "pytest-requirements.txt"
+
+
+def _pins() -> list[tuple[str, str, str]]:
+    """(name, version, sha256) for each pin of the hash-checked requirements file."""
+    pins = []
+    for line in REQUIREMENTS.read_text().splitlines():
+        match = re.fullmatch(
+            r"([A-Za-z0-9_.-]+)==([0-9][^ ]*) --hash=sha256:([0-9a-f]{64})", line.strip()
+        )
+        if match:
+            pins.append((match[1], match[2], match[3]))
+    return pins
+
+
+def test_pytest_requirements_pin_five_packages_each_with_one_sha256() -> None:
+    assert not (ORACLE_DIR / "pytest-wheels.sha256").exists()
+    pins = _pins()
+    assert [name for name, _, _ in pins] == [
+        "iniconfig",
+        "packaging",
+        "pluggy",
+        "pygments",
+        "pytest",
+    ]
+    assert len({digest for _, _, digest in pins}) == 5
+
+
+def test_pytest_comes_from_a_hash_pinned_read_only_wheelhouse_not_a_derived_image(
+    tmp_path: Path,
+) -> None:
+    house = tmp_path / "house"
+    house.mkdir()
+    wheels = sorted(f"{name}-{version}-py3-none-any.whl" for name, version, _ in _pins())
+    for wheel in wheels:
+        (house / wheel).write_bytes(b"")
+    env = {"OT_V070_WHEELHOUSE": str(house)}
+    argv = _argv("--pytest", "-m", "pytest", env=env)
     assert argv[argv.index(PIN) + 1 :] == [
         "-m",
         "pytest",
@@ -132,6 +165,30 @@ def test_pytest_comes_from_a_hash_pinned_read_only_wheelhouse_not_a_derived_imag
     pythonpath = next(a for a in argv if a.startswith("PYTHONPATH=")).split("=", 1)[1].split(":")
     assert [Path(p).name for p in pythonpath] == wheels
     mounts = [argv[i + 1] for i, token in enumerate(argv) if token == "-v"]
-    assert any(m.endswith("/v070-wheelhouse:ro") for m in mounts)
+    assert f"{house}:{house}:ro" in mounts
     assert not any(a.startswith("PYTHONPATH=") for a in _argv("x.py"))
-    assert not (WRAPPER.parent / "v070-oracle" / "Dockerfile").exists()
+    assert not (ORACLE_DIR / "Dockerfile").exists()
+
+
+def test_the_default_wheelhouse_is_a_user_cache_directory_not_the_checkout() -> None:
+    env = {"XDG_CACHE_HOME": "/xdg/cache", "OT_V070_WHEELHOUSE": ""}
+    argv = _argv("--pytest", "x.py", env=env)
+    assert (
+        "/xdg/cache/opentranscribe/v070-wheelhouse:/xdg/cache/opentranscribe/v070-wheelhouse:ro"
+        in argv
+    )
+
+
+def test_a_wheelhouse_that_does_not_match_the_hashes_is_refused(tmp_path: Path) -> None:
+    for name, version, _ in _pins():
+        (tmp_path / f"{name}-{version}-py3-none-any.whl").write_bytes(b"not the wheel")
+    real = subprocess.run(
+        [str(WRAPPER), "--pytest", "-m", "pytest"],
+        capture_output=True,
+        text=True,
+        check=False,
+        env={**os.environ, "OT_V070_WHEELHOUSE": str(tmp_path)},
+        timeout=120,
+    )
+    assert real.returncode == 3
+    assert "does not match its hashes" in real.stderr

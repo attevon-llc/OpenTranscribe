@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import errno
 import importlib.util
+import re
 import socket
 import subprocess
 import sys
@@ -125,3 +126,45 @@ def test_a_denied_bind_is_not_reported_busy(monkeypatch: pytest.MonkeyPatch) -> 
 
     monkeypatch.setattr(port_blocks.socket, "socket", lambda *_a, **_k: Denied())
     assert port_blocks.busy_ports([("NGINX_HTTP_PORT", 80)]) == []
+
+
+_LATER_BLOCKS = (
+    "zap",
+    "wizard",
+    "validate",
+    "docs",
+    "ux",
+    "llm",
+    "rh-o",
+    *(f"mut-{n}" for n in range(1, 11)),
+)
+
+
+def test_the_blocks_later_work_needs_are_registered() -> None:
+    assert [b for b in _LATER_BLOCKS if b not in port_blocks.BLOCKS] == []
+
+
+def test_every_block_stays_inside_the_port_range() -> None:
+    top = max(port for _, port in port_blocks.stock_port_vars(REPO_ROOT))
+    assert top + max(port_blocks.BLOCKS.values()) < 65536
+
+
+def test_validate_deployments_holds_no_literal_port_offset() -> None:
+    text = (REPO_ROOT / "scripts" / "guards" / "validate-deployments.sh").read_text(
+        encoding="utf-8"
+    )
+    assert not re.search(r"--port-offset \d", text)
+    assert "port_block_offset validate" in text
+
+
+@pytest.mark.parametrize(
+    ("script", "block"),
+    [
+        ("scripts/security/zap-baseline.sh", "zap"),
+        ("scripts/test/e2e/run-e2e-first-run.sh", "wizard"),
+    ],
+)
+def test_usage_comments_name_the_registry_not_a_literal_offset(script: str, block: str) -> None:
+    text = (REPO_ROOT / script).read_text(encoding="utf-8")
+    assert f"port_blocks.py offset {block}" in text
+    assert not re.search(r"--port-offset \d{2,}", text)

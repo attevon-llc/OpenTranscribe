@@ -313,7 +313,7 @@ run_all_checks() {
     (cd "$FRONTEND_DIR" && npx svelte-kit sync >/dev/null 2>&1) || print_warning "svelte-kit sync failed, continuing anyway..."
 
     start_step "svelte-check" "svelte-check found|Error:" \
-        npx svelte-check --tsconfig ./tsconfig.json --threshold warning
+        npx svelte-check --tsconfig ./tsconfig.json --threshold warning --fail-on-warnings
 
     # The vitest suite — 189 files, ~1,750 tests — plus the frontend test auditor.
     #
@@ -365,7 +365,15 @@ run_all_checks() {
     if [ "$BUILD_ENABLED" = true ]; then
         local writable_out=""
         if writable_out=$(cd "$FRONTEND_DIR" && check_build_output_writable 2>&1); then
-            start_step "vite build" "" npm run build
+            # A Svelte compiler warning line ("[vite-plugin-svelte] file:line ...") fails the build step; the
+            # chunk-size notice is policed by the bundle budget (postbuild), not here.
+            start_step "vite build" "warning" bash -c '
+                log=$(mktemp); trap "rm -f \"$log\"" EXIT
+                npm run build 2>&1 | tee "$log"; rc=${PIPESTATUS[0]}
+                [ "$rc" -eq 0 ] || exit "$rc"
+                if grep -E "\[vite-plugin-svelte\]" "$log" >&2; then
+                    echo "warning: the build printed Svelte warnings" >&2; exit 1
+                fi'
         else
             print_error "$writable_out"
             CHECK_FAILED=true

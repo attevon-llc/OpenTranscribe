@@ -8710,6 +8710,36 @@
         "title": "EmailVerificationResendRequest",
         "type": "object"
       },
+      "EngineMetricsStatus": {
+        "description": "Whether per-worker engine metrics are collected (they are not).",
+        "example": {
+          "detail": "Per-worker engine metrics are not collected.",
+          "metrics_collected": false,
+          "workers": {}
+        },
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "metrics_collected": {
+            "title": "Metrics Collected",
+            "type": "boolean"
+          },
+          "workers": {
+            "additionalProperties": true,
+            "title": "Workers",
+            "type": "object"
+          }
+        },
+        "required": [
+          "metrics_collected",
+          "workers",
+          "detail"
+        ],
+        "title": "EngineMetricsStatus",
+        "type": "object"
+      },
       "EngineRoleStatus": {
         "description": "One engine role as the admin sees it.\n\n``label`` and ``state_display`` are English display text; the SPA translates by ``role``\nand ``state`` and falls back to them. ``detail`` is the engine's own reason, operators only.",
         "properties": {
@@ -13207,6 +13237,37 @@
         "title": "MappingTestResponse",
         "type": "object"
       },
+      "MediaDurationBackfillStarted": {
+        "description": "The backfill task was queued; poll ``GET /api/tasks/{task_id}`` for its outcome.",
+        "example": {
+          "dry_run": true,
+          "status": "started",
+          "task_id": "8d6b2f0e-5a41-4c7e-9d0a-2c1f6e0b7a33"
+        },
+        "properties": {
+          "dry_run": {
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "status": {
+            "description": "Always ``started``.",
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "description": "Celery task id of the queued backfill.",
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "task_id",
+          "dry_run"
+        ],
+        "title": "MediaDurationBackfillStarted",
+        "type": "object"
+      },
       "MediaFile": {
         "description": "Media file with UUID as public identifier.",
         "properties": {
@@ -15983,6 +16044,37 @@
           "profile_rows"
         ],
         "title": "MyConsentSummaryOut",
+        "type": "object"
+      },
+      "NeuralModelAction": {
+        "description": "The outcome of registering, deploying or undeploying one neural model.",
+        "example": {
+          "model_id": "Xk3p9ZkBq1",
+          "model_name": "huggingface/sentence-transformers/all-MiniLM-L6-v2",
+          "status": "registered"
+        },
+        "properties": {
+          "model_id": {
+            "description": "OpenSearch ML model id.",
+            "title": "Model Id",
+            "type": "string"
+          },
+          "model_name": {
+            "title": "Model Name",
+            "type": "string"
+          },
+          "status": {
+            "description": "registered, already_registered, deployed, already_deployed or undeployed.",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "model_id",
+          "model_name"
+        ],
+        "title": "NeuralModelAction",
         "type": "object"
       },
       "NeuralModelsResponse": {
@@ -22149,6 +22241,49 @@
           "status"
         ],
         "title": "RemovedMember",
+        "type": "object"
+      },
+      "RepairIndicesResult": {
+        "description": "Per-index outcome of a repair run.",
+        "example": {
+          "indices": {
+            "speakers_v4": "rebuilt",
+            "transcripts": "healthy"
+          },
+          "message": "Index repair complete.",
+          "speakers_indexed": 120,
+          "status": "success"
+        },
+        "properties": {
+          "indices": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Index name to healthy, repaired, rebuilt or failed.",
+            "title": "Indices",
+            "type": "object"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "speakers_indexed": {
+            "title": "Speakers Indexed",
+            "type": "integer"
+          },
+          "status": {
+            "description": "``success`` or ``partial_failure``.",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "indices",
+          "speakers_indexed",
+          "message"
+        ],
+        "title": "RepairIndicesResult",
         "type": "object"
       },
       "ReprocessRequest": {
@@ -30220,6 +30355,139 @@
         "title": "ThrottleRequest",
         "type": "object"
       },
+      "TimingDetail": {
+        "description": "The merged Redis and Postgres timing view of one task.",
+        "example": {
+          "derived_from_redis": {},
+          "markers_raw": {},
+          "persisted": {
+            "task_id": "6f1c0a52-3c1e-4c9e-9a53-0d6f2f0f7c11"
+          },
+          "source": [
+            "postgres"
+          ],
+          "task_id": "6f1c0a52-3c1e-4c9e-9a53-0d6f2f0f7c11"
+        },
+        "properties": {
+          "derived_from_redis": {
+            "additionalProperties": true,
+            "description": "Durations derived from the hash.",
+            "title": "Derived From Redis",
+            "type": "object"
+          },
+          "markers_raw": {
+            "additionalProperties": true,
+            "description": "The live benchmark hash (24 h TTL).",
+            "title": "Markers Raw",
+            "type": "object"
+          },
+          "persisted": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The durable row, or null.",
+            "title": "Persisted"
+          },
+          "source": {
+            "description": "Where the data came from: redis, postgres or both.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Source",
+            "type": "array"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "source",
+          "markers_raw",
+          "derived_from_redis",
+          "persisted"
+        ],
+        "title": "TimingDetail",
+        "type": "object"
+      },
+      "TimingPage": {
+        "description": "One page of persisted timing rows, newest first.",
+        "properties": {
+          "count": {
+            "description": "Rows on this page.",
+            "title": "Count",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ``cursor`` for the next page; null on the last page.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "count",
+          "items"
+        ],
+        "title": "TimingPage",
+        "type": "object"
+      },
+      "TimingSummaryPage": {
+        "description": "One page of the compact timing projection, newest first.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As for the full list.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "count",
+          "items"
+        ],
+        "title": "TimingSummaryPage",
+        "type": "object"
+      },
       "Token": {
         "description": "An access and refresh token pair.",
         "properties": {
@@ -37709,11 +37977,17 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Get Engine Metrics Api Admin Engine Settings Metrics Get"
+                  "$ref": "#/components/schemas/EngineMetricsStatus"
                 }
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "description": "No valid session or token."
+          },
+          "403": {
+            "description": "The caller is not a super administrator."
           }
         },
         "security": [
@@ -37721,7 +37995,7 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Get Engine Metrics",
+        "summary": "Engine metrics collection status",
         "tags": [
           "admin"
         ]
@@ -39545,11 +39819,13 @@
         "operationId": "start_media_duration_backfill_api_admin_media_duration_backfill_post",
         "parameters": [
           {
+            "description": "Report what would change without writing (the default).",
             "in": "query",
             "name": "dry_run",
             "required": false,
             "schema": {
               "default": true,
+              "description": "Report what would change without writing (the default).",
               "title": "Dry Run",
               "type": "boolean"
             }
@@ -39560,13 +39836,17 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Start Media Duration Backfill Api Admin Media Duration Backfill Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/MediaDurationBackfillStarted"
                 }
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "description": "No valid session or token."
+          },
+          "403": {
+            "description": "The caller is not a super administrator."
           },
           "422": {
             "content": {
@@ -39584,7 +39864,7 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Start Media Duration Backfill",
+        "summary": "Start the media-duration backfill",
         "tags": [
           "admin"
         ]
@@ -42625,7 +42905,7 @@
     },
     "/api/admin/timing": {
       "get": {
-        "description": "Return the most recent persisted timing rows, most-recent first.\n\nAn unknown ``user_uuid`` matches nothing (an empty list, never every row).",
+        "description": "Return one keyset page of persisted timing rows, most recent first.\n\nAn unknown ``user_uuid`` matches nothing (an empty page, never every row).",
         "operationId": "list_recent_timings_api_admin_timing_get",
         "parameters": [
           {
@@ -42638,6 +42918,24 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "description": "``next_cursor`` of the previous page.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "``next_cursor`` of the previous page.",
+              "title": "Cursor"
             }
           },
           {
@@ -42665,23 +42963,20 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response List Recent Timings Api Admin Timing Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/TimingPage"
                 }
               }
             },
             "description": "Successful Response"
           },
+          "401": {
+            "description": "No valid session or token."
+          },
+          "403": {
+            "description": "The caller is not an administrator."
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "Bad limit, user uuid or cursor."
           }
         },
         "security": [
@@ -42689,7 +42984,7 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "List Recent Timings",
+        "summary": "Recent pipeline timing rows",
         "tags": [
           "admin-timing"
         ]
@@ -42697,7 +42992,7 @@
     },
     "/api/admin/timing-summary/recent": {
       "get": {
-        "description": "Compact projection — headline durations + context only.\n\nUseful for dashboards that don't need the 30+ individual markers.",
+        "description": "Compact projection: headline durations and context only, one keyset page.\n\nUseful for dashboards that do not need the 30+ individual markers.",
         "operationId": "list_recent_timings_summary_api_admin_timing_summary_recent_get",
         "parameters": [
           {
@@ -42711,6 +43006,24 @@
               "title": "Limit",
               "type": "integer"
             }
+          },
+          {
+            "description": "``next_cursor`` of the previous page.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "``next_cursor`` of the previous page.",
+              "title": "Cursor"
+            }
           }
         ],
         "responses": {
@@ -42718,23 +43031,20 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response List Recent Timings Summary Api Admin Timing Summary Recent Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/TimingSummaryPage"
                 }
               }
             },
             "description": "Successful Response"
           },
+          "401": {
+            "description": "No valid session or token."
+          },
+          "403": {
+            "description": "The caller is not an administrator."
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "Bad limit or cursor."
           }
         },
         "security": [
@@ -42742,7 +43052,7 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "List Recent Timings Summary",
+        "summary": "Recent pipeline timing, headline durations only",
         "tags": [
           "admin-timing"
         ]
@@ -42754,10 +43064,13 @@
         "operationId": "get_timing_api_admin_timing__task_id__get",
         "parameters": [
           {
+            "description": "The Celery task id.",
             "in": "path",
             "name": "task_id",
             "required": true,
             "schema": {
+              "description": "The Celery task id.",
+              "maxLength": 64,
               "title": "Task Id",
               "type": "string"
             }
@@ -42768,13 +43081,20 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Timing Api Admin Timing  Task Id  Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/TimingDetail"
                 }
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "description": "No valid session or token."
+          },
+          "403": {
+            "description": "The caller is not an administrator."
+          },
+          "404": {
+            "description": "Neither Redis nor Postgres holds data for the task id."
           },
           "422": {
             "content": {
@@ -42785,6 +43105,9 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "description": "The timing store (Redis) is unavailable."
           }
         },
         "security": [
@@ -42792,7 +43115,7 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Get Timing",
+        "summary": "Pipeline timing of one task",
         "tags": [
           "admin-timing"
         ]
@@ -60163,6 +60486,7 @@
             "name": "model_name",
             "required": true,
             "schema": {
+              "maxLength": 256,
               "title": "Model Name",
               "type": "string"
             }
@@ -60173,13 +60497,20 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Deploy Neural Model Api Search Models Neural  Model Name  Deploy Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/NeuralModelAction"
                 }
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "description": "No valid session or token."
+          },
+          "403": {
+            "description": "The caller is not an administrator, or the scope is not the deployment."
+          },
+          "404": {
+            "description": "The model is not registered yet."
           },
           "422": {
             "content": {
@@ -60190,6 +60521,9 @@
               }
             },
             "description": "Validation Error"
+          },
+          "500": {
+            "description": "OpenSearch refused the operation; see its logs."
           }
         },
         "security": [
@@ -60197,7 +60531,7 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Deploy Neural Model",
+        "summary": "Deploy a neural search model",
         "tags": [
           "search"
         ]
@@ -60213,6 +60547,7 @@
             "name": "model_name",
             "required": true,
             "schema": {
+              "maxLength": 256,
               "title": "Model Name",
               "type": "string"
             }
@@ -60223,13 +60558,20 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Register Neural Model Api Search Models Neural  Model Name  Register Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/NeuralModelAction"
                 }
               }
             },
             "description": "Successful Response"
+          },
+          "400": {
+            "description": "The model name is not one this build offers."
+          },
+          "401": {
+            "description": "No valid session or token."
+          },
+          "403": {
+            "description": "The caller is not an administrator, or the scope is not the deployment."
           },
           "422": {
             "content": {
@@ -60240,6 +60582,9 @@
               }
             },
             "description": "Validation Error"
+          },
+          "500": {
+            "description": "OpenSearch refused the operation; see its logs."
           }
         },
         "security": [
@@ -60247,7 +60592,7 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Register Neural Model",
+        "summary": "Register a neural search model",
         "tags": [
           "search"
         ]
@@ -60263,6 +60608,7 @@
             "name": "model_name",
             "required": true,
             "schema": {
+              "maxLength": 256,
               "title": "Model Name",
               "type": "string"
             }
@@ -60273,13 +60619,20 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Undeploy Neural Model Api Search Models Neural  Model Name  Undeploy Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/NeuralModelAction"
                 }
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "description": "No valid session or token."
+          },
+          "403": {
+            "description": "The caller is not an administrator, or the scope is not the deployment."
+          },
+          "404": {
+            "description": "The model is not registered."
           },
           "422": {
             "content": {
@@ -60290,6 +60643,9 @@
               }
             },
             "description": "Validation Error"
+          },
+          "500": {
+            "description": "OpenSearch refused the operation; see its logs."
           }
         },
         "security": [
@@ -60297,7 +60653,7 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Undeploy Neural Model",
+        "summary": "Undeploy a neural search model",
         "tags": [
           "search"
         ]
@@ -60813,13 +61169,20 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Repair Indices Api Search Repair Indices Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/RepairIndicesResult"
                 }
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "description": "No valid session or token."
+          },
+          "403": {
+            "description": "The caller is not an administrator, or the scope is not the deployment."
+          },
+          "503": {
+            "description": "The OpenSearch client is not available."
           }
         },
         "security": [
@@ -60827,7 +61190,7 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Repair Indices",
+        "summary": "Repair unhealthy search indices",
         "tags": [
           "search"
         ]

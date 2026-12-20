@@ -88,8 +88,12 @@ NO_FRONTEND_CALLER: dict[str, str] = {
     "/api/search/rebuild/cancel": "Operator API: stops a documented POST /api/search/rebuild while it is still building",
     "/api/search/rebuild/finish": "Operator API: ends the rollback window of a documented rebuild now, deleting the previous index",
     "/api/search/rebuild/rollback": "Operator API: swaps back to the index a documented rebuild replaced, inside the rollback window",
-    "/api/search/models/neural/{model_name:path}/deploy": "Operator API: documented in neural-search-hybrid.md",
-    "/api/search/models/neural/{model_name:path}/undeploy": "Operator API: the counterpart of the documented deploy route",
+    "/api/search/models/neural/{model_name:path}/deploy": (
+        "B: operator or integration API of this build, neural model deployment, documented in neural-search-hybrid.md; documented in docs-site/docs/configuration/api-operator-routes.md (section maintenance-and-timing)"
+    ),
+    "/api/search/models/neural/{model_name:path}/undeploy": (
+        "B: operator or integration API of this build, neural model undeploy, the counterpart of the documented deploy route; documented in docs-site/docs/configuration/api-operator-routes.md (section maintenance-and-timing)"
+    ),
     "/api/ws": "Real caller: frontend/src/stores/websocket/websocket.ts (WebSocket, not axios/fetch)",
     # HLS playback: server-provided URLs, never path literals in frontend/src. The playlist URL
     # is minted by services/playback/session_service._url and returned in the `url` field of

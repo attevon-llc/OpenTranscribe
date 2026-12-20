@@ -25,19 +25,26 @@ GDPR erasure by an administrator and its receipts. Erasure is driven by an API c
 
 ## Maintenance and timing
 
-Maintenance triggers, stuck-file recovery and pipeline timing reads.
+Maintenance triggers, search model and index operations, and pipeline timing reads. In the examples,
+`$TOKEN` is an administrator access token and `$HOST` is the server address.
 
-| Route | Methods |
-|---|---|
-| `/api/admin/engine-settings/metrics` | GET |
-| `/api/admin/media-duration-backfill` | POST |
-| `/api/admin/timing` | GET |
-| `/api/admin/timing-summary/recent` | GET |
-| `/api/admin/timing/{task_id}` | GET |
-| `/api/files/management/cleanup-orphaned` | POST |
-| `/api/files/management/stuck` | GET |
-| `/api/search/models/neural/{model_name}/register` | POST |
-| `/api/search/repair-indices` | POST |
+All of these answer `401` without a valid token and `403` when the caller's role is too low. A list
+route that pages returns `next_cursor`: pass it back as `cursor` for the next page; `null` ends the
+list. A cursor that was not issued by the route answers `422`.
+
+| Route | Methods | Who may call it | What it does and an example | Error codes |
+|---|---|---|---|---|
+| `/api/admin/media-duration-backfill` | POST | Super administrator | Queues the one-time media duration backfill. `dry_run` is `true` unless you pass `false`; poll the returned `task_id` on `/api/tasks/{task_id}`. `curl -X POST -H "Authorization: Bearer $TOKEN" "$HOST/api/admin/media-duration-backfill?dry_run=true"` | 401, 403 |
+| `/api/admin/engine-settings/metrics` | GET | Super administrator | Says whether per-worker engine metrics are collected (they are not; use the Prometheus endpoints). `curl -H "Authorization: Bearer $TOKEN" "$HOST/api/admin/engine-settings/metrics"` | 401, 403 |
+| `/api/admin/timing` | GET | Administrator | Persisted pipeline timing rows, newest first, one page per call (`limit` 1 to 500, `cursor`, optional `user_uuid`). `curl -H "Authorization: Bearer $TOKEN" "$HOST/api/admin/timing?limit=50"` | 401, 403, 422 |
+| `/api/admin/timing-summary/recent` | GET | Administrator | The same rows reduced to headline durations, with the same paging. `curl -H "Authorization: Bearer $TOKEN" "$HOST/api/admin/timing-summary/recent?limit=50"` | 401, 403, 422 |
+| `/api/admin/timing/{task_id}` | GET | Administrator | One task's live Redis markers merged with its persisted row. `curl -H "Authorization: Bearer $TOKEN" "$HOST/api/admin/timing/$TASK_ID"` | 401, 403, 404, 503 |
+| `/api/search/repair-indices` | POST | Administrator, deployment scope | Probes the search indices and repairs the unhealthy ones; the speaker index is rebuilt from the database. `curl -X POST -H "Authorization: Bearer $TOKEN" "$HOST/api/search/repair-indices"` | 401, 403, 503 |
+| `/api/search/models/neural/{model_name}/register` | POST | Administrator, deployment scope | Registers a neural search model with OpenSearch (can take minutes). `curl -X POST -H "Authorization: Bearer $TOKEN" "$HOST/api/search/models/neural/$MODEL_NAME/register"` | 400, 401, 403, 500 |
+| `/api/search/models/neural/{model_name}/deploy` | POST | Administrator, deployment scope | Loads a registered model for inference. `curl -X POST -H "Authorization: Bearer $TOKEN" "$HOST/api/search/models/neural/$MODEL_NAME/deploy"` | 401, 403, 404, 500 |
+| `/api/search/models/neural/{model_name}/undeploy` | POST | Administrator, deployment scope | Unloads a model to free memory; it stays registered. `curl -X POST -H "Authorization: Bearer $TOKEN" "$HOST/api/search/models/neural/$MODEL_NAME/undeploy"` | 401, 403, 404, 500 |
+| `/api/files/management/cleanup-orphaned` | POST | Administrator | Recovers stuck files; see the stuck-file runbook. | 401, 403 |
+| `/api/files/management/stuck` | GET | Administrator | Lists stuck files for a cron job. | 401, 403 |
 
 ## Task, file and account operations
 

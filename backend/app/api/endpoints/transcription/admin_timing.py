@@ -17,8 +17,12 @@ from uuid import UUID
 from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import HTTPException
+from fastapi import Path
 from fastapi import Query
 from fastapi import status
+from pydantic import BaseModel
+from pydantic import ConfigDict
+from pydantic import Field
 from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
 
@@ -28,7 +32,7 @@ from app.models.pipeline_timing import FilePipelineTiming
 from app.models.user import User
 from app.services.accounts.user_queries import get_user_by_uuid
 from app.services.transcription.pipeline_timing_queries import get_timing_by_task_id
-from app.services.transcription.pipeline_timing_queries import list_recent_timing_rows
+from app.services.transcription.pipeline_timing_queries import list_timing_page
 from app.services.transcription.pipeline_timing_queries import timing_public_ids
 from app.services.transcription.pipeline_timing_service import build_row_payload
 from app.utils import benchmark_timing
@@ -36,6 +40,51 @@ from app.utils import benchmark_timing
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+_AUTH_RESPONSES: dict[int | str, dict[str, Any]] = {
+    401: {"description": "No valid session or token."},
+    403: {"description": "The caller is not an administrator."},
+}
+
+
+class TimingDetail(BaseModel):
+    """The merged Redis and Postgres timing view of one task."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "task_id": "6f1c0a52-3c1e-4c9e-9a53-0d6f2f0f7c11",
+                "source": ["postgres"],
+                "markers_raw": {},
+                "derived_from_redis": {},
+                "persisted": {"task_id": "6f1c0a52-3c1e-4c9e-9a53-0d6f2f0f7c11"},
+            }
+        }
+    )
+
+    task_id: str
+    source: list[str] = Field(description="Where the data came from: redis, postgres or both.")
+    markers_raw: dict[str, Any] = Field(description="The live benchmark hash (24 h TTL).")
+    derived_from_redis: dict[str, Any] = Field(description="Durations derived from the hash.")
+    persisted: dict[str, Any] | None = Field(description="The durable row, or null.")
+
+
+class TimingPage(BaseModel):
+    """One page of persisted timing rows, newest first."""
+
+    count: int = Field(description="Rows on this page.")
+    items: list[dict[str, Any]]
+    next_cursor: str | None = Field(
+        default=None, description="Pass as ``cursor`` for the next page; null on the last page."
+    )
+
+
+class TimingSummaryPage(BaseModel):
+    """One page of the compact timing projection, newest first."""
+
+    count: int
+    items: list[dict[str, Any]]
+    next_cursor: str | None = Field(default=None, description="As for the full list.")
 
 
 #: The integer foreign keys of a timing row: never on the wire, named by uuid instead (BE-10).
@@ -60,9 +109,18 @@ def _row_to_dict(
     return data
 
 
-@router.get("/timing/{task_id}")
+@router.get(
+    "/timing/{task_id}",
+    response_model=TimingDetail,
+    summary="Pipeline timing of one task",
+    responses={
+        **_AUTH_RESPONSES,
+        404: {"description": "Neither Redis nor Postgres holds data for the task id."},
+        503: {"description": "The timing store (Redis) is unavailable."},
+    },
+)
 def get_timing(
-    task_id: str,
+    task_id: str = Path(max_length=64, description="The Celery task id."),
     current_user: User = Depends(get_current_admin_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
@@ -105,42 +163,55 @@ def get_timing(
     return response
 
 
-@router.get("/timing")
+@router.get(
+    "/timing",
+    response_model=TimingPage,
+    summary="Recent pipeline timing rows",
+    responses={**_AUTH_RESPONSES, 422: {"description": "Bad limit, user uuid or cursor."}},
+)
 def list_recent_timings(
     limit: int = Query(50, ge=1, le=500),
+    cursor: str | None = Query(None, description="``next_cursor`` of the previous page."),
     user_uuid: UUID | None = Query(None, description="Filter by the owning user's uuid"),
     current_user: User = Depends(get_current_admin_user),
     db: Session = Depends(get_db),
-) -> dict[str, Any]:
-    """Return the most recent persisted timing rows, most-recent first.
+) -> TimingPage:
+    """Return one keyset page of persisted timing rows, most recent first.
 
-    An unknown ``user_uuid`` matches nothing (an empty list, never every row).
+    An unknown ``user_uuid`` matches nothing (an empty page, never every row).
     """
+    owner_id: int | None = None
     if user_uuid is not None:
         owner = get_user_by_uuid(db, user_uuid)
         if owner is None:
-            return {"count": 0, "items": []}
-        rows = list_recent_timing_rows(db, limit, int(owner.id))
-    else:
-        rows = list_recent_timing_rows(db, limit)
+            return TimingPage(count=0, items=[])
+        owner_id = int(owner.id)
+    rows, next_cursor = list_timing_page(db, limit, cursor, owner_id)
     file_uuids, user_uuids = timing_public_ids(db, rows)
-    return {
-        "count": len(rows),
-        "items": [_row_to_dict(r, file_uuids, user_uuids) for r in rows],
-    }
+    return TimingPage(
+        count=len(rows),
+        items=[_row_to_dict(r, file_uuids, user_uuids) for r in rows],
+        next_cursor=next_cursor,
+    )
 
 
-@router.get("/timing-summary/recent")
+@router.get(
+    "/timing-summary/recent",
+    response_model=TimingSummaryPage,
+    summary="Recent pipeline timing, headline durations only",
+    responses={**_AUTH_RESPONSES, 422: {"description": "Bad limit or cursor."}},
+)
 def list_recent_timings_summary(
     limit: int = Query(50, ge=1, le=500),
+    cursor: str | None = Query(None, description="``next_cursor`` of the previous page."),
     current_user: User = Depends(get_current_admin_user),
     db: Session = Depends(get_db),
-) -> dict[str, Any]:
-    """Compact projection — headline durations + context only.
+) -> TimingSummaryPage:
+    """Compact projection: headline durations and context only, one keyset page.
 
-    Useful for dashboards that don't need the 30+ individual markers.
+    Useful for dashboards that do not need the 30+ individual markers.
     """
-    rows = list_recent_timing_rows(db, limit)
+    rows, next_cursor = list_timing_page(db, limit, cursor)
     file_uuids, user_uuids = timing_public_ids(db, rows)
     items = [
         {
@@ -161,4 +232,4 @@ def list_recent_timings_summary(
         }
         for r in rows
     ]
-    return {"count": len(items), "items": items}
+    return TimingSummaryPage(count=len(items), items=items, next_cursor=next_cursor)

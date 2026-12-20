@@ -7,6 +7,9 @@ from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import HTTPException
 from opensearchpy import OpenSearch
+from pydantic import BaseModel
+from pydantic import ConfigDict
+from pydantic import Field
 from sqlalchemy.orm import Session
 
 from app.api.deps_context import get_current_context
@@ -158,12 +161,45 @@ def _probe_index_health(opensearch_client: OpenSearch, indices: list[str]) -> di
     return health
 
 
-@router.post("/repair-indices")
+class RepairIndicesResult(BaseModel):
+    """Per-index outcome of a repair run."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "status": "success",
+                "indices": {"transcripts": "healthy", "speakers_v4": "rebuilt"},
+                "speakers_indexed": 120,
+                "message": "Index repair complete.",
+            }
+        }
+    )
+
+    status: str = Field(description="``success`` or ``partial_failure``.")
+    indices: dict[str, str] = Field(
+        description="Index name to healthy, repaired, rebuilt or failed."
+    )
+    speakers_indexed: int
+    message: str
+
+
+@router.post(
+    "/repair-indices",
+    response_model=RepairIndicesResult,
+    summary="Repair unhealthy search indices",
+    responses={
+        401: {"description": "No valid session or token."},
+        403: {
+            "description": "The caller is not an administrator, or the scope is not the deployment."
+        },
+        503: {"description": "The OpenSearch client is not available."},
+    },
+)
 def repair_indices(
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
     current_user: User = Depends(get_current_admin_user),
-) -> dict[str, Any]:
+) -> RepairIndicesResult:
     """Repair corrupted OpenSearch indices.
 
     For the speakers index (kNN), rebuilds from PostgreSQL data.
@@ -226,11 +262,9 @@ def repair_indices(
 
     any_failed = any(v == "failed" for v in results.values())
 
-    return {
-        "status": "partial_failure" if any_failed else "success",
-        "indices": results,
-        "speakers_indexed": speakers_indexed,
-        "message": (
-            "Some indices could not be repaired." if any_failed else "Index repair complete."
-        ),
-    }
+    return RepairIndicesResult(
+        status="partial_failure" if any_failed else "success",
+        indices=results,
+        speakers_indexed=speakers_indexed,
+        message="Some indices could not be repaired." if any_failed else "Index repair complete.",
+    )

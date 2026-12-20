@@ -25,9 +25,9 @@ _APP = Path(next(iter(app.__path__))).resolve()
 def test_response_states_that_metrics_are_not_collected():
     result = engine_settings.get_engine_metrics(current_user=MagicMock())
 
-    assert result["metrics_collected"] is False
-    assert result["workers"] == {}
-    assert "Prometheus" in result["detail"]
+    assert result.metrics_collected is False
+    assert result.workers == {}
+    assert "Prometheus" in result.detail
 
 
 def test_answer_does_not_depend_on_redis():
@@ -35,7 +35,7 @@ def test_answer_does_not_depend_on_redis():
     with patch("app.core.redis.get_request_redis", side_effect=RuntimeError("must not be read")):
         result = engine_settings.get_engine_metrics(current_user=MagicMock())
 
-    assert result["metrics_collected"] is False
+    assert result.metrics_collected is False
 
 
 def test_no_code_in_app_publishes_engine_metrics_keys():

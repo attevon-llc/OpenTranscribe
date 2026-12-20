@@ -209,7 +209,7 @@ def test_list_timing_unknown_user_uuid_matches_nothing(
     _make_timing_row(db_session, admin_user)
     unknown = client.get(f"/api/admin/timing?user_uuid={uuid.uuid4()}", headers=admin_token_headers)
     assert unknown.status_code == status.HTTP_200_OK
-    assert unknown.json() == {"count": 0, "items": []}
+    assert unknown.json() == {"count": 0, "items": [], "next_cursor": None}
     not_a_uuid = client.get(
         f"/api/admin/timing?user_uuid={admin_user.id}", headers=admin_token_headers
     )

@@ -26,34 +26,18 @@ precisely because the runtime symptom is a ten-minute timeout in a different scr
 
 from __future__ import annotations
 
-import hashlib
 import re
 from pathlib import Path
+
+from tests.unit.tooling._pipeline_pkg import load
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 COMPOSE = REPO_ROOT / "deploy/compose/dev/docker-compose.keycloak.yml"
 CONTEXT = REPO_ROOT / "deploy/compose/dev/keycloak"
 
-#: How many hex characters of the digest the tag carries. 8 is 4 bytes: collisions are a
-#: birthday problem over the handful of revisions this file ever has, not over a keyspace.
-_DIGEST_CHARS = 8
-
-
-def _context_digest(context: Path, chars: int = _DIGEST_CHARS) -> str:
-    """A stable digest of every file in a docker build context.
-
-    Names are hashed alongside contents, so a rename is a change; files are visited in sorted
-    order, so the digest does not depend on directory iteration order. The whole context is
-    covered rather than just the Dockerfile, because anything a future ``COPY`` pulls in is
-    baked into the image just as firmly.
-    """
-    digest = hashlib.sha256()
-    for path in sorted(p for p in context.rglob("*") if p.is_file()):
-        digest.update(path.relative_to(context).as_posix().encode())
-        digest.update(b"\0")
-        digest.update(path.read_bytes())
-        digest.update(b"\0")
-    return digest.hexdigest()[:chars]
+#: The digest is computed by the pipeline's early check (scripts/pipeline/early.py), which runs the same
+#: comparison for every overlay before a build; one implementation, so the two cannot disagree.
+_context_digest = load("early").context_digest
 
 
 def _keycloak_image_ref() -> str:

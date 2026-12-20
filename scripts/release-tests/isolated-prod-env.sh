@@ -24,8 +24,10 @@
 # The operator's .env is never read.
 #
 # Usage:
-#   scripts/release-tests/isolated-prod-env.sh prepare <pki|demo> [--dir DIR] [--name N] [--port-offset N]
-#       Build the tree and its .env only; prints the tree path. Starts nothing.
+#   scripts/release-tests/isolated-prod-env.sh prepare <pki|demo|lite> [--dir DIR] [--name N] [--port-offset N]
+#       Build the tree and its .env only; prints the tree path. Starts nothing. `lite` is the tree
+#       scripts/test/smoke-on-built.sh runs a prod-chain smoke from on images that are already built:
+#       lite, no nginx, no fonts, no certificates, no image-tag pin (the start names its images).
 #   scripts/release-tests/isolated-prod-env.sh run pki  [--name N] [--port-offset N]
 #                                                      [--keep-stack] [-- <extra start flags>]
 #       start prod --build --with-pki --fresh N, assert, run backend/tests/e2e/test_pki.py.
@@ -61,8 +63,11 @@ MODE="$2"; shift 2
 [[ "$ACTION" == prepare || "$ACTION" == run ]] || {
     log_error "unknown action: $ACTION"; exit 2
 }
-[[ "$MODE" == pki || "$MODE" == demo ]] || {
-    log_error "mode must be pki or demo"; exit 2
+[[ "$MODE" == pki || "$MODE" == demo || "$MODE" == lite ]] || {
+    log_error "mode must be pki, demo or lite"; exit 2
+}
+[[ "$MODE" != lite || "$ACTION" == prepare ]] || {
+    log_error "mode lite only prepares a tree (smoke-on-built.sh starts the stack from it)"; exit 2
 }
 
 NAME="prodenv-$MODE"
@@ -98,25 +103,6 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-# set_env FILE KEY VALUE: replace an active or commented `KEY=` line, else append.
-set_env() {
-    local file="$1" key="$2" value="$3"
-    if grep -qE "^#? *${key}=" "$file"; then
-        python3 - "$file" "$key" "$value" <<'PY'
-import re, sys
-path, key, value = sys.argv[1:4]
-lines = open(path).read().splitlines()
-done = False
-for i, line in enumerate(lines):
-    if not done and re.match(rf"^#? *{re.escape(key)}=", line):
-        lines[i] = f"{key}={value}"; done = True
-open(path, "w").write("\n".join(lines) + "\n")
-PY
-    else
-        echo "${key}=${value}" >>"$file"
-    fi
-}
-
 # The demo tree is the install demo-reset.sh and demo-upgrade.sh act on, so its .env says what the
 # demo host's says (docs-site/docs/operations/public-demo.md, "Set up the host"): lite, demo mode,
 # and nginx with a certificate, which is the reset's fence and loads deploy/compose/docker-compose.demo-cloudflare.yml.
@@ -125,16 +111,16 @@ PY
 # no --port-offset.
 demo_install_env() {
     local env="$1" kv
-    set_env "$env" DEPLOYMENT_MODE lite
-    set_env "$env" DEMO_MODE true
-    set_env "$env" DEMO_USER_EMAIL demo@example.com
-    set_env "$env" DEMO_USER_PASSWORD "$(et_rand_hex 12)"
-    set_env "$env" NGINX_SERVER_NAME localhost
+    et_set_env "$env" DEPLOYMENT_MODE lite
+    et_set_env "$env" DEMO_MODE true
+    et_set_env "$env" DEMO_USER_EMAIL demo@example.com
+    et_set_env "$env" DEMO_USER_PASSWORD "$(et_rand_hex 12)"
+    et_set_env "$env" NGINX_SERVER_NAME localhost
     [[ -n "$OFFSET" ]] || return 0
     # shellcheck source=scripts/lib/fresh-prod.sh
     source "$REPO_ROOT/scripts/lib/fresh-prod.sh" # FRESH_NGINX_PORT_VARS
     while IFS= read -r kv; do
-        set_env "$env" "${kv%%=*}" "${kv#*=}"
+        et_set_env "$env" "${kv%%=*}" "${kv#*=}"
     done < <(
         fresh_stack_port_exports "$OFFSET" | grep -v '^OT_RESOLVED_'
         for kv in "${FRESH_NGINX_PORT_VARS[@]}"; do echo "${kv%%=*}=$((${kv#*=} + OFFSET))"; done
@@ -157,7 +143,9 @@ prepare_tree() {
     # asset:frontend-fonts (and the PKI e2e preflight) refuse. Same provisioning as
     # scripts/test/e2e/styling-ab.sh: copy the checkout's fonts; fall back to the project's own
     # `npm run setup-fonts`. Never operator state: fonts are public assets.
-    if compgen -G "$REPO_ROOT/frontend/static/fonts/*.woff2" >/dev/null; then
+    if [[ "$MODE" == lite ]]; then
+        : # images are already built: no frontend build, so no fonts
+    elif compgen -G "$REPO_ROOT/frontend/static/fonts/*.woff2" >/dev/null; then
         mkdir -p "$tree/frontend/static" &&
             cp -a "$REPO_ROOT/frontend/static/fonts" "$tree/frontend/static/fonts" ||
             {
@@ -170,26 +158,21 @@ prepare_tree() {
             }
     fi
     local env="$tree/.env"
-    cp "$tree/.env.example" "$env"
-    # Replace every CHANGE_ME placeholder with a generated secret (values never printed).
-    while IFS= read -r key; do
-        set_env "$env" "$key" "$(et_rand_hex 24)"
-    done < <(grep -E '^[A-Z_]+=CHANGE_ME' "$env" | cut -d= -f1)
-    # Split on the FIRST '=' by expansion: `IFS='=' read k v` drops a trailing '=' from v,
-    # which strips the base64 padding off MINIO_KMS_SECRET_KEY and MinIO refuses to start.
-    local line
-    while IFS= read -r line; do
-        set_env "$env" "${line%%=*}" "${line#*=}"
-    done < <(et_service_credentials)
-    set_env "$env" OPENSEARCH_ADMIN_PASSWORD "Ot-$(et_rand_hex 12)-aA1!"
-    set_env "$env" ENVIRONMENT production
+    et_write_prod_env "$tree/.env.example" "$env" || {
+        log_error "could not write the generated .env"; return 1
+    }
     # The tag `start prod --build --fresh NAME` builds under (opentr.sh fresh_prod_dispatch), pinned
     # here as well so every compose run in this tree (demo-reset.sh, opentranscribe.sh) resolves the
     # images built from it, never a `:latest` that Docker Hub may hold.
-    set_env "$env" OT_IMAGE_TAG "otfresh-${SLUG}"
+    [[ "$MODE" == lite ]] || et_set_env "$env" OT_IMAGE_TAG "otfresh-${SLUG}"
     cache="$(resolve_model_cache_dir "$REPO_ROOT")"
-    set_env "$env" MODEL_CACHE_DIR "$cache"
+    et_set_env "$env" MODEL_CACHE_DIR "$cache"
     [[ "$MODE" != demo ]] || demo_install_env "$env"
+    if [[ "$MODE" == lite ]]; then
+        et_set_env "$env" DEPLOYMENT_MODE lite
+        echo "$tree"
+        return 0
+    fi
     (cd "$tree" && ./scripts/ops/generate-ssl-cert.sh localhost >/dev/null 2>&1) ||
         {
             log_error "generate-ssl-cert.sh failed"; return 1

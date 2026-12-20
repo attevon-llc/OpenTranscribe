@@ -197,11 +197,28 @@ proof_env = { OT_DEPLOYMENTS_PROVEN_BY = "1.6", OT_AUDIT_PROVEN_BY = "1.9", OT_D
 expected_s = 90
 timeout_s = 1800
 
+# Cheap early failure: the host and tree conditions that cost whole runs (scripts/pipeline/early.py), found
+# in seconds and naming the fix. The build waits for it, so a stale overlay tag, a scanner at the wrong
+# version, too few GPU slots, a prod env the backend refuses, unset test directories or a dead input glob
+# stop the run before the 10-minute build rather than after it. It reads the host (PATH, nvidia-smi,
+# the environment), so a stored pass would hide a host that has since changed.
+[[leg]]
+id = "early-check"
+description = "early checks: on-demand image tags, scanner pins, GPU slot plan, prod env generator, test dirs, input globs"
+command = 'backend/venv/bin/python3 scripts/pipeline/early.py'
+modes = ["prep", "round"]
+cpu = 1
+inputs = "none"
+cacheable = false
+expected_s = 10
+timeout_s = 120
+
 [[leg]]
 id = "build"
 description = "release build: the image legs every later leg runs"
 command = 'scripts/release/release.sh build {version}'
 modes = ["prep", "round"]
+deps = ["early-check"]
 cpu = 6
 track = "D"
 resources = ["docker-build"]

@@ -191,6 +191,36 @@ def test_run_pki_starts_fresh_project_and_stops_it(fake_repo: Path, tmp_path: Pa
     assert "opentr stop --fresh t1" in calls
 
 
+def test_prepare_lite_is_a_hardened_lite_tree_with_no_build_inputs(
+    fake_repo: Path, tmp_path: Path
+) -> None:
+    """smoke-on-built.sh 2d starts a prod chain from this tree: lite, generated secrets, nothing built."""
+    res = _run(fake_repo, "prepare", "lite", "--dir", str(tmp_path / "tree"), cache=tmp_path / "m")
+    assert res.returncode == 0, res.stderr
+    tree = Path(res.stdout.strip().splitlines()[-1])
+    text = (tree / ".env").read_text()
+    assert "OPERATOR_SENTINEL" not in text and "CHANGE_ME" not in text
+    assert "ENVIRONMENT=production" in text and "DEPLOYMENT_MODE=lite" in text
+    assert "MINIO_KMS_AUTO_ENCRYPTION=on" in text
+    assert "OT_IMAGE_TAG" not in text, (
+        "the start names its images; a pinned tag would fight --local-images"
+    )
+    assert "DEMO_MODE=true" not in text
+    assert not (tree / "frontend/static/fonts").exists(), (
+        "lite runs built images: no fonts to provision"
+    )
+    log = fake_repo / "calls.log"
+    assert not log.exists() or "ssl" not in log.read_text(), (
+        "no nginx in a lite smoke: no certificate"
+    )
+    assert (tree / ".env").stat().st_mode & 0o077 == 0, "the generated secrets file is private"
+
+
+def test_run_lite_is_refused(fake_repo: Path, tmp_path: Path) -> None:
+    res = _run(fake_repo, "run", "lite", cache=tmp_path)
+    assert res.returncode == 2 and "only prepares" in res.stderr
+
+
 def test_misuse_is_exit_2(fake_repo: Path, tmp_path: Path) -> None:
     assert _run(fake_repo, "run", "bogus", cache=tmp_path).returncode == 2
 

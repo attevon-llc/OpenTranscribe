@@ -71,6 +71,20 @@ def test_deleted_test_without_a_row_fails(tree: Path) -> None:
 
 
 @pytest.mark.unit
+def test_a_changed_binary_file_under_tests_is_not_read_as_text(tree: Path) -> None:
+    image = "backend/tests/e2e/__screenshots__/home.png"
+    path = tree / image
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"\x89PNG\r\n\x1a\n\x00one")
+    _git(tree, "add", "-A")
+    _git(tree, "commit", "-q", "-m", "image")
+    path.write_bytes(b"\x89PNG\r\n\x1a\n\x00two")
+    _git(tree, "add", "-A")
+    result = _run(tree)
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.unit
 def test_deleted_test_with_a_row_passes(tree: Path) -> None:
     _write(tree, _TEST_FILE, _ONE_TEST)
     _write(tree, _LEDGER, f"{_TEST_FILE}::TestA.test_gone\tmoved to test_new.py::test_gone\n")

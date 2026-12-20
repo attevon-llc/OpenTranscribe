@@ -35,6 +35,8 @@ LEDGER_DIR = 'backend/tests/parity/ledger'
 TEST_PATH = re.compile(
     r'(^|/)(tests?|__tests__|e2e|spec)/|(^|/)test_[^/]*$|_test\.[a-z]+$|\.(test|spec)\.[a-z]+$'
 )
+#: Sources that hold test ids; an image or fixture under a tests folder is never read as text.
+TEST_SOURCE = re.compile(r'\.(py|rs|tsx?|jsx?|mjs)$')
 RUST_TEST = re.compile(r'#\[(?:tokio::)?test[^\]]*\]\s*(?:#\[[^\]]*\]\s*)*(?:async\s+)?fn\s+(\w+)')
 JS_TEST = re.compile(r"""\b(?:it|test)\(\s*(['"`])(.+?)\1""")
 
@@ -117,7 +119,7 @@ def check(root: Path, base: str, head: str | None) -> tuple[int, list[str]]:
     )
     if diff.returncode != 0:
         return 2, [f'git diff failed: {diff.stderr.strip()}']
-    changed = [f for f in diff.stdout.splitlines() if TEST_PATH.search(f)]
+    changed = [f for f in diff.stdout.splitlines() if TEST_PATH.search(f) and TEST_SOURCE.search(f)]
     if not changed:
         return 0, []
     ledger, bad = ledger_ids(root, head)

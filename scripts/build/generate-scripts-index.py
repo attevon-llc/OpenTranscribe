@@ -2,7 +2,7 @@
 """Generate the script index in ``scripts/README.md`` from each script's own header.
 
 The index sits between ``<!-- BEGIN GENERATED -->`` and ``<!-- END GENERATED -->`` and lists the
-tracked ``.sh`` and ``.py`` files one level below ``scripts/<group>/`` (``lib/`` and ``cli/`` are
+tracked ``.sh`` and ``.py`` files, and extensionless files with a ``python3`` or ``bash`` shebang, one level below ``scripts/<group>/`` (``lib/`` and ``cli/`` are
 sourced helpers and are not listed; names starting with ``_`` are private). The description is the
 first sentence of the module docstring (Python) or of the first comment block (shell), so a script
 is documented where it is written and the index cannot drift from it.
@@ -28,8 +28,23 @@ README = REPO_ROOT / 'scripts' / 'README.md'
 BEGIN = '<!-- BEGIN GENERATED -->'
 END = '<!-- END GENERATED -->'
 SKIPPED_GROUPS = frozenset({'lib', 'cli'})
+SHEBANG = re.compile(r'^#!\s*(?:/usr/bin/env\s+)?\S*(?:python3|bash)\b')
 NO_HEADER = '(no header comment: add one)'
 _NOISE = re.compile(r'^(#!|#\s*(-\*-|shellcheck|shfmt|vim:|=+$|-+$|\*+$))')
+
+
+def _is_script(root: Path, path: str) -> bool:
+    """A ``.sh`` or ``.py`` file, or an extensionless file whose first line is a python3 or bash shebang."""
+    name = path.rsplit('/', 1)[-1]
+    if name.endswith(('.sh', '.py')):
+        return True
+    if '.' in name:
+        return False
+    try:
+        with (root / path).open(encoding='utf-8') as handle:
+            return bool(SHEBANG.match(handle.readline()))
+    except (OSError, UnicodeDecodeError):
+        return False
 
 
 def tracked_scripts(root: Path) -> dict[str, list[str]]:
@@ -40,7 +55,7 @@ def tracked_scripts(root: Path) -> dict[str, list[str]]:
         parts = path.split('/')
         if len(parts) != 3 or parts[1] in SKIPPED_GROUPS or parts[2].startswith('_'):
             continue
-        if parts[2].endswith(('.sh', '.py')):
+        if _is_script(root, path):
             groups.setdefault(parts[1], []).append(path)
     return groups
 
@@ -54,7 +69,7 @@ def _first_sentence(text: str) -> str:
 def describe(path: Path) -> str:
     """First sentence of the script's own header, or ``NO_HEADER``."""
     text = path.read_text(encoding='utf-8')
-    if path.suffix == '.py':
+    if path.suffix == '.py' or (text.startswith('#!') and 'python3' in text.splitlines()[0]):
         try:
             doc = ast.get_docstring(ast.parse(text))
         except SyntaxError:

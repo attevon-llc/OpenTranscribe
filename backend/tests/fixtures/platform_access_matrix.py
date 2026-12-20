@@ -271,7 +271,9 @@ CATEGORY_TESTS = {
     "metadata-audited": f"{MATRIX_TEST}::test_cross_tenant_filename_listings_are_audited",
     "grant-lifecycle": "tests/api/test_support_access_lifecycle.py",
     "takedown-action": "tests/api/test_takedown_quarantine.py",
-    "takedown-removal": "tests/api/test_takedown_remove.py",
+    "takedown-removal": (
+        "tests/unit/auth/test_platform_access_matrix.py::test_admin_prefix_routes_refuse_a_grant"
+    ),
     "legal-hold-action": "tests/api/test_admin_holds.py",
 }
 

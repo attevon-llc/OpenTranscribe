@@ -22250,7 +22250,7 @@
             "type": "integer"
           },
           "complete": {
-            "description": "Every stored copy is gone and the notice record says so. False when a copy in object storage or the search index survived (see ``residual_errors``) or the records could not be closed.",
+            "description": "The file is gone and no stored copy survived. False when ``removed`` is false or a copy in object storage or the search index survived (see ``residual_errors``); on a bucket with object lock the object may outlive the row and need manual cleanup.",
             "title": "Complete",
             "type": "boolean"
           },
@@ -22263,8 +22263,7 @@
             "type": "array"
           },
           "removed": {
-            "default": true,
-            "description": "The file row is gone.",
+            "description": "The file row is gone. False when the stored copies were destroyed but the row delete was stopped because the takedown changed or another hold landed meanwhile (see ``stopped_because``); the takedown stays and nothing is recorded as removed.",
             "title": "Removed",
             "type": "boolean"
           },
@@ -22273,6 +22272,18 @@
             "title": "Residual Errors",
             "type": "integer"
           },
+          "stopped_because": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "``legal_hold`` or ``takedown_changed`` when ``removed`` is false.",
+            "title": "Stopped Because"
+          },
           "uuid": {
             "title": "Uuid",
             "type": "string"
@@ -22280,6 +22291,7 @@
         },
         "required": [
           "uuid",
+          "removed",
           "complete",
           "link_uuids",
           "chat_messages_withdrawn",

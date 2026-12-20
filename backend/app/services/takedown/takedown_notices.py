@@ -131,6 +131,52 @@ def notify_owner_release(
         logger.warning(f"Owner release notification failed for file {file.id}: {e}", exc_info=True)
 
 
+def _audit_kwargs(
+    event_type: AuditEventType,
+    *,
+    actor: TakedownActor,
+    file: MediaFile,
+    source_ip: str,
+    user_agent: str,
+    extra: dict,
+    outcome: AuditOutcome,
+    error_code: str | None,
+) -> dict:
+    """The ``AuditLogger.log`` keywords of a takedown event (shared by the two writers below)."""
+    details = {
+        "actor_role": actor.role_label,
+        "authority": actor.authority.value,
+        **extra,
+    }
+    refused = outcome is AuditOutcome.FAILURE
+    in_own_tenant = (
+        actor.authority is TakedownOrigin.PLATFORM or file.organization_id == actor.organization_id
+    )
+    if not refused or in_own_tenant:
+        details = {"file_id": file.id, "file_uuid": str(file.uuid), **details}
+    if refused and actor.authority is TakedownOrigin.ORGANIZATION:
+        org_id = actor.organization_id
+    else:
+        org_id = int(file.organization_id) if file.organization_id else None
+    return {
+        "event_type": event_type,
+        "outcome": outcome,
+        "user_id": int(actor.user.id),
+        "username": str(actor.user.email),
+        "source_ip": source_ip or None,
+        "user_agent": user_agent or None,
+        "error_code": error_code,
+        "details": details,
+        # Org attribution (issue #262a): a takedown of an org-stamped file
+        # is that tenant's event — its org admins see it in the audit read.
+        "organization_id": org_id,
+        # issue #828: the FILE OWNER is the target of a quarantine/release
+        # action. A refused cross-tenant probe has no legitimate target in the
+        # actor's tenant, so it names none.
+        "target_user_id": int(file.user_id) if (not refused or in_own_tenant) else None,
+    }
+
+
 def audit_takedown(
     event_type: AuditEventType,
     *,
@@ -153,41 +199,56 @@ def audit_takedown(
     the tenant it probed. The file's uuid is included only when the file is in the
     actor's own tenant.
     """
-    details = {
-        "actor_role": actor.role_label,
-        "authority": actor.authority.value,
-        **extra,
-    }
-    refused = outcome is AuditOutcome.FAILURE
-    in_own_tenant = (
-        actor.authority is TakedownOrigin.PLATFORM or file.organization_id == actor.organization_id
+    kwargs = _audit_kwargs(
+        event_type,
+        actor=actor,
+        file=file,
+        source_ip=source_ip,
+        user_agent=user_agent,
+        extra=extra,
+        outcome=outcome,
+        error_code=error_code,
     )
-    if not refused or in_own_tenant:
-        details = {"file_id": file.id, "file_uuid": str(file.uuid), **details}
-    if refused and actor.authority is TakedownOrigin.ORGANIZATION:
-        org_id = actor.organization_id
-    else:
-        org_id = int(file.organization_id) if file.organization_id else None
     try:
-        audit_logger.log(
-            event_type=event_type,
-            outcome=outcome,
-            user_id=int(actor.user.id),
-            username=str(actor.user.email),
-            source_ip=source_ip or None,
-            user_agent=user_agent or None,
-            error_code=error_code,
-            details=details,
-            # Org attribution (issue #262a): a takedown of an org-stamped file
-            # is that tenant's event — its org admins see it in the audit read.
-            organization_id=org_id,
-            # issue #828: the FILE OWNER is the target of a quarantine/release
-            # action. A refused cross-tenant probe has no legitimate target in the
-            # actor's tenant, so it names none.
-            target_user_id=int(file.user_id) if (not refused or in_own_tenant) else None,
-        )
+        audit_logger.log(**kwargs)
     except (SQLAlchemyError, ValueError, TypeError) as e:  # audit must never break the action
         logger.warning(f"Audit log for {event_type} failed: {e}", exc_info=True)
+
+
+def stage_takedown_audit(
+    db: Session,
+    event_type: AuditEventType,
+    *,
+    actor: TakedownActor,
+    file: MediaFile,
+    source_ip: str,
+    user_agent: str,
+    extra: dict,
+    outcome: AuditOutcome = AuditOutcome.SUCCESS,
+    error_code: str | None = None,
+) -> None:
+    """Stage a takedown event in ``db``'s transaction (the audit outbox) so it commits with it.
+
+    For an action whose record must not be separable from its effect (the removal: the file's
+    destroy and the record of it are one commit). Unlike :func:`audit_takedown` this RAISES when the
+    row cannot be written, which rolls the action back. The caller delivers after the commit
+    (``audit_outbox.deliver_staged``).
+    """
+    from app.services.audit import audit_outbox
+
+    audit_outbox.stage(
+        db,
+        **_audit_kwargs(
+            event_type,
+            actor=actor,
+            file=file,
+            source_ip=source_ip,
+            user_agent=user_agent,
+            extra=extra,
+            outcome=outcome,
+            error_code=error_code,
+        ),
+    )
 
 
 def audit_unresolved_lookup(

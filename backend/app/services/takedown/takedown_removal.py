@@ -14,20 +14,37 @@ What it requires, checked under the file's row lock before anything is written:
 * the actor's authority covers the takedown (:func:`assert_may_remove`: the operator may remove
   any, an organization only its own tenant's and never the operator's);
 * the file is quarantined and at least one of its links is ``upheld``;
-* no hold other than the takedown's own covers it (an organization's hold, or the operator's own
-  ``content_hold``): ``purge_media_file`` would refuse a held file, and a hold exists to keep the
-  file, so another hold wins over the removal.
+* no hold other than the takedown's own covers it: an organization's hold, the operator's own
+  ``content_hold``, or a platform flag the takedown did not place (a hold kept on purpose by
+  ``release(clear_legal_hold=False)`` is the operator's, and an organization never owns the flag).
+  ``purge_media_file`` would refuse a held file, and a hold exists to keep the file.
 
-The takedown's own hold (``media_file.legal_hold`` and the storage object lock) is lifted so the
-destroy can run, and put back if the destroy fails: a file that survives never loses the hold it
-had. Every link of the file is closed as ``removed`` after the destroy (a crash between the two
-leaves the file gone and a link still ``upheld``, which names the file by its snapshot uuid and
-says what to look at; the other order could leave a surviving file marked removed).
+How it destroys, and why that is safe to race:
 
-It owns its transactions, like the sibling takedown actions, and the route is a thin adapter
-over it. A GDPR erasure that was deferred while the takedown's hold stood is finished by the
-scheduled erasure sweep; unlike a release, a removal does not nudge it (a service does not
-dispatch a task: ``import-linter``).
+* The takedown's own hold is lifted in the same transaction as the purge's first step, under the
+  row lock this module already holds, so nobody sees the file unheld and still quarantined.
+* The stores are destroyed with no transaction open (the purge's design), so a release, a new
+  hold or a new notice can land then. The purge therefore rechecks, under the row lock and before
+  the row delete, that the file is still quarantined with an ``upheld`` link
+  (:func:`upheld_takedown_pred`) and still unheld. If not, the row is kept; the answer says the
+  copies are already destroyed (``removed: false``, audited ``partial``) and the takedown's hold is
+  put back only when the takedown still stands (a release's own outcome is never undone).
+* The links are closed, and the audit event staged, INSIDE the purge's row-delete transaction
+  (``before_delete``): the destroy and the record of it commit together or not at all. Links are
+  closed by file and by what is in force at that moment, so a notice recorded during the destroy is
+  closed too and a link a release closed is left alone. The upheld decision's own outcome time and
+  note are kept; ``removed_at`` is the removal.
+
+A file another path destroyed first (an erasure, a purge) is a 404 here: nothing is left to remove,
+and a removal must not claim a destroy it did not make. That path has its own record, and the link
+stays ``upheld`` with its file gone, which the notice screen shows as a deleted file.
+
+On a bucket with object lock the stored object may outlive the row (reported ``partial``, with the
+residual copies counted) and need manual cleanup: ``docs/security/abuse-and-takedown.md``.
+
+A GDPR erasure that was deferred while the takedown's hold stood is finished by the scheduled erasure
+sweep; unlike a release, a removal does not nudge it (a service does not dispatch a task:
+``import-linter``). The route is a thin adapter over this module.
 """
 
 from __future__ import annotations
@@ -37,16 +54,20 @@ import uuid as uuid_pkg
 from dataclasses import dataclass
 from datetime import UTC
 from datetime import datetime
-from typing import NoReturn
+from typing import Any
 
-from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.core.enums import TakedownLinkStatus
+from app.core.enums import TakedownOrigin
 from app.models.media import MediaFile
+from app.services.audit import audit_outbox
+from app.services.chat.derived_message_policy import DerivedMessageResult
 from app.services.chat.derived_message_policy import DestroyTrigger
+from app.services.files.file_cleanup_queries import file_is_eligible
+from app.services.files.file_cleanup_service import PURGE_NOT_ELIGIBLE
 from app.services.files.file_cleanup_service import purge_media_file
 from app.services.holds.hold_guard import LEGAL_HOLD_ERROR_CODE
 from app.services.holds.hold_guard import HoldRefusedError
@@ -57,14 +78,17 @@ from app.services.takedown.takedown_authority import TakedownActor
 from app.services.takedown.takedown_authority import assert_may_remove
 from app.services.takedown.takedown_notice_service import TakedownNoticeError
 from app.services.takedown.takedown_notices import audit_takedown
+from app.services.takedown.takedown_notices import stage_takedown_audit
+from app.services.takedown.takedown_record_queries import close_links_as_removed
 from app.services.takedown.takedown_record_queries import links_in_force_of_file
 from app.services.takedown.takedown_record_queries import lock_file_row
-from app.services.takedown.takedown_record_queries import mark_links_removed
+from app.services.takedown.takedown_record_queries import upheld_takedown_pred
 from app.services.takedown.takedown_service import lock_and_authorize
 
 __all__ = [
     "CODE_REMOVAL_FAILED",
     "CODE_REMOVAL_NOT_UPHELD",
+    "CODE_STOPPED_AFTER_DESTROY",
     "REMOVAL_HOLD_REFUSAL",
     "RemovalResult",
     "remove_file",
@@ -74,10 +98,14 @@ logger = logging.getLogger(__name__)
 
 CODE_REMOVAL_NOT_UPHELD = "takedown_removal_not_upheld"
 CODE_REMOVAL_FAILED = "takedown_removal_failed"
-#: Audit ``error_code`` of a removal whose destroy finished but whose links could not be closed.
-CODE_LINK_NOT_RECORDED = "takedown_removal_link_not_recorded"
+#: Audit ``error_code`` of a removal whose stores were destroyed but whose row delete was stopped.
+CODE_STOPPED_AFTER_DESTROY = "takedown_removal_stopped_after_destroy"
 #: Audit ``error_code`` of a removal that left a copy in object storage or the search index.
 CODE_RESIDUAL_COPIES = "takedown_removal_residual_copies"
+
+#: ``RemovalResult.stopped_because`` values.
+STOPPED_BY_HOLD = "legal_hold"
+STOPPED_BY_CHANGE = "takedown_changed"
 
 #: Refusal text when another hold covers the file. Fixed: a refusal never echoes a hold's reason.
 REMOVAL_HOLD_REFUSAL = (
@@ -91,17 +119,18 @@ class RemovalResult:
     """What one removal did. Ids and counts only."""
 
     file_uuid: str
-    link_uuids: tuple[str, ...]
-    chat_messages_withdrawn: int
+    #: ``False`` when the stores were destroyed but the row delete was stopped (``stopped_because``).
+    removed: bool
+    link_uuids: tuple[str, ...] = ()
+    chat_messages_withdrawn: int = 0
     #: Copies in object storage or the search index the destroy could not remove.
-    residual_errors: int
-    #: ``False`` when the links could not be closed after the file was destroyed.
-    link_recorded: bool
+    residual_errors: int = 0
+    stopped_because: str | None = None
 
     @property
     def complete(self) -> bool:
-        """Whether every copy is gone and the record says so."""
-        return self.residual_errors == 0 and self.link_recorded
+        """Whether the row is gone and no stored copy survived."""
+        return self.removed and self.residual_errors == 0
 
 
 @dataclass(frozen=True)
@@ -172,14 +201,25 @@ def _set_object_lock(snapshot: _FileSnapshot, on: bool) -> None:
         set_object_legal_hold(snapshot.storage_path, on)
 
 
-def _restore_hold(db: Session, snapshot: _FileSnapshot) -> None:
-    """Put the takedown's own hold back on a file the destroy left in place."""
+def _restore_hold(db: Session, snapshot: _FileSnapshot, *, had_own_hold: bool) -> bool:
+    """After a destroy that did not delete the row: put the takedown's own hold back if it stands.
+
+    Returns whether the takedown still stands (the file is quarantined with an upheld link). When it
+    does not, a release or a hold has already settled the file and its own hold, and this leaves
+    that outcome alone. Always ends the transaction.
+    """
     db.rollback()
     row = lock_file_row(db, snapshot.id)
-    if row is not None:
+    if row is None:
+        return False
+    standing = file_is_eligible(db, snapshot.id, upheld_takedown_pred())
+    if standing and had_own_hold:
         row.legal_hold = True
         db.commit()
-    _set_object_lock(snapshot, True)
+        _set_object_lock(snapshot, True)
+    else:
+        db.commit()
+    return standing
 
 
 def remove_file(
@@ -197,22 +237,24 @@ def remove_file(
         db: Database session.
         file: The file to remove.
         actor: Who is acting and with which authority.
-        reason: Optional free text, kept as the outcome note of every link and in the audit
-            event.
+        reason: Optional free text, kept in the audit event and as the outcome note of a link that
+            has none.
         source_ip: Client IP address, recorded on the audit event.
         user_agent: Client user agent, recorded on the audit event.
 
     Returns:
-        What was done. ``complete`` is false when a copy survived the destroy or the links
-        could not be closed; the file row is gone either way.
+        What was done. ``removed`` is false when the stores were destroyed but the row delete was
+        stopped because the takedown changed or another hold landed meanwhile (``stopped_because``);
+        ``complete`` is false as well when a stored copy survived a destroy that finished.
 
     Raises:
         TakedownRefusedError: The actor's authority does not cover the takedown.
-        TakedownNoticeError: The takedown is not upheld (409), the file vanished meanwhile
-            (404), or the destroy failed and the takedown was left as it was (500).
+        TakedownNoticeError: The takedown is not upheld (409), the file is gone (404), or the
+            destroy failed and the takedown was left in place (500).
         HoldRefusedError: Another hold covers the file; nothing was changed.
     """
     snapshot = _FileSnapshot.of(file)
+    request = _Request(actor, source_ip, user_agent)
     previous_origin = lock_and_authorize(
         db,
         file,
@@ -222,7 +264,6 @@ def remove_file(
         source_ip=source_ip,
         user_agent=user_agent,
     )
-    request = _Request(actor, source_ip, user_agent)
 
     links = links_in_force_of_file(db, snapshot.id)
     if not file.is_quarantined or not any(
@@ -236,8 +277,15 @@ def remove_file(
         )
 
     state = hold_state(db, snapshot.id)
+    # The flag is the takedown's own only if the operator's takedown placed it. A hold kept on
+    # purpose after a release, and any flag an organization actor meets, is another hold.
+    had_own_hold = (
+        state.platform_flag
+        and actor.authority is TakedownOrigin.PLATFORM
+        and any(link.legal_hold_placed for link in links)
+    )
     other_holds = HoldState(
-        platform_flag=False,
+        platform_flag=state.platform_flag and not had_own_hold,
         org_hold_uuids=state.org_hold_uuids,
         platform_hold_uuids=state.platform_hold_uuids,
     )
@@ -251,84 +299,116 @@ def remove_file(
         )
         raise HoldRefusedError({snapshot.id: other_holds})
 
-    link_ids = [int(link.id) for link in links]
-    link_uuids = tuple(str(link.uuid) for link in links)
-    had_own_hold = bool(file.legal_hold)
-    file.legal_hold = False
-    db.commit()
+    recorded: dict[str, Any] = {}
+
+    def record(
+        session: Session, residual: list[dict[str, Any]], derived: DerivedMessageResult
+    ) -> None:
+        """Close the links and stage the audit event in the row delete's own transaction."""
+        link_uuids = close_links_as_removed(
+            session, snapshot.id, when=datetime.now(UTC), note=reason
+        )
+        extra: dict = {
+            "cleared_legal_hold": had_own_hold,
+            "previous_origin": previous_origin.value if previous_origin else None,
+            "link_uuids": [str(u) for u in link_uuids],
+            "chat_messages_withdrawn": derived.withdrawn,
+            "residual_errors": len(residual),
+        }
+        if reason:
+            extra["reason"] = reason
+        stage_takedown_audit(
+            session,
+            AuditEventType.ADMIN_FILE_REMOVE,
+            actor=actor,
+            file=snapshot.audit_file(),
+            source_ip=source_ip,
+            user_agent=user_agent,
+            extra=extra,
+            outcome=AuditOutcome.PARTIAL if residual else AuditOutcome.SUCCESS,
+            error_code=CODE_RESIDUAL_COPIES if residual else None,
+        )
+        recorded.update(
+            link_uuids=tuple(str(u) for u in link_uuids),
+            chat_messages_withdrawn=derived.withdrawn,
+            residual_errors=len(residual),
+        )
+
     if had_own_hold:
+        # Pending in this transaction (flushed, not committed): the purge's own row-locked first
+        # step sees it and its first commit makes it durable, with no moment where the file is
+        # unheld and unlocked.
+        file.legal_hold = False
+        db.flush()
         _set_object_lock(snapshot, False)
 
-    outcome = purge_media_file(db, file, trigger=DestroyTrigger.LEGAL_REMOVAL)
-    if not outcome.get("deleted"):
-        _destroy_failed(db, snapshot, request, outcome, had_own_hold=had_own_hold)
-
-    when = datetime.now(UTC)
-    link_recorded = True
-    try:
-        mark_links_removed(db, link_ids, when=when, note=reason)
-        db.commit()
-    except SQLAlchemyError:
-        db.rollback()
-        link_recorded = False
-        logger.exception(
-            "File %s was removed but its takedown links could not be closed", snapshot.uuid
-        )
-    result = RemovalResult(
-        file_uuid=str(snapshot.uuid),
-        link_uuids=link_uuids,
-        chat_messages_withdrawn=int(outcome.get("chat_messages_withdrawn", 0)),
-        residual_errors=len(outcome.get("residual_errors", [])),
-        link_recorded=link_recorded,
+    outcome = purge_media_file(
+        db,
+        file,
+        eligible=upheld_takedown_pred(),
+        trigger=DestroyTrigger.LEGAL_REMOVAL,
+        before_delete=record,
     )
-    extra: dict = {
-        "cleared_legal_hold": had_own_hold,
-        "previous_origin": previous_origin.value if previous_origin else None,
-        "link_uuids": list(link_uuids),
-        "chat_messages_withdrawn": result.chat_messages_withdrawn,
-        "residual_errors": result.residual_errors,
-    }
-    if reason:
-        extra["reason"] = reason
-    audit_takedown(
-        AuditEventType.ADMIN_FILE_REMOVE,
-        actor=actor,
-        file=snapshot.audit_file(),
-        source_ip=source_ip,
-        user_agent=user_agent,
-        extra=extra,
-        outcome=AuditOutcome.SUCCESS if result.complete else AuditOutcome.PARTIAL,
-        error_code=(
-            None
-            if result.complete
-            else (CODE_RESIDUAL_COPIES if result.residual_errors else CODE_LINK_NOT_RECORDED)
-        ),
-    )
-    logger.info(f"File {snapshot.uuid} removed under an upheld takedown by {actor.role_label}")
-    return result
+    if outcome.get("deleted"):
+        audit_outbox.deliver_staged(db)
+        logger.info(f"File {snapshot.uuid} removed under an upheld takedown by {actor.role_label}")
+        return RemovalResult(file_uuid=str(snapshot.uuid), removed=True, **recorded)
+    return _not_deleted(db, snapshot, request, outcome, had_own_hold=had_own_hold)
 
 
-def _destroy_failed(
+def _not_deleted(
     db: Session,
     snapshot: _FileSnapshot,
     request: _Request,
-    outcome: dict,
+    outcome: dict[str, Any],
     *,
     had_own_hold: bool,
-) -> NoReturn:
-    """Leave the takedown as it was after a destroy that did not delete the row (always raises)."""
+) -> RemovalResult:
+    """Settle a purge that did not delete the row: raise, or report the partial removal."""
     if outcome.get("already_deleted"):
         _fail(db, snapshot, request, code=CODE_NOT_FOUND)
         raise TakedownNoticeError(CODE_NOT_FOUND, 404, "File not found")
-    if had_own_hold:
-        _restore_hold(db, snapshot)
-    refused = outcome.get("refused_legal_hold")
-    code = LEGAL_HOLD_ERROR_CODE if refused else CODE_REMOVAL_FAILED
-    _fail(db, snapshot, request, code=code)
+    standing = _restore_hold(db, snapshot, had_own_hold=had_own_hold)
+    refused = bool(outcome.get("refused_legal_hold"))
+    if outcome.get("aborted_after_destroy"):
+        # The stores were already destroyed when the recheck found the file changed or held: say
+        # what was done, not that nothing was.
+        residual = len(outcome.get("residual_errors", []))
+        stopped = STOPPED_BY_HOLD if refused else STOPPED_BY_CHANGE
+        audit_takedown(
+            AuditEventType.ADMIN_FILE_REMOVE,
+            actor=request.actor,
+            file=snapshot.audit_file(),
+            source_ip=request.source_ip,
+            user_agent=request.user_agent,
+            extra={
+                "stopped_because": stopped,
+                "takedown_still_stands": standing,
+                "residual_errors": residual,
+            },
+            outcome=AuditOutcome.PARTIAL,
+            error_code=CODE_STOPPED_AFTER_DESTROY,
+        )
+        logger.error(
+            f"File {snapshot.uuid}: removal stopped after its stores were destroyed ({stopped})"
+        )
+        return RemovalResult(
+            file_uuid=str(snapshot.uuid),
+            removed=False,
+            residual_errors=residual,
+            stopped_because=stopped,
+        )
     if refused:
+        _fail(db, snapshot, request, code=LEGAL_HOLD_ERROR_CODE)
         raise HoldRefusedError({snapshot.id: outcome["hold_state"]})
+    if outcome.get("error") == PURGE_NOT_ELIGIBLE:
+        _fail(db, snapshot, request, code=CODE_REMOVAL_NOT_UPHELD)
+        raise TakedownNoticeError(
+            CODE_REMOVAL_NOT_UPHELD, 409, "The takedown changed while the file was being removed"
+        )
+    _fail(db, snapshot, request, code=CODE_REMOVAL_FAILED)
     raise TakedownNoticeError(
         CODE_REMOVAL_FAILED,
         500,
-        "The file could not be removed. The takedown and its hold are unchanged; try again",
+        "The file could not be removed. The takedown stays in place; try again",
     )

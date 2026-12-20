@@ -172,18 +172,37 @@ What it needs, checked under the file's row lock before anything is written:
 - the actor's authority covers the takedown: the operator removes any, an organization only its
   own tenant's takedown and never the operator's ("platform wins", 403 `takedown_platform_origin`);
   there is no organization route for it yet;
-- no hold other than the takedown's own covers the file. An organization's hold or the operator's
-  own `content_hold` refuses the removal (409 `FILE_UNDER_LEGAL_HOLD`), because a hold exists to
-  keep the file; release that hold first. Nothing is changed by a refusal.
+- no hold other than the takedown's own covers the file. An organization's hold, the operator's
+  own `content_hold`, or a `legal_hold` flag the takedown did not place (one kept on purpose by
+  `release` with `clear_legal_hold=false`; an organization never owns the flag) refuses the removal
+  (409 `FILE_UNDER_LEGAL_HOLD`), because a hold exists to keep the file; release that hold first.
+  Nothing is changed by a refusal.
 
 What it does: lifts the takedown's own hold (the `legal_hold` flag and the storage object lock),
-destroys the file through the one canonical purge with the legal tier, then closes every notice
-record of the file as `removed` with the removal time and the optional reason. A destroy that fails
-puts the takedown's own hold back (500 `takedown_removal_failed`): a file that survives never loses
-the hold it had. If a copy in object storage or the search index survives, the response says
-`complete: false` and the audit outcome is `partial`; the file row is gone either way. The notice
-records outlive the file (they name it by its snapshot uuid), and a removal is audited as
+destroys the file through the one canonical purge with the legal tier, and in the purge's own
+row-delete transaction closes every notice record of the file that is in force at that moment as
+`removed` and stages the audit event. The destroy and the record of it therefore commit together or
+not at all; a record that cannot be written keeps the file, puts the hold back and answers 500
+`takedown_removal_failed` (retry). The upheld decision's own `outcome_at` and `outcome_note` are kept;
+`removed_at` is the removal, and an undecided record gets the removal time as its outcome time. The
+notice records outlive the file (they name it by its snapshot uuid), and the event is audited as
 `admin.file.remove` with the link uuids and counts, never the file's name or content.
+
+The stores are destroyed with no transaction open, so something can change meanwhile. The purge
+rechecks, under the row lock and before the row delete, that the file is still quarantined with an
+`upheld` record and still unheld by anyone else. If a release landed, or another hold, the row is kept
+and the answer is 200 with `removed: false` and `stopped_because` (`takedown_changed` or `legal_hold`):
+the copies are already destroyed, which the answer and an audit event with outcome `partial` say, the
+takedown's hold is put back only when the takedown still stands, and a release's outcome is never
+undone or rewritten as a removal. A notice recorded during the destroy is closed with the rest. If a
+copy in object storage or the search index survives a destroy that finished, the answer has
+`complete: false` and the audit outcome is `partial`; the file row is gone either way. On a bucket with
+object lock the object may outlive the row for that reason and need manual cleanup (the
+`residual_errors` count says how many copies).
+
+A file another path destroyed first (an erasure, a purge) is a 404: nothing is left to remove, and a
+removal must not claim a destroy it did not make. That path has its own record, and the takedown's
+record stays `upheld` with its file gone.
 
 **Chat content.** The file's derived chat content goes with it, in the same transaction as the file
 row: every answer that drew on the file is emptied with its reasoning and the speaker names it

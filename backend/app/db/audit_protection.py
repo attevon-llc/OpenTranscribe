@@ -118,6 +118,7 @@ PROTECTED_TABLES: tuple[ProtectedTable, ...] = (
             "counter_notice_received_at",
             "outcome_at",
             "outcome_note",
+            "removed_at",
             "legal_hold_placed",
         ),
         nullable_on_cascade=("file_id", "organization_id"),

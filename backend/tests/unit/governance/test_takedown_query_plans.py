@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from datetime import UTC
 from datetime import datetime
 
@@ -111,30 +112,98 @@ def test_the_reads_are_served_by_indexes(db_session, world):
         assert_indexed(db_session, capture(db_session, call))
 
 
-def test_closing_links_as_removed_is_one_statement_served_by_the_key(db_session, world):
-    _, _, _, _, link, _ = world
-    link_id, when = link.id, datetime.now(UTC)
+def test_closing_links_as_removed_is_one_statement_served_by_the_file_index(db_session, world):
+    _, _, media_file, _, link, _ = world
+    link.status, link.outcome_at = "upheld", datetime(2026, 10, 3, tzinfo=UTC)
+    db_session.commit()
+    file_id, when = media_file.id, datetime.now(UTC)
 
     captured = capture(
-        db_session, lambda: tq.mark_links_removed(db_session, [link_id], when=when, note="removed")
+        db_session, lambda: tq.close_links_as_removed(db_session, file_id, when=when, note="n")
     )
 
     statements = assert_indexed(db_session, captured, "takedown_notice_file")
     assert len(statements) == 1, statements
     db_session.refresh(link)
-    assert (link.status, link.outcome_at, link.outcome_note) == ("removed", when, "removed")
-    assert tq.mark_links_removed(db_session, [], when=when, note=None) == 0
+    # The upheld decision and its note are kept; the removal has its own time.
+    assert (link.status, link.removed_at) == ("removed", when)
+    assert link.outcome_at == datetime(2026, 10, 3, tzinfo=UTC)
 
 
-def test_a_removal_without_a_note_keeps_the_outcome_note_it_had(db_session, world):
-    _, _, _, _, link, _ = world
-    link.outcome_note = "upheld by counsel"
+def test_closing_links_closes_whatever_is_in_force_by_file_and_leaves_a_released_link(
+    db_session, world
+):
+    owner, org, media_file, notice, link, _ = world
+    released = TakedownNoticeFile(
+        notice_id=notice.id,
+        file_id=media_file.id,
+        file_uuid=uuid.uuid4(),
+        owner_user_uuid=owner.uuid,
+        owner_reason="earlier",
+        status="released",
+        outcome_at=datetime(2026, 9, 1, tzinfo=UTC),
+        quarantined_at=datetime(2026, 9, 1, tzinfo=UTC),
+    )
+    db_session.add(released)
+    db_session.commit()
+    link_uuid, released_id = link.uuid, released.id
+
+    closed = tq.close_links_as_removed(db_session, media_file.id, when=datetime.now(UTC), note="n")
     db_session.commit()
 
-    tq.mark_links_removed(db_session, [link.id], when=datetime.now(UTC), note=None)
+    assert closed == [link_uuid]
+    db_session.expire_all()
+    assert db_session.get(TakedownNoticeFile, released_id).status == "released"
+    assert (
+        tq.close_links_as_removed(db_session, media_file.id, when=datetime.now(UTC), note=None)
+        == []
+    )
+
+
+def test_a_removal_note_fills_an_empty_outcome_note_and_never_overwrites_one(db_session, world):
+    owner, org, media_file, notice, link, _ = world
+    other = TakedownNoticeFile(
+        notice_id=notice.id,
+        file_id=media_file.id,
+        file_uuid=uuid.uuid4(),
+        owner_user_uuid=owner.uuid,
+        owner_reason="x",
+        status="upheld",
+        outcome_at=datetime(2026, 10, 3, tzinfo=UTC),
+        outcome_note="counsel's note",
+        quarantined_at=datetime(2026, 10, 1, tzinfo=UTC),
+    )
+    db_session.add(other)
+    db_session.commit()
+
+    tq.close_links_as_removed(db_session, media_file.id, when=datetime.now(UTC), note="removal")
+    db_session.commit()
 
     db_session.refresh(link)
-    assert (link.status, link.outcome_note) == ("removed", "upheld by counsel")
+    db_session.refresh(other)
+    assert (link.outcome_note, other.outcome_note) == ("removal", "counsel's note")
+
+
+def test_the_upheld_takedown_predicate_is_served_by_indexes(db_session, world):
+    from app.services.files import file_cleanup_queries
+
+    _, _, media_file, _, link, _ = world
+    link.status, link.outcome_at = "upheld", datetime.now(UTC)
+    db_session.commit()
+    file_id = media_file.id
+
+    captured = capture(
+        db_session,
+        lambda: file_cleanup_queries.file_is_eligible(
+            db_session, file_id, tq.upheld_takedown_pred()
+        ),
+    )
+
+    assert_indexed(db_session, captured, ["takedown_notice_file", "media_file"])
+    assert file_cleanup_queries.file_is_eligible(db_session, file_id, tq.upheld_takedown_pred())
+    link.status = "open"
+    db_session.commit()
+    assert not file_cleanup_queries.file_is_eligible(db_session, file_id, tq.upheld_takedown_pred())
 
 
 def test_a_notice_over_many_owners_looks_the_recipients_up_once(db_session, world):

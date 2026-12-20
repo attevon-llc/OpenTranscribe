@@ -23080,7 +23080,7 @@ export interface components {
             chat_messages_withdrawn: number;
             /**
              * Complete
-             * @description Every stored copy is gone and the notice record says so. False when a copy in object storage or the search index survived (see ``residual_errors``) or the records could not be closed.
+             * @description The file is gone and no stored copy survived. False when ``removed`` is false or a copy in object storage or the search index survived (see ``residual_errors``); on a bucket with object lock the object may outlive the row and need manual cleanup.
              */
             complete: boolean;
             /**
@@ -23090,8 +23090,7 @@ export interface components {
             link_uuids: string[];
             /**
              * Removed
-             * @description The file row is gone.
-             * @default true
+             * @description The file row is gone. False when the stored copies were destroyed but the row delete was stopped because the takedown changed or another hold landed meanwhile (see ``stopped_because``); the takedown stays and nothing is recorded as removed.
              */
             removed: boolean;
             /**
@@ -23099,6 +23098,11 @@ export interface components {
              * @description Copies the destroy could not remove.
              */
             residual_errors: number;
+            /**
+             * Stopped Because
+             * @description ``legal_hold`` or ``takedown_changed`` when ``removed`` is false.
+             */
+            stopped_because?: string | null;
             /** Uuid */
             uuid: string;
         };

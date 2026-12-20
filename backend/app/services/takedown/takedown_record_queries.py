@@ -11,14 +11,14 @@ import uuid as uuid_pkg
 from collections.abc import Collection
 from collections.abc import Iterable
 from datetime import datetime
-from typing import Any
-from typing import cast
 
+from sqlalchemy import and_
 from sqlalchemy import exists
+from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy import update
-from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.core.enums import TakedownLinkStatus
 from app.models.media import MediaFile
@@ -67,28 +67,60 @@ def links_in_force_of_file(db: Session, file_id: int) -> list[TakedownNoticeFile
     )
 
 
-def mark_links_removed(
-    db: Session, link_ids: Collection[int], *, when: datetime, note: str | None
-) -> int:
-    """Close these links as ``removed`` in one statement (no commit); the rows touched.
+_IN_FORCE = (
+    TakedownLinkStatus.OPEN.value,
+    TakedownLinkStatus.COUNTER_NOTICE.value,
+    TakedownLinkStatus.UPHELD.value,
+)
 
-    ``outcome_at`` is the removal time (the link's check requires one for ``removed``). An
-    existing outcome note is kept unless ``note`` is given. Rows already loaded in the session
-    are not updated in place; the caller commits next.
+
+def close_links_as_removed(
+    db: Session, file_id: int, *, when: datetime, note: str | None
+) -> list[uuid_pkg.UUID]:
+    """Close every in-force link of ``file_id`` as ``removed`` in one statement (no commit).
+
+    "In force" is read here, in the statement, not from a list captured earlier: a link recorded
+    while the file was being destroyed is closed with the rest, and a link a release already closed
+    is left alone. The upheld decision's ``outcome_at`` and ``outcome_note`` are kept (an undecided
+    link gets ``when`` and ``note``, its CHECK needs an outcome time); ``removed_at`` is the
+    removal. Returns the closed links' uuids, oldest first. Rows already loaded in the session are
+    not updated in place; the caller commits next.
     """
-    if not link_ids:
-        return 0
-    values: dict[str, object] = {"status": TakedownLinkStatus.REMOVED.value, "outcome_at": when}
+    values: dict[str, object] = {
+        "status": TakedownLinkStatus.REMOVED.value,
+        "removed_at": when,
+        "outcome_at": func.coalesce(TakedownNoticeFile.outcome_at, when),
+    }
     if note:
-        values["outcome_note"] = note[:2000]
-    # No session synchronisation: the caller commits next, which expires every loaded row.
-    result = db.execute(
+        values["outcome_note"] = func.coalesce(TakedownNoticeFile.outcome_note, note[:2000])
+    closed = db.scalars(
         update(TakedownNoticeFile)
-        .where(TakedownNoticeFile.id.in_(list(link_ids)))
+        .where(
+            TakedownNoticeFile.file_id == file_id,
+            # Exactly the predicate of the partial index ``ix_takedown_notice_file_live``.
+            TakedownNoticeFile.status.in_(_IN_FORCE),
+        )
         .values(**values)
+        .returning(TakedownNoticeFile.uuid)
         .execution_options(synchronize_session=False)
     )
-    return int(cast(CursorResult[Any], result).rowcount or 0)
+    return sorted(closed)
+
+
+def upheld_takedown_pred() -> ColumnElement[bool]:
+    """``MediaFile`` is quarantined and one of its links is ``upheld``: what a removal needs.
+
+    Handed to ``purge_media_file`` as ``eligible``, which asks it under the file's row lock
+    before the stores are touched and again before the row delete, so a release that lands in
+    between stops the destroy. The EXISTS is served by ``ix_takedown_notice_file_live``.
+    """
+    return and_(
+        MediaFile.is_quarantined.is_(True),
+        exists().where(
+            TakedownNoticeFile.file_id == MediaFile.id,
+            TakedownNoticeFile.status == TakedownLinkStatus.UPHELD.value,
+        ),
+    )
 
 
 def lock_file_row(db: Session, file_id: int) -> MediaFile | None:

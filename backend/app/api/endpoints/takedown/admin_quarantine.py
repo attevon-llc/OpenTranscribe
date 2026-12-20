@@ -264,7 +264,9 @@ def remove_media_file(
         ) from None
     return RemoveActionResponse(
         uuid=result.file_uuid,
+        removed=result.removed,
         complete=result.complete,
+        stopped_because=result.stopped_because,
         link_uuids=list(result.link_uuids),
         chat_messages_withdrawn=result.chat_messages_withdrawn,
         residual_errors=result.residual_errors,

@@ -111,6 +111,7 @@ no button for it yet. It is irreversible: the file, its transcript and every sto
 destroyed, the chat answers that drew on the file are emptied like an erasure would, and each notice
 record of the file is closed as `removed` (the records outlive the file). It refuses a takedown that
 is not upheld (409), and a file another legal hold still covers (409 `FILE_UNDER_LEGAL_HOLD`; release
-that hold first). It is audited as `admin.file.remove`. Releasing a takedown and deleting the file
+that hold first). If a release or a new hold lands while the stored copies are being destroyed, the file
+is kept and the answer says `removed: false`. It is audited as `admin.file.remove`. Releasing a takedown and deleting the file
 afterwards is an ordinary delete, which keeps the chat answers. The policy and the exact checks are in
 [Abuse, DMCA and takedown](https://github.com/attevon-llc/OpenTranscribe/blob/master/docs/security/abuse-and-takedown.md).

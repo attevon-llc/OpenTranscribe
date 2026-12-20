@@ -86,6 +86,16 @@ def test_vendor_neutral_and_idempotent_sql():
     assert "CREATE INDEX" not in module.UPGRADE_SQL
 
 
+def test_the_guard_trigger_literals_match_the_mutable_column_constants():
+    module = load_revision_module(REVISION)
+    for sql, mutable in (
+        (module.UPGRADE_SQL, module.MUTABLE_V525),
+        (module.DOWNGRADE_SQL, module.MUTABLE_V453),
+    ):
+        assert sql.count(f"audit_row_guard('{mutable}', '{module.NULLS}')") == 2
+    assert "removed_at" in module.MUTABLE_V525 and "removed_at" not in module.MUTABLE_V453
+
+
 def test_the_value_lists_are_frozen_in_the_revision_not_read_from_the_enum():
     """A released revision must not change when the enum grows."""
     module = load_revision_module(REVISION)
@@ -100,6 +110,20 @@ def test_a_migrated_database_accepts_removed_and_requires_its_outcome_time(db_se
     assert _accepts(conn, "removed", outcome=True)
     assert not _accepts(conn, "removed", outcome=False), "a removal needs its outcome time"
     assert not _accepts(conn, "erased"), "the status list is still closed"
+
+
+def test_the_removal_time_is_a_nullable_timestamp_column_the_model_declares(db_session):
+    conn = db_session.connection()
+    row = conn.execute(
+        text(
+            "SELECT is_nullable, data_type FROM information_schema.columns "
+            "WHERE table_name = 'takedown_notice_file' AND column_name = 'removed_at'"
+        )
+    ).one()
+    assert tuple(row) == ("YES", "timestamp with time zone")
+    from app.models.takedown import TakedownNoticeFile
+
+    assert "removed_at" in {c.name for c in TakedownNoticeFile.__table__.columns}
 
 
 def test_the_model_checks_equal_the_database_checks(db_session):
@@ -121,12 +145,24 @@ def test_downgrade_then_upgrade_twice_toggles_what_the_database_accepts(ddl_sess
     conn.execute(text(module.DOWNGRADE_SQL))
     assert not _accepts(conn, "removed")
     assert _accepts(conn, "upheld")
+    assert not conn.execute(
+        text(
+            "SELECT 1 FROM information_schema.columns WHERE table_name = 'takedown_notice_file' "
+            "AND column_name = 'removed_at'"
+        )
+    ).scalar()
 
     conn.execute(text(module.UPGRADE_SQL))
     conn.execute(text(module.UPGRADE_SQL))
 
     assert _accepts(conn, "removed")
     assert _accepts(conn, "released")
+    assert conn.execute(
+        text(
+            "SELECT 1 FROM information_schema.columns WHERE table_name = 'takedown_notice_file' "
+            "AND column_name = 'removed_at'"
+        )
+    ).scalar()
 
 
 def test_the_downgrade_refuses_while_a_removed_row_exists_and_changes_nothing(ddl_session):

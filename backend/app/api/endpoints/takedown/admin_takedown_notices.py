@@ -51,6 +51,7 @@ from app.schemas.takedown_notice import TakedownNoticeCreate
 from app.schemas.takedown_notice import TakedownNoticeList
 from app.schemas.takedown_notice import TakedownNoticeOut
 from app.services.access.platform_bypass import audit_metadata_access
+from app.services.takedown.takedown_authority import TakedownRefusedError
 from app.services.takedown.takedown_notice_queries import export_rows
 from app.services.takedown.takedown_notice_queries import list_notices
 from app.services.takedown.takedown_notice_queries import notices_out
@@ -94,6 +95,14 @@ def takedown_notice_http_error(error: TakedownNoticeError) -> HTTPException:
     """The HTTP form of a refused notice operation: a coded detail with our own fixed text."""
     return HTTPException(
         status_code=error.status_code, detail={"code": error.code, "message": error.message}
+    )
+
+
+def takedown_refusal_http_error(refusal: TakedownRefusedError) -> HTTPException:
+    """The HTTP form of a refused takedown action: a coded detail with our own fixed text."""
+    return HTTPException(
+        status_code=refusal.status_code,
+        detail={"code": refusal.code, "message": refusal.message},
     )
 
 

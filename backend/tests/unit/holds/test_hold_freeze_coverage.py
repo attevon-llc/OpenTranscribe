@@ -820,6 +820,9 @@ CLI_EXEMPT: dict[str, str] = {
             "build_password_blocklist",
             # Calls each engine role on its own fixture clip (staged on scratch, removed after).
             "engine_role_probe",
+            # Transcribes one local clip with a named model and prints the answer: it copies the
+            # clip to the engine's scratch (removed in a finally) and names no file row or object.
+            "engine_model_probe",
             "fetch_backup",
         )
     },

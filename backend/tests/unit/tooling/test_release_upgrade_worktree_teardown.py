@@ -14,6 +14,7 @@ import re
 import shutil
 import signal
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -151,6 +152,26 @@ def test_the_exit_check_unregisters_on_a_normal_and_a_failing_exit(
     assert str(mine) not in listing and str(foreign) in listing
 
 
+def _parked_in_wait(pid: int, timeout_s: float = 20.0) -> None:
+    """Block until the shell is asleep (in ``wait``), not forking or printing.
+
+    A signal that lands while bash is still between ``echo ready`` and ``wait`` is held until the
+    foreground step ends, which under load was the whole ``sleep 30`` and timed the test out
+    (run 5, ``[1]`` = SIGHUP). Two sleeping samples in a row, with the child already forked, mean
+    the shell is parked.
+    """
+    deadline = time.monotonic() + timeout_s
+    asleep = 0
+    while time.monotonic() < deadline:
+        stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8")
+        state = stat.rsplit(")", 1)[1].split()[0]
+        asleep = asleep + 1 if state == "S" else 0
+        if asleep >= 2:
+            return
+        time.sleep(0.05)
+    raise AssertionError(f"the shell never parked in wait (last state {state!r})")
+
+
 @pytest.mark.unit
 @pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGINT, signal.SIGHUP])
 def test_the_exit_check_unregisters_when_the_run_is_signalled(tmp_path: Path, sig: int) -> None:
@@ -159,14 +180,20 @@ def test_the_exit_check_unregisters_when_the_run_is_signalled(tmp_path: Path, si
     body = (
         f'source "{_GUARDRAILS}"; trap - EXIT; '
         '_drop() { gr_remove_worktrees_under "$TEST_ROOT"; }; gr_register_exit_check _drop; '
-        "echo ready; sleep 30 & wait"
+        "sleep 30 & echo ready; wait"
     )
     proc = subprocess.Popen(  # fixed argv
         [_BASH, "-c", body], env=env, stdout=subprocess.PIPE, text=True
     )
-    assert proc.stdout is not None and proc.stdout.readline().strip() == "ready"
-    os.kill(proc.pid, sig)
-    proc.wait(timeout=30)
+    try:
+        assert proc.stdout is not None and proc.stdout.readline().strip() == "ready"
+        _parked_in_wait(proc.pid)
+        os.kill(proc.pid, sig)
+        proc.wait(timeout=30)
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
     listing = _registered(repo)
     assert str(mine) not in listing and str(foreign) in listing
 

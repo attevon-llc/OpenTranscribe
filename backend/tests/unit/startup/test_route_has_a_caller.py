@@ -129,6 +129,7 @@ NO_FRONTEND_CALLER: dict[str, str] = {
     # running the split tool; nothing in the SPA shows it on purpose (counts only, no remedy to
     # click) -- docs-site/docs/operations/object-storage.md names the route.
     "/api/admin/privacy-policy/purge-reverify": "API-only operator command (#1334): runs the scheduled privacy.purge_reverify now; documented in docs-site/docs/operations/upgrading-to-0-7-0.md, pinned by api/privacy_purge/test_privacy_purge_reverify_command.py",
+    "/api/admin/files/{file_uuid}/remove": "API-only legal-takedown command (#1213 phase C): irreversible destruction of a file whose takedown was upheld, driven through the API by the operator on purpose (no button, so a mis-click cannot destroy evidence); documented in docs-site/docs/compliance/audit-log.md and docs/security/abuse-and-takedown.md",
     "/api/admin/data-integrity/storage/keys": "API-only: operator probe paired with `python -m app.scripts.split_shared_storage_paths`; documented as an API read in docs-site/docs/operations/object-storage.md",
     # v400 (#362 lane C5). CommentSection.svelte serves BOTH planes from one
     # --- Verdicts of the 36 former _NOT_YET_VERIFIED routes (class A is the CSV export, seen by the

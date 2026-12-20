@@ -222,7 +222,9 @@ class TestPairedTtest:
         """The normal-approximation fallback exists so this module needs no new
         dependency when scipy is absent; it must actually approximate scipy,
         not merely run."""
-        scipy_stats = pytest.importorskip("scipy.stats")
+        scipy_stats = pytest.importorskip(
+            "scipy.stats", reason="needs scipy, the reference the fallback is compared with"
+        )
         rng = np.random.default_rng(4)
         deltas = list(rng.normal(loc=0.05, scale=0.2, size=150))
         scipy_result = paired_ttest(deltas)
@@ -270,7 +272,9 @@ class TestPairedTtest:
         # Measured divergence from Student's t at this n (module docstring, F7):
         # roughly 2x apart at n=10, not a rounding difference — the fallback's
         # accuracy genuinely depends on the per-class n `summarize` calls it with.
-        scipy_stats = pytest.importorskip("scipy.stats")
+        scipy_stats = pytest.importorskip(
+            "scipy.stats", reason="needs scipy, the reference the fallback is compared with"
+        )
         scipy_p = float(scipy_stats.t.sf(abs(statistic), len(deltas) - 1) * 2)
         assert abs(result.p_value - scipy_p) > 0.01
 

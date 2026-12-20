@@ -8,7 +8,9 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("pyannote.core")
+pytest.importorskip(
+    "pyannote.core", reason="needs pyannote.core of requirements-test.txt (RTTM parsing)"
+)
 
 _SCRIPTS = Path(__file__).resolve().parents[4] / "scripts" / "bench"
 

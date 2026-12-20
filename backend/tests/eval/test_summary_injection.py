@@ -127,7 +127,10 @@ class TestFailureInjection:
     def test_the_chosen_unparseable_content_really_ends_in_an_error_not_a_repaired_dict(
         self, bench: SimpleNamespace
     ) -> None:
-        json_repair = pytest.importorskip("json_repair")
+        json_repair = pytest.importorskip(
+            "json_repair",
+            reason="needs json_repair of requirements-lite.txt, the repair library under test",
+        )
         repaired = json_repair.loads(bench.service.UNPARSEABLE_CONTENT)
         assert not (isinstance(repaired, dict) and repaired)
         with pytest.raises(json.JSONDecodeError):

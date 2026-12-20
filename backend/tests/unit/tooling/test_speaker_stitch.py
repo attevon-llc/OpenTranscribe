@@ -4,7 +4,7 @@ A synthetic corpus (one sine tone per speaker, five 0.5 s "words" per turn, room
 turns, same layout as the AMI/ICSI trees) proves the mechanics; the committed manifests are
 checked against the real references when the dataset is mounted (``/mnt/nas/datasets/speech``).
 Loudness uses a numpy stand-in for FFmpeg ``ebur128`` except in the one test that runs the real
-filter from ``OT_FFMPEG_DIR`` (skipped when no pinned FFmpeg tree is available).
+filter from ``OT_FFMPEG_DIR``, else the host's pinned ``/opt/ffmpeg-9.1`` (skipped when neither exists).
 """
 
 from __future__ import annotations
@@ -396,9 +396,9 @@ def test_rttm_overlaps_are_what_the_render_contains(corpus: Corpus) -> None:
 
 
 def test_gains_reach_the_target_loudness_with_real_ebur128(corpus: Corpus) -> None:
-    ffmpeg_dir = os.environ.get("OT_FFMPEG_DIR")
-    if not ffmpeg_dir or not (Path(ffmpeg_dir) / "bin" / "ffmpeg").exists():
-        pytest.skip("pinned FFmpeg tree not available (set OT_FFMPEG_DIR)")
+    ffmpeg_dir = os.environ.get("OT_FFMPEG_DIR", "/opt/ffmpeg-9.1")
+    if not (Path(ffmpeg_dir) / "bin" / "ffmpeg").exists():
+        pytest.skip(f"pinned FFmpeg tree not available at {ffmpeg_dir} (set OT_FFMPEG_DIR)")
     rules = BuildRules(corpus.root, ("ami:test",), target_lufs=-23.0)
     params = ComposeParams("round_robin", 4, 3, min_clips=1)
     measure = ffmpeg_loudness(Path(ffmpeg_dir))

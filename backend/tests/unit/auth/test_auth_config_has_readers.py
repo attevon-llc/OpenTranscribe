@@ -44,7 +44,6 @@ from __future__ import annotations
 import ast
 from functools import cache
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -182,35 +181,13 @@ def _scan_readers() -> dict[str, set[str]]:
 
 _ALL_KEYS = sorted({key for keys in auth_config_keys.CONFIG_CATEGORIES.values() for key in keys})
 
-#: Keys known to be inert, tracked as **strict** xfails rather than quietly
-#: excluded: the moment one is bridged this test XPASSes and fails, forcing the
-#: entry to be deleted, and until then the failure is visible in the report.
-#:
-#: **Empty, and that is the point** — keep it that way. The last five entries were
-#: the revocation plane (``pki_ca_cert_path``, ``pki_verify_revocation``,
-#: ``pki_ocsp_timeout_seconds``, ``pki_crl_cache_seconds``,
-#: ``pki_revocation_soft_fail``), which the Settings UI wrote while
-#: ``auth/pki_auth.py`` read ``settings.PKI_*`` from ``.env`` — so an operator
-#: turning revocation checking off, or widening the OCSP timeout, changed nothing
-#: at all. They are bridged in issue #498 the same way the password-policy and
-#: lockout planes were: resolve through ``get_process_auth_settings()`` at the
-#: call site, because the ``pki_auth`` helpers run deep inside certificate
-#: verification and hold no session.
-#:
-#: A new entry here is a claim that a key the admin UI offers does nothing. Prefer
-#: bridging it in the same PR that adds it.
-_NOT_YET_BRIDGED: dict[str, str] = {}
+# Every settable key must have a reader. The old table of known-inert keys is gone: the last five
+# (the PKI revocation plane) were bridged in issue #498 by resolving through
+# ``get_process_auth_settings()`` at the call site. A key the admin UI offers that does nothing is
+# a bug to fix in the same change that adds it, not an entry to park here.
 
 
-def _case(key: str) -> Any:
-    """Build the parametrize entry for *key*, xfailing the known-inert ones."""
-    reason = _NOT_YET_BRIDGED.get(key)
-    if reason is None:
-        return key
-    return pytest.param(key, marks=pytest.mark.xfail(strict=True, reason=reason))
-
-
-@pytest.mark.parametrize("key", [_case(key) for key in _ALL_KEYS])
+@pytest.mark.parametrize("key", _ALL_KEYS)
 def test_settable_key_changes_behaviour_or_declares_a_restart(key: str) -> None:
     """A settable key must have a reader outside the config plane, or a badge."""
     if key in auth_config_keys.RESTART_REQUIRED_KEYS:

@@ -132,7 +132,10 @@ class TestBuildResultsWave2Block:
         # licence-gated into requirements-eval.txt and never installed in CI or the
         # gate image — see backend/tests/CLAUDE.md — so the class is host_venv_only (the
         # container gate deselects it) and these tests skip without it elsewhere.
-        pytest.importorskip("ir_measures")
+        pytest.importorskip(
+            "ir_measures",
+            reason="needs ir_measures from requirements-eval.txt (host venv only, not in the gate image)",
+        )
 
     def _minimal_kwargs(self) -> dict:
         return {

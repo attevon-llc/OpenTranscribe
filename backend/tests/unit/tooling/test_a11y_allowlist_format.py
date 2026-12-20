@@ -42,7 +42,12 @@ def _load_a11y_lib() -> ModuleType:
     return module
 
 
-a11y_lib = pytest.importorskip("axe_playwright_python") and _load_a11y_lib()
+a11y_lib = (
+    pytest.importorskip(
+        "axe_playwright_python", reason="needs axe-playwright-python of requirements-dev.txt"
+    )
+    and _load_a11y_lib()
+)
 
 
 VALID_LINE = "gallery::light::color-contrast::2  # a real, written reason\n"

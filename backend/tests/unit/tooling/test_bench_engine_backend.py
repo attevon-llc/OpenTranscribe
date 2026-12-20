@@ -16,7 +16,7 @@ import pytest
 
 pytestmark = pytest.mark.unit
 
-_SCRIPTS = Path(__file__).resolve().parents[4] / "scripts"
+_SCRIPTS = Path(__file__).resolve().parents[4] / "scripts" / "bench"
 
 
 def _load(name: str) -> ModuleType:

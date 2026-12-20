@@ -26,6 +26,7 @@ import pytest
 
 from app.core.config import settings as app_settings
 from app.services.chat import retrieval as retrieval_mod
+from app.services.chat import retrieval_cache as cache
 from app.services.chat.retrieval import RetrievalResult
 from app.services.chat.retrieval import retrieve_context
 from app.services.chat.router import INTENT_AGGREGATE
@@ -69,7 +70,6 @@ def _settings(**overrides) -> ChatSettings:
 @pytest.fixture
 def no_cache(monkeypatch):
     """Neutralise both cache tiers so a test opts INTO a hit rather than out."""
-    cache = pytest.importorskip("app.services.chat.retrieval_cache")
     monkeypatch.setattr(cache, "get_cached", lambda _key: None)
     monkeypatch.setattr(cache, "set_cached", lambda *a, **k: None)
     monkeypatch.setattr(cache, "find_semantic_match", lambda **k: None)

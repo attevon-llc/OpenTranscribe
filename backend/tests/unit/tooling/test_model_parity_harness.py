@@ -880,7 +880,9 @@ def test_runner_oracle_only_side_needs_no_rust_tool(tmp_path: Path) -> None:
 
 
 def _fake_snapshot(root: Path, *, pickle: bool = True, tokenizer_json: bool = False) -> Path:
-    torch = pytest.importorskip("torch")
+    torch = pytest.importorskip(
+        "torch", reason="needs torch of the host venv (the gate image installs no ML runtime)"
+    )
     snap = root / "snap"
     snap.mkdir()
     (snap / "config.json").write_text('{"model_type": "bert"}')
@@ -927,9 +929,15 @@ def test_the_models_without_safetensors_or_tokenizer_json_are_the_ones_the_repor
     assert no_tokenizer_json == {"toxicity-en", "toxicity-multi"}
 
 
+@pytest.mark.host_venv_only
 def test_pickle_to_safetensors_keeps_every_tensor_including_aliased_ones(tmp_path: Path) -> None:
-    torch = pytest.importorskip("torch")
-    safetensors_torch = pytest.importorskip("safetensors.torch")
+    torch = pytest.importorskip(
+        "torch", reason="needs torch of the host venv (the gate image installs no ML runtime)"
+    )
+    safetensors_torch = pytest.importorskip(
+        "safetensors.torch",
+        reason="needs safetensors of the host venv (the gate image installs no ML runtime)",
+    )
     snap = _fake_snapshot(tmp_path)
     report = convert_for_mirror.pickle_to_safetensors(
         snap / "pytorch_model.bin", tmp_path / "m.safetensors"
@@ -939,8 +947,11 @@ def test_pickle_to_safetensors_keeps_every_tensor_including_aliased_ones(tmp_pat
     assert torch.equal(back["embed.weight"].flatten(), torch.arange(6, dtype=torch.float32))
 
 
+@pytest.mark.host_venv_only
 def test_a_pickle_that_runs_code_is_refused_and_leaves_no_output(tmp_path: Path) -> None:
-    torch = pytest.importorskip("torch")
+    torch = pytest.importorskip(
+        "torch", reason="needs torch of the host venv (the gate image installs no ML runtime)"
+    )
 
     class Evil:
         def __reduce__(self):
@@ -953,17 +964,27 @@ def test_a_pickle_that_runs_code_is_refused_and_leaves_no_output(tmp_path: Path)
     assert not (tmp_path / "out.safetensors").exists()
 
 
+@pytest.mark.host_venv_only
 def test_a_nested_checkpoint_is_refused(tmp_path: Path) -> None:
-    torch = pytest.importorskip("torch")
+    torch = pytest.importorskip(
+        "torch", reason="needs torch of the host venv (the gate image installs no ML runtime)"
+    )
     source = tmp_path / "pytorch_model.bin"
     torch.save({"state": {"w": torch.zeros(2)}}, source)
     with pytest.raises(ValueError, match="flat state dict"):
         convert_for_mirror.pickle_to_safetensors(source, tmp_path / "o.safetensors")
 
 
+@pytest.mark.host_venv_only
 def test_the_tokenizer_json_encodes_like_the_fast_tokenizer_it_came_from(tmp_path: Path) -> None:
-    pytest.importorskip("transformers")
-    tokenizers = pytest.importorskip("tokenizers")
+    pytest.importorskip(
+        "transformers",
+        reason="needs transformers of the host venv (the gate image installs no ML runtime)",
+    )
+    tokenizers = pytest.importorskip(
+        "tokenizers",
+        reason="needs tokenizers of the host venv (the gate image installs no ML runtime)",
+    )
     snap = _fake_snapshot(tmp_path, pickle=False)
     report = convert_for_mirror.write_tokenizer_json(snap, tmp_path / "tokenizer.json")
     loaded = tokenizers.Tokenizer.from_file(str(tmp_path / "tokenizer.json"))
@@ -971,10 +992,14 @@ def test_the_tokenizer_json_encodes_like_the_fast_tokenizer_it_came_from(tmp_pat
     assert loaded.encode("hello world").ids == [2, 5, 6, 3]  # [CLS] hello world [SEP]
 
 
+@pytest.mark.host_venv_only
 def test_convert_is_deterministic_verifiable_and_writes_a_notice_only_when_hosted(
     tmp_path: Path,
 ) -> None:
-    pytest.importorskip("transformers")
+    pytest.importorskip(
+        "transformers",
+        reason="needs transformers of the host venv (the gate image installs no ML runtime)",
+    )
     snap = _fake_snapshot(tmp_path)
     first = convert_for_mirror.convert(_entry(), snap, tmp_path / "a")
     second = convert_for_mirror.convert(_entry(), snap, tmp_path / "b")
@@ -988,6 +1013,7 @@ def test_convert_is_deterministic_verifiable_and_writes_a_notice_only_when_hoste
     assert installed["files"]["model.safetensors"] == first["files"]["model.safetensors"]
 
 
+@pytest.mark.host_venv_only
 def test_convert_copies_existing_safetensors_and_tokenizer_json_unchanged(tmp_path: Path) -> None:
     snap = _fake_snapshot(tmp_path, pickle=False, tokenizer_json=True)
     (snap / "model.safetensors").write_bytes(b"weights")

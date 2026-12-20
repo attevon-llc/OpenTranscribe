@@ -89,6 +89,18 @@ describe('loading the library', () => {
   });
 });
 
+describe('suggested tags', () => {
+  it('follow the order the server sent the library in', async () => {
+    library(row('a', 'rare', 1), row('b', 'common', 9));
+    await mounted();
+    await screen.findByRole('button', { name: 'rare' });
+    const names = Array.from(document.querySelectorAll('.suggested-tag')).map(
+      (chip) => chip.textContent?.trim()
+    );
+    expect(names).toEqual(['rare', 'common']);
+  });
+});
+
 describe('what is shown', () => {
   it('says the file has no tags when it has none', async () => {
     await mounted();
@@ -366,13 +378,13 @@ describe('removing a tag', () => {
 describe('library suggestions', () => {
   it('shows the five most used offerable tags, most used first, as buttons named by the tag', async () => {
     library(
-      row('1', 'one', 1),
-      row('2', 'two', 7),
-      row('3', 'three', 3),
       row('4', 'four', 9),
+      row('7', 'seven', 8),
+      row('2', 'two', 7),
       row('5', 'five', 5),
+      row('3', 'three', 3),
       row('6', 'six', 2),
-      row('7', 'seven', 8)
+      row('1', 'one', 1)
     );
     await mounted();
     await screen.findByText('tags.suggested');

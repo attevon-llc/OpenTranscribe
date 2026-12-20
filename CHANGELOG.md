@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Audit log paging is by cursor.** `GET /admin/audit-logs` and `GET /org-admin/audit-logs` take an opaque `cursor` and return `next_cursor` (null on the last page) instead of `offset`; a malformed cursor is a 422. Paging no longer stops at 10,000 events or slows with depth. `total` is counted up to 10,000.
 - **Updated frontend dependencies.** dompurify 3.5.1, marked 18.4, svelte 5.60, vite 8.4 and the development tooling.
 - **Test-pipeline smoke checks run on their own stacks.** Smoke checks 2b, 2c and 2d start a fresh stack from the built release images and remove it afterwards.
+- **Contributor docs list the host prerequisites.** Each prerequisite names the file that pins its version, and several stale statements in the Kubernetes, offline-package and test-matrix pages are corrected.
 - The scan setting `FAIL_ON_CRITICAL` is now `FAIL_ON_FIXABLE_HIGH`, which says what it gates on
   (HIGH and CRITICAL findings with a published fix). The old name is no longer read.
 

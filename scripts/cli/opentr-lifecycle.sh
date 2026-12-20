@@ -191,7 +191,8 @@ stop_all_containers() {
     -f deploy/compose/docker-compose.local.yml -f deploy/compose/docker-compose.gpu.yml \
     -f deploy/compose/docker-compose.gpu-scale.yml \
     -f deploy/compose/docker-compose.nas.yml \
-    -f deploy/compose/docker-compose.nginx.yml -f deploy/compose/docker-compose.pki.yml"
+    -f deploy/compose/docker-compose.nginx.yml -f deploy/compose/docker-compose.pki.yml \
+    -f deploy/compose/services/docker-compose.pki-certs.yml"
     read -r -a chain_args <<<"$prod_chain"
     ot_rm_anonymous_volumes "$1" "${chain_args[@]}"
     COMPOSE_PROFILES="*" docker compose "${chain_args[@]}" "$@" 2>/dev/null || true

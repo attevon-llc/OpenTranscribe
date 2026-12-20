@@ -1258,6 +1258,7 @@ backend/tests/parity/ledger/db-defaults.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/dep-2.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/dep-6.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/dep-6b.tsv	keep	keep	-	-	-	keep	-
+backend/tests/parity/ledger/e2e-routes.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/env-2b.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/env-3.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/fe-2.tsv	keep	keep	-	-	-	keep	-
@@ -3990,6 +3991,8 @@ backend/tests/unit/tooling/test_docs_screenshots.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_docs_screenshots_manifest.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_doctor.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_e2e_chat_lanes.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_e2e_owned_profiles.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_e2e_watch_seed_unique_clips.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_arm_target_dirs.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_deny_gate.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_fresh_target.py	keep	keep	-	-	-	keep	-

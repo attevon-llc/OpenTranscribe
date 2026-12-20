@@ -169,7 +169,8 @@ def test_s3_source_imports_files_once(
             time.sleep(5)
         imported = {r["filename"]: r for r in rows if r["status"] == "imported"}
         assert sorted(imported) == sorted(SEED_FILES), (
-            f"expected both seeded files imported, got {[(r['filename'], r['status']) for r in rows]}"
+            "expected both seeded files imported, got "
+            f"{[(r['filename'], r['status'], r.get('skip_reason')) for r in rows]}"
         )
 
         # The history modal lists both files.

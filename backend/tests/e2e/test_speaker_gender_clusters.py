@@ -20,12 +20,12 @@ Run (visible on XRDP):
 """
 
 import uuid
-import warnings
 
 import pytest
 import requests
 from conftest import delete_media_file
-from owned_profiles import delete_speaker_profile
+from owned_profiles import assign_speaker_to_profile
+from owned_profiles import delete_profiles_named
 from playwright.sync_api import Page
 from playwright.sync_api import expect
 from timeouts import DATA_AFTER_RELOAD_MS
@@ -41,33 +41,6 @@ from timeouts import DATA_AFTER_RELOAD_MS
 def api_token(api_session: requests.Session) -> str:
     """The bearer token behind ``api_session``, for helpers that take a raw token."""
     return str(api_session.headers["Authorization"]).removeprefix("Bearer ")
-
-
-def _delete_profiles_named(api_session: requests.Session, backend_url: str, name: str) -> None:
-    """Delete every speaker profile called ``name`` (case-insensitive), by uuid.
-
-    For profiles a test CAUSES rather than creates: a speaker rename queues
-    ``process_speaker_update_background``, whose labeling step calls
-    ``auto_create_or_assign_profile`` — and if no profile of that name exists when the
-    task runs (e.g. the owned profile was already torn down), it mints a new one. That
-    is how ``E2E Propagated <hex8>`` profiles were left on stacks. ``name`` must carry
-    a uuid suffix, so this can only ever match the test's own objects.
-    """
-    try:
-        resp = api_session.get(f"{backend_url}/api/speaker-profiles/profiles", timeout=15)
-    except requests.RequestException as exc:
-        warnings.warn(f"could not list profiles to remove {name!r}: {exc!r}", stacklevel=2)
-        return
-    if resp.status_code != 200:
-        warnings.warn(
-            f"could not list profiles to remove {name!r}: {resp.status_code} {resp.text[:200]}",
-            stacklevel=2,
-        )
-        return
-    wanted = name.strip().casefold()
-    for profile in resp.json():
-        if str(profile.get("name", "")).strip().casefold() == wanted:
-            delete_speaker_profile(api_session, backend_url, str(profile["uuid"]))
 
 
 @pytest.fixture
@@ -318,12 +291,7 @@ class TestProfileGenderConfirmation:
         UI looks. Filed separately; this test works with the read model as it is.
         """
         # Give the profile a member, so the derived gender has something to derive from.
-        assign = api_session.post(
-            f"{backend_url}/api/speaker-profiles/speakers/{owned_speaker['uuid']}/assign-profile",
-            params={"profile_uuid": owned_profile},
-            timeout=30,
-        )
-        assert assign.status_code == 200, f"could not assign speaker: {assign.text[:300]}"
+        assign_speaker_to_profile(api_session, backend_url, owned_speaker["uuid"], owned_profile)
 
         seed = api_session.post(
             f"{backend_url}/api/speaker-profiles/profiles/{owned_profile}/confirm-gender",
@@ -463,7 +431,7 @@ def propagation_cleanup(api_session: requests.Session, backend_url: str, api_tok
     finally:
         for file_uuid in media_uuids:
             delete_media_file(backend_url, api_token, file_uuid)
-        _delete_profiles_named(api_session, backend_url, new_name)
+        delete_profiles_named(api_session, backend_url, new_name)
 
 
 class TestSpeakerRenamePropagationAcrossFiles:
@@ -477,7 +445,7 @@ class TestSpeakerRenamePropagationAcrossFiles:
     writers. Nothing in this repo previously drove that path through the real UI
     across two distinct files: this uploads two owned clips, forces their diarized
     speakers onto one owned profile (real voice-similarity matching is not needed —
-    ``assign-profile`` is the same explicit linking action the Suggestions UI drives),
+    ``batch-verify`` ``assign`` is the same explicit linking action the speakers page drives),
     renames one speaker from File A's transcript editor with the "Update Profile
     Globally" decision, and asserts the new name repaints on File B's transcript
     **after a fresh page load** — proving the propagation reached Postgres, not just
@@ -517,17 +485,10 @@ class TestSpeakerRenamePropagationAcrossFiles:
         speaker_b = _first_speaker(media_b["uuid"])
 
         # Explicitly link both speakers to the one owned profile — the same action
-        # the Suggestions UI performs, without depending on real cross-file voice
+        # the speakers page performs, without depending on real cross-file voice
         # matching to land two clips of the same fixture on the same profile.
         for speaker in (speaker_a, speaker_b):
-            assign_resp = api_session.post(
-                f"{backend_url}/api/speaker-profiles/speakers/{speaker['uuid']}/assign-profile",
-                params={"profile_uuid": owned_profile},
-                timeout=15,
-            )
-            assert assign_resp.status_code == 200, (
-                f"assign-profile failed for {speaker['uuid']}: {assign_resp.text[:300]}"
-            )
+            assign_speaker_to_profile(api_session, backend_url, speaker["uuid"], owned_profile)
 
         # Rename speaker_a via File A's real transcript editor, choosing the
         # "Update Profile Globally" decision so the propagation actually fires.

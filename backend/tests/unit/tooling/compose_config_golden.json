@@ -4406,6 +4406,7 @@
  },
  "prod-offline-internal": {
   "networks.default.internal": true,
+  "networks.default.labels.com.opentranscribe.release-test": "offline-install",
   "services.backend.environment.HF_HUB_OFFLINE": "1",
   "services.backend.pull_policy": "never",
   "services.celery-beat.pull_policy": "never",

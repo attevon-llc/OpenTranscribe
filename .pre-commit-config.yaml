@@ -199,7 +199,7 @@ repos:
         name: prettier
         language: node
         entry: bash -c 'exec prettier --write --ignore-unknown --plugin "$(dirname "$(command -v prettier)")/../lib/node_modules/prettier-plugin-svelte/plugin.js" "$@"' --
-        additional_dependencies: ['prettier@3.1.0', 'prettier-plugin-svelte@4.2.0', 'svelte@5.58.1']
+        additional_dependencies: ['prettier@3.1.0', 'prettier-plugin-svelte@4.2.0', 'svelte@5.60.2']
         # docs-site/ TypeScript too (its own docs-site/.prettierrc, equal to frontend's). Not YAML yet:
         # formatting the tracked YAML is its own format-only change.
         files: ^(frontend/|docs-site/(src/|docusaurus\.config\.ts$|sidebars\.ts$))

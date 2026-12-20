@@ -39,9 +39,9 @@ depends_on = None
 #: Module-level so a consistency test can replay the real statements.
 UPGRADE_SQL = """
     CREATE TABLE IF NOT EXISTS llm_token_budget (
-        id SERIAL PRIMARY KEY,
+        id SERIAL CONSTRAINT llm_token_budget_pkey PRIMARY KEY,
         scope VARCHAR(16) NOT NULL,
-        user_id INTEGER REFERENCES "user"(id) ON DELETE CASCADE,
+        user_id INTEGER CONSTRAINT llm_token_budget_user_id_fkey REFERENCES "user"(id) ON DELETE CASCADE,
         period VARCHAR(10) NOT NULL,
         used BIGINT NOT NULL DEFAULT 0,
         updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),

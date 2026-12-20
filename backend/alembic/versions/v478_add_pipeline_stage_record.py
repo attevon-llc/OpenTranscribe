@@ -40,10 +40,10 @@ depends_on = None
 #: CHECK bodies and index columns with ``app.models.pipeline_stage_record``.
 UPGRADE_SQL = """
 CREATE TABLE IF NOT EXISTS pipeline_stage_record (
-    id BIGSERIAL PRIMARY KEY,
-    uuid UUID NOT NULL UNIQUE,
+    id BIGSERIAL CONSTRAINT pipeline_stage_record_pkey PRIMARY KEY,
+    uuid UUID NOT NULL CONSTRAINT pipeline_stage_record_uuid_key UNIQUE,
     task_id VARCHAR(64) NOT NULL,
-    file_id INTEGER NOT NULL REFERENCES media_file(id) ON DELETE CASCADE,
+    file_id INTEGER NOT NULL CONSTRAINT pipeline_stage_record_file_id_fkey REFERENCES media_file(id) ON DELETE CASCADE,
     stage VARCHAR(32) NOT NULL,
     source VARCHAR(8) NOT NULL,
     started_at TIMESTAMPTZ NOT NULL,

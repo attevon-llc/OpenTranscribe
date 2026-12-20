@@ -80,11 +80,6 @@ updates:
         patterns:
           - "*"
     ignore:
-      # torch/torchaudio use local-tag pins (+cpu / +cu128) that dependabot
-      # mangles into mismatched, uninstallable pairs across the requirements
-      # variants (#257). Managed by hand alongside the CUDA base image.
-      - dependency-name: "torch"
-      - dependency-name: "torchaudio"
       # pytest 9.2.0 breaks pytest-xdist 3.8.0 xdist_group (pytest-dev/pytest#15303,
       # pytest-dev/pytest-xdist#1407): grouped tests run concurrently. Lift once an xdist
       # release carries pytest-xdist#1388.
@@ -109,19 +104,16 @@ updates:
       # (tokenizers<=0.23.0,>=0.22.0) -- `pip install tokenizers==0.23.2
       # transformers==4.57.6` is a real ResolutionImpossible, verified directly.
       # Dependabot PR #949 proposed 0.23.2; caught before it reached a built image.
-      # Cap documented beside the pin in requirements.txt; lift together with
-      # transformers' own major-version cap below.
+      # Cap documented beside the pin in requirements.txt; lift together with a
+      # transformers bump.
       - dependency-name: "tokenizers"
         versions: [">0.23.0"]
       # bcrypt 5 removed the __about__ attribute passlib introspects (#234).
       - dependency-name: "bcrypt"
         update-types: ["version-update:semver-major"]
-      # transformers 5.10 + huggingface-hub 1.x are the validated pair (#1002: the CVE fix).
-      # The NEXT majors (transformers 6, huggingface-hub 2) are held: hub 2 is a new client
-      # surface the offline guard and model downloader have not been run against.
-      # Bump together, re-running the offline-guard and local-model downloader tests.
-      - dependency-name: "transformers"
-        update-types: ["version-update:semver-major"]
+      # huggingface-hub 1.x is the validated major (#1002: the CVE fix). hub 2 is a new client
+      # surface the offline guard and model downloader have not been run against: re-run the
+      # offline-guard and local-model downloader tests when taking it.
       - dependency-name: "huggingface-hub"
         update-types: ["version-update:semver-major"]
       # sentence-transformers 6.x was blocked by the transformers 4.x cap (#940 / v0.5.1);
@@ -135,13 +127,6 @@ updates:
       # deliberate driver decision (`postgresql+psycopg2://` or a psycopg dependency), not in a batch.
       - dependency-name: "sqlalchemy"
         versions: [">=2.1.0"]
-      # nltk 3.10.4 fixes GHSA-8mgp-746c-j5xp but its data loader also refuses a nltk_data tree
-      # that is group-writable or not owned by the running user. On such a tree punkt is
-      # reported missing and sentence splitting silently degrades (2 backend tests fail on a
-      # umask-002 host). Take it together with a startup step that tightens the nltk_data
-      # permissions, next to ensure_nltk_data_unlinked in scripts/lib/common.sh.
-      - dependency-name: "nltk"
-        versions: [">=3.10.4"]
       # multidict 7 is a major; 6.9.1 is the release that fixes GHSA-54p9-h82j-f925.
       - dependency-name: "multidict"
         update-types: ["version-update:semver-major"]

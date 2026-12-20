@@ -1,0 +1,103 @@
+"""scripts/test/smoke-on-built.sh: start a fresh stack, run the smoke, always destroy with --keep-images."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+from pathlib import Path
+
+from tests.unit.tooling._pipeline_pkg import ROOT
+
+SCRIPT = ROOT / "scripts/test/smoke-on-built.sh"
+OFFSETS = {
+    "2b": ("smoke-b", 800),
+    "2c": ("smoke-c", 900),
+    "2d": ("smoke-d", 1000),
+    "llm": ("llm", 2200),
+}
+
+
+def _run(*args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [str(SCRIPT), *args],
+        cwd=ROOT,
+        env=dict(os.environ, **(env or {})),
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+
+
+def test_dry_run_prints_start_smoke_and_destroy_with_the_registry_offset() -> None:
+    for mode, (block, offset) in OFFSETS.items():
+        out = _run(mode, "v9.9.9", "--dry-run").stdout.splitlines()
+        assert len(out) == 3, out
+        start, smoke, destroy = out
+        assert f"start dev --fresh {block} --port-offset {offset} --local-images v9.9.9" in start
+        assert f"--fresh {block}" in smoke
+        assert destroy.endswith(f"fresh-destroy {block} --yes --keep-images")
+
+
+def test_each_mode_runs_its_own_smoke_and_profile() -> None:
+    assert "gpu-scale-smoke.sh" in _run("2b", "v1", "--dry-run").stdout
+    assert "--gpu-scale" in _run("2b", "v1", "--dry-run").stdout
+    assert "engine-smoke.sh" in _run("2c", "v1", "--dry-run").stdout
+    lite = _run("2d", "v1", "--dry-run").stdout
+    assert "lite-smoke.sh" in lite and "--lite" in lite
+
+
+def test_the_granted_cards_reach_the_gpu_scale_stack() -> None:
+    out = _run("2b", "v1", "--dry-run", env={"OT_PIPELINE_GPU_CARDS": "1 2"}).stdout
+    assert "ENGINE_GPU_DEVICE_IDS=1,2" in out
+
+
+def test_misuse_exits_2() -> None:
+    assert _run("2z", "v1").returncode == 2
+    assert _run("2b").returncode == 2
+
+
+def test_a_failing_smoke_still_destroys_and_its_code_is_returned(tmp_path: Path) -> None:
+    log = tmp_path / "calls.log"
+    fake = tmp_path / "opentr.sh"
+    fake.write_text(f'#!/bin/bash\necho "$@" >> {log}\n', encoding="utf-8")
+    fake.chmod(0o755)
+    # a smoke that fails with 4 is stood in for by a lite-smoke that cannot find any stack
+    result = _run(
+        "2d",
+        "v1",
+        env={"OT_SMOKE_OPENTR": str(fake), "COMPOSE_PROJECT_NAME": "does-not-exist"},
+    )
+    calls = log.read_text(encoding="utf-8").splitlines()
+    assert calls[0].startswith("start dev --fresh smoke-d")
+    assert calls[-1] == "fresh-destroy smoke-d --yes --keep-images"
+    assert result.returncode != 0
+
+
+def test_llm_mode_starts_the_llm_overlay_on_two_cards() -> None:
+    out = _run("llm", "v1", "--dry-run", env={"OT_PIPELINE_GPU_CARDS": "1 2"}).stdout
+    start = out.splitlines()[0]
+    assert "--with-llm-test" in start
+    assert "ENGINE_GPU_DEVICE_ID=1" in start and "LLM_TEST_GPU_DEVICE_ID=2" in start
+    assert "test_full_pipeline_smoke.py" in out
+    assert _run("llm", "v1", env={"OT_PIPELINE_GPU_CARDS": "1"}).returncode == 4
+
+
+def _llm_run(tmp_path: Path, pytest_output: str, code: int) -> subprocess.CompletedProcess[str]:
+    opentr = tmp_path / "opentr.sh"
+    opentr.write_text("#!/bin/bash\n", encoding="utf-8")
+    opentr.chmod(0o755)
+    e2e = tmp_path / "e2e.sh"
+    e2e.write_text(f"#!/bin/bash\necho '{pytest_output}'\nexit {code}\n", encoding="utf-8")
+    e2e.chmod(0o755)
+    return _run("llm", "v1", env={"OT_SMOKE_OPENTR": str(opentr), "OT_SMOKE_E2E": str(e2e)})
+
+
+def test_llm_mode_a_skipped_smoke_is_not_measured(tmp_path: Path) -> None:
+    assert _llm_run(tmp_path, "== 1 skipped in 0.5s ==", 0).returncode == 4
+    assert _llm_run(tmp_path, "== no tests ran in 0.1s ==", 0).returncode == 4
+
+
+def test_llm_mode_a_passing_smoke_passes_and_a_failure_keeps_its_code(tmp_path: Path) -> None:
+    assert _llm_run(tmp_path, "== 1 passed in 90s ==", 0).returncode == 0
+    assert _llm_run(tmp_path, "== 1 failed in 90s ==", 1).returncode == 1

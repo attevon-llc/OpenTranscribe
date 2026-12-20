@@ -5,7 +5,7 @@
 
 Reads whole documents and files from the NAS and the main checkout (read-only, never copied into
 git) and writes derived JSON under ``$MODEL_PARITY_WORK/inputs/`` (default
-``<main checkout>/.claude/work/model-parity/inputs``). Sets:
+``<main checkout>/benchmark/model_parity/inputs``). Sets:
 
 - E21 / E21-5: Earnings-21 speaker turns with code-point entity spans (``e21.py``); E21-5 is the
   five transcripts at the 10/30/50/70/90 % quantiles of token count (``select_e21_5``).

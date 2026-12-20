@@ -1,0 +1,14 @@
+# PKI/mTLS certificate mounts, shared by every PKI chain
+#
+# The three certificate files the PKI nginx frontend reads, named in one place. It is added
+# after the PKI overlay by every chain that has one: `--with-pki` in prod
+# (deploy/compose/docker-compose.pki.yml), `--with-pki` in dev
+# (deploy/compose/dev/docker-compose.pki-dev.yml), the fresh-prod PKI chain and the
+# opentr-lifecycle cleanup chain. The files come from scripts/ops/pki/setup-test-pki.sh.
+---
+services:
+  frontend:
+    volumes:
+      - ./scripts/ops/pki/test-certs/nginx/server.crt:/etc/nginx/certs/server.crt:ro
+      - ./scripts/ops/pki/test-certs/nginx/server.key:/etc/nginx/certs/server.key:ro
+      - ./scripts/ops/pki/test-certs/ca/ca.crt:/etc/nginx/certs/ca.crt:ro

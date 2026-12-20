@@ -13,7 +13,7 @@ r"""O-real-enc: three real BERT-family models through their production APIs, FP3
 
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python -I \
         scripts/bench/encoder_oracle/real_refs.py \
-        --out <main checkout>/.claude/work/model-parity/encoder-real \
+        --out $MODEL_PARITY_WORK/encoder-real \
         --manifest engine/crates/ot-encoder/tests/fixtures/real/MANIFEST.sha256
 
 Each model runs the call the backend makes, on three fixed texts of different lengths:

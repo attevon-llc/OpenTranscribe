@@ -22,14 +22,16 @@ import fcntl
 import graphlib
 import heapq
 import os
+import re
 import time
+import uuid
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol, override
 
 from . import runner
-from .model import GREEN, Leg, Table, Track, Verdict
+from .model import GREEN, SHARD_COUNTS, Leg, Table, Track, Verdict
 
 #: A leg above this many cores is held while a browser phase runs.
 BROWSER_CPU_CAP = 8
@@ -37,6 +39,8 @@ BROWSER_CPU_CAP = 8
 LIGHT_CPU = 4
 #: The protocol's longest NO-OVERLAP window.
 NO_OVERLAP_MAX = dt.timedelta(minutes=90)
+#: The first port block of a sharded leg (``ports:test-1``); shard i holds ``ports:test-i``.
+_FIRST_BLOCK = re.compile(r'(ports:[a-z0-9-]+-)1')
 
 
 @dataclass(frozen=True)
@@ -45,8 +49,11 @@ class Grant:
 
     track: Track | None
     cores: tuple[int, ...]
+    #: One entry per granted slot, so a card that gives two slots appears twice.
     cards: tuple[str, ...]
     singletons: tuple[str, ...]
+    #: The shard count of a ``gpu:shards`` leg (its slot count), else 0.
+    shards: int = 0
 
     def describe(self) -> str:
         """``cpu:C/4 gpu:1 stock`` style text for the timeline."""
@@ -61,31 +68,76 @@ class Grant:
 
 
 class ResourcePool:
-    """Counts what is free: cores per track, GPU slots per card, held singletons."""
+    """Counts what is free: cores per track, GPU slots per card, held singletons.
 
-    def __init__(self, tracks: dict[str, Track], gpu_slots: dict[str, int]) -> None:
+    ``uuids`` (card -> GPU UUID) and ``env`` (what every leg is given about the GPUs) come from
+    the GPU slot adapter of ``cli.py``; the pool hands them to :func:`runner.leg_env`.
+    """
+
+    def __init__(
+        self,
+        tracks: dict[str, Track],
+        gpu_slots: dict[str, int],
+        *,
+        uuids: dict[str, str] | None = None,
+        env: dict[str, str] | None = None,
+    ) -> None:
         """Start with every core free and ``gpu_slots`` (card -> slots) available."""
         self._tracks = tracks
         self._free_cores = {name: list(t.cores) for name, t in tracks.items()}
         self._gpu_free = dict(gpu_slots)
         self._gpu_total = dict(gpu_slots)
         self._held: set[str] = set()
+        self.uuids = dict(uuids or {})
+        self.env = dict(env or {})
+
+    @property
+    def gpu_total(self) -> dict[str, int]:
+        """Slots per booked card."""
+        return dict(self._gpu_total)
+
+    def slots_for(self, leg: Leg) -> int:
+        """The slots the leg takes: its ``gpu:N``, or for ``gpu:shards`` 4, 2 or 1 by the pool."""
+        if not leg.sharded:
+            return leg.gpu_slots
+        total = sum(self._gpu_total.values())
+        return next((k for k in SHARD_COUNTS if k <= total), min(SHARD_COUNTS))
+
+    def singletons_for(self, leg: Leg) -> tuple[str, ...]:
+        """The leg's singletons; a sharded leg's ``ports:<x>-1`` becomes ``<x>-1`` .. ``<x>-N``."""
+        if not leg.sharded:
+            return leg.singletons
+        out: list[str] = []
+        for res in leg.singletons:
+            first = _FIRST_BLOCK.fullmatch(res)
+            if first:
+                out += [f'{first.group(1)}{i}' for i in range(1, self.slots_for(leg) + 1)]
+            else:
+                out.append(res)
+        return tuple(out)
 
     def never_fits(self, leg: Leg) -> str | None:
         """Why the leg could not start even on an idle pool, or None."""
-        cards = sum(1 for slots in self._gpu_total.values() if slots > 0)
-        if leg.gpu_cards > cards:
-            return f'needs a GPU slot on {leg.gpu_cards} card(s); {cards} card(s) booked'
+        total = sum(self._gpu_total.values())
+        need = self.slots_for(leg)
+        if need > total:
+            return f'needs {need} GPU slot(s); {total} slot(s) booked'
         return None
+
+    def _pick_cards(self, count: int) -> tuple[str, ...] | None:
+        """``count`` free slots, from the cards with the most free slots first, or None."""
+        free = sorted(self._gpu_free.items(), key=lambda cn: (-cn[1], cn[0]))
+        slots = [card for card, n in free for _ in range(n)]
+        return tuple(slots[:count]) if len(slots) >= count else None
 
     def try_acquire(self, leg: Leg) -> Grant | None:
         """Take the leg's resources if all are free now; otherwise take nothing."""
-        if any(s in self._held for s in leg.singletons):
+        singletons = self.singletons_for(leg)
+        if any(s in self._held for s in singletons):
             return None
-        cards = sorted(
-            (c for c, n in self._gpu_free.items() if n > 0), key=lambda c: self._gpu_free[c]
-        )
-        if len(cards) < leg.gpu_cards:
+        need = self.slots_for(leg)
+        taken = self._pick_cards(need) if need else ()
+        if taken is None:
             return None
         candidates = [leg.track] if leg.track else list(self._tracks)
         fitting = [t for t in candidates if t and len(self._free_cores[t]) >= leg.cpu]
@@ -95,11 +147,11 @@ class ResourcePool:
         name = min(fitting, key=lambda t: len(self._free_cores[t]))
         cores = tuple(self._free_cores[name][: leg.cpu])
         del self._free_cores[name][: leg.cpu]
-        taken = tuple(cards[-leg.gpu_cards :]) if leg.gpu_cards else ()
         for card in taken:
             self._gpu_free[card] -= 1
-        self._held.update(leg.singletons)
-        return Grant(self._tracks[name], cores, taken, leg.singletons)
+        self._held.update(singletons)
+        shards = len(taken) if leg.sharded else 0
+        return Grant(self._tracks[name], cores, taken, singletons, shards)
 
     def release(self, grant: Grant) -> None:
         """Give a finished leg's resources back."""
@@ -186,6 +238,17 @@ class HostCoord:
     @contextlib.contextmanager
     def shared_lock(self, wait_s: float, poll_s: float = 5.0) -> Iterator[None]:
         """Hold ``heavy.lock`` shared (``flock -s``), waiting at most ``wait_s`` for it."""
+        with self._heavy_lock(fcntl.LOCK_SH, wait_s, poll_s):
+            yield
+
+    @contextlib.contextmanager
+    def exclusive_lock(self, wait_s: float, poll_s: float = 5.0) -> Iterator[None]:
+        """Hold ``heavy.lock`` exclusively (``flock -x``), waiting at most ``wait_s`` for it."""
+        with self._heavy_lock(fcntl.LOCK_EX, wait_s, poll_s):
+            yield
+
+    @contextlib.contextmanager
+    def _heavy_lock(self, mode: int, wait_s: float, poll_s: float) -> Iterator[None]:
         if self.root is None:
             yield
             return
@@ -193,13 +256,11 @@ class HostCoord:
             deadline = time.monotonic() + wait_s
             while True:
                 try:
-                    fcntl.flock(fh, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                    fcntl.flock(fh, mode | fcntl.LOCK_NB)
                     break
                 except BlockingIOError:
                     if time.monotonic() >= deadline:
-                        raise TimeoutError(
-                            f'heavy.lock held exclusively for {wait_s:.0f} s'
-                        ) from None
+                        raise TimeoutError(f'heavy.lock not free for {wait_s:.0f} s') from None
                     time.sleep(poll_s)
             try:
                 yield
@@ -223,6 +284,9 @@ class RunContext:
     load1: Callable[[], float] = field(default=lambda: os.getloadavg()[0])
     #: Why the checkout no longer is the pinned clean commit, or None (prep and round only).
     checkout: Callable[[], str | None] | None = None
+    #: One id for every leg of this run (OT_PIPELINE_RUN_ID): fresh-stack-lib.sh treats gate
+    #: processes and stacks that carry it as siblings, not competitors.
+    run_id: str = field(default_factory=lambda: f'otp-{uuid.uuid4().hex[:16]}')
 
 
 def lpt(legs: list[Leg]) -> list[Leg]:
@@ -261,7 +325,7 @@ class Scheduler:
         self._keys: dict[str, str] = {}
         self._changed = ''
         self._sorter: graphlib.TopologicalSorter[str] = graphlib.TopologicalSorter(
-            {i: [d for d in table.legs[i].deps if d in leg_ids] for i in leg_ids}
+            {i: [d for d in table.legs[i].order_deps if d in leg_ids] for i in leg_ids}
         )
 
     # -- recording ---------------------------------------------------------------------------
@@ -285,7 +349,10 @@ class Scheduler:
         start = min((r.start for r in shards), default=now)
         end = max((r.end for r in shards), default=now)
         note = f'{len(bad)} of {len(shards)} shards not green: {", ".join(bad[:10])}' if bad else ''
-        verdict = Verdict.FAIL if bad else Verdict.PASS
+        if not shards:
+            # A group that checked nothing proves nothing (an empty hook list, a broken split).
+            note = 'no shard ran'
+        verdict = Verdict.FAIL if bad or not shards else Verdict.PASS
         self._finish(runner.LegResult(leg.id, verdict, start, end, None, note))
 
     def _decided_without_running(self, leg: Leg, key: str | None) -> bool:
@@ -316,7 +383,7 @@ class Scheduler:
         browser_running = any('browser' in lg.resources for lg, _, _ in self._running.values())
         if leg.cpu > BROWSER_CPU_CAP and browser_running:
             return f'held: a browser phase runs and the leg wants {leg.cpu} cores'
-        heavy = leg.cpu > LIGHT_CPU or leg.gpu_cards or 'browser' in leg.resources
+        heavy = leg.cpu > LIGHT_CPU or leg.gpu_slots or 'browser' in leg.resources
         foreign = self.coord.foreign_no_overlap() if heavy else []
         if foreign:
             return f'held: {foreign[0]}'
@@ -327,7 +394,15 @@ class Scheduler:
         return None
 
     def _start(self, tg: asyncio.TaskGroup, leg: Leg, grant: Grant) -> None:
-        env = dict(self.ctx.env, OT_PIPELINE_LEG=leg.id, OT_PIPELINE_OUT=str(self.ctx.out))
+        env = runner.leg_env(
+            dict(self.ctx.env, **self.pool.env),
+            leg.id,
+            self.ctx.out,
+            self.ctx.run_id,
+            grant.cards,
+            self.pool.uuids,
+            grant.shards,
+        )
         for var, proof_leg in leg.proof_env.items():
             done = self.results.get(proof_leg)
             if self.ctx.clean and done and done.verdict is Verdict.PASS:
@@ -456,7 +531,7 @@ def simulate(table: Table, ids: list[str], pool: ResourcePool) -> list[tuple[str
     its reason in the last field.
     """
     sorter = graphlib.TopologicalSorter(
-        {i: [d for d in table.legs[i].deps if d in ids] for i in ids}
+        {i: [d for d in table.legs[i].order_deps if d in ids] for i in ids}
     )
     sorter.prepare()
     now, ready, rows = 0, [], []

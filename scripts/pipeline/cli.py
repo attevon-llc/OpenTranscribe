@@ -9,17 +9,21 @@ from __future__ import annotations
 import argparse
 import asyncio
 import contextlib
+import datetime as dt
 import fcntl
+import importlib.util
 import logging
 import os
 import signal
 import subprocess
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
+from types import ModuleType
 
-from . import model, runner, scheduler
-from .model import Table
+from . import cache, model, runner, scheduler
+from .model import Table, Verdict
+from .store import CacheStore
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -64,13 +68,154 @@ def _own_checkout() -> Iterator[None]:
         yield
 
 
-def _gpu_slots() -> dict[str, int]:
-    spec = os.environ.get('OT_PIPELINE_GPU_SLOTS', '1:1')
-    slots: dict[str, int] = {}
-    for item in filter(None, spec.split(',')):
-        card, _, count = item.partition(':')
-        slots[card.strip()] = int(count or 1)
-    return slots
+#: The release windows book GPU 1 and GPU 2; GPU 0 joins only with OT_GPU0_RELAY_REF.
+DEFAULT_BOOKED = '1,2'
+_GPU_QUERY = ('--query-gpu=index,uuid,memory.total', '--format=csv,noheader,nounits')
+_APPS_QUERY = ('--query-compute-apps=gpu_uuid,pid,used_memory', '--format=csv,noheader,nounits')
+
+
+def _gpu_slots_lib() -> ModuleType:
+    """``scripts/lib/gpu_slots.py``, imported by path (scripts/lib is not a package)."""
+    name = 'ot_gpu_slots'
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(name, REPO / 'scripts/lib/gpu_slots.py')
+        assert spec and spec.loader
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+    return sys.modules[name]
+
+
+def _nvidia_smi() -> tuple[str, str]:
+    """The GPU list and the compute apps, as ``gpu_slots.py`` parses them."""
+
+    def query(args: tuple[str, ...]) -> str:
+        done = subprocess.run(
+            ['nvidia-smi', *args], capture_output=True, text=True, check=True, timeout=30
+        )
+        return done.stdout
+
+    return query(_GPU_QUERY), query(_APPS_QUERY)
+
+
+def gpu_pool(
+    tracks: dict[str, model.Track],
+    env: Mapping[str, str] | None = None,
+    query: Callable[[], tuple[str, str]] = _nvidia_smi,
+) -> scheduler.ResourcePool:
+    """The run's resource pool, its GPU slots taken from the booked cards by ``gpu_slots.py``.
+
+    ``OT_PIPELINE_GPU_SLOTS`` (``card:slots,...``) overrides the cards and slots (tests). Every
+    GPU process present when the run starts counts as foreign: the stacks the legs start do
+    not exist yet, and a running dev stack holds its slot. A booked GPU 0 without
+    ``OT_GPU0_RELAY_REF`` raises ``CardRefusedError`` from ``require_allowed`` unchanged. GPUs
+    that cannot be read give no slots, so GPU legs are NOT-RUN rather than run on a guess.
+    """
+    env = dict(os.environ if env is None else env)
+    env.setdefault('OT_GPU_BOOKED', DEFAULT_BOOKED)
+    lib = _gpu_slots_lib()
+    slot_mib = env.get('OT_ENGINE_SLOT_MIB') or str(lib.DEFAULT_SLOT_MIB)
+    leg_env = {
+        'OT_GPU_BOOKED': env['OT_GPU_BOOKED'],
+        'OT_ENGINE_SLOT_MIB': slot_mib,
+        # The engine's gpu.vram_budget_mb (compose passes this through): one slot's worth.
+        'OT_ENGINE__GPU__VRAM_BUDGET_MB': slot_mib,
+    }
+    override = env.get('OT_PIPELINE_GPU_SLOTS')
+    if override:
+        slots: dict[str, int] = {}
+        for item in filter(None, override.split(',')):
+            card, _, count = item.partition(':')
+            slots[card.strip()] = int(count or 1)
+        return scheduler.ResourcePool(tracks, slots, env=leg_env)
+    try:
+        gpus_csv, apps_csv = query()
+    except (OSError, subprocess.SubprocessError) as exc:
+        LOG.warning('cannot read the GPUs (%s): no GPU slots for this run', exc)
+        return scheduler.ResourcePool(tracks, {}, env=leg_env)
+    gpus = lib.parse_gpus(gpus_csv)
+    foreign = lib.foreign_used_by_uuid(apps_csv, set())
+    booked = [t.strip() for t in env['OT_GPU_BOOKED'].split(',') if t.strip()]
+    cards = [lib.require_allowed(lib.find_gpu(gpus, card), env) for card in booked]
+    slots = {str(g.index): lib.slots(g, foreign.get(g.uuid, 0), env) for g in cards}
+    uuids = {str(g.index): g.uuid for g in cards}
+    return scheduler.ResourcePool(tracks, slots, uuids=uuids, env=leg_env)
+
+
+def select_tracks(
+    tracks: dict[str, model.Track], env: Mapping[str, str], exclusive: bool
+) -> dict[str, model.Track]:
+    """The CPU tracks this run may pin: ``OT_PIPELINE_TRACKS`` (default all), every track when exclusive."""
+    wanted = [t.strip() for t in env.get('OT_PIPELINE_TRACKS', '').split(',') if t.strip()]
+    if exclusive or not wanted:
+        return dict(tracks)
+    unknown = [t for t in wanted if t not in tracks]
+    if unknown:
+        raise model.TableError(
+            f'OT_PIPELINE_TRACKS names unknown track(s) {", ".join(unknown)}; known: {", ".join(tracks)}'
+        )
+    return {name: tracks[name] for name in tracks if name in wanted}
+
+
+def owner_line(cmd: str, tracks: dict[str, model.Track], stamp: str, pid: int) -> str:
+    """The shared ``overlap.owner`` line: the true core sum of the tracks the run may pin."""
+    cores = sum(len(t.cores) for t in tracks.values())
+    return f'OT ot-pipeline {cmd} cores={cores} since {stamp} pid={pid}'
+
+
+def exclusive_line(cmd: str, env: Mapping[str, str]) -> str:
+    """The ``EXCLUSIVE OT <mode> until <utc>`` line; the window is ``OT_PIPELINE_EXCLUSIVE_HOURS`` (6)."""
+    hours = float(env.get('OT_PIPELINE_EXCLUSIVE_HOURS', '6'))
+    until = runner.utcnow() + dt.timedelta(hours=hours)
+    return f'EXCLUSIVE OT {cmd} until {until:%Y-%m-%dT%H:%M:%SZ}'
+
+
+#: Names or images that mark the other project's work on GPU 0.
+GPU0_FOREIGN_CONTAINERS = ('tritonserver', 'b3c', 'diar-server')
+
+
+def _docker_ps() -> str:
+    done = subprocess.run(
+        ['docker', 'ps', '--format', '{{.Names}} {{.Image}}'],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=30,
+    )
+    return done.stdout
+
+
+def gpu0_preflight(
+    env: Mapping[str, str],
+    query: Callable[[], tuple[str, str]] = _nvidia_smi,
+    containers: Callable[[], str] = _docker_ps,
+) -> str | None:
+    """Why GPU 0 must leave this run's pool, or None. Read-only: nothing is stopped or signalled.
+
+    Only a booked GPU 0 is checked. A booked GPU 0 without ``OT_GPU0_RELAY_REF`` raises
+    ``CardRefusedError`` from ``require_allowed``. Busy means a compute process on the card or a
+    running container named or imaged ``tritonserver``, ``b3c`` or ``diar-server``; a failed read
+    counts as busy, because an unread card is not known to be idle.
+    """
+    booked = {t.strip() for t in env.get('OT_GPU_BOOKED', DEFAULT_BOOKED).split(',')}
+    if '0' not in booked:
+        return None
+    lib = _gpu_slots_lib()
+    lib.require_allowed(lib.Gpu(0, '', 0), env)
+    try:
+        gpus_csv, apps_csv = query()
+        rows = containers().lower().splitlines()
+    except (OSError, subprocess.SubprocessError) as exc:
+        return f'GPU 0 dropped from this run: its state could not be read ({exc})'
+    uuid = next((g.uuid for g in lib.parse_gpus(gpus_csv) if g.index == 0), None)
+    if uuid is None:
+        return 'GPU 0 dropped from this run: the host reports no GPU 0'
+    if lib.foreign_used_by_uuid(apps_csv, set()).get(uuid):
+        return 'GPU 0 dropped from this run: a compute process is running on it'
+    named = sorted({n for n in GPU0_FOREIGN_CONTAINERS for row in rows if n in row})
+    if named:
+        return f'GPU 0 dropped from this run: a {", ".join(named)} container is running'
+    return None
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -87,6 +232,12 @@ def _parser() -> argparse.ArgumentParser:
         run.add_argument('--expect-head', default='', help='refuse unless HEAD is this commit')
         run.add_argument('--no-reuse', action='store_true', help='run every leg')
         run.add_argument('--dry-run', action='store_true', help='print the legs, run nothing')
+        if name != 'check':
+            run.add_argument(
+                '--exclusive',
+                action='store_true',
+                help='take heavy.lock exclusively, no nice, every track (the host is yours)',
+            )
         run.add_argument('--out', type=Path, help='run dir (default .test-matrix/pipeline/...)')
         run.add_argument('--legs', type=Path, default=HERE / 'legs.toml', help=argparse.SUPPRESS)
     plan = sub.add_parser('plan', help='print the predicted timeline of a mode')
@@ -137,14 +288,15 @@ def _preconditions(args: argparse.Namespace, head: str, version: str) -> str | N
 def _plan(args: argparse.Namespace) -> int:
     table = model.load(args.legs)
     ids = [leg.id for leg in table.in_mode(args.mode)]
-    pool = scheduler.ResourcePool(table.tracks, _gpu_slots())
+    pool = gpu_pool(table.tracks)
+    slots = pool.gpu_total
     rows = scheduler.simulate(table, ids, pool)
     width = max((len(r[0]) for r in rows), default=3)
     _out(f'{"leg":<{width}} {"start_s":>8} {"end_s":>8}  resources / reason')
     for leg_id, start, end, what in sorted(rows, key=lambda r: (r[1], r[0])):
         _out(f'{leg_id:<{width}} {start:>8} {end:>8}  {what}')
     wall = max((end for _, _, end, _ in rows), default=0)
-    _out(f'predicted wall: {wall} s ({wall / 60:.0f} min), GPU slots {_gpu_slots()}')
+    _out(f'predicted wall: {wall} s ({wall / 60:.0f} min), GPU slots {slots}')
     return 0
 
 
@@ -228,21 +380,45 @@ def _run(args: argparse.Namespace) -> int:
     )
     coord_dir = os.environ.get('OT_HOST_COORD_DIR', str(Path.home() / 'host-coord'))
     coord = scheduler.HostCoord(Path(coord_dir) if coord_dir else None)
-    pool = scheduler.ResourcePool(table.tracks, _gpu_slots())
-    # The content-keyed result store is not wired yet; until it is, every leg runs,
-    # which --no-reuse also asks for.
-    sched = scheduler.Scheduler(table, ids, pool, ctx, coord=coord, store=scheduler.NoStore())
     heavy = args.cmd != 'check'
-    cores = sum(len(t.cores) for t in table.tracks.values())
-    owner = f'OT ot-pipeline {args.cmd} cores={cores} since {stamp} pid={os.getpid()}'
+    exclusive = bool(getattr(args, 'exclusive', False))
+    try:
+        tracks = select_tracks(table.tracks, env, exclusive)
+        stray = sorted(
+            {i for i in ids if table.legs[i].track and table.legs[i].track not in tracks}
+        )
+        if stray:
+            raise model.TableError(
+                f'legs {", ".join(stray)} need a track outside OT_PIPELINE_TRACKS'
+            )
+        gpu0_note = gpu0_preflight(env) if heavy else None
+        if gpu0_note:
+            booked = [t.strip() for t in env.get('OT_GPU_BOOKED', DEFAULT_BOOKED).split(',')]
+            env['OT_GPU_BOOKED'] = ','.join(t for t in booked if t and t != '0')
+        pool = gpu_pool(tracks, env)
+    except (model.TableError, _gpu_slots_lib().CardRefusedError) as exc:
+        LOG.error('%s', exc)
+        return EXIT_MISUSE
+    results_store = cache.Store(cache.default_store_root(REPO))
+    store = CacheStore(
+        REPO, results_store, mode=args.cmd, run_dir=out, version=version, reuse=not args.no_reuse
+    )
+    sched = scheduler.Scheduler(table, ids, pool, ctx, coord=coord, store=store)
+    owner = (
+        exclusive_line(args.cmd, env)
+        if exclusive
+        else owner_line(args.cmd, tracks, stamp, os.getpid())
+    )
     wait_s = float(os.environ.get('OT_PIPELINE_LOCK_WAIT_S', '3600'))
+    lock = coord.exclusive_lock(wait_s) if exclusive else coord.shared_lock(wait_s)
     try:
         with (
-            coord.shared_lock(wait_s) if heavy else contextlib.nullcontext(),
+            lock if heavy else contextlib.nullcontext(),
             _own_checkout() if heavy else contextlib.nullcontext(),
         ):
             if heavy:
-                os.nice(19)
+                if not exclusive:
+                    os.nice(19)
                 coord.add(owner)
             try:
                 results = asyncio.run(_execute(sched, out))
@@ -254,8 +430,18 @@ def _run(args: argparse.Namespace) -> int:
     except TimeoutError as exc:
         LOG.error('refusing to start: %s', exc)
         return EXIT_PRECONDITION
-    code = runner.exit_code(results)
-    text = _verdict_text(args.cmd, results, code)
+    # The tripwire runs here, not behind store.record: the scheduler records only a PASS, and a
+    # PASS never trips it. A red verdict on a key a stored PASS holds means the key misses an input.
+    alarms = [
+        f'{alarm}; this run: {out}'
+        for r in results
+        if r.key
+        and r.verdict not in (Verdict.PASS, Verdict.REUSED)
+        and (alarm := cache.tripwire(results_store, r.key, str(r.verdict)))
+    ]
+    code = 1 if alarms else runner.exit_code(results)
+    text = _verdict_text(args.cmd, results, code) + ''.join(f'{a}\n' for a in alarms)
+    text += f'{gpu0_note}\n' if gpu0_note else ''
     (out / 'verdict.txt').write_text(text, encoding='utf-8')
     sys.stderr.write(text + f'Run dir: {out}\n')
     return code

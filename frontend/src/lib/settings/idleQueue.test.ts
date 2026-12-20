@@ -14,21 +14,27 @@ function goIdle() {
   return true;
 }
 
+/** `requestIdleCallback` is optional in the DOM typings; the tests install and remove it. */
+const idleWindow = window as unknown as {
+  requestIdleCallback?: unknown;
+  cancelIdleCallback?: unknown;
+};
+
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {
   idleCallbacks = new Map();
   nextId = 1;
-  (window as any).requestIdleCallback = (cb: () => void) => {
+  idleWindow.requestIdleCallback = (cb: () => void) => {
     idleCallbacks.set(nextId, cb);
     return nextId++;
   };
-  (window as any).cancelIdleCallback = (id: number) => idleCallbacks.delete(id);
+  idleWindow.cancelIdleCallback = (id: number) => idleCallbacks.delete(id);
 });
 
 afterEach(() => {
-  delete (window as any).requestIdleCallback;
-  delete (window as any).cancelIdleCallback;
+  delete idleWindow.requestIdleCallback;
+  delete idleWindow.cancelIdleCallback;
 });
 
 describe('runIdleQueue', () => {

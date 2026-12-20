@@ -139,7 +139,9 @@ def test_paired_bootstrap_detects_improvement():
 
 
 def test_der_identity_zero():
-    pytest.importorskip("pyannote.metrics")
+    pytest.importorskip(
+        "pyannote.metrics", reason="needs pyannote.metrics of requirements-test.txt (DER scorer)"
+    )
     from scripts.der_metric import der
 
     turns = [(0.0, 5.0, "A"), (5.0, 10.0, "B")]
@@ -148,7 +150,7 @@ def test_der_identity_zero():
 
 
 def test_cpwer_identity_zero():
-    pytest.importorskip("meeteval")
+    pytest.importorskip("meeteval", reason="needs meeteval of requirements-test.txt (cpWER scorer)")
     from tests.fixtures.diarization_scoring import cpwer
 
     words = [

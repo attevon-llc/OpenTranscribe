@@ -1,13 +1,1 @@
-backend/tests/eval/test_eval_report_scored_rows.py	1	reasonless skip or xfail site found when the rule guard landed (A4); each must gain a written reason or be fixed, findings only fall
-backend/tests/eval/test_eval_significance.py	2	reasonless skip or xfail site found when the rule guard landed (A4); each must gain a written reason or be fixed, findings only fall
-backend/tests/eval/test_summary_injection.py	1	reasonless skip or xfail site found when the rule guard landed (A4); each must gain a written reason or be fixed, findings only fall
-backend/tests/unit/auth/test_auth_config_has_readers.py	1	reasonless skip or xfail site found when the rule guard landed (A4); each must gain a written reason or be fixed, findings only fall
-backend/tests/unit/auth/test_lockout_atomicity.py	1	reasonless skip or xfail site found when the rule guard landed (A4); each must gain a written reason or be fixed, findings only fall
-backend/tests/unit/chat/test_chat_retrieval_trace.py	1	reasonless skip or xfail site found when the rule guard landed (A4); each must gain a written reason or be fixed, findings only fall
-backend/tests/unit/tooling/test_a11y_allowlist_format.py	1	reasonless skip or xfail site found when the rule guard landed (A4); each must gain a written reason or be fixed, findings only fall
-backend/tests/unit/tooling/test_engine_lexical_goldens_current.py	2	reasonless skip or xfail site found when the rule guard landed (A4); each must gain a written reason or be fixed, findings only fall
-backend/tests/unit/tooling/test_engine_sentences_goldens_current.py	2	reasonless skip or xfail site found when the rule guard landed (A4); each must gain a written reason or be fixed, findings only fall
-backend/tests/unit/tooling/test_model_parity_harness.py	8	reasonless skip or xfail site found when the rule guard landed (A4); each must gain a written reason or be fixed, findings only fall
-backend/tests/unit/tooling/test_rttm_io.py	1	reasonless skip or xfail site found when the rule guard landed (A4); each must gain a written reason or be fixed, findings only fall
-backend/tests/unit/transcription/test_diarization_scoring.py	2	reasonless skip or xfail site found when the rule guard landed (A4); each must gain a written reason or be fixed, findings only fall
 backend/tests/unit/tooling/test_docs_screenshots.py	2	strict xfail on the two capture-dependent docs-shot tests; the capture commit removes both marks and this line (AUD-8)

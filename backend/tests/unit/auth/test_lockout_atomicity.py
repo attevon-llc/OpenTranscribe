@@ -34,6 +34,7 @@ import pytest
 from app.auth import lockout
 from app.auth import lockout_admin
 from app.auth import lockout_store
+from app.core import metrics
 from app.core.config import settings
 
 pytestmark = pytest.mark.usefixtures("lockout_settings", "reset_module_state")
@@ -232,7 +233,6 @@ def test_redis_failure_falls_back_to_a_real_in_memory_store(monkeypatch):
 
 def test_degradation_is_counted_for_alerting(monkeypatch):
     """Silent fallback to per-process lockout state is the thing worth alerting on."""
-    metrics = pytest.importorskip("app.core.metrics")
     counter = metrics.security_state_degraded_total.labels(
         control="account_lockout", fallback="local"
     )

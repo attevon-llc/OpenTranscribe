@@ -7,10 +7,7 @@ use std::process::Command;
 
 const RUNNER_BIN: &str = env!("CARGO_BIN_EXE_ot-engine-bench");
 
-const MIX: &str = r#"{"schema":"ot-load-mix/v1","seed":1,
-  "batch":{"arrival":{"kind":"closed_loop","clients":1},"source":{"kind":"scratch_path"},
-    "class":"bulk","asr":{"family":"auto"},"corpora":[{"manifest":"b.json","root":"/r"}]},
-  "live":[{"engine":"auto","sessions":1,"stagger_s":1,"corpus":{"manifest":"l.json","root":"/r"}}]}"#;
+const MIX: &str = include_str!("fixtures/capacity_mix.json");
 
 /// A cell runner that fails unless every path it is handed is absolute and every manifest of the
 /// mix it is handed exists as written, from any directory (it `cd`s away first).

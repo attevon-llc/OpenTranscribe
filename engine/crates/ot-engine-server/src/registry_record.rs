@@ -13,6 +13,9 @@
 //!   total and per kind). The
 //!   capacity half is exactly `AdminService.Capacity`'s answer, built by that service, so the
 //!   record and the RPC can never disagree.
+//! * **`gpu`.** The card's name, UUID, index, memory, utilisation and temperature from the
+//!   engine's own NVML sampler (`gpu_glue`), so the admin panel needs no `nvidia-smi`. Absent on
+//!   a CPU engine; a value the board does not report is `null`. Readers ignore unknown keys.
 //! * **Drain.** `Advertiser::mark_draining` publishes `draining = true` before the server's
 //!   admission starts refusing (`serve.rs`), so the backend stops routing new work here while
 //!   the engine still accepts what is already on its way.
@@ -159,6 +162,45 @@ pub struct Record {
     pub heartbeat_unix_ms: u64,
     /// The record's TTL, seconds.
     pub ttl_s: u64,
+    /// The card this engine runs on, as its last NVML sample saw it; absent on a CPU engine.
+    /// A field the board does not report is `null`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gpu: Option<GpuCard>,
+}
+
+/// The card an engine runs on, as the registry record publishes it (`gpu` key).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GpuCard {
+    /// Marketing name.
+    pub name: String,
+    /// `GPU-xxxxxxxx-...`.
+    pub uuid: String,
+    /// The card's index on the host.
+    pub index: Option<u32>,
+    /// Installed device memory.
+    pub memory_total_bytes: Option<u64>,
+    /// Device memory in use, by any process.
+    pub memory_used_bytes: Option<u64>,
+    /// Percent of the last sample period a kernel was running.
+    pub utilization_percent: Option<u32>,
+    /// GPU temperature, degrees Celsius.
+    pub temperature_c: Option<u32>,
+}
+
+impl GpuCard {
+    /// The card named `name` and `uuid`, as `sample` saw it.
+    #[must_use]
+    pub fn from_sample(name: &str, uuid: &str, sample: &ot_engine_gpu::GpuSample) -> Self {
+        Self {
+            name: name.to_owned(),
+            uuid: uuid.to_owned(),
+            index: sample.status.index,
+            memory_total_bytes: Some(sample.nvml_total_bytes),
+            memory_used_bytes: Some(sample.nvml_used_bytes),
+            utilization_percent: sample.status.utilization_percent,
+            temperature_c: sample.status.temperature_c,
+        }
+    }
 }
 
 /// What an engine says about itself that does not change while it runs.
@@ -272,6 +314,7 @@ impl Advertiser {
                 .duration_since(UNIX_EPOCH)
                 .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX)),
             ttl_s: id.ttl.as_secs(),
+            gpu: crate::state::GPU_CARD.get(),
         }
     }
 
@@ -334,6 +377,81 @@ mod tests {
             family: "cuda-rtx30".to_owned(),
             heartbeat_ttl_s: 15,
         }
+    }
+
+    fn bare_record() -> Record {
+        Record {
+            version: RECORD_VERSION,
+            engine_id: "e1".to_owned(),
+            address: "http://ot-engine:8710".to_owned(),
+            grpc: "ot-engine:8711".to_owned(),
+            live_name: "ot-engine".to_owned(),
+            family: "cuda-rtx30".to_owned(),
+            profile: "p".to_owned(),
+            config_sha256: "x".to_owned(),
+            engine_version: "0".to_owned(),
+            ready: true,
+            draining: false,
+            features: Vec::new(),
+            loaded_models: Vec::new(),
+            free_audio_seconds: 0.0,
+            inflight_audio_seconds: 0.0,
+            queue_depth: BTreeMap::new(),
+            live_slots_free: 0,
+            live_slots_free_by_kind: BTreeMap::new(),
+            heartbeat_unix_ms: 1,
+            ttl_s: 15,
+            gpu: None,
+        }
+    }
+
+    #[test]
+    fn a_gpu_engine_record_carries_exactly_the_gpu_keys() {
+        let sample = ot_engine_gpu::GpuSample {
+            status: ot_engine_gpu::nvml::NvmlStatus {
+                index: Some(1),
+                utilization_percent: Some(37),
+                temperature_c: None,
+            },
+            nvml_used_bytes: 4_000,
+            nvml_total_bytes: 12_000,
+            leased_weights_bytes: 0,
+            leased_workspace_bytes: 0,
+            leased_index_bytes: 0,
+            external_bytes: 0,
+            pool_used_bytes: 0,
+            pool_used_high_bytes: 0,
+            pool_reserved_bytes: 0,
+            utilization: 0.37,
+        };
+        let record = Record {
+            gpu: Some(GpuCard::from_sample("RTX 3080 Ti", "GPU-abc", &sample)),
+            ..bare_record()
+        };
+        let json: serde_json::Value =
+            serde_json::from_str(&serde_json::to_string(&record).unwrap()).unwrap();
+        assert_eq!(
+            json["gpu"],
+            serde_json::json!({
+                "name": "RTX 3080 Ti",
+                "uuid": "GPU-abc",
+                "index": 1,
+                "memory_total_bytes": 12_000,
+                "memory_used_bytes": 4_000,
+                "utilization_percent": 37,
+                "temperature_c": null,
+            })
+        );
+        let back: Record = serde_json::from_value(json).unwrap();
+        assert_eq!(back, record);
+    }
+
+    #[test]
+    fn a_cpu_engine_record_has_no_gpu_key_and_an_old_record_still_parses() {
+        let json = serde_json::to_value(bare_record()).unwrap();
+        assert!(json.as_object().unwrap().get("gpu").is_none());
+        let back: Record = serde_json::from_value(json).unwrap();
+        assert_eq!(back.gpu, None);
     }
 
     #[test]

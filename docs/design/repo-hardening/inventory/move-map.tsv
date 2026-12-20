@@ -311,6 +311,7 @@ scripts/guards/_baseline.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, 
 scripts/guards/_svelte_check.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/allowlists/doc_references.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/allowlists/file_size.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/guards/allowlists/layout_root.txt	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/guards/allowlists/migration_safety.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/allowlists/naming_leaks.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/allowlists/shell_helpers.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -414,6 +415,7 @@ scripts/guards/config/sqlfluff.cfg	keep	keep	-	-	-	keep	-	confirmed (old path tr
 scripts/guards/config/yamllint.yaml	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/dockerfile-build-check.sh	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/guards/guards.toml	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/guards/limits/file_size.txt	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/guards/size_report.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/tiers.toml	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/vendor/scip/scip.proto	keep	keep	-	-	-	keep	-	added after the inventory was written (ROOT-2 step 0); old path tracked, once in the ledger
@@ -734,6 +736,7 @@ scripts/pipeline/legs.toml	keep	keep	-	-	-	keep	added after the move map was wri
 scripts/pipeline/model.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pipeline/ot-pipeline	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pipeline/runner.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+scripts/pipeline/scenarios.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pipeline/scheduler.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pipeline/store.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pki/CLAUDE.md	scripts/ops/pki/CLAUDE.md	move	ROOT-3	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -792,6 +795,7 @@ scripts/release-tests/isolated-prod-env.sh	keep	keep	-	-	y	keep	-	confirmed (old
 scripts/release-tests/lib/alembic-head.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/release-tests/lib/api-client.sh	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/release-tests/lib/assertions.sh	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/release-tests/lib/backup-checks.sh	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/release-tests/lib/cold-model-download.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/release-tests/lib/compose-chain.sh	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/release-tests/lib/compose-patch.sh	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -828,12 +832,15 @@ scripts/release-tests/lib/voiceprint-upgrade.sh	keep	keep	-	-	-	keep	-	confirmed
 scripts/release-tests/provision-test-media.sh	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/release-tests/reap-abandoned-stacks.sh	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/release-tests/rehearse-preflight.sh	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+scripts/release-tests/selftest-backup-checks.sh	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/release-tests/selftest-cleanup.sh	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/release-tests/selftest-feature-checks.sh	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/release-tests/selftest-offline.sh	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/release-tests/selftest-rollback-fault-injection.sh	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/release-tests/test-cold-model-download.sh	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/release-tests/test-fresh-install.sh	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/release-tests/test-lite-mode.sh	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/release-tests/test-offline-install.sh	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/release-tests/test-upgrade.sh	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/release-tidy.sh	scripts/release/release-tidy.sh	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/release.sh	scripts/release/release.sh	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)

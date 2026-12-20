@@ -11,30 +11,18 @@
 
 #![expect(
     clippy::unwrap_used,
-    clippy::panic,
     reason = "helpers outside #[test] fns: any failure must fail the test"
 )]
 
 use cudakit::Options;
 use ot_nn::kernels::NnRuntime;
 use ot_nn::kernels::leg::{self, LegTolerances};
+use ot_test_support::shared_gpu_leg::gpu_leg_enabled;
 
 /// The runtime on the one allowed card, or `None` when the leg was not asked for.
 fn runtime() -> Option<NnRuntime> {
-    if std::env::var("OT_NN_REQUIRE_GPU").as_deref() != Ok("1") {
-        eprintln!("skipped: set OT_NN_REQUIRE_GPU=1 to run the GPU kernel parity tests");
+    if !gpu_leg_enabled("OT_NN_REQUIRE_GPU", "run the GPU kernel parity tests") {
         return None;
-    }
-    let visible = std::env::var("CUDA_VISIBLE_DEVICES").unwrap_or_default();
-    let cards: Vec<&str> = visible.split(',').map(str::trim).collect();
-    if visible.trim().is_empty()
-        || cards
-            .iter()
-            .any(|card| *card == "0" || card.parse::<u32>().is_err())
-    {
-        panic!(
-            "refused: CUDA_VISIBLE_DEVICES={visible:?} must name allowed cards only, never GPU 0"
-        );
     }
     Some(NnRuntime::open(0, Options::default()).unwrap())
 }

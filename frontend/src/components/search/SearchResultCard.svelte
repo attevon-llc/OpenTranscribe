@@ -440,7 +440,7 @@
     align-items: center;
     gap: var(--space-1) var(--space-4);
     margin-top: var(--space-2);
-    padding-inline-start: calc(28px + 0.625rem);
+    padding-inline-start: calc(var(--space-icon-column) + var(--space-2-5));
   }
 
   .details-btn {

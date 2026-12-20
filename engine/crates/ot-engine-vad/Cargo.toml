@@ -39,6 +39,7 @@ cudakit = { workspace = true, features = ["libraries"] }
 ot-nn.workspace = true
 
 [dev-dependencies]
+ot-test-support.workspace = true
 # Turns the scripted models on for this crate's own tests.
 ot-engine-vad = { path = ".", features = ["test-fakes"] }
 serde = { workspace = true }

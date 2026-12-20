@@ -18,6 +18,7 @@ ot-encoder.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+ot-test-support.workspace = true
 clap.workspace = true
 # The torchaudio parity fixtures (scripts/bench/align_oracle/ctc_refs.py) are JSON.
 serde.workspace = true

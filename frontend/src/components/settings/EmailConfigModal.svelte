@@ -384,7 +384,7 @@
   }
   .modal-title {
     margin: 0;
-    font-size: 1.1rem;
+    font-size: var(--font-size-title-sm);
   }
   .settings-experimental-badge {
     margin-inline-start: var(--space-2);

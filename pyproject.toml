@@ -69,7 +69,6 @@ ignore = [
 "scripts/bench/live_goldens/gen_vad_iter.py" = ["S311"]
 "scripts/bench/live_goldens/gen_voiceprint.py" = ["S311"]
 "scripts/bench/model_parity/make_fixtures.py" = ["S311"]
-"tools/engine-spikes/whisper-native/py/make_fixtures.py" = ["S311"]
 "scripts/bench/model_parity/parity_common.py" = ["S311"]
 "scripts/bench/paper_bench/schedule.py" = ["S311"]
 "scripts/bench/pii_oracle/adversarial.py" = ["S311"]
@@ -298,6 +297,7 @@ module = [
     "threadpoolctl.*",
     "tldextract.*",
     "torchaudio.*",
+    "watch_seed.*",
     "websocket.*",
     "whisperx.*",
 ]

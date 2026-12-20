@@ -1,0 +1,146 @@
+"""The rehearsal as one leg per scenario: ``legs.toml``'s serial ``rehearse-serial`` leg, expanded.
+
+The scenario ids are the rehearsal's own (``rh_scenario_ids`` in ``scripts/release/rehearse-scenarios.sh``),
+so a release that has more upgrade sources gets more legs without a table edit. Each scenario runs
+``65-rehearse.sh --scenario <id>``; ``rh-verdict`` (``--verdict-only``) records the criteria after
+all of them, whatever their verdicts. The serial leg stays reachable as ``--only rehearse-serial``
+for a host with one card.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import os
+import re
+import subprocess
+from pathlib import Path
+
+from .model import Leg, Table, TableError
+
+SERIAL = 'rehearse-serial'
+VERDICT = 'rh-verdict'
+_SCRIPT = 'scripts/release/65-rehearse.sh'
+_STATE_DIR = 'OT_REHEARSE_STATE_DIR="$OT_PIPELINE_OUT/rehearse"'
+_IDS_COMMAND = 'source scripts/release/rehearse-scenarios.sh; rh_scenario_ids'
+#: Seconds one scenario is predicted and allowed to take (the serial leg's 5300 s split by weight).
+_EXPECTED_S = {'D': 300, 'B-stock': 900, 'A-std': 1200, 'C': 600, 'H': 900}
+_DEFAULT_EXPECTED_S = 900
+_TIMEOUT_S = 7200
+_SAFE = re.compile(r'[^A-Za-z0-9.-]+')
+
+
+def scenario_ids(repo: Path) -> list[str]:
+    """The scenario ids, in the rehearsal's serial order (a note after a tab is dropped)."""
+    done = subprocess.run(
+        ['bash', '-c', _IDS_COMMAND],
+        cwd=repo,
+        env={**os.environ, 'REPO_ROOT': str(repo)},
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    ids = [line.split()[0] for line in done.stdout.splitlines() if line.strip()]
+    if done.returncode != 0 or not ids:
+        raise TableError(f'cannot list the rehearsal scenarios: {done.stderr.strip() or "no ids"}')
+    return ids
+
+
+def leg_id(scenario: str) -> str:
+    """The pipeline leg id of one scenario (also its log file name)."""
+    return f'rh-{_SAFE.sub("-", scenario)}'
+
+
+def _resources(scenario: str, old_blocks: dict[str, str]) -> tuple[str, ...]:
+    if scenario in ('B-stock', 'A-std'):
+        return ('stock', 'gpu')
+    if scenario == 'D':
+        return ()
+    if scenario == 'H':
+        return ('gpu',)
+    block = {'A-tiny': 'rh-a-tiny', 'A-small': 'rh-a-small', 'C': 'rh-c'}.get(
+        scenario
+    ) or old_blocks[scenario]
+    # C is a lite stack: its block and no card.
+    return (f'ports:{block}',) if scenario == 'C' else ('gpu', f'ports:{block}')
+
+
+def _after(scenario: str, ids: list[str]) -> tuple[str, ...]:
+    if scenario == 'A-std':
+        return tuple(leg_id(s) for s in ('D', 'B-stock') if s in ids)
+    if scenario in ('A-tiny', 'A-small') and 'D' in ids:
+        return (leg_id('D'),)
+    # H waits for the stock chain: the Helm GPU install then never shares a card with a stock
+    # scenario (the scheduler hands out slots, not "a card other than that one").
+    if scenario == 'H' and 'A-std' in ids:
+        return (leg_id('A-std'),)
+    return ()
+
+
+def scenario_legs(ids: list[str], template: Leg) -> list[Leg]:
+    """One leg per scenario id, then ``rh-verdict`` after all of them."""
+    others = [s for s in ids if s.startswith('B-') and s != 'B-stock']
+    old_blocks = {s: f'rh-b-{n}' for n, s in enumerate(others, start=1)}
+
+    def one(
+        leg_key: str,
+        description: str,
+        command: str,
+        after: tuple[str, ...],
+        resources: tuple[str, ...],
+        expected_s: int,
+        cpu: int,
+    ) -> Leg:
+        return dataclasses.replace(
+            template,
+            id=leg_key,
+            description=description,
+            command=command,
+            matrix=None,
+            modes=('round',),
+            after=after,
+            resources=resources,
+            cpu=cpu,
+            cacheable=False,
+            expected_s=expected_s,
+            timeout_s=_TIMEOUT_S,
+        )
+
+    legs = [
+        one(
+            leg_id(s),
+            f'deployment rehearsal, scenario {s}',
+            f'{_STATE_DIR} {_SCRIPT} --scenario {s} {{version}}',
+            _after(s, ids),
+            _resources(s, old_blocks),
+            _EXPECTED_S.get(s, _DEFAULT_EXPECTED_S),
+            template.cpu,
+        )
+        for s in ids
+    ]
+    verdict = one(
+        VERDICT,
+        'deployment rehearsal: record every criterion from the scenario results',
+        f'{_STATE_DIR} {_SCRIPT} --verdict-only {{version}}',
+        tuple(x.id for x in legs),
+        (),
+        60,
+        1,
+    )
+    return [*legs, verdict]
+
+
+def expand(table: Table, ids: list[str], *, keep_serial: bool = False) -> Table:
+    """``table`` with ``rehearse-serial`` replaced by the scenario legs (kept when asked for)."""
+    serial = table.legs.get(SERIAL)
+    if serial is None:
+        return table
+    legs: dict[str, Leg] = {}
+    for key, leg in table.legs.items():
+        if key != SERIAL:
+            legs[key] = leg
+            continue
+        if keep_serial:
+            legs[key] = leg
+        legs.update({new.id: new for new in scenario_legs(ids, serial)})
+    return Table(legs, table.tracks)

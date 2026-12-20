@@ -12,6 +12,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nvml_wrapper::Nvml;
+use nvml_wrapper::enum_wrappers::device::TemperatureSensor;
 use nvml_wrapper::enums::device::UsedGpuMemory;
 use nvml_wrapper::error::NvmlError;
 use tokio_util::sync::CancellationToken;
@@ -48,6 +49,17 @@ pub struct NvmlReading {
     pub own_bytes: Option<u64>,
 }
 
+/// What a board may or may not report, each `None` when it does not (never a guess).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct NvmlStatus {
+    /// The card's index on the host (`nvmlDeviceGetIndex`).
+    pub index: Option<u32>,
+    /// Percent of the last sample period a kernel was running (`nvmlDeviceGetUtilizationRates`).
+    pub utilization_percent: Option<u32>,
+    /// GPU temperature in degrees Celsius (`nvmlDeviceGetTemperature`).
+    pub temperature_c: Option<u32>,
+}
+
 /// The NVML calls the engine makes.
 pub trait NvmlSource: Send + Sync {
     /// Devices NVML can see.
@@ -78,6 +90,16 @@ pub trait NvmlSource: Send + Sync {
     ///
     /// The NVML call failed.
     fn reading(&self, uuid: &str, pid: u32) -> Result<NvmlReading, GpuError>;
+
+    /// The queries a board may not support, for the card with this UUID. A source that has none
+    /// of them (the default) reports `None` for each.
+    ///
+    /// # Errors
+    ///
+    /// An NVML call failed for a reason other than "not supported".
+    fn optional_status(&self, _uuid: &str) -> Result<NvmlStatus, GpuError> {
+        Ok(NvmlStatus::default())
+    }
 
     /// The card at this PCI address and its NVML index, or `None` if NVML lists none there.
     /// Only that card is asked about.
@@ -183,6 +205,15 @@ impl NvmlLib {
     }
 }
 
+/// `Some` of a supported answer, `None` when the board does not support the query.
+fn supported<T>(result: Result<T, NvmlError>, call: &'static str) -> Result<Option<T>, GpuError> {
+    match result {
+        Ok(v) => Ok(Some(v)),
+        Err(NvmlError::NotSupported) => Ok(None),
+        Err(e) => Err(nvml_err(call)(e)),
+    }
+}
+
 impl NvmlSource for NvmlLib {
     fn device_count(&self) -> Result<u32, GpuError> {
         self.nvml
@@ -240,6 +271,24 @@ impl NvmlSource for NvmlLib {
         }))
     }
 
+    fn optional_status(&self, uuid: &str) -> Result<NvmlStatus, GpuError> {
+        let device = self
+            .nvml
+            .device_by_uuid(uuid)
+            .map_err(nvml_err("nvmlDeviceGetHandleByUUID"))?;
+        Ok(NvmlStatus {
+            index: supported(device.index(), "nvmlDeviceGetIndex")?,
+            utilization_percent: supported(
+                device.utilization_rates().map(|u| u.gpu),
+                "nvmlDeviceGetUtilizationRates",
+            )?,
+            temperature_c: supported(
+                device.temperature(TemperatureSensor::Gpu),
+                "nvmlDeviceGetTemperature",
+            )?,
+        })
+    }
+
     fn reading(&self, uuid: &str, pid: u32) -> Result<NvmlReading, GpuError> {
         let device = self
             .nvml
@@ -273,6 +322,8 @@ impl NvmlSource for NvmlLib {
 /// and `ot_engine_gpu_memory_used_bytes` gauges.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GpuSample {
+    /// What the board reports beyond memory: index, utilisation, temperature.
+    pub status: NvmlStatus,
     /// `kind="nvml_used"`, and `ot_engine_gpu_memory_used_bytes`.
     pub nvml_used_bytes: u64,
     /// `kind="nvml_total"`.
@@ -300,6 +351,9 @@ pub struct GpuSample {
 pub trait GpuMetricsSink: Send + Sync {
     /// Record one sample.
     fn record(&self, sample: &GpuSample);
+
+    /// A sample failed; `consecutive` failures have happened in a row. The default ignores it.
+    fn sample_failed(&self, _consecutive: u32) {}
 }
 
 /// Samples NVML and the ledger every `observability.nvml_sample_ms`.
@@ -373,7 +427,12 @@ impl NvmlSampler {
                 .map_or(0, |p| p.reserved_bytes.saturating_add(self.context_bytes));
             snapshot.leased_bytes().max(held)
         });
+        let status = self.nvml.optional_status(&self.uuid).unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "NVML optional status not read; reported as unknown");
+            NvmlStatus::default()
+        });
         let sample = GpuSample {
+            status,
             nvml_used_bytes: reading.used_bytes,
             nvml_total_bytes: reading.total_bytes,
             leased_weights_bytes: snapshot.leased_weights_bytes,
@@ -395,6 +454,7 @@ impl NvmlSampler {
     pub async fn run(self: Arc<Self>, cancel: CancellationToken) {
         let mut ticks = tokio::time::interval(self.period);
         ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let mut failures: u32 = 0;
         loop {
             tokio::select! {
                 () = cancel.cancelled() => return,
@@ -402,10 +462,178 @@ impl NvmlSampler {
             }
             let sampler = Arc::clone(&self);
             match tokio::task::spawn_blocking(move || sampler.sample_once()).await {
-                Ok(Ok(_)) => {}
-                Ok(Err(e)) => tracing::warn!(error = %e, "NVML sample failed"),
-                Err(e) => tracing::warn!(error = %e, "NVML sample task failed"),
+                Ok(Ok(_)) => failures = 0,
+                Ok(Err(e)) => {
+                    tracing::warn!(error = %e, "NVML sample failed");
+                    failures = failures.saturating_add(1);
+                    self.sink.sample_failed(failures);
+                }
+                Err(e) => {
+                    tracing::warn!(error = %e, "NVML sample task failed");
+                    failures = failures.saturating_add(1);
+                    self.sink.sample_failed(failures);
+                }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Mutex;
+
+    use super::*;
+    use crate::fake::{FakeNvml, FakeProbe};
+    use crate::{EvictingGovernor, VramBudget};
+
+    const MIB: u64 = 1024 * 1024;
+    const UUID: &str = "GPU-0a1b2c3d-0000-1111-2222-333344445555";
+
+    /// The fake NVML, with the optional queries answered by `status`.
+    struct WithStatus {
+        inner: FakeNvml,
+        status: Result<NvmlStatus, ()>,
+    }
+
+    impl NvmlSource for WithStatus {
+        fn device_count(&self) -> Result<u32, GpuError> {
+            self.inner.device_count()
+        }
+        fn driver_version(&self) -> Result<String, GpuError> {
+            self.inner.driver_version()
+        }
+        fn device(&self, uuid: &str) -> Result<Option<NvmlDeviceInfo>, GpuError> {
+            self.inner.device(uuid)
+        }
+        fn reading(&self, uuid: &str, pid: u32) -> Result<NvmlReading, GpuError> {
+            self.inner.reading(uuid, pid)
+        }
+        fn card_by_pci(&self, pci: PciAddress) -> Result<Option<NvmlCard>, GpuError> {
+            self.inner.card_by_pci(pci)
+        }
+        fn optional_status(&self, _uuid: &str) -> Result<NvmlStatus, GpuError> {
+            self.status.map_err(|()| GpuError::Nvml {
+                call: "nvmlDeviceGetTemperature",
+                message: "unknown error".to_owned(),
+            })
+        }
+    }
+
+    struct Sink(Mutex<Vec<GpuSample>>);
+    impl GpuMetricsSink for Sink {
+        fn record(&self, sample: &GpuSample) {
+            self.0.lock().unwrap().push(*sample);
+        }
+    }
+
+    fn card() -> NvmlDeviceInfo {
+        NvmlDeviceInfo {
+            name: "Test card".to_owned(),
+            uuid: UUID.to_owned(),
+            total_bytes: 12_288 * MIB,
+            compute_capability: (8, 6),
+        }
+    }
+
+    fn sampler_over(
+        inner: FakeNvml,
+        status: Result<NvmlStatus, ()>,
+        sink: Arc<dyn GpuMetricsSink>,
+        period: Duration,
+    ) -> NvmlSampler {
+        let nvml: Arc<dyn NvmlSource> = Arc::new(WithStatus { inner, status });
+        let identity = GpuIdentity::query(Some(nvml.as_ref()), UUID)
+            .unwrap()
+            .unwrap();
+        let budget = VramBudget {
+            vram_budget_mb: 11_200,
+            headroom_mb: 1_000,
+            reserved_external_mb: 0,
+            pcm_arena_mb: 0,
+        };
+        let probe = Arc::new(FakeProbe::new(8_000 * MIB, 12_288 * MIB));
+        let governor: Arc<dyn Governor> = Arc::new(EvictingGovernor::new(budget, probe).unwrap());
+        NvmlSampler::new(nvml, &identity, governor, sink, period)
+    }
+
+    fn sample_with(status: Result<NvmlStatus, ()>) -> GpuSample {
+        let inner = FakeNvml::new(vec![card()]);
+        inner.set_reading(NvmlReading {
+            used_bytes: 4_000 * MIB,
+            total_bytes: 12_288 * MIB,
+            utilization_percent: 37,
+            own_bytes: None,
+        });
+        let sink = Arc::new(Sink(Mutex::new(Vec::new())));
+        sampler_over(inner, status, sink, Duration::from_secs(1))
+            .sample_once()
+            .unwrap()
+    }
+
+    #[test]
+    fn a_board_that_reports_nothing_optional_gives_none() {
+        let s = sample_with(Ok(NvmlStatus::default()));
+        assert_eq!(s.status.index, None);
+        assert_eq!(s.status.utilization_percent, None);
+        assert_eq!(s.status.temperature_c, None);
+    }
+
+    #[test]
+    fn what_the_board_reports_is_carried_and_the_rest_stays_none() {
+        let s = sample_with(Ok(NvmlStatus {
+            index: Some(2),
+            utilization_percent: Some(37),
+            temperature_c: None,
+        }));
+        assert_eq!(s.status.index, Some(2));
+        assert_eq!(s.status.utilization_percent, Some(37));
+        assert_eq!(s.status.temperature_c, None);
+    }
+
+    #[test]
+    fn a_failed_optional_query_never_fails_the_sample_or_invents_a_value() {
+        let s = sample_with(Err(()));
+        assert_eq!(s.status, NvmlStatus::default());
+        assert_eq!(s.nvml_used_bytes, 4_000 * MIB);
+    }
+
+    #[test]
+    fn the_default_source_reports_no_optional_status() {
+        let nvml = FakeNvml::new(Vec::new());
+        assert_eq!(nvml.optional_status(UUID).unwrap(), NvmlStatus::default());
+    }
+
+    #[derive(Default)]
+    struct Failures(Mutex<Vec<u32>>);
+    impl GpuMetricsSink for Failures {
+        fn record(&self, _sample: &GpuSample) {}
+        fn sample_failed(&self, consecutive: u32) {
+            self.0.lock().unwrap().push(consecutive);
+        }
+    }
+
+    #[tokio::test]
+    async fn the_run_loop_reports_consecutive_failures() {
+        // No reading set: every sample fails.
+        let sink = Arc::new(Failures::default());
+        let sampler = Arc::new(sampler_over(
+            FakeNvml::new(vec![card()]),
+            Ok(NvmlStatus::default()),
+            Arc::clone(&sink) as Arc<dyn GpuMetricsSink>,
+            Duration::from_millis(5),
+        ));
+        let cancel = CancellationToken::new();
+        let task = tokio::spawn(Arc::clone(&sampler).run(cancel.clone()));
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        cancel.cancel();
+        task.await.unwrap();
+        let seen = sink.0.lock().unwrap().clone();
+        assert!(seen.len() >= 3, "{seen:?}");
+        assert!(
+            seen.iter()
+                .copied()
+                .eq(1..=u32::try_from(seen.len()).unwrap()),
+            "{seen:?}"
+        );
     }
 }

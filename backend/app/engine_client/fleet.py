@@ -65,6 +65,19 @@ class RegistryUnavailableError(RuntimeError):
 
 
 @dataclass(frozen=True)
+class EngineGpu:
+    """The card an engine runs on, as it reports it; ``None`` means the board does not report it."""
+
+    name: str
+    uuid: str
+    index: int | None
+    memory_total_bytes: int | None
+    memory_used_bytes: int | None
+    utilization_percent: int | None
+    temperature_c: int | None
+
+
+@dataclass(frozen=True)
 class EngineRecord:
     """One engine as its registry record describes it."""
 
@@ -86,6 +99,8 @@ class EngineRecord:
     #: Free live slots of each kind; empty when the engine reports none (the shared count stands).
     live_slots_free_by_kind: Mapping[str, int] = field(default_factory=dict)
     heartbeat_unix_ms: int = 0
+    #: ``None`` for a CPU engine, an older engine, or a ``gpu`` object that did not parse.
+    gpu: EngineGpu | None = None
 
     @property
     def state(self) -> str:
@@ -103,6 +118,38 @@ class EngineRecord:
 def fleet_enabled() -> bool:
     """Whether this deployment routes across a fleet (``OT_ENGINE_FLEET``)."""
     return env_bool("OT_ENGINE_FLEET", default=False)
+
+
+def _opt_int(value: Any) -> int | None:
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise TypeError(f"not a number: {value!r}")
+    return int(value)
+
+
+def parse_gpu(raw: Any, engine_id: str) -> EngineGpu | None:
+    """The record's ``gpu`` object, or ``None`` (logged) when absent or malformed.
+
+    A malformed object drops only itself: the engine stays routable.
+    """
+    if raw is None:
+        return None
+    try:
+        if not isinstance(raw, dict):
+            raise TypeError("gpu is not an object")
+        return EngineGpu(
+            name=str(raw["name"]),
+            uuid=str(raw["uuid"]),
+            index=_opt_int(raw.get("index")),
+            memory_total_bytes=_opt_int(raw.get("memory_total_bytes")),
+            memory_used_bytes=_opt_int(raw.get("memory_used_bytes")),
+            utilization_percent=_opt_int(raw.get("utilization_percent")),
+            temperature_c=_opt_int(raw.get("temperature_c")),
+        )
+    except (ValueError, KeyError, TypeError) as exc:
+        logger.warning("fleet record gpu dropped (engine %s): %s", engine_id, exc)
+        return None
 
 
 def parse_record(raw: bytes | str) -> EngineRecord | None:
@@ -133,6 +180,7 @@ def parse_record(raw: bytes | str) -> EngineRecord | None:
                 str(k): int(v) for k, v in data.get("live_slots_free_by_kind", {}).items()
             },
             heartbeat_unix_ms=int(data["heartbeat_unix_ms"]),
+            gpu=parse_gpu(data.get("gpu"), str(data["engine_id"])),
         )
     except (ValueError, KeyError, TypeError, AttributeError) as exc:
         logger.warning("fleet record skipped: %s", exc)

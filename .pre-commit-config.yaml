@@ -73,10 +73,10 @@ repos:
       - id: ruff-check
         stages: [pre-commit]
         args: [--fix, --show-fixes]
-        files: ^(backend|scripts|\.claude/skills|tools/engine-spikes|deploy/helm/tests)/|^engine/crates/.*\.py$
+        files: ^(backend|scripts|\.claude/skills|deploy/helm/tests)/|^engine/crates/.*\.py$
       - id: ruff-format
         stages: [pre-commit]
-        files: ^(backend|scripts|\.claude/skills|tools/engine-spikes|deploy/helm/tests)/|^engine/crates/.*\.py$
+        files: ^(backend|scripts|\.claude/skills|deploy/helm/tests)/|^engine/crates/.*\.py$
 
   # A `# type:` comment is invisible to mypy's strict settings and to readers; use an annotation.
   - repo: https://github.com/pre-commit/pygrep-hooks
@@ -1351,49 +1351,11 @@ repos:
         pass_filenames: false
         files: ^(setup-opentranscribe\.sh|backend/(Dockerfile\.prod|app/services/asr/factory\.py)|scripts/(build/(docker-build-push\.sh|docker-bake\.hcl)|engine/engine-image-build\.sh|security/security-scan\.sh|lib/(manifest_platform_check\.py|component-builds\.sh|component-platforms\.sh|docker-build-push/(platforms|build-args)\.sh)|release/(80-publish|85-smoke|90-promote|95-finish|published-repos)\.sh|test/selftests/(test-publish-platforms\.sh|fixtures/manifest-fixtures\.py)))$
 
-  # Rust gates of the native Whisper spike crate (fmt, clippy -D warnings, test --locked, doc,
-  # deny). Scoped to that crate only: workspace-wide hooks for `tools/engine-spikes/` replace
-  # these if the crate becomes a member of that workspace. Build output goes to
-  # .claude/tmp/cargo-target/, never into the tree.
-  - repo: local
-    hooks:
-      - id: whisper-native-fmt
-        name: whisper-native cargo fmt
-        entry: tools/engine-spikes/whisper-native/scripts/gate.sh fmt
-        language: system
-        pass_filenames: false
-        files: ^tools/engine-spikes/whisper-native/
-      - id: whisper-native-clippy
-        name: whisper-native cargo clippy -D warnings
-        entry: tools/engine-spikes/whisper-native/scripts/gate.sh clippy
-        language: system
-        pass_filenames: false
-        files: ^tools/engine-spikes/whisper-native/
-      - id: whisper-native-shear
-        name: whisper-native cargo shear (unused dependencies)
-        entry: tools/engine-spikes/whisper-native/scripts/gate.sh shear
-        language: system
-        pass_filenames: false
-        files: ^tools/engine-spikes/whisper-native/
-      - id: whisper-native-test
-        name: whisper-native cargo test --locked
-        entry: tools/engine-spikes/whisper-native/scripts/gate.sh test
-        language: system
-        pass_filenames: false
-        files: ^tools/engine-spikes/whisper-native/
-      - id: whisper-native-doc-deny
-        name: whisper-native cargo doc and cargo deny
-        entry: bash -c 'tools/engine-spikes/whisper-native/scripts/gate.sh doc && tools/engine-spikes/whisper-native/scripts/gate.sh deny'
-        language: system
-        pass_filenames: false
-        stages: [pre-push]
-        files: ^tools/engine-spikes/whisper-native/
-
   # Rust gates of the engine workspace (engine/): fmt and clippy at commit stage, test, doc and
   # deny at pre-push. One hook per gate so a failure names it; every hook calls
   # scripts/engine/engine-cargo-hook.sh, the single home of the cargo invocations (CI calls it too).
-  # Distinct from the tools/engine-spikes/ and whisper-native hooks above, which gate the
-  # throwaway measurement crates and stay until those are deleted. `language: system` needs
+  # Distinct from the engine-spikes hooks above, which gate the one measurement crate left and
+  # stay until it is deleted. `language: system` needs
   # cargo (the version engine/rust-toolchain.toml pins) and `cargo install cargo-deny --locked`:
   # a missing tool fails the hook, it does not skip. Build output goes to
   # .claude/tmp/cargo-target/, never into the tree.

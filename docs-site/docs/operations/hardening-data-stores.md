@@ -134,8 +134,12 @@ To enable the security plugin in production (required if OpenSearch is exposed o
 # .env
 OPENSEARCH_DISABLE_SECURITY=false
 OPENSEARCH_ADMIN_PASSWORD=<strong-password>
+OPENSEARCH_USER=admin
+OPENSEARCH_PASSWORD=<the same strong password>
 OPENSEARCH_USE_TLS=true
 ```
+
+The backend signs in with `OPENSEARCH_USER` and `OPENSEARCH_PASSWORD`, which are empty by default so that an unconfigured install can never use a well-known credential. OpenSearch's own administrator is `admin`, with the password you set as `OPENSEARCH_ADMIN_PASSWORD`, so the two passwords must match. The installers generate them as different values, because the plugin is off by default.
 
 You will also need TLS certificates for inter-node transport. See the `deploy/compose/docker-compose.prod.yml` for the certificate path configuration.
 

@@ -77,6 +77,9 @@ services:
       - "127.0.0.1:${MINIO_PORT:-5178}:9000"
       - "127.0.0.1:${MINIO_CONSOLE_PORT:-5179}:9001"
     environment:
+      # Silo (unlike the MinIO it forked) refuses to start without a root user, and .env.example
+      # only carries the password; the backend and minio-init already fall back to minioadmin.
+      - MINIO_ROOT_USER=${MINIO_ROOT_USER:-minioadmin}
       # Server-side encryption at rest (AES-256-GCM)
       # Auto-encrypts all new objects. Existing unencrypted objects remain readable.
       # Key format: <key-name>:<base64-encoded-32-byte-key>

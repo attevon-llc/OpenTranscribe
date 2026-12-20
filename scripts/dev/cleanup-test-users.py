@@ -176,6 +176,11 @@ LLM_TEST_URL_PATTERNS = [
     'http://127.0.0.1:5199%',
 ]
 
+# The one test config that has no test hostname: the pipeline smoke's Anthropic connection
+# (leg llm-real) points at the public API and holds the encrypted real key, so it is keyed on its
+# unique name (backend/tests/e2e/test_full_pipeline_smoke.py) and swept like the URL rows.
+LLM_TEST_NAME_PATTERNS = ['Pipeline smoke Anthropic %']
+
 
 class UserRow(NamedTuple):
     """One matched candidate row — deliberately DB-agnostic so ``classify`` is pure."""
@@ -443,9 +448,9 @@ def _sweep_leaked_llm_configs(conn: Connection, *, execute: bool) -> None:
     rows = conn.execute(
         text(
             'SELECT id, name, base_url, is_active FROM user_llm_settings '
-            'WHERE base_url LIKE ANY(:patterns) ORDER BY id'
+            'WHERE base_url LIKE ANY(:patterns) OR name LIKE ANY(:names) ORDER BY id'
         ),
-        {'patterns': LLM_TEST_URL_PATTERNS},
+        {'patterns': LLM_TEST_URL_PATTERNS, 'names': LLM_TEST_NAME_PATTERNS},
     ).fetchall()
 
     if not rows:

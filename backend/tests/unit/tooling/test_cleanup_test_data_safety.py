@@ -684,6 +684,10 @@ _E2E_LITERAL_NOT_PERSISTED: dict[str, str] = {
         "an LLM config name; leaked configs are swept by base_url (llm-test-vllm) in "
         "cleanup-test-users.py, not by name"
     ),
+    "backend/tests/e2e/test_full_pipeline_smoke.py::Pipeline smoke Anthropic ": (
+        "an LLM config name; a leaked row holds the encrypted real key, so it is swept by NAME "
+        "(LLM_TEST_NAME_PATTERNS) in cleanup-test-users.py"
+    ),
     "backend/tests/e2e/test_chat_trace_panel.py::gh514-trace-e2e-": (
         "an LLM config name; swept by base_url (mock-llm) in cleanup-test-users.py"
     ),

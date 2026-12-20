@@ -111,6 +111,28 @@ def _collect_commands() -> list[tuple[str, list[str], str]]:
     ]
 
 
+_PER_FILE = re.compile(r'^\S+\.py: (\d+)$', re.MULTILINE)
+_NODE_ID = re.compile(r'^\S+\.py::\S', re.MULTILINE)
+_SUMMARY = re.compile(r'(?:(\d+)/)?(\d+) tests? collected')
+
+
+def _collected(output: str) -> int:
+    """Tests a ``--collect-only`` run collected, in whichever form its verbosity printed them.
+
+    ``backend/pyproject.toml`` addopts already has ``-q``, so ``-q`` here makes ``-qq``: one
+    ``file.py: N`` line per file. A single ``-q`` prints node ids, none prints ``N tests collected``
+    (``K/N`` when some were deselected: K were selected). Zero means nothing was collected.
+    """
+    per_file = _PER_FILE.findall(output)
+    if per_file:
+        return sum(int(n) for n in per_file)
+    node_ids = len(_NODE_ID.findall(output))
+    if node_ids:
+        return node_ids
+    summary = _SUMMARY.search(output)
+    return int(summary.group(1) or summary.group(2)) if summary else 0
+
+
 def collect(repo: Path, env: Mapping[str, str], run: Runner) -> Outcome:
     """The unit, integration and e2e suites collect without error and collect something."""
     python = str(repo / 'backend' / 'venv' / 'bin' / 'python')
@@ -125,11 +147,11 @@ def collect(repo: Path, env: Mapping[str, str], run: Runner) -> Outcome:
     red: list[str] = []
     counts: list[str] = []
     for suite, code, out in results:
-        found = re.search(r'(\d+) tests? collected', out)
-        if code != 0 or not found or int(found.group(1)) == 0:
+        found = _collected(out)
+        if code != 0 or found == 0:
             red.append(f'{suite} (exit {code}): {_tail(out)}')
         else:
-            counts.append(f'{suite} {found.group(1)}')
+            counts.append(f'{suite} {found}')
     return _fail('collect', red) if red else Outcome('collect', True, ', '.join(counts))
 
 

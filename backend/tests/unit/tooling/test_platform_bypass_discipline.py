@@ -139,6 +139,11 @@ ALLOWLIST: dict[str, str] = {
         "P: the inverse of the takedown above, same admin gate, state change only, no content "
         "returned"
     ),
+    "api/endpoints/takedown/admin_quarantine.py::remove_media_file": (
+        "P: the end of an upheld takedown, same admin gate as the takedown above; the service "
+        "refuses without an upheld notice link and while another hold covers the file, and the "
+        "response is counts and link uuids only, no tenant content"
+    ),
     "api/endpoints/auth/admin_group_mappings.py::_ldap_claims_for": (
         "N: reads the is_admin field of an LDAP probe result; not the User flag and not a "
         "content decision"

@@ -34,6 +34,11 @@ _TAKEDOWN_ACTION = (
     "The takedown action itself: it sets, clears and reconciles the flag. It decides nothing "
     "about what a read surface shows."
 )
+_TAKEDOWN_REMOVAL = (
+    "The removal of an upheld takedown (the end of the takedown, not a read surface): it asks "
+    "whether THIS file is quarantined with an upheld link, which the read rule's 'unavailable' "
+    "(quarantined OR trashed) cannot answer, and it must see the quarantined row to destroy it."
+)
 _REVIEW = (
     "A takedown review surface: it lists or acts on quarantined files on purpose, behind the "
     "platform or organization takedown authority."
@@ -60,6 +65,8 @@ ALLOWED: dict[str, str] = {
     "services/takedown/takedown_record_queries.py::is_quarantined": _TAKEDOWN_ACTION,
     "services/takedown/takedown_service.py::quarantine_file": _TAKEDOWN_ACTION,
     "services/takedown/takedown_service.py::release_file": _TAKEDOWN_ACTION,
+    "services/takedown/takedown_removal.py::remove_file": _TAKEDOWN_REMOVAL,
+    "services/takedown/takedown_record_queries.py::upheld_takedown_pred": _TAKEDOWN_REMOVAL,
     "services/takedown/takedown_authority.py::current_origin": _TAKEDOWN_ACTION,
     "services/takedown/takedown_authority.py::origin_after_release": _TAKEDOWN_ACTION,
     "services/takedown/takedown_notice_service.py::transition_link": _TAKEDOWN_ACTION,

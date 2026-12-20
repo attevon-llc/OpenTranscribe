@@ -165,6 +165,28 @@ def test_collect_runs_the_three_suites_and_counts_them() -> None:
 
 
 @pytest.mark.parametrize(
+    ("output", "expected"),
+    [
+        ("687 tests collected in 2.95s", 687),
+        ("3/10 tests collected (7 deselected) in 0.5s", 3),
+        ("tests/unit/a.py::test_x\ntests/unit/a.py::test_y[1]\ntests/unit/b.py::T::test_z\n", 3),
+        (
+            "organization-residue: not applicable\ntests/unit/a.py: 12\ntests/unit/b.py: 5\n\n-- Docs: x",
+            17,
+        ),
+        ("DeprecationWarning: tagMap is deprecated.\n\n-- Docs: https://docs.pytest.org", 0),
+    ],
+    ids=["summary", "summary-deselected", "node-ids", "per-file-counts", "nothing"],
+)
+def test_collect_counts_what_pytest_printed_in_every_verbosity(output: str, expected: int) -> None:
+    """The project's addopts has -q, so ``--collect-only -q`` prints counts per file or node ids."""
+    done = preflight.collect(REPO, {}, Fake(("pytest", 0, output)))
+    assert done.ok is (expected > 0), done
+    if expected:
+        assert done.detail == f"unit {expected}, integration {expected}, e2e {expected}"
+
+
+@pytest.mark.parametrize(
     ("rule", "named"),
     [
         (("tests/integration", 2, "ImportError while importing test module"), "integration"),

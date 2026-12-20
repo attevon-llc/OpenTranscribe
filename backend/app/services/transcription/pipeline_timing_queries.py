@@ -18,6 +18,9 @@ from sqlalchemy import tuple_
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
+from app.db.keyset import Keyset
+from app.db.keyset import after
+from app.db.keyset import split_page
 from app.models.media import MediaFile
 from app.models.pipeline_stage_record import PipelineStageRecord
 from app.models.pipeline_timing import FilePipelineTiming
@@ -29,16 +32,33 @@ def get_timing_by_task_id(db: Session, task_id: str) -> FilePipelineTiming | Non
     return db.query(FilePipelineTiming).filter(FilePipelineTiming.task_id == task_id).first()
 
 
+#: Newest first; ``task_id`` makes the order total, so rows tied on ``created_at`` neither repeat
+#: nor vanish between pages.
+TIMING_KEYSET = Keyset(
+    [FilePipelineTiming.created_at, FilePipelineTiming.task_id], ["desc", "desc"]
+)
+
+
 def list_recent_timing_rows(
-    db: Session, limit: int, user_id: int | None = None
+    db: Session, limit: int, user_id: int | None = None, cursor: str | None = None
 ) -> list[FilePipelineTiming]:
-    """The newest timing rows first, optionally one owner's."""
-    q = db.query(FilePipelineTiming).order_by(
-        FilePipelineTiming.created_at.desc(), FilePipelineTiming.task_id.desc()
-    )
+    """The newest ``limit`` timing rows first, optionally one owner's, after ``cursor``."""
+    stmt = select(FilePipelineTiming).order_by(*TIMING_KEYSET.order_by()).limit(limit)
     if user_id is not None:
-        q = q.filter(FilePipelineTiming.user_id == user_id)
-    return q.limit(limit).all()
+        stmt = stmt.where(FilePipelineTiming.user_id == user_id)
+    stmt = after(stmt, TIMING_KEYSET, TIMING_KEYSET.parse(cursor))
+    return list(db.execute(stmt).scalars().all())
+
+
+def list_timing_page(
+    db: Session, limit: int, cursor: str | None, user_id: int | None = None
+) -> tuple[list[FilePipelineTiming], str | None]:
+    """One keyset page and the cursor of the next (``None`` on the last).
+
+    Raises :class:`~app.db.keyset.InvalidCursorError` for a cursor this sort did not make.
+    """
+    rows = list_recent_timing_rows(db, limit + 1, user_id, cursor)
+    return split_page(rows, limit, TIMING_KEYSET)
 
 
 def timing_public_ids(

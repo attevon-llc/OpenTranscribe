@@ -10,6 +10,7 @@ from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import HTTPException
 from pydantic import BaseModel
+from pydantic import ConfigDict
 from pydantic import Field
 from sqlalchemy.orm import Session
 
@@ -266,10 +267,36 @@ def reset_engine_setting(
         logger.info("Admin %s reset engine setting %s to env/default", current_user.email, db_key)
 
 
-@router.get("/metrics")
+class EngineMetricsStatus(BaseModel):
+    """Whether per-worker engine metrics are collected (they are not)."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "metrics_collected": False,
+                "workers": {},
+                "detail": "Per-worker engine metrics are not collected.",
+            }
+        }
+    )
+
+    metrics_collected: bool
+    workers: dict[str, Any]
+    detail: str
+
+
+@router.get(
+    "/metrics",
+    response_model=EngineMetricsStatus,
+    summary="Engine metrics collection status",
+    responses={
+        401: {"description": "No valid session or token."},
+        403: {"description": "The caller is not a super administrator."},
+    },
+)
 def get_engine_metrics(
     current_user: models.User = Depends(get_current_active_superuser),
-) -> Any:
+) -> EngineMetricsStatus:
     """Report whether per-worker engine metrics are collected (they are not).
 
     This route used to read ``engine:metrics:<hostname>`` hashes from Redis, but no worker
@@ -281,11 +308,11 @@ def get_engine_metrics(
     runtime) and each Celery worker's ``WORKER_METRICS_PORT`` listener (per-task counts,
     runtime and queue wait). See Operations > Monitoring. No part of the UI calls this route.
     """
-    return {
-        "metrics_collected": False,
-        "workers": {},
-        "detail": (
+    return EngineMetricsStatus(
+        metrics_collected=False,
+        workers={},
+        detail=(
             "Per-worker engine metrics are not collected. Use the Prometheus endpoints "
             "(API /metrics and the Celery worker WORKER_METRICS_PORT listener)."
         ),
-    }
+    )

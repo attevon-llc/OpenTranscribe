@@ -141,8 +141,8 @@ TODAY = {
     "backup-db-roles": (
         ["BACKUP_OVERLAY_ENABLED=true", "POSTGRES_APP_USER=app"],
         [BASE, PROD, ENGINE_GPU, DB_ROLES, BACKUP],
-        [BASE, DEV, DB_ROLES, ENGINE_GPU],
-        [BASE, PROD, DB_ROLES, ENGINE_GPU],
+        [BASE, DEV, ENGINE_GPU, DB_ROLES],
+        [BASE, PROD, ENGINE_GPU, DB_ROLES],
     ),
 }
 

@@ -115,3 +115,60 @@ def test_every_footprint_has_a_declared_and_recorded_criterion(name: str) -> Non
     stage = (REPO_ROOT / "scripts" / "release" / "65-rehearse.sh").read_text()
     assert f"record {criterion} " in stage
     assert name in DATA.read_text()
+
+
+def _write_record_under(tmp_path: Path, namespace: str | None) -> list[str]:
+    """Run fpr_write_record with a docker stub that lists containers only for one compose project."""
+    stub_dir = tmp_path / "bin"
+    stub_dir.mkdir()
+    stub = stub_dir / "docker"
+    stub.write_text(
+        '#!/bin/bash\n[ "$1" = ps ] && case "$*" in\n'
+        "*label=com.docker.compose.project=ot-reltest-a-tiny*) echo c1; echo c2;; esac\nexit 0\n"
+    )
+    stub.chmod(0o755)
+    root = tmp_path / "root"
+    root.mkdir()
+    records = tmp_path / "rec.tsv"
+    env = {"PATH": f"{stub_dir}:/usr/bin:/bin"}
+    if namespace:
+        env["GR_SCENARIO_PROJECT"] = namespace
+    script = f'. "{ROW_LIB}"; fpr_write_record "{records}" tiny abc1234 "{root}"'
+    subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=True, env=env)
+    return records.read_text().splitlines()[1].split("\t")
+
+
+def test_record_counts_the_containers_of_the_scenario_project(tmp_path: Path) -> None:
+    row = _write_record_under(tmp_path, "ot-reltest-a-tiny")
+    assert int(row[1]) >= 1
+
+
+def test_fresh_install_does_not_hardcode_the_stock_project_for_its_record() -> None:
+    text = (REPO_ROOT / "scripts" / "release-tests" / "test-fresh-install.sh").read_text()
+    call = text[text.index("fpr_write_record") :].split("|| true", 1)[0]
+    assert "opentranscribe" not in call
+
+
+def test_publish_installs_the_round_records_where_the_generator_reads_them(tmp_path: Path) -> None:
+    records = _records(tmp_path, [("tiny", "9"), ("small", "12"), ("standard", "20")])
+    dest = tmp_path / "docs" / "_generated" / "footprints.tsv"
+    script = f'. "{ROW_LIB}"; fpr_publish "{records}" "{dest}"'
+    subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=True)
+    assert dest.read_text() == records.read_text()
+    page = tmp_path / "page.md"
+    assert _generate(tmp_path, records=dest).returncode == 0
+    assert "| 12 | 900 MB | 42 s | `abc1234` |" in page.read_text()
+
+
+def test_publish_refuses_a_missing_records_file(tmp_path: Path) -> None:
+    dest = tmp_path / "out" / "footprints.tsv"
+    script = f'. "{ROW_LIB}"; fpr_publish "{tmp_path / "none.tsv"}" "{dest}"'
+    result = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=False)
+    assert result.returncode != 0
+    assert not dest.exists()
+
+
+def test_rehearsal_publishes_the_records_and_regenerates_the_page() -> None:
+    stage = (REPO_ROOT / "scripts" / "release" / "65-rehearse.sh").read_text()
+    assert "fpr_publish" in stage
+    assert "generate-footprints-page.py" in stage

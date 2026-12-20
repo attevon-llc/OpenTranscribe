@@ -44,6 +44,7 @@ class _Module:
         self.rel = rel
         self.fixtures: list[tuple[ast.FunctionDef | ast.AsyncFunctionDef, str, bool]] = []
         self.requests: Counter[str] = Counter()
+        self.fixture_requests: Counter[str] = Counter()
         self.imported: set[str] = set()
         self.has_main = False
         self.plugins: set[str] = set()
@@ -78,6 +79,7 @@ class _Module:
             names = [n for n in names if n != name]
             if renamed:
                 self.requests[name] -= 1
+            self.fixture_requests.update(names)
             self.fixtures.append((node, name, autouse))
         self.requests.update(names)
 
@@ -103,13 +105,33 @@ def _visible(
     return p.name == 'conftest.py' and PurePosixPath(other.rel).is_relative_to(p.parent)
 
 
+def _is_plugin(mod: _Module, plugins: set[str]) -> bool:
+    dotted = PurePosixPath(mod.rel).with_suffix('').as_posix().replace('/', '.')
+    return any(dotted == p or dotted.endswith(f'.{p}') or p.endswith(f'.{dotted}') for p in plugins)
+
+
+def _requested_by_shared_fixture(
+    definer: _Module, name: str, mods: list[_Module], plugins: set[str]
+) -> bool:
+    """True when a plugin or enclosing-conftest fixture lists ``name`` as an argument.
+
+    pytest resolves a fixture's arguments from the requesting TEST's scope, so a shared
+    fixture asking for ``name`` reaches a local definition of it in any module that uses the
+    shared fixture.
+    """
+    return any(
+        m.fixture_requests[name] > 0 and (_is_plugin(m, plugins) or _under_conftest(m, definer))
+        for m in mods
+    )
+
+
 def _orphan_fixtures(mods: list[_Module]) -> list[Finding]:
     found: list[Finding] = []
     plugins = {p for m in mods for p in m.plugins}
     conftests = [m for m in mods if PurePosixPath(m.rel).name == 'conftest.py']
     for mod in mods:
         for node, name, autouse in mod.fixtures:
-            if autouse:
+            if autouse or _requested_by_shared_fixture(mod, node.name, mods, plugins):
                 continue
             if any(
                 m.requests[name] > 0

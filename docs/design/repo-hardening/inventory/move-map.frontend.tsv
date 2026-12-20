@@ -201,6 +201,7 @@ frontend/src/components/chat/ChatTracePanel.test.ts	keep	keep	-	-	-	proposed	-	c
 frontend/src/components/chat/ChatTracePanelTestHost.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/chat/ChatTraceTree.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/chat/ConversationListItem.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/chat/ConversationListItem.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/chat/FilePickerModal.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/chat/LargeSelectionWarningModal.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/chat/ModelSwitcher.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -437,6 +438,7 @@ frontend/src/components/notifications/NotificationRow.svelte	keep	keep	-	-	-	pro
 frontend/src/components/notifications/NotificationShell.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/notifications/NotificationsPanelBody.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/notifications/ProcessingJobCard.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/notifications/ProcessingJobCard.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/notifications/TaskStateGlyph.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/notifications/reducedMotion.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/percentDisplay.convention.test.ts	frontend/src/conventions/percentDisplay.convention.test.ts	move	FE-2	-	yes:own-location	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -444,6 +446,7 @@ frontend/src/components/placeholderCopy.convention.test.ts	frontend/src/conventi
 frontend/src/components/player/CLAUDE.md	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/player/CaptionOverlay.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/player/CaptionOverlay.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/player/FloatingPreviewPlayer.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/player/MediaControls.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/player/MediaPlayer.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/player/MiniPlayer.controls.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1327,6 +1330,7 @@ frontend/src/lib/chat/revealPacer.test.ts	keep	keep	-	-	-	proposed	-	confirmed (
 frontend/src/lib/chat/revealPacer.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/chat/scopeAvailability.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/chat/scopeAvailability.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/lib/chat/streamActions.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/lib/chat/streamActions.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/chat/streamReducer.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/chat/streamReducer.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -2056,6 +2060,8 @@ frontend/src/stores/network.ts	frontend/src/stores/app/network.ts	move	FE-2	-	no
 frontend/src/stores/notificationFrameFolds.ts	frontend/src/stores/notifications/notificationFrameFolds.ts	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/stores/notificationRetention.ts	frontend/src/stores/notifications/notificationRetention.ts	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/stores/notificationStorage.ts	frontend/src/stores/notifications/notificationStorage.ts	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/stores/notifications/notificationFrameFolds.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+frontend/src/stores/notifications/websocketNotifications.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/stores/notificationsPanel.test.ts	frontend/src/stores/notifications/notificationsPanel.test.ts	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/stores/notificationsPanel.ts	frontend/src/stores/notifications/notificationsPanel.ts	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/stores/pageStore.server.test.ts	frontend/src/stores/app/pageStore.server.test.ts	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)

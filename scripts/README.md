@@ -302,12 +302,15 @@ fails when it is stale.
 | `scripts/release-tests/provision-test-media.sh` | Provision the small real-speech clips both release scenarios upload. |
 | `scripts/release-tests/reap-abandoned-stacks.sh` | Tear down every release-test compose project whose recorded owner is no longer alive. |
 | `scripts/release-tests/rehearse-preflight.sh` | Refuse a rehearsal before it starts when the host holds residue every scenario's preflight refuses. |
+| `scripts/release-tests/selftest-backup-checks.sh` | Self-test for lib/backup-checks.sh: proves the encrypted-artifact check can FAIL. |
 | `scripts/release-tests/selftest-cleanup.sh` | Self-test for the release harness's own cleanup logic (issue #408). |
 | `scripts/release-tests/selftest-feature-checks.sh` | Self-test for lib/feature-checks.sh: proves each v0.6.0 rehearsal check can FAIL (task #14). |
+| `scripts/release-tests/selftest-offline.sh` | Self-test for scripts/release-tests/test-offline-install.sh (Scenario O), with a fake docker: no daemon, no network, no image. |
 | `scripts/release-tests/selftest-rollback-fault-injection.sh` | Self-test for the rollback tail's own failure detection (issue #598 §9.3). |
 | `scripts/release-tests/test-cold-model-download.sh` | test-cold-model-download.sh — Scenario D: model provisioning, from an EMPTY cache, on CPU, with the images being released. |
 | `scripts/release-tests/test-fresh-install.sh` | Scenario A — fresh-install via the one-liner setup script. |
 | `scripts/release-tests/test-lite-mode.sh` | Scenario C — lite-mode full pipeline rehearsal (mocked cloud ASR + mocked LLM). |
+| `scripts/release-tests/test-offline-install.sh` | Scenario O: install the offline package with no network and prove it runs (namespace ot-reltest-o). |
 | `scripts/release-tests/test-upgrade.sh` | Scenario B — in-place upgrade from the previous published release to this one. |
 
 ### `scripts/security/`

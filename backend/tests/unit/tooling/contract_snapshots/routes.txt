@@ -290,6 +290,7 @@ PUT	/api/admin/system/ai-summary	update_system_ai_summary_setting
 GET	/api/admin/files/quarantined	list_quarantined_files
 POST	/api/admin/files/{file_uuid}/quarantine	quarantine_media_file
 POST	/api/admin/files/{file_uuid}/release	release_media_file
+POST	/api/admin/files/{file_uuid}/remove	remove_media_file
 GET	/api/admin/holds	list_admin_holds
 GET	/api/admin/holds/files/search	search_admin_hold_files
 GET	/api/admin/holds/{hold_uuid}	get_admin_hold

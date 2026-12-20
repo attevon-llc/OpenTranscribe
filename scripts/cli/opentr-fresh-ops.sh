@@ -16,7 +16,6 @@ fresh_compose_chain() {
         chain="-f docker-compose.yml -f deploy/compose/docker-compose.prod.yml"
         [ "$(fresh_read_aux "$name" | grep -cx 'deploy/compose/docker-compose.local.yml')" -gt 0 ] && chain="$chain -f deploy/compose/docker-compose.local.yml"
     fi
-    [ -f "deploy/compose/docker-compose.gpu.yml" ] && chain="$chain -f deploy/compose/docker-compose.gpu.yml"
     while IFS= read -r aux; do
         case "$aux" in deploy/compose/docker-compose.prod.yml | deploy/compose/docker-compose.local.yml) continue ;; esac
         [ -n "$aux" ] && [ -f "$aux" ] && chain="$chain -f $aux"

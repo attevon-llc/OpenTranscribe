@@ -15,7 +15,6 @@ OpenTranscribe uses a base + override pattern. The main overlays:
 docker-compose.yml          # Base configuration (all environments)
 deploy/compose/dev/docker-compose.dev.yml # Development overrides (loaded by opentr.sh; source checkout only)
 deploy/compose/docker-compose.prod.yml     # Production overrides (Docker Hub images)
-deploy/compose/docker-compose.gpu.yml      # NVIDIA GPU reservation
 deploy/compose/docker-compose.lite.yml     # Lite (CPU-only, cloud ASR) images
 deploy/compose/docker-compose.engine-gpu.yml # GPU reservation for the ot-engine service (loaded when an NVIDIA runtime is present)
 deploy/compose/docker-compose.nginx.yml    # NGINX reverse proxy / HTTPS

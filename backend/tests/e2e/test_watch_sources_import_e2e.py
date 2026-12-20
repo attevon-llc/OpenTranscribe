@@ -27,7 +27,6 @@ from form_login import authenticated_app_page
 from form_login import logged_in_storage_state
 from playwright.sync_api import Page
 from playwright.sync_api import expect
-from test_watch_sources_e2e import _open_watch_sources
 from watch_seed import SEED_FILES
 from watch_seed import _delete_library_file
 from watch_seed import remove_imports
@@ -57,6 +56,17 @@ def seeded_bucket(backend_url: str):
     """A seeded throwaway bucket; the bucket and everything imported from it go on teardown."""
     with throwaway_bucket(backend_url) as bucket:
         yield bucket
+
+
+def _open_watch_sources(page: Page) -> None:
+    page.locator(".user-button").click()
+    settings_item = page.locator(".dropdown-menu .dropdown-item", has_text="Settings")
+    expect(settings_item.first).to_be_visible(timeout=5000)
+    settings_item.first.click()
+    expect(page.locator(".settings-modal")).to_be_visible(timeout=10000)
+    nav = page.locator(".settings-sidebar .nav-item", has_text="Watch Sources")
+    expect(nav.first).to_be_visible(timeout=8000)
+    nav.first.click()
 
 
 def _find_source(backend_url: str, headers: dict[str, str], name: str) -> dict:

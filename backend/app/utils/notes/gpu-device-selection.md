@@ -17,10 +17,9 @@ nvidia-smi calls 1. So `cuda:0` inside a container is already the operator's car
 while still reporting healthy. `scripts/release-tests/lib/env-template.sh` once wrote exactly this
 into a generated `.env` every service reads; the line is now a warning comment.
 
-**The one `count: all` reservation is `celery-cpu-worker`, and it holds no CUDA.** Its
-reservation is `capabilities: [utility]` only (`deploy/compose/docker-compose.gpu.yml`): the NVIDIA
-runtime mounts `nvidia-smi` and NVML for the GPU stats task and gives the process no compute
-context, so it sees every card to report without being able to run on one.
+**No service holds a `count: all` reservation.** The only GPU reservation is the engine's, one card named by
+`ENGINE_GPU_DEVICE_ID` (`deploy/compose/docker-compose.engine-gpu.yml`); the admin GPU panel reads each
+engine's card from the fleet registry and no Python service runs `nvidia-smi`.
 
 **`CUDA_DEVICE_ORDER=PCI_BUS_ID` makes a host index equal a CUDA ordinal** (issue #719; set as
 image ENV in `backend/Dockerfile.test`). CUDA's default `FASTEST_FIRST` does not match nvidia-smi

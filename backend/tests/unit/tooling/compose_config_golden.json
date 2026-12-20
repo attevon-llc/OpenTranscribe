@@ -1863,7 +1863,6 @@
  "dev-gpu-scale": {
   "services.backend.environment.OT_ENGINE_FLEET": "true",
   "services.celery-cloud-asr-worker.environment.OT_ENGINE_FLEET": "true",
-  "services.celery-cpu-worker.environment.ENGINE_GPU_CARDS": "",
   "services.celery-cpu-worker.environment.OT_ENGINE_FLEET": "true",
   "services.celery-download-worker.environment.OT_ENGINE_FLEET": "true",
   "services.celery-embedding-worker.environment.OT_ENGINE_FLEET": "true",

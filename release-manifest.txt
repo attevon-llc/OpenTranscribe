@@ -37,14 +37,12 @@
 # definitions every overlay merges on top of.
 docker-compose.yml
 deploy/compose/docker-compose.prod.yml
-deploy/compose/docker-compose.gpu.yml
 deploy/compose/docker-compose.gpu-scale.yml
 deploy/compose/docker-compose.nginx.yml
 deploy/compose/docker-compose.backup.yml	optional
 # The engine's GPU reservation. The engine itself (`ot-engine`) is a service of
 # docker-compose.yml and runs in every stack; this file adds the device reservation and is
-# loaded by opentranscribe.sh next to deploy/compose/docker-compose.gpu.yml,
-# never on a lite or --cpu install. Required, not optional: the engine is the only
+# loaded by opentranscribe.sh, never on a lite or --cpu install. Required, not optional: the engine is the only
 # processing path, and a 404 during `update-full` would leave a GPU host on the CPU profile.
 deploy/compose/docker-compose.engine-gpu.yml
 # Opt-in RAM-backed override for the `pipeline_scratch` cross-worker WAV handoff volume

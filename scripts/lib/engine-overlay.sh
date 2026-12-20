@@ -119,8 +119,8 @@ engine_export_card_identity() {
     [ -z "$forbidden" ] || export OT_ENGINE__GPU__FORBIDDEN="[$forbidden]"
 }
 
-# Everything the engine needs at start: the card, the secret, the models directory, and the GPU
-# and sweep files. Runs on every start, reset and rebuild, after add_gpu_overlay.
+# Everything the engine needs at start: the card, the secret, the models directory, and the sweep
+# file. Runs on every start, reset and rebuild, after add_gpu_overlay (which adds the GPU file).
 engine_configure() {
     export ENGINE_GPU_DEVICE_ID="${ENGINE_GPU_DEVICE_ID:-${GPU_DEVICE_ID:-1}}"
     local secret="${OT_ENGINE_SECRET_FILE:-$ENGINE_DEFAULT_SECRET}"
@@ -137,7 +137,6 @@ engine_configure() {
     if [ "${DOCKER_RUNTIME:-}" = "nvidia" ] && [ -f deploy/compose/docker-compose.engine-gpu.yml ]; then
         engine_check_gpu "$ENGINE_GPU_DEVICE_ID"
         engine_export_card_identity "$ENGINE_GPU_DEVICE_ID"
-        COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/docker-compose.engine-gpu.yml"
         echo "⚙️  engine on GPU $ENGINE_GPU_DEVICE_ID (deploy/compose/docker-compose.engine-gpu.yml)"
     else
         echo "⚙️  engine on CPU (cpu profile: no nvidia runtime, --cpu or lite)"

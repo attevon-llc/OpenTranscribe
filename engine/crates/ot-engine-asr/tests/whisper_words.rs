@@ -1,7 +1,6 @@
 //! The shared Whisper word module against faster-whisper 1.2.1's own functions.
 //!
-//! `fixtures/fw_words/words.json` and `speech_map.json` were written by
-//! `tools/engine-spikes/whisper-native/py/make_fixtures.py`, which runs faster-whisper's
+//! `fixtures/fw_words/words.json` and `speech_map.json` were written from faster-whisper's own
 //! `find_alignment`, `add_word_timestamps`, `merge_punctuations` and `SpeechTimestampsMap` with
 //! CTranslate2's `align` and the tokenizer replaced by planted values: 40 batches of windows,
 //! slow-speech and segment-start cases included.

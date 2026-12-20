@@ -4,7 +4,7 @@
 # WHY THIS FILE EXISTS
 #
 # Both scenarios used to hand-build `-f docker-compose.yml -f deploy/compose/docker-compose.prod.yml
-# [-f deploy/compose/docker-compose.gpu.yml]` from their own TEST_USE_GPU variable. That is a second
+# [-f deploy/compose/docker-compose.engine-gpu.yml]` from their own TEST_USE_GPU variable. That is a second
 # implementation of `opentranscribe.sh:get_compose_files()`, and it meant the shipped
 # selector — GPU vs CPU-only, nginx, scheduled backup — was never exercised by a release
 # gate. release-manifest.txt's own header records what that costs: a fresh install
@@ -78,7 +78,7 @@ cc_manifest_compose_overlays() {
 }
 
 # cc_expected_gpu_overlay INSTALL_DIR
-#   Echo the GPU overlay this HOST should get: "deploy/compose/docker-compose.gpu.yml", or "" for none.
+#   Echo the GPU overlay this HOST should get: "deploy/compose/docker-compose.engine-gpu.yml", or "" for none.
 #   Derived from two facts, not from get_compose_files(): the operator's opt-out and
 #   docker's advertised runtimes.
 cc_expected_gpu_overlay() {
@@ -101,7 +101,7 @@ cc_expected_gpu_overlay() {
     # SIGPIPE (141) and `pipefail` makes 141 the PIPELINE's status. A host that DOES advertise
     # the nvidia runtime then reads as one that does not, and this function is the ORACLE the
     # rehearsal's "GPU overlay matches this host's hardware" assertion compares against: it
-    # would expect `<none>` while `opentranscribe.sh` correctly resolved deploy/compose/docker-compose.gpu.yml,
+    # would expect `<none>` while `opentranscribe.sh` correctly resolved deploy/compose/docker-compose.engine-gpu.yml,
     # i.e. a rehearsal reporting a wrong verdict about GPU support on a GPU host.
     #
     # ⚠️ This is NOT made safe by `docker info` being small (1,609 B here, ~40x under the 64 KB
@@ -113,8 +113,8 @@ cc_expected_gpu_overlay() {
         echo ""; return 0
     fi
 
-    if [[ -f "$dir/deploy/compose/docker-compose.gpu.yml" ]]; then
-        echo "deploy/compose/docker-compose.gpu.yml"; return 0
+    if [[ -f "$dir/deploy/compose/docker-compose.engine-gpu.yml" ]]; then
+        echo "deploy/compose/docker-compose.engine-gpu.yml"; return 0
     fi
     echo ""
 }
@@ -211,7 +211,7 @@ cc_assert_chain() {
     local got_gpu="" got_nginx="" got_backup=""
     for f in "${files[@]}"; do
         case "$f" in
-            deploy/compose/docker-compose.gpu.yml) got_gpu="$f" ;;
+            deploy/compose/docker-compose.engine-gpu.yml) got_gpu="$f" ;;
             deploy/compose/docker-compose.nginx.yml) got_nginx="$f" ;;
             deploy/compose/docker-compose.backup.yml) got_backup="$f" ;;
         esac

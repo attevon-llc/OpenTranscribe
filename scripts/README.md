@@ -146,7 +146,7 @@ fails when it is stale.
 | `scripts/engine/engine-cargo-hook.sh` | Rust gates for the engine workspace (engine/): fmt, clippy, test, doc, deny, shear. |
 | `scripts/engine/engine-image-build.sh` | Build the engine image (engine/Dockerfile.prod). |
 | `scripts/engine/engine-smoke.sh` | Smoke check for the Rust engine (`ot-engine`) of an already-running stack (full-test-matrix.md, Stage 2, Cycle 2C). |
-| `scripts/engine/engine-spikes-gate.sh` | Rust gates for the engine spike workspace (tools/engine-spikes/): fmt, clippy, test, doc, deny, shear. |
+| `scripts/engine/engine-spikes-gate.sh` | Rust gates for the one remaining spike (tools/engine-spikes/, spike-diar): fmt, clippy, test, doc, deny, shear. |
 | `scripts/engine/engine-test-ffmpeg.sh` | Builds (once) and prints the path of the pinned FFmpeg the engine's tests run against. |
 | `scripts/engine/engine_probe_rss.py` | Host memory per in-flight engine job, sampled from ``/proc`` of the engine's container. |
 | `scripts/engine/engine_probes.py` | Probes of a running ot-engine: cancel latency, reattach, host memory per job, shadow diff. |

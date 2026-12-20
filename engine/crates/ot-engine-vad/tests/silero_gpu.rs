@@ -16,7 +16,6 @@
 
 #![expect(
     clippy::unwrap_used,
-    clippy::panic,
     reason = "helpers outside #[test] fns: any failure must fail the test"
 )]
 
@@ -24,12 +23,15 @@
 mod fixture;
 #[path = "common/pcm.rs"]
 mod pcm;
+#[path = "common/region_check.rs"]
+mod region_check;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ot_engine_vad::silero::{CHUNK_ROWS, SILERO_V6_FILE, SileroCuda, SileroV6};
 use ot_engine_vad::{RegionParams, VadFrames, VadModel, VadScan, regions};
+use ot_test_support::shared_gpu_leg::gpu_leg_enabled;
 
 const FRAME: usize = 512;
 
@@ -48,20 +50,8 @@ fn model_file() -> PathBuf {
 
 /// The device copy on the one allowed card, or `None` when the leg was not asked for.
 fn device() -> Option<Arc<SileroCuda>> {
-    if std::env::var("OT_VAD_REQUIRE_GPU").as_deref() != Ok("1") {
-        eprintln!("skipped: set OT_VAD_REQUIRE_GPU=1 to run the GPU VAD tests");
+    if !gpu_leg_enabled("OT_VAD_REQUIRE_GPU", "run the GPU VAD tests") {
         return None;
-    }
-    let visible = std::env::var("CUDA_VISIBLE_DEVICES").unwrap_or_default();
-    let cards: Vec<&str> = visible.split(',').map(str::trim).collect();
-    if visible.trim().is_empty()
-        || cards
-            .iter()
-            .any(|card| *card == "0" || card.parse::<u32>().is_err())
-    {
-        panic!(
-            "refused: CUDA_VISIBLE_DEVICES={visible:?} must name allowed cards only, never GPU 0"
-        );
     }
     Some(SileroCuda::open(&model_file(), 0).unwrap())
 }
@@ -112,12 +102,7 @@ fn the_card_meets_faster_whisper_on_sample_short() {
     let max_diff = worst(got, &fx.probs);
     eprintln!("sample_short: max |p - p_fw| = {max_diff:.3e}");
     assert!(max_diff <= 1e-4, "max |p - p_fw| = {max_diff}");
-    let frames = VadFrames::from_parts(got.to_vec(), fx.audio_samples, true);
-    for case in &fx.cases {
-        let want: Vec<_> = case.regions.iter().map(|r| r[0]..r[1]).collect();
-        let params = case.params.region_params();
-        assert_eq!(regions(&frames, &params), want, "regions for {params:?}");
-    }
+    region_check::assert_regions(&fx, got);
 }
 
 #[test]

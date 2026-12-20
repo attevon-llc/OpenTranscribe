@@ -22,14 +22,7 @@ yanked = "deny"
 unmaintained = "all"
 # Every entry silences a real advisory, so it states the finding, why it does not apply, the date
 # and what retires it.
-ignore = [
-  # 2026-12-05. `paste` is archived (unmaintained, not vulnerable): a proc-macro that only runs at
-  # compile time, reached through ct2rs 0.11.5 -> tokenizers 0.23.2, i.e. only by the opt-in
-  # CTranslate2 leg of the co-residency spike. Nothing of it ships: this workspace is never
-  # built into a product image. Retire when tokenizers moves to `pastey`, or when the engine
-  # drops the CTranslate2 bridge (the plan removes it once native Whisper passes its gate).
-  { id = "RUSTSEC-2024-0436", reason = "build-time proc-macro behind the opt-in CTranslate2 spike; retires with tokenizers or the bridge" },
-]
+ignore = []
 
 [licenses]
 # Permissive only: nothing here may carry a source-disclosure obligation into our binaries.
@@ -49,19 +42,6 @@ allow = [
   "Zlib",
 ]
 confidence-threshold = 0.9
-
-# WTFPL, accepted 2026-12-05 for the two ffmpeg-next binding crates (the spike's ot-demux child).
-# WTFPL is a permissive FSF-free licence. The libraries they bind are a separate matter: FFmpeg is
-# LGPL-2.1+ and the child must link it dynamically as a separate process (plan section 3.11.2);
-# `libav-build` here builds the default LGPL configuration, no GPL or nonfree flags.
-# RETIRE WHEN: the engine's demux is chosen (design (a) or (b)) and this workspace is deleted.
-[[licenses.exceptions]]
-crate = "ffmpeg-next"
-allow = ["WTFPL"]
-
-[[licenses.exceptions]]
-crate = "ffmpeg-sys-next"
-allow = ["WTFPL"]
 
 [licenses.private]
 # Workspace crates are `publish = false` (AGPL-3.0-only like the repo); they are not checked

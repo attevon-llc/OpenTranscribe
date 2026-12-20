@@ -24,3 +24,5 @@ futures-util.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["net", "time"] }
 tokio-tungstenite.workspace = true
+# The WAV reader (src/shared_wav.rs).
+hound.workspace = true

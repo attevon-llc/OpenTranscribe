@@ -35,7 +35,7 @@ mod native_gpu_support;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use native_gpu_support::{model_dir, number, open_card};
+use native_gpu_support::{model_dir, number, open_card, registry_on};
 use native_support::{Res, audio, batcher, descriptor, run, windows};
 use ot_engine_asr::testing::FakePcm;
 use ot_engine_asr::whisper::native::{
@@ -44,8 +44,7 @@ use ot_engine_asr::whisper::native::{
 use ot_engine_asr::{WindowResult, WindowSpec};
 use ot_engine_core::Class;
 use ot_engine_gpu::{
-    CudaDevice, EvictingGovernor, ModelId, ModelRegistry, ModelState, NvmlLib, NvmlSource,
-    RegistrySettings, Residency, SystemClock, VramBudget, VramProbe,
+    CudaDevice, ModelId, ModelRegistry, ModelState, NvmlLib, NvmlSource, Residency,
 };
 
 const MIB: u64 = 1024 * 1024;
@@ -113,22 +112,7 @@ impl Rig {
     fn start() -> Res<Self> {
         let card = Card::open()?;
         let dir = model_dir()?;
-        let budget = VramBudget {
-            vram_budget_mb: number("OT_ENGINE_TEST_BUDGET_MB", 5120)?,
-            headroom_mb: 256,
-            reserved_external_mb: 0,
-            pcm_arena_mb: 0,
-        };
-        let probe: Arc<dyn VramProbe> = card.device.clone();
-        let registry = ModelRegistry::new(
-            Arc::new(EvictingGovernor::new(budget, probe)?),
-            Arc::new(SystemClock),
-            RegistrySettings {
-                min_residency: Duration::ZERO,
-                load_wait: Duration::from_secs(60),
-                load_order: Vec::new(),
-            },
-        );
+        let registry = registry_on(card.device.clone())?;
         let on_fault: OnFault = Arc::new(|reason| eprintln!("FAULT: {reason}"));
         let whisper = NativeWhisper::start(
             descriptor()?,

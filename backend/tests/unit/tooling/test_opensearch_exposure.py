@@ -12,7 +12,7 @@ Parses every tracked `docker-compose*.yml` with PyYAML (these are ordinary YAML,
 not templates -- unlike nginx/site.conf.template, which is why a real YAML parser
 is used here instead of a hand-rolled one). For any file whose `services:` block
 defines a REAL `opensearch` service (not merely a `depends_on: {opensearch: ...}`
-reference -- deploy/compose/docker-compose.gpu.yml has exactly that shape and no
+reference -- deploy/compose/dev/docker-compose.pki-dev.yml names opensearch in a comment and has no
 `opensearch` service of its own), every `ports:` entry -- in both the short
 string form (`"127.0.0.1:5180:9200"`) and the long mapping form
 (`{published: ..., target: ...}`) -- must be loopback-bound.
@@ -39,7 +39,7 @@ def _compose_files() -> list[Path]:
 def _opensearch_service(compose_path: Path) -> dict[str, Any] | None:
     """The `opensearch` entry under `services:`, or None if this file declares no
     such service (a bare `depends_on: {opensearch: ...}` reference elsewhere in
-    the file does not count -- deploy/compose/docker-compose.gpu.yml is exactly that case
+    the file does not count -- deploy/compose/dev/docker-compose.pki-dev.yml is such a file
     and must be treated as "nothing to check", not "found, ports missing")."""
     data = yaml.safe_load(compose_path.read_text(encoding="utf-8"))
     services = (data or {}).get("services", {}) or {}
@@ -100,11 +100,11 @@ def test_every_opensearch_service_binds_ports_to_loopback_only():
     )
 
 
-def test_gpu_compose_has_no_standalone_opensearch_service():
-    """deploy/compose/docker-compose.gpu.yml has no `opensearch:` service of its own, only a
-    `depends_on: opensearch` reference -- confirming _opensearch_service correctly
+def test_pki_dev_compose_has_no_standalone_opensearch_service():
+    """deploy/compose/dev/docker-compose.pki-dev.yml has no `opensearch:` service of its own, only a
+    comment naming it -- confirming _opensearch_service correctly
     returns None for it rather than silently reporting nothing to check because of
     a parsing mismatch."""
-    path = REPO_ROOT / "deploy/compose/docker-compose.gpu.yml"
+    path = REPO_ROOT / "deploy/compose/dev/docker-compose.pki-dev.yml"
     assert path.exists()
     assert _opensearch_service(path) is None

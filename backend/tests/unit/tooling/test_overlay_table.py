@@ -114,6 +114,8 @@ def test_every_overlay_is_named_by_a_launcher() -> None:
         REPO_ROOT / "scripts" / "ops" / "opentr-offline.sh",
         REPO_ROOT / "scripts" / "bench" / "run_benchmark.py",
         *sorted((REPO_ROOT / "scripts" / "lib").glob("*.sh")),
+        # the rehearsal scenarios launch their own test overlays (offline-install adds the internal network)
+        *sorted((REPO_ROOT / "scripts" / "release-tests").glob("test-*.sh")),
     ]
     text = "\n".join(path.read_text(encoding="utf-8") for path in sources)
     for slot in "abc":  # embeddings-overlay.sh builds the slot's file name from the slot letter

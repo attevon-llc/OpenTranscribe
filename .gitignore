@@ -437,3 +437,6 @@ tools/engine-spikes/**/target/
 engine/target/
 # Local [patch] of upstream crates to local clones (engine/README.md)
 engine/.cargo/patches.local.toml
+
+# Local BuildKit caches (ffmpeg stages), see scripts/lib/ffmpeg-build-cache.sh
+.build-cache/

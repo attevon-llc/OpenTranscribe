@@ -97,6 +97,7 @@ fails when it is stale.
 | `scripts/build/build-windows-installer.sh` | OpenTranscribe Windows Installer Builder Creates a complete Windows installer package for offline deployment Usage: ./scripts/build/build-windows-installer.sh [version] [--local] |
 | `scripts/build/docker-build-push.sh` | Docker Build and Push Script for OpenTranscribe Quick fix for pushing Docker images to Docker Hub locally |
 | `scripts/build/docs-build.sh` | The docs-build pre-push hook and CI step: a Docusaurus production build of docs-site/. |
+| `scripts/build/ffmpeg-cache.sh` | Seed or inspect the local BuildKit cache that keeps the ffmpeg compile stages (backend, engine). |
 | `scripts/build/gen-engine-proto.sh` | Generate (or drift-check) the Python stubs of the ot-engine contract. |
 | `scripts/build/generate-acknowledgements.py` | Generate the acknowledgements page and the NOTICE block from ``credits.json``, and check them. |
 | `scripts/build/generate-architecture-diagrams.sh` | Regenerate the interactive architecture diagrams shown at /architecture on the docs site from their checked-in specs. |

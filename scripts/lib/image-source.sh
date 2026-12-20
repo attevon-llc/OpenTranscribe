@@ -24,6 +24,9 @@
 # Reads the globals parse_stack_options sets (BUILD_FLAG, NO_BUILD_FLAG, LOCAL_IMAGES_TAG,
 # PULL_FLAG, LITE_FLAG, DRY_RUN_FLAG) and ENVIRONMENT; sets COMPOSE_FILES and BUILD_CMD.
 
+# shellcheck source=scripts/lib/dev-image-share.sh
+source "$(dirname "${BASH_SOURCE[0]}")/dev-image-share.sh"
+
 IMAGE_SOURCE_NO_BUILD_FLAGS="--no-build --pull never"
 
 image_source_help() {
@@ -228,8 +231,8 @@ image_source_prepare() {
         return 0
     fi
     echo "🧱 Building only the dev-only images (${want[*]}); backend and engine are the ${LOCAL_IMAGES_TAG} legs"
-    # shellcheck disable=SC2086 # $1 is a pre-split `-f a.yml -f b.yml` word list that must split here
-    docker compose $1 build "${want[@]}" || {
+    # Once per pipeline run when OT_DEV_IMAGE_SHARE_KEY is set (scripts/lib/dev-image-share.sh).
+    dev_images_build "$1" "${want[@]}" || {
         echo "❌ building the dev-only images failed" >&2
         exit 1
     }

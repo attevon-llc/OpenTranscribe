@@ -695,6 +695,7 @@ frontend/src/components/settings/ServiceTokenSettings.svelte	keep	keep	-	-	-	pro
 frontend/src/components/settings/ServiceTokenSettings.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/SessionSettings.policy.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/SessionSettings.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/settings/SettingsModal.moduleSeams.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/settings/SettingsModalFrame.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/SettingsModalShell.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/SettingsModalShell.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -860,6 +861,17 @@ frontend/src/components/settings/searchSpaces/SpaceRunsPanel.svelte	keep	keep	-	
 frontend/src/components/settings/searchSpaces/SpacesPanel.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/searchSpaces/searchSpaces.css	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/settingsLoadingStates.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/settings/settingsModal/LockedSectionPane.svelte	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+frontend/src/components/settings/settingsModal/SectionEventStub.svelte	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+frontend/src/components/settings/settingsModal/SettingsAdminSections.svelte	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+frontend/src/components/settings/settingsModal/SettingsModalDialogs.svelte	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+frontend/src/components/settings/settingsModal/SettingsOrgSections.svelte	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+frontend/src/components/settings/settingsModal/SettingsUserSections.svelte	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+frontend/src/components/settings/settingsModal/closeFlow.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+frontend/src/components/settings/settingsModal/modalBadges.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+frontend/src/components/settings/settingsModal/modalView.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+frontend/src/components/settings/settingsModal/revealActiveNav.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+frontend/src/components/settings/settingsModal/sectionWarmup.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/settings/settingsTabsSticky.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/transcription/AccuracyAdvancedCards.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/transcription/CLAUDE.md	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)

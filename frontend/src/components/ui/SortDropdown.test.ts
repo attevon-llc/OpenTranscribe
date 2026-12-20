@@ -8,6 +8,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import SortDropdown, { type SortOption } from './SortDropdown.svelte';
 import { defined } from '$testMocks/defined';
+import { labelInNameMismatches } from '$testMocks/labelInName';
 
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
@@ -55,7 +56,7 @@ describe('SortDropdown', () => {
       },
     });
 
-    await fireEvent.click(screen.getByRole('button', { name: 'gallery.sort.label' }));
+    await fireEvent.click(screen.getByRole('button', { name: /^gallery\.sort\.label/ }));
 
     // The menu is portaled to <body> by anchoredPanel.
     const items = Array.from(document.querySelectorAll('.dropdown-item'));
@@ -76,7 +77,23 @@ describe('SortDropdown', () => {
     });
 
     expect(screen.getByText('gallery.sort.uploadDate')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'gallery.sort.label' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^gallery\.sort\.label/ })).toBeInTheDocument();
+  });
+
+  it('names the control with its visible current option (WCAG 2.5.3 Label in Name)', () => {
+    const { container } = render(SortDropdown, {
+      props: {
+        sortOptions: gallerySortOptions,
+        sortBy: 'upload_time',
+        sortOrder: 'desc',
+        ariaLabelKey: 'gallery.sort.label',
+      },
+    });
+
+    expect(
+      screen.getByRole('button', { name: 'gallery.sort.label: gallery.sort.uploadDate' })
+    ).toBeInTheDocument();
+    expect(labelInNameMismatches(container)).toEqual([]);
   });
 
   it('opens the menu on click and lists every option', async () => {
@@ -89,7 +106,7 @@ describe('SortDropdown', () => {
       },
     });
 
-    await fireEvent.click(screen.getByRole('button', { name: 'gallery.sort.label' }));
+    await fireEvent.click(screen.getByRole('button', { name: /^gallery\.sort\.label/ }));
 
     expect(screen.getByText('gallery.sort.filename')).toBeInTheDocument();
     expect(screen.getByText('gallery.sort.duration')).toBeInTheDocument();
@@ -109,7 +126,7 @@ describe('SortDropdown: choosing a direction', () => {
       events: { change: onChange },
     });
 
-    await fireEvent.click(screen.getByRole('button', { name: 'gallery.sort.label' }));
+    await fireEvent.click(screen.getByRole('button', { name: /^gallery\.sort\.label/ }));
     await fireEvent.click(
       screen.getByText('gallery.sort.uploadDate', { selector: '.option-label' })
     );
@@ -133,7 +150,7 @@ describe('SortDropdown: choosing a direction', () => {
       events: { change: onChange },
     });
 
-    await fireEvent.click(screen.getByRole('button', { name: 'gallery.sort.label' }));
+    await fireEvent.click(screen.getByRole('button', { name: /^gallery\.sort\.label/ }));
     await fireEvent.click(screen.getByText('gallery.sort.filename'));
 
     expect((defined(onChange.mock.calls[0])[0] as CustomEvent).detail).toEqual({
@@ -154,7 +171,7 @@ describe('SortDropdown: choosing a direction', () => {
       events: { change: onChange },
     });
 
-    await fireEvent.click(screen.getByRole('button', { name: 'gallery.sort.label' }));
+    await fireEvent.click(screen.getByRole('button', { name: /^gallery\.sort\.label/ }));
     await fireEvent.click(screen.getByText('gallery.sort.duration'));
 
     expect((defined(onChange.mock.calls[0])[0] as CustomEvent).detail).toEqual({
@@ -175,7 +192,7 @@ describe('SortDropdown: choosing a direction', () => {
       events: { change: onChange },
     });
 
-    await fireEvent.click(screen.getByRole('button', { name: 'search.sort.label' }));
+    await fireEvent.click(screen.getByRole('button', { name: /^search\.sort\.label/ }));
     // Click the already-active relevance option again.
     await fireEvent.click(screen.getByText('search.sort.relevance', { selector: '.option-label' }));
 
@@ -197,7 +214,7 @@ describe('SortDropdown: choosing a direction', () => {
       events: { change: onChange },
     });
 
-    await fireEvent.click(screen.getByRole('button', { name: 'search.sort.label' }));
+    await fireEvent.click(screen.getByRole('button', { name: /^search\.sort\.label/ }));
     await fireEvent.click(screen.getByText('gallery.sort.uploadDate'));
 
     expect((defined(onChange.mock.calls[0])[0] as CustomEvent).detail).toEqual({
@@ -270,7 +287,7 @@ describe('SortDropdown: direction arrows', () => {
       },
     });
 
-    await fireEvent.click(screen.getByRole('button', { name: 'gallery.sort.label' }));
+    await fireEvent.click(screen.getByRole('button', { name: /^gallery\.sort\.label/ }));
 
     const activeItem = screen
       .getByText('gallery.sort.filename', { selector: '.option-label' })
@@ -296,7 +313,7 @@ describe('SortDropdown: direction arrows', () => {
       },
     });
 
-    await fireEvent.click(screen.getByRole('button', { name: 'gallery.sort.label' }));
+    await fireEvent.click(screen.getByRole('button', { name: /^gallery\.sort\.label/ }));
 
     const activeItem = screen
       .getByText('gallery.sort.filename', { selector: '.option-label' })
@@ -316,7 +333,7 @@ describe('SortDropdown: direction arrows', () => {
       },
     });
 
-    await fireEvent.click(screen.getByRole('button', { name: 'search.sort.label' }));
+    await fireEvent.click(screen.getByRole('button', { name: /^search\.sort\.label/ }));
     // End-aligned (LTR: right edge): the menu's right edge lands on the trigger's right edge.
     const menu = document.querySelector('.dropdown-menu') as HTMLElement;
     expect(menu.style.left).toBe(`${TRIGGER_LEFT + TRIGGER_WIDTH - MENU_WIDTH}px`);
@@ -335,7 +352,7 @@ describe('SortDropdown: direction arrows', () => {
       },
     });
 
-    const trigger = screen.getByRole('button', { name: 'gallery.sort.label' });
+    const trigger = screen.getByRole('button', { name: /^gallery\.sort\.label/ });
     await fireEvent.click(trigger);
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
 

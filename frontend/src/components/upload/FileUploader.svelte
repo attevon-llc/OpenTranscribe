@@ -605,11 +605,6 @@
         on:click={() => goToStep(i)}
         disabled={i > maxStepReached}
         type="button"
-        aria-label={$t('uploader.stepAria', {
-          label: $t(step.labelKey),
-          step: i + 1,
-          total: activeSteps.length,
-        })}
         aria-current={currentStepIndex === i ? 'step' : undefined}
       >
         <span class="step-dot">

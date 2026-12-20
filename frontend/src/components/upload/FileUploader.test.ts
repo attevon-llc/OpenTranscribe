@@ -80,6 +80,7 @@ import { loadProtectedMediaAuthConfig } from '$lib/services/configService';
 import { capabilities, resetCapabilities } from '$stores/capabilities';
 import { mockAxios } from '$testMocks/serviceMocks';
 import { defined } from '$testMocks/defined';
+import { labelInNameMismatches } from '$testMocks/labelInName';
 
 const PREVIOUS_VALUES_KEY = 'opentr:uploadPreviousValues';
 
@@ -170,6 +171,17 @@ describe('file validation', () => {
 
     expect(container.querySelector('.error-msg')).toBeNull();
     expect((container.querySelector('.nav-next') as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+describe('step indicator', () => {
+  it('names every step by its visible number and label (WCAG 2.5.3)', async () => {
+    const { container } = render(FileUploader);
+    await waitFor(() => expect(container.querySelectorAll('.step-item')).toHaveLength(6));
+    for (const step of container.querySelectorAll('.step-item')) {
+      expect(step.hasAttribute('aria-label')).toBe(false);
+    }
+    expect(labelInNameMismatches(container)).toEqual([]);
   });
 });
 

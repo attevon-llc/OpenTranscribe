@@ -22,6 +22,7 @@ vi.mock('$lib/axios', () => ({ default: axiosMock }));
 
 import Page from './+page.svelte';
 import { defined } from '$testMocks/defined';
+import { labelInNameMismatches } from '$testMocks/labelInName';
 
 const DAY = 24 * 60 * 60 * 1000;
 const iso = (offsetMs: number) => new Date(Date.now() + offsetMs).toISOString();
@@ -172,6 +173,16 @@ describe('/trash page actions', () => {
         "This file's time in the trash has ended and it is being deleted."
       )
     );
+  });
+
+  it('names Delete forever and Restore with their visible words (WCAG 2.5.3)', async () => {
+    axiosMock.get.mockResolvedValue(pageOf([row()]));
+    const { container } = render(Page);
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    expect(screen.getByTestId('trash-purge').getAttribute('aria-label')).toBe(
+      'Delete forever: Weekly meeting'
+    );
+    expect(labelInNameMismatches(container)).toEqual([]);
   });
 
   it('Delete forever asks first, then calls the purge route', async () => {

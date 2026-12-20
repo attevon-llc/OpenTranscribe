@@ -23,6 +23,9 @@
   // Flower exposes task arguments (file/user IDs) and worker topology, so the
   // entry is admin-only. Cosmetic only — nginx auth_request is the real gate.
   $: isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
+  $: displayName = (user ? user.full_name : '') || $t('nav.user');
+  // First letter of the full name, upper-cased; "U" when the name is unknown.
+  $: initial = user?.full_name ? user.full_name.charAt(0).toUpperCase() : 'U';
   // A deployment may not run Flower at all; its auth probe then denies everyone.
   $: flowerEnabled = isCapabilityEnabled($capabilities, 'admin.flower');
 
@@ -123,20 +126,15 @@
     on:click={toggleDropdown}
     on:pointerenter={() => prefetchSettingsModal()}
     on:focus={() => prefetchSettingsModal()}
-    aria-label={$t('nav.userMenuTooltip')}
+    aria-label={`${displayName}, ${$t('nav.userMenuTooltip')}`}
     aria-haspopup="menu"
     aria-expanded={showDropdown}
     title={$t('nav.userMenuTooltip')}
   >
-    <div class="user-avatar">
-      <!-- First letter of full name as avatar -->
-      {#if user && user.full_name}
-        {user.full_name.charAt(0).toUpperCase()}
-      {:else}
-        U
-      {/if}
-    </div>
-    <span class="username">{user ? user.full_name : $t('nav.user')}</span>
+    <!-- The initial is drawn by CSS (attr(data-initial)), so the button's visible text is the
+         name alone and the aria-label can start with it (WCAG 2.5.3 Label in Name). -->
+    <div class="user-avatar" data-initial={initial} aria-hidden="true"></div>
+    <span class="username">{displayName}</span>
     {#if user?.auth_type === 'pki'}
       <div class="pki-badge" title={$t('nav.pkiAuthenticated')}>
         <svg class="shield-icon" viewBox="0 0 24 24" width="16" height="16">
@@ -303,6 +301,10 @@
     background-color: var(--primary-color);
     color: var(--text-on-solid);
     font-weight: var(--font-weight-semibold);
+  }
+
+  .user-avatar::before {
+    content: attr(data-initial);
   }
 
   .username {

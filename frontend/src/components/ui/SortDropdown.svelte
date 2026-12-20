@@ -87,7 +87,9 @@
     type="button"
     class="pill-chip sort-button"
     on:click={toggleDropdown}
-    aria-label={$t(ariaLabelKey)}
+    aria-label={currentOption
+      ? `${$t(ariaLabelKey)}: ${$t(currentOption.label)}`
+      : $t(ariaLabelKey)}
     aria-expanded={isOpen}
   >
     <!-- Sort icon -->

@@ -111,7 +111,7 @@ classification test on host ffmpeg, GLiNER weights missing.
 ./scripts/test/run-dev-tests.sh --full                       # container (default)
 ./scripts/test/run-integration-tests.sh --fresh v080t1       # container, image of otfresh-v080t1
 ./scripts/test/run-dev-tests.sh --backend-only --host-venv   # quick loop on backend/venv; NOT evidence
-GATE_GPU_DEVICE=2 ./scripts/test/run-integration-tests.sh    # GPU phases on card 2 (default 1; 0 refused)
+GATE_GPU_DEVICE=2 ./scripts/test/run-integration-tests.sh    # GPU phases on card 2 (default: the card the stack's engine runs on, else 1; 0 refused)
 ```
 
 - **Image.** `scripts/lib/gate-container.sh` (`gc_setup`) reads the image the stack's backend
@@ -204,7 +204,7 @@ GATE_GPU_DEVICE=2 ./scripts/test/run-integration-tests.sh    # GPU phases on car
   compose project or service, and a fixed name the artifact sweep can match. A new
   `docker run <stack image>` in a test or script needs the same two things.
 - **GPUs.** Only the two phases that can select `gpu` tests (the live integration lane and
-  GPU-marked) get `env OT_GC_GPU=<GATE_GPU_DEVICE>`, which becomes `--gpus "device=N"` (Docker
+  GPU-marked) get `env OT_GC_GPU=<GATE_GPU_DEVICE>` (unset: the card of the stack's `ot-engine` container, so its process is visible to the placement tests; else 1), which becomes `--gpus "device=N"` (Docker
   docs, "Resource constraints: GPUs"). Every other phase gets no `--gpus` and
   `NVIDIA_VISIBLE_DEVICES=void` (NVIDIA Container Toolkit: runc behaviour even under an
   nvidia default runtime). Any list naming GPU 0 is refused. Inside the container the card is

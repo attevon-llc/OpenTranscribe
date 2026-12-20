@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Support access, organization erasure and ownership transfer now require the organizations capability for everyone, including platform staff, and the member-erasure route no longer reveals whether a user id exists.
+
 ### Changed
 
 - **Faster installs and upgrades.** The one-line installer pulls the engine and backend images first, then the other images while the models download, and reports any image that failed by name. Engine model sets download three at a time (`OT_MODEL_PULL_JOBS`, `1` for the old one-at-a-time behaviour), the offline installer loads image archives three at a time (`OT_OFFLINE_LOAD_JOBS`), and the upgrade start polls backend readiness every second inside the same 15-minute limit. The engine, flower and docs health checks probe every 2 seconds while starting, so `up --wait` no longer waits out a full interval. `build-offline-package.sh` accepts `OFFLINE_MODEL_CACHE_SOURCE` to reuse an earlier model cache.

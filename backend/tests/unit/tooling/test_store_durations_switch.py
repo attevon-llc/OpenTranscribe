@@ -118,6 +118,18 @@ def test_the_e2e_phase_one_split_adds_store_durations_only_when_asked(tmp_path: 
     assert "--store-durations" not in without[-1]
 
 
+def test_the_e2e_runner_makes_the_durations_directory_only_when_storing(tmp_path: Path) -> None:
+    """Same D-026 defect as the gate: pytest-split writes the file and creates no directory."""
+    target = tmp_path / "fresh" / "durations" / "e2e-phase1.json"
+    base = {"E2E_PHASES": "phase1", "E2E_SPLIT": "1/2", "E2E_DURATIONS_PATH": str(target)}
+    (tmp_path / "off").mkdir()
+    _run_e2e(tmp_path / "off", base)
+    assert not target.parent.exists(), "a run without --store-durations must create nothing"
+    (tmp_path / "on").mkdir()
+    _run_e2e(tmp_path / "on", {**base, "OT_TEST_STORE_DURATIONS": "1"})
+    assert target.parent.is_dir()
+
+
 # ── the writer and the reader of .test-matrix/pipeline/durations.json ─────────────────────────
 
 durations = load("durations")

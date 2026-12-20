@@ -156,6 +156,7 @@ scripts/build-all.sh	scripts/build/build-all.sh	move	ROOT-3	-	y	proposed	-	confi
 scripts/build-elitr-question-set.py	DELETE	DELETE	ROOT-3	-	y	proposed	-	confirmed (git grep -lF basename and stem over all tracked files: only scripts/README.md, scripts/CLAUDE.md, guard baselines, dated plans, .gitleaksignore)
 scripts/build-offline-package.sh	scripts/build/build-offline-package.sh	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/build-windows-installer.sh	scripts/build/build-windows-installer.sh	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/build/ffmpeg-cache.sh	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/build/generate-queue-map.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 scripts/build/generate-readme-badges.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/build_probe_question_set.py	scripts/bench/build_probe_question_set.py	move	ROOT-3	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -454,6 +455,7 @@ scripts/lib/engine-patched-cargo.sh	DELETE	DELETE	RS-5	-	y	applied	replaced by c
 scripts/lib/engine-scale.sh	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/lib/engine-smoke-phase.sh	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/lib/env_reader.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/lib/ffmpeg-build-cache.sh	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/lib/fresh-images.sh	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/lib/fresh-prod.sh	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/lib/fresh-synonyms.sh	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)

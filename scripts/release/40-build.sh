@@ -39,6 +39,8 @@ NC='\033[0m'
 export STAGE_ID=build
 # shellcheck source=scripts/release/criteria-lib.sh
 source "$SCRIPT_DIR/criteria-lib.sh"
+# shellcheck source=scripts/lib/ffmpeg-build-cache.sh
+source "$REPO_ROOT/scripts/lib/ffmpeg-build-cache.sh"
 
 # Emits the criteria recorded SO FAR and exits the ORIGINAL code. Not
 # criteria_assert_all_checked: on an early exit the later criteria genuinely were not
@@ -249,6 +251,24 @@ if build_reuse_ok "$LEGS_FILE" "$LEGS_META"; then
     echo -e "${GREEN}build: reusing the ${legs_built} leg(s) built from this content (${LEGS_META}); RELEASE_BUILD_FORCE=1 rebuilds${NC}" >&2
 else
     echo -e "${BLUE}build: building (${build_reuse_why})${NC}" >&2
+fi
+
+# The ffmpeg compile (about 40 minutes) is kept in a local cache directory every leg with an ffmpeg
+# stage imports (scripts/lib/ffmpeg-build-cache.sh). Seeding it costs one compile on the container
+# builder, so it is opt-in here (OT_BUILD_FFMPEG_CACHE_SEED=true) or explicit
+# (scripts/build/ffmpeg-cache.sh seed); a failed seed is a warning, the legs still build normally.
+if [[ "$BUILD_REUSED" != "true" ]]; then
+    if [[ "${OT_BUILD_FFMPEG_CACHE_SEED:-false}" == "true" ]] &&
+        ! { ffmpeg_cache_current backend && ffmpeg_cache_current engine; }; then
+        ffmpeg_cache_seed >&2 || echo -e "${RED}ffmpeg cache: seeding failed; the legs build without it${NC}" >&2
+    fi
+    for ffmpeg_kind in backend engine; do
+        if ffmpeg_cache_current "$ffmpeg_kind"; then
+            echo -e "${BLUE}build: ffmpeg ${ffmpeg_kind} stage imports the local cache${NC}" >&2
+        else
+            echo -e "${BLUE}build: ffmpeg ${ffmpeg_kind} cache not current (scripts/build/ffmpeg-cache.sh seed)${NC}" >&2
+        fi
+    done
 fi
 
 # R4, OPT-IN and default OFF (measure the arm64 chain's length first; RELEASE_SPEED_PLAN R4):

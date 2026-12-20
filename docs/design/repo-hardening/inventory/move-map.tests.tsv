@@ -3989,6 +3989,7 @@ backend/tests/unit/tooling/test_engine_shear_every_workspace.py	keep	keep	-	-	-	
 backend/tests/unit/tooling/test_engine_test_gate_nextest.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_vram_sample.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_env_reference.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_ffmpeg_build_cache.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_first_party_imports_resolve.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_footprint_cli.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_footprint_rows.py	keep	keep	-	-	-	keep	-

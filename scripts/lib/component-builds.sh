@@ -13,6 +13,9 @@
 
 _BAKE_FILE="scripts/build/docker-bake.hcl"
 
+# shellcheck source=scripts/lib/ffmpeg-build-cache.sh
+source "$(dirname "${BASH_SOURCE[0]}")/ffmpeg-build-cache.sh"
+
 # Turn buildx-style words (the form build_identity_labels, build_cache_args, build_tag_args,
 # build_backend_identity_args and engine-image-build.sh --print-build-args print) into Bake
 # `--set <target>.<key>=<value>` overrides, one word per line on stdout.
@@ -97,13 +100,15 @@ build_one_leg() {
         extra_tags=("--tag" "${repo}:${VERSION_FULL}")
     fi
 
-    local identity_args cache_args
+    local identity_args cache_args ffmpeg_cache_args
     mapfile -t identity_args < <(build_identity_labels)
     mapfile -t cache_args < <(build_cache_args "${repo}" "${arch}")
+    # The local ffmpeg cache (scripts/lib/ffmpeg-build-cache.sh): an import only, never an export.
+    mapfile -t ffmpeg_cache_args < <(ffmpeg_cache_words "${component}")
 
     bake_leg "${target}" "${arch}" \
         "${identity_args[@]}" "${extra_words[@]}" \
-        --tag "${leg_tag}" "${extra_tags[@]}" "${cache_args[@]}" || return 1
+        --tag "${leg_tag}" "${extra_tags[@]}" "${cache_args[@]}" "${ffmpeg_cache_args[@]}" || return 1
 
     echo "${leg_tag}"
 }

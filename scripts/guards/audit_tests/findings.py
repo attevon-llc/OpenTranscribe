@@ -26,6 +26,8 @@ CATEGORIES = (
     'self-comparison',
     'sleep-sync',
     'skipped-test',
+    'orphan-fixture',
+    'orphan-helper',
 )
 
 

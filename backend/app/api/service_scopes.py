@@ -44,3 +44,5 @@ MediaDeleteUser = Annotated[User, Security(get_current_active_user, scopes=[SCOP
 
 #: ``refuse_under_support_grant`` for a submit route's ``dependencies=[...]``.
 media_submit_grant_refusal = Security(refuse_under_support_grant, scopes=[SCOPE_MEDIA_SUBMIT])
+#: The same for a delete route's ``dependencies=[...]``.
+media_delete_grant_refusal = Security(refuse_under_support_grant, scopes=[SCOPE_MEDIA_DELETE])

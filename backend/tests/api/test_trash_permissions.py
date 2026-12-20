@@ -4,11 +4,11 @@
 |---|---|---|---|
 | Trash, restore | owner | owner, or ``org:admin`` of the file's org | write reach |
 | List | own | own; ``org:admin`` the whole org trash | ``sees_all_in_scope`` |
-| Delete forever, empty | owner | ``org:admin`` only | write reach |
+| Delete forever, empty | owner | ``org:admin`` only | none under a grant |
 
 Sharing reaches nothing in the trash: an editor share can neither trash (issue #1103) nor see,
 restore or purge a trashed file. In multi-tenant mode a platform admin reaches a tenant's
-trash only through a support grant, and only a WRITE grant restores or purges.
+trash only through a support grant; only a WRITE grant restores, and no grant deletes forever.
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from fixtures.media_rows import add_collection_share
 from fixtures.media_rows import add_media_file
 from fixtures.media_rows import add_organization
 
+from app.models.audit_outbox import AuditOutbox
 from app.models.media import MediaFile
 from app.services.trash import trash_service
 
@@ -240,7 +241,7 @@ def test_a_read_grant_lists_the_tenant_trash_but_cannot_restore_or_purge(support
     assert _is_trashed(w.db, w.file)
 
 
-def test_a_write_grant_restores_and_purges_inside_its_tenant_only(support_world):
+def test_a_write_grant_restores_inside_its_tenant_only(support_world):
     w = support_world
     for f in (w.file, w.other_org_file):
         trash_service.trash_files(w.db, [f], actor=w.owner, request=None, bypass=None)
@@ -253,6 +254,43 @@ def test_a_write_grant_restores_and_purges_inside_its_tenant_only(support_world)
     assert other.status_code == 404
     restore = w.client.post(f"/api/files/{w.file.uuid}/restore", headers=headers)
     assert restore.status_code == 200, restore.text
-    w.client.delete(f"/api/files/{w.file.uuid}", headers=headers)
+
+
+def _trash_state(db, media_file) -> tuple[bool, object]:
+    """Whether the row exists and trashed, and the purge time marking it would have moved."""
+    db.expire_all()
+    row = db.get(MediaFile, media_file.id)
+    return (row is not None and row.deleted_at is not None, row.purge_after if row else None)
+
+
+def _outbox_count(db) -> int:
+    return int(db.query(AuditOutbox).count())
+
+
+def test_a_write_grant_cannot_delete_forever(support_world):
+    """Owner ruling 2026-12-20 (D-009): a grant never destroys tenant data, trash included."""
+    w = support_world
+    trash_service.trash_files(w.db, [w.file], actor=w.owner, request=None, bypass=None)
+    before, outbox = _trash_state(w.db, w.file), _outbox_count(w.db)
+    headers = w.with_grant(w.active_grant(level="write"))
+
     purge = w.client.delete(f"/api/files/{w.file.uuid}/purge", headers=headers)
-    assert purge.status_code == 202, purge.text
+
+    assert purge.status_code == 403, purge.text
+    assert purge.json()["detail"]["code"] == "support_grant_action_not_permitted"
+    assert _trash_state(w.db, w.file) == before
+    assert _outbox_count(w.db) == outbox
+
+
+def test_a_write_grant_cannot_empty_the_trash(support_world):
+    w = support_world
+    trash_service.trash_files(w.db, [w.file], actor=w.owner, request=None, bypass=None)
+    before, outbox = _trash_state(w.db, w.file), _outbox_count(w.db)
+    headers = w.with_grant(w.active_grant(level="write"))
+
+    empty = w.client.post("/api/files/trash/empty", headers=headers)
+
+    assert empty.status_code == 403, empty.text
+    assert empty.json()["detail"]["code"] == "support_grant_action_not_permitted"
+    assert _trash_state(w.db, w.file) == before
+    assert _outbox_count(w.db) == outbox

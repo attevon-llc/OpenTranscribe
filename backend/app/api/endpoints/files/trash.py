@@ -20,9 +20,11 @@ from fastapi import status
 from sqlalchemy.orm import Session
 
 from app.api.deps_context import get_current_context
+from app.api.deps_context import refuse_under_support_grant
 from app.api.endpoints.auth import get_current_active_user
 from app.api.service_scopes import MediaDeleteContext
 from app.api.service_scopes import MediaDeleteUser
+from app.api.service_scopes import media_delete_grant_refusal
 from app.core.exceptions import DomainError
 from app.core.exceptions import ResourceNotFoundError
 from app.db.base import get_db
@@ -136,7 +138,10 @@ def _not_in_trash_or_404(db: Session, file_uuid: str, ctx: RequestContext) -> No
 
 
 @router.delete(
-    "/{file_uuid}/purge", status_code=status.HTTP_202_ACCEPTED, response_model=TrashPurgeQueued
+    "/{file_uuid}/purge",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=TrashPurgeQueued,
+    dependencies=[media_delete_grant_refusal],
 )
 def purge_file(
     file_uuid: str,
@@ -145,7 +150,10 @@ def purge_file(
     _active: MediaDeleteUser,
     db: Session = Depends(get_db),
 ) -> TrashPurgeQueued:
-    """Delete a trashed file forever. 409 when it is not in the trash, held or under takedown."""
+    """Delete a trashed file forever. 409 when it is not in the trash, held or under takedown.
+
+    403 under a support-access grant: a grant never destroys tenant data (owner ruling D-009).
+    """
     try:
         file = trash_access.get_trashed_file(db, file_uuid, ctx)
     except ResourceNotFoundError:
@@ -171,7 +179,12 @@ def purge_file(
     return TrashPurgeQueued(queued=len(marked))
 
 
-@router.post("/trash/empty", status_code=status.HTTP_202_ACCEPTED, response_model=TrashPurgeQueued)
+@router.post(
+    "/trash/empty",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=TrashPurgeQueued,
+    dependencies=[Depends(refuse_under_support_grant)],
+)
 def empty_trash(
     request: Request,
     db: Session = Depends(get_db),
@@ -180,7 +193,8 @@ def empty_trash(
 ) -> TrashPurgeQueued:
     """Delete forever everything in the caller's trash they may purge (held files stay).
 
-    403 for an organization member: in an organization only an admin deletes forever.
+    403 for an organization member: in an organization only an admin deletes forever, and 403
+    under a support-access grant (owner ruling D-009).
     """
     trash_access.require_may_empty(ctx)
     candidates = [

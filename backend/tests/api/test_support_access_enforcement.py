@@ -290,6 +290,9 @@ _REFUSED: list[tuple[str, str, dict[str, Any] | None]] = [
     ("post", "/api/files/{file}/retry-summary", {}),
     ("post", "/api/files/batch-extract", {"file_uuids": []}),
     ("post", "/api/files/retroactive-auto-label", {}),
+    # Destroying tenant data is never a grant's job (owner ruling D-009, 2026-12-20).
+    ("delete", "/api/files/{file}/purge", None),
+    ("post", "/api/files/trash/empty", None),
 ]
 
 

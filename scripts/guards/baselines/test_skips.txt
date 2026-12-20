@@ -274,4 +274,3 @@ engine/crates/ot-spacy/tests/parity.rs	4	conditional skips, xfails and ignored t
 engine/crates/ot-spacy/tests/pipeline.rs	3	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 engine/crates/ot-whisper/tests/cross_bw_gpu.rs	2	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 engine/crates/ot-whisper/tests/staging_gpu.rs	2	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
-tools/engine-spikes/whisper-native/tests/gpu.rs	5	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall

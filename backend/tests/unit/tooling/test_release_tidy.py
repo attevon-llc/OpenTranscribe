@@ -278,16 +278,12 @@ def _keyed_dirs(repo: Path) -> dict[str, Path]:
     live = repo / ".claude/worktrees/live"
     _git(repo, "worktree", "add", "-q", "--detach", str(live))
     gone = "/nonexistent/removed-worktree"
-    crate = "tools/engine-spikes/whisper-native"
     base = repo / ".claude/tmp/cargo-target"
     dirs = {
         "live_hooks": base / f"hooks-{_key(live.resolve())}",
         "live_spikes": base / f"engine-spikes-{_key(live.resolve())}",
-        "live_whisper": base / f"whisper-native-{_key((live / crate).resolve())}",
-        "main_whisper": base / f"whisper-native-{_key((repo / crate).resolve())}",
         "stale_hooks": base / f"hooks-{_key(gone)}",
         "stale_spikes": base / f"engine-spikes-{_key(gone)}",
-        "stale_whisper": base / f"whisper-native-{_key(gone + '/' + crate)}",
         "other": base / "parakeet-b3",
         "not_a_key": base / "hooks-notahash",
     }
@@ -305,9 +301,9 @@ def test_a_dry_run_lists_stale_per_checkout_dirs_and_the_ones_it_keeps(
     proc, log = _run(repo, tmp_path)
 
     assert proc.returncode == 0, proc.stderr
-    for name in ("stale_hooks", "stale_spikes", "stale_whisper"):
+    for name in ("stale_hooks", "stale_spikes"):
         assert f"would cargo clean: {d[name]} (" in proc.stdout, name
-    for name in ("live_hooks", "live_spikes", "live_whisper", "main_whisper"):
+    for name in ("live_hooks", "live_spikes"):
         assert f"kept (its checkout exists): {d[name]}" in proc.stdout, name
     assert "parakeet-b3" not in proc.stdout and "hooks-notahash" not in proc.stdout
     assert not any(c.startswith("CARGO") for c in log.read_text().splitlines())
@@ -324,9 +320,7 @@ def test_yes_removes_only_the_dirs_of_checkouts_that_are_gone(repo: Path, tmp_pa
         for c in log.read_text().splitlines()
         if c.startswith("CARGO clean")
     ]
-    assert sorted(cleaned) == sorted(
-        str(d[n]) for n in ("stale_hooks", "stale_spikes", "stale_whisper")
-    )
+    assert sorted(cleaned) == sorted(str(d[n]) for n in ("stale_hooks", "stale_spikes"))
 
 
 @pytest.mark.unit

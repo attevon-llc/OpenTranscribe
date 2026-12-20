@@ -8,8 +8,6 @@ pub mod error;
 pub mod gpu;
 pub mod manifest;
 pub mod result;
-pub mod rttm;
-pub mod stats;
 pub mod vram;
 pub mod wav;
 

@@ -82,9 +82,12 @@ def _after(scenario: str, ids: list[str]) -> tuple[str, ...]:
 def scenario_legs(ids: list[str], template: Leg, *, prewarm: bool = False) -> list[Leg]:
     """One leg per scenario id, then ``rh-verdict`` after all of them.
 
-    ``prewarm`` makes every Scenario B leg depend on ``prewarm-from`` (the pre-pull of the upgrade
-    sources' images); ``expand`` sets it only when the table has that leg.
+    Every leg keeps the template's deps (``build`` and ``preflight``), so no scenario starts before
+    the images it rehearses exist. ``prewarm`` makes only the Scenario B legs also depend on
+    ``prewarm-from`` (the pre-pull of the upgrade sources' images); ``expand`` sets it only when
+    the table has that leg.
     """
+    base = tuple(d for d in template.deps if d != PREWARM)
     others = [s for s in ids if s.startswith('B-') and s != 'B-stock']
     old_blocks = {s: f'rh-b-{n}' for n, s in enumerate(others, start=1)}
 
@@ -96,7 +99,7 @@ def scenario_legs(ids: list[str], template: Leg, *, prewarm: bool = False) -> li
         resources: tuple[str, ...],
         expected_s: int,
         cpu: int,
-        deps: tuple[str, ...] = (),
+        deps: tuple[str, ...] = base,
     ) -> Leg:
         return dataclasses.replace(
             template,
@@ -123,7 +126,7 @@ def scenario_legs(ids: list[str], template: Leg, *, prewarm: bool = False) -> li
             _resources(s, old_blocks),
             _EXPECTED_S.get(s, _DEFAULT_EXPECTED_S),
             template.cpu,
-            (PREWARM,) if prewarm and s.startswith('B-') else (),
+            (*base, PREWARM) if prewarm and s.startswith('B-') else base,
         )
         for s in ids
     ]

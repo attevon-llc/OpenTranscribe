@@ -137,3 +137,11 @@ def test_gpu_resources_name_their_slot_count() -> None:
 
     assert [leg(*r).gpu_slots for r in ((), ("gpu",), ("gpu:3",), ("gpu:shards",))] == [0, 1, 3, 4]
     assert leg("gpu:2", "stock", "ports:a-1").singletons == ("stock", "ports:a-1")
+
+
+def test_scan_and_the_dependency_audit_never_reuse_a_pass_across_days() -> None:
+    """D-014: advisory databases change daily; test-matrix.sh never reuses leg 1.9 either."""
+    table = model.load(PIPELINE / "legs.toml")
+    assert table.legs["scan"].env_class == "scan"
+    assert table.legs["scan"].cacheable
+    assert not table.legs["1.9"].cacheable

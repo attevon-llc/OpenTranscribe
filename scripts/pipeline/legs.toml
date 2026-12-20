@@ -21,7 +21,8 @@
 #   contract     standard (0 pass, 3 blocked, 4 abort, 5 not measured, 70 harness failed) or
 #                smoke (0 pass, 4 not measured)
 #   inputs       what a result-reuse key covers: L1 tree, L2 input_globs, S tree plus images, none
-#   env_class    python | node | rust | hooks | stack | none (the key's toolchain fingerprint)
+#   env_class    python | node | rust | hooks | stack | scan | none (the key's toolchain fingerprint;
+#                scan adds the scanner versions and the UTC day, so a scan PASS never crosses a day)
 #   cacheable    false: the leg reads state outside the tree and always runs
 #   pending      the reason the leg cannot run yet; it is reported NOT-RUN, never PASS
 #   proof_env    VAR = leg: when that leg passed in this run on a clean tree, VAR names this
@@ -131,6 +132,8 @@ description = "dependency advisory audit"
 command = 'python3 scripts/security/dependency-audit.py'
 modes = ["prep", "round"]
 cpu = 2
+# The advisory databases it asks change daily (test-matrix.sh never reuses it either).
+cacheable = false
 expected_s = 20
 timeout_s = 600
 
@@ -207,7 +210,7 @@ deps = ["build"]
 cpu = 2
 track = "D"
 inputs = "S"
-env_class = "stack"
+env_class = "scan"
 expected_s = 348
 timeout_s = 3600
 

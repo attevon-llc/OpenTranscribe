@@ -25,7 +25,8 @@ MODES = ('check', 'prep', 'round')
 CONTRACTS = ('standard', 'smoke')
 #: What a leg's result-reuse key covers: the whole tree, declared globs, tree plus image ids.
 INPUT_CLASSES = ('L1', 'L2', 'S', 'none')
-ENV_CLASSES = ('python', 'node', 'rust', 'hooks', 'stack', 'none')
+#: ``scan`` keys on the scanner versions and the UTC day (cache.py), so a scan PASS ages out daily.
+ENV_CLASSES = ('python', 'node', 'rust', 'hooks', 'stack', 'scan', 'none')
 #: Exclusive resources a leg may hold. ``ports:<block>`` is checked by pattern.
 SINGLETONS = ('stock', 'docker-build', 'browser', 'release-gate')
 #: ``gpu`` is one engine slot, ``gpu:N`` one slot on each of N distinct booked cards (a leg that

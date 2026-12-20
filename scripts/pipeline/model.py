@@ -25,13 +25,17 @@ MODES = ('check', 'prep', 'round')
 CONTRACTS = ('standard', 'smoke')
 #: What a leg's result-reuse key covers: the whole tree, declared globs, tree plus image ids.
 INPUT_CLASSES = ('L1', 'L2', 'S', 'none')
-ENV_CLASSES = ('python', 'node', 'rust', 'hooks', 'stack', 'none')
+#: ``scan`` keys on the scanner versions and the UTC day (cache.py), so a scan PASS ages out daily.
+ENV_CLASSES = ('python', 'node', 'rust', 'hooks', 'stack', 'scan', 'none')
 #: Exclusive resources a leg may hold. ``ports:<block>`` is checked by pattern.
 SINGLETONS = ('stock', 'docker-build', 'browser', 'release-gate')
-#: ``gpu`` is one engine slot, ``gpu:N`` N slots on the booked cards (any cards, a card may give
-#: several), ``gpu:shards`` the largest of :data:`SHARD_COUNTS` the pool holds (the sharded
-#: ``test`` leg, scripts/release/test-shards.sh).
-_GPU = re.compile(r'gpu(?::([1-9][0-9]*|shards))?')
+#: ``gpu`` is one engine slot, ``gpu:N`` one slot on each of N distinct booked cards (a leg that
+#: tests N cards; never placed on fewer), ``gpu:shards`` the largest of :data:`SHARD_COUNTS` slots
+#: the pool holds, several on one card allowed (the sharded ``test`` leg,
+#: scripts/release/test-shards.sh), ``gpu:card+1`` every slot of one card plus one slot on another
+#: (a process that takes most of a card's memory, such as a vLLM, beside an engine).
+_GPU = re.compile(r'gpu(?::([1-9][0-9]*|shards|card\+1))?')
+WHOLE_CARD = 'gpu:card+1'
 SHARD_COUNTS = (4, 2, 1)
 PLACEHOLDERS = ('version', 'head')
 #: A group leg runs no command: it passes when every pre-commit hook shard of its stage passed.
@@ -114,12 +118,22 @@ class Leg:
         return 'gpu:shards' in self.resources
 
     @property
+    def whole_card(self) -> bool:
+        """True for ``gpu:card+1``: the pool grants every slot of one card plus one of another."""
+        return WHOLE_CARD in self.resources
+
+    @property
     def gpu_slots(self) -> int:
-        """The GPU slots the leg asks for (``gpu:shards`` asks for the most it can use)."""
+        """The GPU slots the leg asks for (``gpu:shards`` asks for the most it can use).
+
+        ``gpu:card+1`` answers its least, two (a card's size is the pool's to say).
+        """
         for res in self.resources:
             found = _GPU.fullmatch(res)
             if found:
                 count = found.group(1)
+                if count == 'card+1':
+                    return 2
                 return max(SHARD_COUNTS) if count == 'shards' else int(count or 1)
         return 0
 
@@ -283,7 +297,7 @@ def _resource_problems(leg: Leg, table: Table) -> list[str]:
         if res not in SINGLETONS and not _GPU.fullmatch(res) and not _PORTS.fullmatch(res)
     ]
     if sum(bool(_GPU.fullmatch(r)) for r in leg.resources) > 1:
-        found.append(f'{where}: name one GPU resource (gpu, gpu:N or gpu:shards)')
+        found.append(f'{where}: name one GPU resource (gpu, gpu:N, gpu:shards or gpu:card+1)')
     if leg.track is not None:
         track = table.tracks.get(leg.track)
         if track is None:

@@ -107,10 +107,17 @@ def test_gpu_legs_never_exceed_the_slots(tmp_path: Path) -> None:
 
 
 def test_a_two_card_leg_on_one_booked_card_is_not_run(tmp_path: Path) -> None:
-    """``gpu:2`` asks two slots; one booked card with one slot never fits it."""
+    """``gpu:2`` asks two distinct cards; one booked card never fits it, whatever its slots."""
     got = _run(tmp_path, _leg("pair", resources=["gpu:2"]), gpu={"1": 1})
     assert got["pair"].verdict == V.NOT_RUN
-    assert "needs 2 GPU slot(s); 1 slot(s) booked" in got["pair"].note
+    assert "needs 2 distinct GPU card(s); 1 card(s) booked" in got["pair"].note
+
+
+def test_a_two_card_leg_is_never_placed_on_two_slots_of_one_card(tmp_path: Path) -> None:
+    """D-013: an A6000 gives three slots, and two of them are still one card."""
+    got = _run(tmp_path, _leg("pair", resources=["gpu:2"]), gpu={"1": 3})
+    assert got["pair"].verdict == V.NOT_RUN
+    assert "needs 2 distinct GPU card(s); 1 card(s) booked" in got["pair"].note
 
 
 def _env_of(tmp_path: Path, name: str, *names: str) -> list[str]:
@@ -124,12 +131,13 @@ def _dump(name: str, tmp_path: Path, *names: str) -> str:
 SHARD_VARS = ("OT_TEST_SHARDS", "OT_TEST_SHARD_CARDS", "OT_TEST_DURATIONS_DIR")
 
 
-def test_gpu_n_takes_slots_on_any_cards(tmp_path: Path) -> None:
+def test_gpu_n_takes_one_slot_on_each_of_n_distinct_cards(tmp_path: Path) -> None:
     leg = _leg("pair", _dump("pair", tmp_path, "OT_PIPELINE_GPU_CARDS"), resources=["gpu:2"])
     got = _run(tmp_path, leg, gpu={"1": 1, "2": 3})
     assert got["pair"].verdict == V.PASS
-    assert _env_of(tmp_path, "pair", "OT_PIPELINE_GPU_CARDS") == ["2"]
-    assert [r for r in got["pair"].resources.split() if r.startswith("gpu")] == ["gpu:2", "gpu:2"]
+    assert sorted(_env_of(tmp_path, "pair", "OT_PIPELINE_GPU_CARDS")[0].split()) == ["1", "2"]
+    gpus = sorted(r for r in got["pair"].resources.split() if r.startswith("gpu"))
+    assert gpus == ["gpu:1", "gpu:2"]
 
 
 def _sharded(tmp_path: Path, gpu: dict[str, int]) -> tuple[Any, list[str]]:
@@ -387,3 +395,31 @@ def test_gpu_pool_slots_override_wins_and_one_card_legs_get_the_helm_uuid(tmp_pa
     env = runner.leg_env({}, "rehearse", tmp_path, "otp-x", ("2",), {"2": "GPU-c"}, 0)
     assert env["OT_HELM_GPU_UUID"] == "GPU-c"
     assert "OT_TEST_SHARDS" not in env
+
+
+def test_a_whole_card_leg_takes_every_slot_of_one_card_and_one_slot_of_another(
+    tmp_path: Path,
+) -> None:
+    """D-015: vLLM takes 0.85 of its card, so the LLM leg must hold every slot of that card."""
+    table = model.load(write_table(tmp_path / "legs.toml", _leg("llm", resources=["gpu:card+1"])))
+    leg = table.legs["llm"]
+    pool = scheduler.ResourcePool(table.tracks, {"1": 1, "2": 3})
+    grant = pool.try_acquire(leg)
+    assert grant is not None
+    assert grant.cards == ("1", "2", "2", "2"), "the one-slot card first, then the whole card"
+    other = model.Leg("g", "", "true", ("check",), 10, 1, resources=("gpu",))
+    assert pool.try_acquire(other) is None, "no slot of either card is left for another leg"
+    env = runner.leg_env({}, "llm", tmp_path, "otp-x", grant.cards, {}, 0)
+    assert env["OT_PIPELINE_GPU_CARDS"] == "1 2"
+    pool = scheduler.ResourcePool(table.tracks, {"1": 2, "2": 3})
+    busy = pool.try_acquire(other)
+    assert busy is not None and busy.cards == ("2",)
+    grant = pool.try_acquire(leg)
+    assert grant is not None
+    assert grant.cards == ("2", "1", "1"), "a card with a slot in use is never the whole card"
+
+
+def test_a_whole_card_leg_on_one_booked_card_is_not_run(tmp_path: Path) -> None:
+    got = _run(tmp_path, _leg("llm", resources=["gpu:card+1"]), gpu={"1": 3})
+    assert got["llm"].verdict == V.NOT_RUN
+    assert "a whole GPU card plus one slot on another card; 1 card(s) booked" in got["llm"].note

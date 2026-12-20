@@ -31,18 +31,19 @@ def _select(*paths: str) -> set[str]:
 
 
 def test_an_engine_source_change_selects_only_the_engine_legs() -> None:
-    assert _select("engine/crates/x/src/lib.rs") == HOOKS | {"check-engine"}
+    """The engine's checks are its pre-commit hooks (fmt, clippy, test ...), which check-hooks runs."""
+    assert _select("engine/crates/x/src/lib.rs") == HOOKS
 
 
 def test_a_lock_file_selects_the_whole_area() -> None:
     assert _select("frontend/package-lock.json") == HOOKS | {"check-vitest"}
     assert _select("backend/requirements.txt") == HOOKS | {"check-backend", "1.8"}
-    assert _select("engine/Cargo.lock") == HOOKS | {"check-engine"}
+    assert _select("engine/Cargo.lock") == HOOKS
 
 
 def test_a_global_path_with_no_area_selects_every_area() -> None:
     assert _select(".pre-commit-config.yaml") == impact.load().known_legs()
-    assert {"check-backend", "check-vitest", "check-engine", "1.6"} <= _select("scripts/lib/x.sh")
+    assert {"check-backend", "check-vitest", "1.6"} <= _select("scripts/lib/x.sh")
 
 
 def test_a_path_that_matches_nothing_selects_its_top_folders_full_set() -> None:
@@ -105,16 +106,16 @@ def test_changed_paths_count_commits_dirty_edits_untracked_and_deletions(tmp_pat
     assert impact.existing(paths, repo) == ["engine/a.rs", "new.txt"]
 
 
-def test_every_check_leg_is_in_the_map_and_the_engine_leg_is_marked_honestly() -> None:
+def test_every_check_leg_is_in_the_map_and_none_is_a_placeholder() -> None:
+    """D-017: a leg that can never run (``pending``) is dead code, not a check."""
     table = model.load(PIPELINE / "legs.toml")
-    known = impact.load().known_legs()
+    loaded = impact.load()
+    known = loaded.known_legs()
     check = list(table.in_mode("check"))
     assert {leg.id for leg in check} >= {"check-hooks", "check-backend", "check-vitest"}
     assert [leg.id for leg in check if leg.id not in known] == []
-    hook = (ROOT / "scripts/engine/engine-cargo-hook.sh").read_text(encoding="utf-8")
-    has_arm = "    rdeps) " in hook
-    engine = table.legs["check-engine"]
-    assert (engine.pending is None) == has_arm, "check-engine's pending must follow the hook's arm"
+    assert [leg.id for leg in check if leg.pending] == []
+    assert known <= set(table.legs) | {impact.HOOKS_LEG}, known - set(table.legs)
 
 
 @pytest.mark.parametrize("leg", ["check-hooks", "check-vitest"])
@@ -165,6 +166,6 @@ def test_check_leaves_the_result_store_untouched(tmp_path: Path) -> None:
 
 def test_a_leg_the_map_does_not_name_is_never_filtered_out() -> None:
     loaded = impact.load()
-    ids = ["check-engine", "check-hooks", "my-own-leg"]
+    ids = ["check-backend", "check-hooks", "my-own-leg"]
     assert impact.restrict(ids, ["frontend/src/a.ts"], loaded) == ["check-hooks", "my-own-leg"]
     assert impact.restrict(ids, [], loaded) == ["my-own-leg"]

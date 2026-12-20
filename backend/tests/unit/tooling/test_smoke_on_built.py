@@ -52,6 +52,15 @@ def test_the_granted_cards_reach_the_gpu_scale_stack() -> None:
     assert "ENGINE_GPU_DEVICE_IDS=1,2" in out
 
 
+def test_gpu_scale_on_fewer_than_two_cards_is_not_measured() -> None:
+    """D-013: ``--gpu-scale`` on one card passes the smoke without testing more than one card."""
+    for cards in ("1", "2 2", ""):
+        got = _run("2b", "v1", "--dry-run", env={"OT_PIPELINE_GPU_CARDS": cards})
+        assert got.returncode == 4, (cards, got.stdout)
+        assert "not measured" in got.stderr
+    assert _run("2b", "v1", "--dry-run", env={"OT_PIPELINE_GPU_CARDS": "1 2"}).returncode == 0
+
+
 def test_misuse_exits_2() -> None:
     assert _run("2z", "v1").returncode == 2
     assert _run("2b").returncode == 2

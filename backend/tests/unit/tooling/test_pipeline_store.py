@@ -7,6 +7,7 @@ throwaway git repository, with the result store in a scratch folder.
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 import os
 import subprocess
 from pathlib import Path
@@ -170,3 +171,38 @@ def test_no_reuse_runs_the_leg_and_still_records_its_pass(
     timeline = (tmp_path / "run2" / "timeline.tsv").read_text(encoding="utf-8")
     assert "REUSED" not in timeline
     assert "PASS" in timeline
+
+
+class _Clock:
+    """A stand-in for ``cache.dt``: ``datetime.now`` answers a fixed UTC instant."""
+
+    UTC = dt.UTC
+
+    def __init__(self, when: dt.datetime) -> None:
+        moment = when
+
+        class _DateTime:
+            @staticmethod
+            def now(tz: dt.tzinfo | None = None) -> dt.datetime:
+                return moment
+
+        self.datetime = _DateTime
+
+
+def test_a_scan_leg_key_moves_with_the_utc_day(
+    tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D-014: an advisory verdict ages daily, so the key of a ``scan`` leg must not cross days."""
+    legs = _leg("scan", "scripts/leg.sh") + 'env_class = "scan"\n'
+    leg = model.load(write_table(tmp_path / "legs.toml", legs)).legs["scan"]
+    store = _store(repo, tmp_path / "run")
+
+    def key_on(day: int, hour: int) -> str:
+        when = dt.datetime(2026, 12, day, hour, 0, tzinfo=dt.UTC)
+        monkeypatch.setattr(cache, "dt", _Clock(when))
+        key = store.key(leg, "scripts/leg.sh")
+        assert key
+        return str(key)
+
+    assert key_on(20, 1) == key_on(20, 23), "the same UTC day keeps the key (the control)"
+    assert key_on(20, 23) != key_on(21, 0)

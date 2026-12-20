@@ -98,6 +98,8 @@ class ResourcePool:
 
     def slots_for(self, leg: Leg) -> int:
         """The slots the leg takes: its ``gpu:N``, or for ``gpu:shards`` 4, 2 or 1 by the pool."""
+        if leg.whole_card:
+            return 1 + max(self._gpu_total.values(), default=0)
         if not leg.sharded:
             return leg.gpu_slots
         total = sum(self._gpu_total.values())
@@ -119,16 +121,51 @@ class ResourcePool:
     def never_fits(self, leg: Leg) -> str | None:
         """Why the leg could not start even on an idle pool, or None."""
         total = sum(self._gpu_total.values())
+        cards = sum(1 for n in self._gpu_total.values() if n > 0)
+        if leg.whole_card:
+            if cards < 2:
+                return (
+                    f'needs a whole GPU card plus one slot on another card; {cards} card(s) booked'
+                )
+            return None
         need = self.slots_for(leg)
+        if not leg.sharded and need > max(cards, 1):
+            return f'needs {need} distinct GPU card(s); {cards} card(s) booked'
         if need > total:
             return f'needs {need} GPU slot(s); {total} slot(s) booked'
         return None
 
-    def _pick_cards(self, count: int) -> tuple[str, ...] | None:
-        """``count`` free slots, from the cards with the most free slots first, or None."""
+    def _pick_cards(self, leg: Leg, count: int) -> tuple[str, ...] | None:
+        """``count`` free slots, from the cards with the most free slots first, or None.
+
+        ``gpu:shards`` may take several slots of one card (each shard is its own stack); ``gpu:N``
+        takes one slot on each of N distinct cards, because it tests N cards, not N slots.
+        """
         free = sorted(self._gpu_free.items(), key=lambda cn: (-cn[1], cn[0]))
-        slots = [card for card, n in free for _ in range(n)]
+        if leg.sharded:
+            slots = [card for card, n in free for _ in range(n)]
+        else:
+            slots = [card for card, n in free if n > 0]
         return tuple(slots[:count]) if len(slots) >= count else None
+
+    def _pick_whole_card(self) -> tuple[str, ...] | None:
+        """One slot of a card, then every slot of another card that is wholly free, or None.
+
+        The whole card is the one with the most slots (the larger card), and the single slot
+        comes first, so ``OT_PIPELINE_GPU_CARDS`` reads ``<engine card> <whole card>``.
+        """
+        whole = sorted(
+            (c for c, n in self._gpu_free.items() if n > 0 and n == self._gpu_total[c]),
+            key=lambda c: (-self._gpu_total[c], c),
+        )
+        for card in whole:
+            others = sorted(
+                (c for c, n in self._gpu_free.items() if c != card and n > 0),
+                key=lambda c: (-self._gpu_free[c], c),
+            )
+            if others:
+                return (others[0], *([card] * self._gpu_total[card]))
+        return None
 
     def try_acquire(self, leg: Leg) -> Grant | None:
         """Take the leg's resources if all are free now; otherwise take nothing."""
@@ -136,7 +173,10 @@ class ResourcePool:
         if any(s in self._held for s in singletons):
             return None
         need = self.slots_for(leg)
-        taken = self._pick_cards(need) if need else ()
+        if leg.whole_card:
+            taken = self._pick_whole_card()
+        else:
+            taken = self._pick_cards(leg, need) if need else ()
         if taken is None:
             return None
         candidates = [leg.track] if leg.track else list(self._tracks)

@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from tests.unit.tooling._pipeline_pkg import PIPELINE
 from tests.unit.tooling._pipeline_pkg import ROOT
 from tests.unit.tooling._pipeline_pkg import load
 from tests.unit.tooling._pipeline_pkg import write_table
@@ -127,3 +128,13 @@ def test_b_legs_wait_for_prewarm_from_only_when_the_table_has_it(tmp_path: Path)
     assert legs["rh-B-v0.6.0"].deps == ("prewarm-from",)
     for other in ("rh-D", "rh-A-std", "rh-C", "rh-O", "rh-H"):
         assert legs[other].deps == (), other
+
+
+def test_every_shipped_scenario_leg_waits_for_build_and_preflight() -> None:
+    """D-012: a scenario that starts beside ``build`` rehearses whatever images the host held."""
+    table = scenarios.expand(model.load(PIPELINE / "legs.toml"), IDS)
+    rehearsal = [leg for key, leg in table.legs.items() if key.startswith("rh-")]
+    assert len(rehearsal) == len(IDS) + 1
+    for leg in rehearsal:
+        assert {"build", "preflight"} <= set(leg.deps), leg.id
+        assert ("prewarm-from" in leg.deps) == leg.id.startswith("rh-B-"), leg.id

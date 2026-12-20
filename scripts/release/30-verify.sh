@@ -36,8 +36,23 @@ else
         "python3 scripts/release/check-version-consistency.py --mode pre-tag"
 fi
 
+# leg_proven <status.tsv> <leg>: true when the tree is clean and the file (a test-matrix or
+# ot-pipeline status.tsv) has a `<leg><TAB>PASS<TAB><HEAD>` row. The pipeline passes these files
+# (OT_DEPLOYMENTS_PROVEN_BY, OT_AUDIT_PROVEN_BY, OT_DOCS_PROVEN_BY) when legs 1.6, 1.9 and 1.1b
+# passed earlier in the same run, so verify does not run those checks a second time; a stale or
+# hand-set value only costs the skip, never the check.
+leg_proven() {
+    local head
+    [[ -n "$1" && -f "$1" ]] || return 1
+    head="$(git rev-parse HEAD 2>/dev/null)" || return 1
+    [[ -z "$(git status --porcelain 2>/dev/null)" ]] || return 1
+    awk -F'\t' -v leg="$2" -v c="$head" '$1 == leg && $2 == "PASS" && $3 == c { found = 1 } END { exit !found }' "$1"
+}
+
 # Every documented deployment permutation
-if ./scripts/guards/validate-deployments.sh >/dev/null 2>&1; then
+if leg_proven "${OT_DEPLOYMENTS_PROVEN_BY:-}" 1.6; then
+    record deployment-matrix pass "proven by leg 1.6 in ${OT_DEPLOYMENTS_PROVEN_BY}"
+elif ./scripts/guards/validate-deployments.sh >/dev/null 2>&1; then
     record deployment-matrix pass
 else
     record deployment-matrix fail "a permutation is invalid" "./scripts/guards/validate-deployments.sh"
@@ -100,6 +115,9 @@ fi
 if [[ "${SKIP_DOCS_BUILD:-false}" == "true" ]]; then
     record docs-build not-measured "SKIP_DOCS_BUILD=true — the operator opted out" \
         "unset SKIP_DOCS_BUILD to measure it" waived
+elif leg_proven "${OT_DOCS_PROVEN_BY:-}" 1.1b; then
+    # Leg 1.1b runs the push-stage docs-build hook (scripts/build/docs-build.sh, the same build).
+    record docs-build pass "proven by leg 1.1b (hook docs-build) in ${OT_DOCS_PROVEN_BY}"
 elif [[ ! -d docs-site/node_modules ]]; then
     record docs-build not-measured "docs-site/node_modules absent, so the docs were never built" \
         "npm --prefix docs-site ci   (or SKIP_DOCS_BUILD=true to opt out on the record)"
@@ -161,6 +179,8 @@ fi
 if [[ "${SKIP_DEPENDENCY_AUDIT:-false}" == "true" ]]; then
     record dependency-audit-clean not-measured "SKIP_DEPENDENCY_AUDIT=true — the operator opted out" \
         "unset SKIP_DEPENDENCY_AUDIT to measure it" waived
+elif [[ -n "${OT_AUDIT_PROVEN_BY:-}" ]] && leg_proven "$OT_AUDIT_PROVEN_BY" 1.9; then
+    record dependency-audit-clean pass "proven by leg 1.9 in ${OT_AUDIT_PROVEN_BY}"
 else
     audit_rc=0
     audit_out="$("$CRITERIA_PY" scripts/security/dependency-audit.py 2>&1)" || audit_rc=$?

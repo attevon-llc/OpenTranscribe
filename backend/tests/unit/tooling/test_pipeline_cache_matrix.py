@@ -145,6 +145,7 @@ def test_every_reusable_leg_is_a_stage_1_leg_other_than_the_advisory_audit() -> 
     ids = [line.strip().strip('"').split("|")[0] for line in block.splitlines()[1:] if "|" in line]
     assert ids and all(i.startswith("1.") for i in ids), ids
     assert "1.9" not in ids, "the advisory audit asks databases that change daily"
+    assert "1.6" not in ids, "the deployment validation reads the untracked .env (D-017)"
 
 
 # ── readers of status.tsv keep working on a reused (5-column) row ───────────────────────────

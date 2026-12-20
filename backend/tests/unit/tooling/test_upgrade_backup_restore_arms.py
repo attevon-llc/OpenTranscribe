@@ -435,7 +435,7 @@ def test_arms_handle_a_long_compose_chain(tmp_path: Path):
     dump.write_text(_FAKE_DUMP)
     chain = (
         "-f docker-compose.yml -f deploy/compose/docker-compose.prod.yml -f deploy/compose/docker-compose.nginx.yml "
-        "-f deploy/compose/docker-compose.gpu.yml -f deploy/compose/docker-compose.engine-gpu.yml -f deploy/compose/docker-compose.local.yml"
+        "-f deploy/compose/docker-compose.engine-gpu.yml -f deploy/compose/docker-compose.local.yml"
     )
     body = _backup_restore_arm()
     snippet = f"""

@@ -225,6 +225,7 @@ module = [
     "parity_common.*",
     "parity_gate.*",
     "parity_manifest.*",
+    "pipeline_llm.*",
     "pipeline_upload.*",
     "plan_worlds.*",
     "privacy_ui.*",

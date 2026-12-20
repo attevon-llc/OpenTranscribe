@@ -126,6 +126,13 @@ case "$MODE" in
     2c)
         BLOCK="smoke-c"
         SMOKE=(scripts/engine/engine-smoke.sh)
+        read -r -a CARDS <<<"${OT_PIPELINE_GPU_CARDS-1}"
+        distinct_cards
+        ((${#CARDS[@]} >= 1)) || {
+            echo "mode 2c needs one card in OT_PIPELINE_GPU_CARDS: not measured" >&2; exit 4
+        }
+        # The engine runs on the card the pipeline granted, never the host default.
+        START_ENV=("ENGINE_GPU_DEVICE_ID=${CARDS[0]}")
         ;;
     2d)
         BLOCK="smoke-d"

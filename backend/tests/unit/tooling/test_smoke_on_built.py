@@ -77,6 +77,16 @@ def test_model_matrix_mode_starts_one_stack_on_the_first_granted_card() -> None:
     assert _run("2e", "v1", "--dry-run", env={"OT_PIPELINE_GPU_CARDS": ""}).returncode == 4
 
 
+def test_engine_readiness_mode_runs_its_engine_on_the_granted_card() -> None:
+    """D-035: 2c named no card, so its engine landed on GPU 1 whatever the pipeline granted."""
+    out = _run("2c", "v1", "--dry-run", env={"OT_PIPELINE_GPU_CARDS": "2"}).stdout
+    start = out.splitlines()[0]
+    assert "ENGINE_GPU_DEVICE_ID=2" in start and "--gpu-scale" not in start
+    first = _run("2c", "v1", "--dry-run", env={"OT_PIPELINE_GPU_CARDS": "1 2"}).stdout
+    assert "ENGINE_GPU_DEVICE_ID=1" in first.splitlines()[0]
+    assert _run("2c", "v1", "--dry-run", env={"OT_PIPELINE_GPU_CARDS": ""}).returncode == 4
+
+
 def _fill_cache(cache: Path) -> None:
     """A cache holding every model of the matrix, at the paths the engine's defaults name."""
     import importlib.util

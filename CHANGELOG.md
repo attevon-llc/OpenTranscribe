@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Support access, organization erasure and ownership transfer now require the organizations capability for everyone, including platform staff, and the member-erasure route no longer reveals whether a user id exists.
 
+### Fixed
+
+- Retrying a failed file no longer fails the run it has just started: only the earlier attempts' task rows are marked failed.
+
 ### Changed
 
 - **Faster installs and upgrades.** The one-line installer pulls the engine and backend images first, then the other images while the models download, and reports any image that failed by name. Engine model sets download three at a time (`OT_MODEL_PULL_JOBS`, `1` for the old one-at-a-time behaviour), the offline installer loads image archives three at a time (`OT_OFFLINE_LOAD_JOBS`), and the upgrade start polls backend readiness every second inside the same 15-minute limit. The engine, flower and docs health checks probe every 2 seconds while starting, so `up --wait` no longer waits out a full interval. `build-offline-package.sh` accepts `OFFLINE_MODEL_CACHE_SOURCE` to reuse an earlier model cache.
@@ -30,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The test pipeline gains a real-model leg and an exclusive mode.** `ot-pipeline prep` and `round` take `--exclusive` for a whole-host run, the host line states the cores a run can really pin, GPU 0 joins a run only when it is booked and idle, and a real-model leg runs the full pipeline smoke against a local LLM on a second card.
 - **The admin GPU panel reads each engine's card from the engine registry.** The engine publishes its card's name, memory, utilisation and temperature in its registry record, the CPU worker no longer reserves a GPU or runs `nvidia-smi`, and the panel names the engine behind each card.
 - **Every hard-coded style value now reads a design token,** with no visual change.
+- **A guard ratchets direct row-status writes.** `check_status_writes.py` counts `.status =` writes outside a named state transition, so the count can only fall.
 - **Repo guards are stricter.** A skipped, ignored or xfail test with no written reason, a docs page that nothing links to, and a stale path inside a brace list now fail the checks; the root-layout and file-size baselines are empty and locked.
 - **A credentialed S3 watch source is tested end to end:** it imports files once and never returns its secret.
 - **Backups can be encrypted unattended.** `./opentranscribe.sh backup --encrypt --passphrase-file <path>` and `restore --passphrase-file <path>` run gpg without a prompt, so encrypted backups can be scripted.

@@ -22,6 +22,7 @@ from audit_tests.allowlist import (
     load_allowlist,
 )
 from audit_tests.findings import CATEGORIES, Finding
+from audit_tests.orphans import find_orphans
 from audit_tests.scan import scan_file
 from audit_tests.selftest import run_selftest, selftest_main
 
@@ -174,6 +175,9 @@ def main(description: str) -> int:
         if not (args.no_e2e and 'e2e' in path.parts)
     ]
     findings = scan_tree(paths, args.root)
+    findings += find_orphans(
+        {p.relative_to(args.root).as_posix(): p.read_text(encoding='utf-8') for p in paths}
+    )
 
     if args.category:
         findings = [f for f in findings if f.category == args.category]

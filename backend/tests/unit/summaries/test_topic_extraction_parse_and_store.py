@@ -221,12 +221,3 @@ def test_a_failing_auto_apply_never_loses_the_stored_suggestion(
         .one()
     )
     assert [t["name"] for t in persisted.suggested_tags] == ["budget"]
-
-
-@pytest.fixture
-def stored_suggestion(db_session, media_file) -> TopicSuggestion:
-    stored = TopicExtractionService(db_session)._store_suggestion(
-        media_file, _response(("budget", 0.9), ("hiring", 0.8))
-    )
-    assert stored is not None
-    return stored

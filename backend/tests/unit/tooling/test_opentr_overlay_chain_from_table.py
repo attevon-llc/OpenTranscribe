@@ -88,18 +88,6 @@ def test_a_with_flag_row_change_changes_the_chain(tmp_path: Path) -> None:
     assert old not in chain
 
 
-def test_the_gpu_row_change_changes_the_chain(tmp_path: Path) -> None:
-    root, env = _checkout(tmp_path)
-    old = "deploy/compose/docker-compose.gpu.yml"
-    new = "deploy/compose/docker-compose.gpu-moved.yml"
-    assert old in _chain(_start(root, env))
-
-    _repoint(root, old, new)
-    chain = _chain(_start(root, env))
-    assert new in chain
-    assert old not in chain
-
-
 def test_a_flag_with_no_row_stops_the_start(tmp_path: Path) -> None:
     root, env = _checkout(tmp_path)
     table = root / TABLE
@@ -159,3 +147,11 @@ def test_only_the_shared_overlay_names_the_certificate_files() -> None:
         assert "/test-certs/" not in text.replace(CERT_PATH + "setup", ""), overlay
     shared = (REPO_ROOT / CERTS).read_text(encoding="utf-8")
     assert all(name in shared for name in ("server.crt", "server.key", "ca.crt"))
+
+
+def test_no_compose_file_appears_twice_in_a_chain(tmp_path: Path) -> None:
+    """The engine's GPU file is added by one place only (the table row), not again by engine_configure."""
+    root, env = _checkout(tmp_path)
+    chain = _chain(_start(root, env))
+    assert "deploy/compose/docker-compose.engine-gpu.yml" in chain
+    assert len(chain) == len(set(chain)), chain

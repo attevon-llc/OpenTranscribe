@@ -359,17 +359,15 @@ def _files(stdout: str) -> list[str]:
     )
 
 
-def test_a_gpu_host_loads_the_engine_gpu_file_after_the_gpu_overlay_with_no_flag(
+def test_a_gpu_host_loads_the_engine_gpu_file_and_no_retired_gpu_overlay_with_no_flag(
     tmp_path: Path,
 ) -> None:
     root, env = _scratch(tmp_path, nvidia=True)
     out = _run(root, env, "start", "dev", "--gpu-device", "1", "--dry-run")
     assert out.returncode == 0, out.stdout + out.stderr
     files = _files(out.stdout)
-    assert "deploy/compose/docker-compose.gpu.yml" in files, files
-    assert files.index("deploy/compose/docker-compose.engine-gpu.yml") > files.index(
-        "deploy/compose/docker-compose.gpu.yml"
-    )
+    assert "deploy/compose/docker-compose.engine-gpu.yml" in files, files
+    assert "deploy/compose/docker-compose.gpu.yml" not in files, files
     assert not [f for f in files if "diar-native" in f], files
     assert "deploy/compose/dev/docker-compose.engine-operator.yml" not in files
     assert "ENGINE_GPU_DEVICE_ID=1" in out.stdout

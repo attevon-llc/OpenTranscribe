@@ -330,8 +330,7 @@ fresh_stack_check_load() {
 # is still refused, while a 48 GB card takes several. Runs after the stack is up: that is when its
 # device requests exist. Only containers of an OpenTranscribe image count as holders; other
 # software on the card is the slot formula's foreign memory. A `count: all` reservation is ignored
-# on both sides: deploy/compose/docker-compose.gpu.yml gives it to celery-cpu-worker for nvidia-smi
-# stats only, and it loads no model. A card whose slots cannot be read, or that is not booked,
+# on both sides (a release that still gave one to a stats worker; it loads no model). A card whose slots cannot be read, or that is not booked,
 # refuses too (never read as "free").
 fresh_stack_check_gpu_capacity() {
     local name="$1" rows holders card count who rc why=""

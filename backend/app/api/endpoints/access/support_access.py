@@ -32,6 +32,7 @@ from app.api.endpoints.auth import get_current_admin_user
 from app.api.endpoints.auth.dependencies import get_current_active_superuser
 from app.api.rate_limit import limiter
 from app.api.rate_limit import user_or_ip_key
+from app.core.capabilities import capability_enabled
 from app.core.constants.access import SUPPORT_ACCESS_REQUEST_RATE_LIMIT
 from app.db.base import get_db
 from app.models.support_access import SupportAccessGrant
@@ -61,11 +62,20 @@ GrantStatusQuery = Literal["pending", "active", "denied", "expired", "revoked", 
 
 
 def require_multi_tenant(
+    request: Request,
     db: Session = Depends(get_db),
     _user: User = Depends(get_current_active_user),
 ) -> None:
-    """404 outside multi-tenant mode: in single-tenant mode there is nothing to grant."""
-    if tenancy_mode(db) is not TenancyMode.MULTI:
+    """404 unless the ``organizations`` capability is on AND the deployment is multi-tenant.
+
+    In single-tenant mode there is nothing to grant. The capability is checked too, for every
+    caller including platform staff, so a database that still holds organization rows cannot
+    switch the surface on in a build that serves none.
+    """
+    if (
+        not capability_enabled("organizations", request)
+        or tenancy_mode(db) is not TenancyMode.MULTI
+    ):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
 
 

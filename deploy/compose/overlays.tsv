@@ -32,6 +32,7 @@ start dev	deploy/compose/dev/docker-compose.dev.yml	dev	dev	no
 --with-mock-asr	deploy/compose/dev/docker-compose.mock-asr.yml	dev	dev,prod	no
 --with-llm-test	deploy/compose/dev/docker-compose.llm-test.yml	dev	dev,prod	no
 --with-pki	deploy/compose/dev/docker-compose.pki-dev.yml	dev	dev	no
+--with-pki:certs	deploy/compose/services/docker-compose.pki-certs.yml	service	dev,prod	no
 --with-engine-sweep	deploy/compose/dev/docker-compose.engine-operator.yml	dev	dev	no
 --with-fast-diarization	deploy/compose/dev/docker-compose.engine-fast-diarization.yml	dev	dev	no
 bench	deploy/compose/dev/docker-compose.bench.yml	dev	dev	no

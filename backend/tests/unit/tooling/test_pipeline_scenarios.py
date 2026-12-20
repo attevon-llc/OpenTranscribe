@@ -23,7 +23,7 @@ scenarios = load("scenarios")
 scheduler = load("scheduler")
 V = model.Verdict
 
-IDS = ["D", "B-stock", "A-std", "A-tiny", "A-small", "B-v0.6.0", "C", "H"]
+IDS = ["D", "B-stock", "A-std", "A-tiny", "A-small", "B-v0.6.0", "C", "O", "H"]
 SERIAL = """
 [[leg]]
 id = "rehearse-serial"
@@ -70,6 +70,8 @@ def test_a_std_waits_for_d_and_b_stock_and_resources_follow_the_brief(tmp_path: 
     assert legs["rh-A-small"].resources == ("gpu", "ports:rh-a-small")
     assert legs["rh-B-v0.6.0"].resources == ("gpu", "ports:rh-b-1")
     assert legs["rh-C"].resources == ("ports:rh-c",)
+    assert legs["rh-O"].resources == ("ports:rh-o",)
+    assert legs["rh-O"].after == ("rh-D",)
     assert legs["rh-H"].resources == ("gpu",)
     assert legs["rh-H"].after == ("rh-A-std",)
     for stock in ("rh-B-stock", "rh-A-std"):

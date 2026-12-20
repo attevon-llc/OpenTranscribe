@@ -6,7 +6,11 @@
   import { tagOriginKey, type TagListEntry } from './TagList.svelte';
 
   interface Props {
-    /** The selected tags, in list order. */
+    /**
+     * The selected tags, in the order the tag list shows them. The merge-survivor choices are
+     * not taken from that order: they are sorted here by usage (highest first), then by name
+     * compared by code point, which is how the server ranks equal usage.
+     */
     tags?: TagListEntry[];
     suggestedSurvivorUuid?: string | null;
     busy?: 'merge' | 'delete' | 'promote' | null;
@@ -51,7 +55,9 @@
     canPromote && tags.length > 0 && tags.every((tag) => tag.ownership === 'mine')
   );
   const candidates = $derived(
-    [...tags].sort((a, b) => b.usage_count - a.usage_count || a.name.localeCompare(b.name))
+    [...tags].sort(
+      (a, b) => b.usage_count - a.usage_count || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+    )
   );
 
   // The person's pick survives count and order changes, but a different set of tags starts over.

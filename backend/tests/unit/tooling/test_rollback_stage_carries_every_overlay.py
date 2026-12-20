@@ -5,7 +5,7 @@ and ``docker compose down`` can only stop a service some file in the chain defin
 rollback tree missing an overlay cannot tear down the services that overlay declares.
 
 Measured 2026-09-07: ``phase_13_stage_rollback_tree`` copied ``docker-compose.yml`` and
-``deploy/compose/docker-compose.prod.yml`` by NAME (plus ``gpu.yml`` conditionally).
+``deploy/compose/docker-compose.prod.yml`` by NAME (plus the GPU overlay conditionally).
 ``docker-compose.diar-native.yml`` was therefore absent, ``down`` left
 ``opentranscribe-diar-native-1`` running, and::
 
@@ -16,7 +16,7 @@ which cascaded into both ``B-4a`` assertions — three failures, one missing fil
 enumeration trap ``cp_inject_labels_all`` was introduced for, in a second place.
 
 ⚠️ The fix has a second half that is easy to miss. Copying **every** overlay is
-unconditional, so the GPU overlay must now be actively REMOVED in CPU mode — previously it
+unconditional, so the engine GPU reservation must now be actively REMOVED in CPU mode — previously it
 was simply never copied. Without that, a ``--cpu`` rehearsal would silently roll back onto a
 GPU stack, which is a worse bug than the one being fixed.
 """
@@ -69,19 +69,19 @@ def test_the_prod_overlay_is_still_taken_from_the_repo():
     )
 
 
-def test_cpu_mode_actively_removes_the_gpu_overlay():
+def test_cpu_mode_actively_removes_the_engine_gpu_overlay():
     """The second half of the fix, and the one a reviewer would skip.
 
     Copying every overlay unconditionally means "not copied" is no longer available as the
     CPU-mode behaviour; it must be an explicit removal.
     """
     body = _stage_rollback_body()
-    assert 'rm -f "$stage_rollback/deploy/compose/docker-compose.gpu.yml"' in body, (
-        "nothing removes the GPU overlay from the rollback stage. Since the copy loop is "
+    assert 'rm -f "$stage_rollback/deploy/compose/docker-compose.engine-gpu.yml"' in body, (
+        "nothing removes the engine GPU reservation from the rollback stage. Since the copy loop is "
         "unconditional, a --cpu rehearsal would roll back onto a GPU stack."
     )
     guard = re.search(
-        r'if \[\[ "\$TEST_USE_GPU" != "true" \]\]; then\s*\n\s*rm -f "\$stage_rollback/deploy/compose/docker-compose\.gpu\.yml"',
+        r'if \[\[ "\$TEST_USE_GPU" != "true" \]\]; then\s*\n\s*rm -f "\$stage_rollback/deploy/compose/docker-compose\.engine-gpu\.yml"',
         body,
     )
     assert guard, (

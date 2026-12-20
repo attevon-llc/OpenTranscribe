@@ -39,7 +39,6 @@ exit 0
 OVERLAYS = (
     "docker-compose.yml",
     "deploy/compose/dev/docker-compose.dev.yml",
-    "deploy/compose/docker-compose.gpu.yml",
     "deploy/compose/docker-compose.nas.yml",
     "deploy/compose/docker-compose.prod.yml",
     "deploy/compose/docker-compose.local.yml",

@@ -16,7 +16,7 @@ busiest.
 
 Observed cost, 2026-09-07 (``/tmp/ot-run-dev-tests.ahnET0/overlay-bringup.log``):
 ``./opentr.sh start dev`` printed ``NVIDIA GPU detected but Container Toolkit not
-available``, dropped **both** ``deploy/compose/docker-compose.gpu.yml`` and
+available``, dropped **both** the GPU overlay and
 ``docker-compose.diar-native-gpu.yml``, and the whole dev stack -- ``celery-worker``
 included -- came up with ``HostConfig.DeviceRequests: null``. The diar-native
 sidecar served ~68 real ``/diarize`` requests logging ``device="cpu"``. Nothing
@@ -196,7 +196,7 @@ def test_a_docker_info_that_outwrites_a_pipe_buffer_still_reports_the_nvidia_run
     assert runtime == "nvidia", (
         "docker info named the nvidia runtime, but the probe concluded otherwise -- "
         "this is the `grep -q` + pipefail SIGPIPE inversion that dropped "
-        "deploy/compose/docker-compose.gpu.yml and docker-compose.diar-native-gpu.yml from a real "
+        "the GPU overlay and docker-compose.diar-native-gpu.yml from a real "
         f"start on 2026-09-07.\n{output}"
     )
 

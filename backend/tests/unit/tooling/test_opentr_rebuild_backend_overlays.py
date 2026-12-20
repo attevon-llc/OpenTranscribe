@@ -32,7 +32,6 @@ OVERRIDE = "deploy/compose/dev/docker-compose.dev.yml"
 OVERLAYS = (
     BASE,
     OVERRIDE,
-    "deploy/compose/docker-compose.gpu.yml",
     "deploy/compose/docker-compose.nas.yml",
 )
 

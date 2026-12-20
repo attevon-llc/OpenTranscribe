@@ -13,7 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The stuck-files listing (`GET /api/files/management/stuck`) only reads now; it no longer changes any file's status. The repair sweep stays on `POST cleanup-orphaned`.
 - Retrying a failed file no longer fails the run it has just started: only the earlier attempts' task rows are marked failed.
+
+### Removed
+
+- `GET /api/embeddings/migration/status` and the code only it used: nothing called it.
 
 ### Changed
 

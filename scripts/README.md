@@ -249,6 +249,7 @@ fails when it is stale.
 | `scripts/pipeline/model.py` | The leg table of the pipeline: dataclasses, the ``legs.toml`` loader and its validator. |
 | `scripts/pipeline/runner.py` | Run one leg as a subprocess and record what happened: its log, its verdict, the timeline rows. |
 | `scripts/pipeline/scheduler.py` | Run the legs as a DAG under a resource pool: CPU tracks, GPU slots, singletons, a load gate. |
+| `scripts/pipeline/store.py` | The scheduler's result store backed by ``cache.py``: content keys, PASS records, reuse. |
 
 ### `scripts/release/`
 

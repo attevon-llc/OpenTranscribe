@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import logging
 import uuid as uuid_pkg
 from dataclasses import dataclass
 from dataclasses import field
@@ -16,6 +17,10 @@ from dataclasses import field
 from sqlalchemy import text
 
 from tests.fixtures.opensearch_test_index import TEST_INDEX_REQUEST_TIMEOUT_S
+from tests.integration.deletion_residue import TeardownIncompleteError
+from tests.integration.throwaway_accounts import delete_user_rows
+
+logger = logging.getLogger(__name__)
 
 SPEAKER_INDEX = "speakers_v4"
 
@@ -201,7 +206,13 @@ def build_world(
 
 
 def cleanup(world: World) -> None:
-    """Remove whatever the erasure left (best effort, every store). Never raises."""
+    """Remove whatever the erasure left, in every store.
+
+    The stores are best effort (a store that is down has nothing of ours to find). The database
+    is not: a step that fails is logged and the rest still run, and every failure is raised
+    together at the end, so a stale account never survives unseen (D-032: one refused statement
+    used to roll the whole cleanup back and say nothing).
+    """
     from app.core.config import settings
     from app.services.opensearch_service import get_opensearch_client
     from app.services.storage.client import minio_client
@@ -235,7 +246,13 @@ def cleanup(world: World) -> None:
                     },
                     conflicts="proceed",
                 )
+    _cleanup_database(world)
+
+
+def _cleanup_database(world: World) -> None:
+    """Delete the audit rows an erasure wrote, then each account with everything it owns."""
     ids = [world.user_id, world.other_user_id]
+    failures: list[str] = []
     db = _db()
     try:
         # The audit tables refuse DELETE; this cleanup owns the rows it made (owner-only switch).
@@ -244,14 +261,25 @@ def cleanup(world: World) -> None:
             "DELETE FROM erasure_receipt WHERE ledger_entry_id IN "
             "(SELECT id FROM erasure_ledger WHERE subject_user_id = ANY(:ids))",
             "DELETE FROM erasure_ledger WHERE subject_user_id = ANY(:ids)",
-            "DELETE FROM comment WHERE user_id = ANY(:ids)",
-            "DELETE FROM media_file WHERE user_id = ANY(:ids)",
-            "DELETE FROM speaker_profile WHERE user_id = ANY(:ids)",
-            'DELETE FROM "user" WHERE id = ANY(:ids)',
         ):
             db.execute(text(stmt), {"ids": ids})
         db.commit()
-    except Exception:  # cleanup must not mask the test's own failure
+    except Exception as exc:
         db.rollback()
+        logger.exception("erasure world cleanup: audit rows")
+        failures.append(f"audit rows: {type(exc).__name__}: {exc}")
     finally:
         db.close()
+    for user_id in ids:
+        db = _db()
+        try:
+            delete_user_rows(db, user_id)
+        except Exception as exc:
+            logger.exception("erasure world cleanup: user %s", user_id)
+            failures.append(f"user {user_id}: {type(exc).__name__}: {exc}")
+        finally:
+            db.close()
+    if failures:
+        raise TeardownIncompleteError(
+            "erasure world cleanup left rows behind:\n  " + "\n  ".join(failures)
+        )

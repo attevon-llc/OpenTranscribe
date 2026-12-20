@@ -70,6 +70,7 @@ _EXPORTS = {
     'owners': (
         '_delete_candidates',
         '_delete_owners',
+        'find_blocked_test_owners',
         'find_deletable_test_owners',
         'owner_patterns',
         'owners_to_delete',

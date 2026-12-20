@@ -37,6 +37,7 @@ from sqlalchemy.sql import table as sa_table
 
 from tests.integration.deletion_seed import SeededFile
 from tests.integration.deletion_seed import redis_client
+from tests.integration.throwaway_accounts import delete_user_rows
 
 logger = logging.getLogger(__name__)
 #: JSON columns that legitimately keep a deleted file's UUID, with the reason. Anything
@@ -786,9 +787,6 @@ def _delete_throwaway_user(engine: Any, user_id: int) -> None:
     from app.models.user import User
     from app.services.accounts.account_purge import load_account_purge_plans
     from app.services.accounts.account_purge import purge_account_external_copies
-    from app.services.accounts.user_deletion_service import _delete_user_media_files
-    from app.services.accounts.user_deletion_service import _delete_user_owned_records
-    from app.services.accounts.user_deletion_service import _delete_user_speakers
 
     with Session(engine) as db:
         user = db.query(User).filter(User.id == user_id).one_or_none()
@@ -796,11 +794,7 @@ def _delete_throwaway_user(engine: Any, user_id: int) -> None:
             return
         plan = load_account_purge_plans(db, user_id)
         try:
-            _delete_user_owned_records(db, user_id)
-            _delete_user_speakers(db, user_id)
-            _delete_user_media_files(db, user_id)
-            db.delete(user)
-            db.commit()
+            delete_user_rows(db, user_id)
         except Exception:  # teardown must finish against broken code too
             # A red run executes the very defect under test (the ORM refusing to delete
             # an account); fall back to SQL so the throwaway account never outlives it.

@@ -117,6 +117,7 @@ def lite_mode_user():
     from app.core.security import get_password_hash
     from app.db.base import SessionLocal
     from app.models.user import User
+    from tests.integration.throwaway_accounts import delete_user_rows
 
     email = f"{_LITE_MODE_USER_PREFIX}{uuid_pkg.uuid4().hex[:8]}{_LITE_MODE_USER_DOMAIN}"
     db = SessionLocal()
@@ -177,10 +178,9 @@ def lite_mode_user():
                     for uuid_str in leftover:
                         _delete_file_until_gone(cleanup, base, uuid_str)
                 db.expire_all()
-            reloaded = db.get(User, user_id)
-            if reloaded is not None:
-                db.delete(reloaded)
-                db.commit()
+            # The app's own account passes, not a bare row delete: auto-labelling gives the
+            # account a collection, and `collection.user_id` refuses a plain delete (D-032).
+            delete_user_rows(db, user_id)
         except Exception as exc:  # a backstop must never fail the module
             db.rollback()
             warnings.warn(

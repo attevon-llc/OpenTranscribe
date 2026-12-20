@@ -30,6 +30,7 @@ from cleanup_test_data.organizations import delete_organizations
 from cleanup_test_data.owners import (
     _delete_candidates,
     _delete_owners,
+    find_blocked_test_owners,
     find_deletable_test_owners,
     owner_patterns,
     owners_to_delete,
@@ -129,9 +130,13 @@ def _sweep_records(args: argparse.Namespace, cutoff: int, report: dict[str, Any]
         deletable_owners = find_deletable_test_owners(
             conn, cutoff, owner_patterns(cleanup_users, include_tier_b=bool(args.execute))
         )
+        blocked_owners = find_blocked_test_owners(conn, deletable_owners)
 
     all_candidates: dict[str, list[Candidate]] = {'media_file': media_candidates, **named}
-    owners = owners_to_delete(all_candidates, deletable_owners)
+    owners = {
+        **owners_to_delete(all_candidates, deletable_owners),
+        **blocked_owners,
+    }
 
     api = ApiSession(backend_url)
     api_available = api.login()

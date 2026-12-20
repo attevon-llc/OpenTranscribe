@@ -68,6 +68,27 @@ def owners_to_delete(
     }
 
 
+def find_blocked_test_owners(conn: Any, deletable: dict[str, str]) -> dict[str, str]:
+    """The deletable owners a row no name shape matches still pins (``litemode-`` accounts).
+
+    The app gives an account rows nobody named (auto-labelling makes a collection), so no
+    candidate pulls the account in and ``cleanup-test-users.py`` reports it ``BLOCKED`` on every
+    run. The owner delete cascades those rows, and ``deletable`` already holds only accounts whose
+    email fully matches a registered test shape, predating every live run, off the keep-list.
+    Blocking is the users sweep's own derivation (non-CASCADE FKs read from the live schema).
+    """
+    if not deletable:
+        return {}
+    rows = conn.execute(
+        text('SELECT id, email FROM "user" WHERE email = ANY(:emails)'),
+        {'emails': list(deletable)},
+    ).fetchall()
+    blocked = _load_cleanup_users_module().blocked_by_foreign_keys(
+        conn, {int(row.id): row.email for row in rows}
+    )
+    return {email: deletable[email] for email in blocked}
+
+
 # ---------------------------------------------------------------------------------------------
 # Reporting / main
 # ---------------------------------------------------------------------------------------------

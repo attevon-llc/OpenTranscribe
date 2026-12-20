@@ -306,7 +306,10 @@ The tag grammar (capability in the repository, restated in the tag, issue #680),
     is now removed by deleting the owner via `DELETE /api/admin/users/{uuid}` (cascade + storage
     purge) before the per-record deletes. Every failed delete prints `HTTP <status> <reason>:
     <detail>`. `_delete_owners` sits behind the same `effective_execute` guard as
-    `_delete_candidates` (AST-scanned).
+    `_delete_candidates` (AST-scanned). A registered owner that no candidate names but a row
+    nobody named still blocks (a `litemode-` account holding the collection auto-labelling made,
+    reported `BLOCKED (collection.user_id)` by `cleanup-test-users.py`) is removed the same way
+    (`find_blocked_test_owners`, D-032).
   - **Stack scoping**: the store planes exit 2 when the EXPORTED `POSTGRES_PORT`/
     `OPENSEARCH_PORT`/`MINIO_PORT` resolve to different stacks (base + one `--port-offset`),
     which is the "exported one port, forgot another" accident. `.env`/default values are one

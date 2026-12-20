@@ -59,7 +59,7 @@ env OT_PRECOMMIT_LOCK=.test-matrix/pipeline/locks/<leg>.lock \
   default lock the shards would refuse each other. `--all-files` runs never stash the tree.
 - **Partition proof.** `test_pipeline_hooks.py` checks, with pre-commit's own loader, that the shards plus
   the skipped hook ids are exactly the hooks of the stage, none twice and none missing. The engine gate
-  hooks are not shards (leg 1.1e runs them), nor is `helm-static` (leg 1.11 runs its script).
+  hooks are not shards (the 1.1e legs run them), nor is `helm-static` (leg 1.11 runs its script).
 - **The group verdict.** A group passes only when every shard passed. Its `status.tsv` row
   (`1.1b PASS <commit>`) is the frontend proof `release.sh test` re-checks (`OT_FRONTEND_PROVEN_BY`).
 
@@ -151,7 +151,7 @@ interrupt, running legs are recorded ABORT and legs that never started NOT-RUN.
   exit code is the smoke's (0 pass, 4 not measured). `2b` adds `--gpu-scale` on the granted cards, `2d`
   starts the lite (CPU-only) profile.
 - `3-pki` runs on the `pki` port block of its own fresh stack with one GPU slot, not the stock names.
-- `l2-closure` (prep, after `1.1e`) runs `cache.py closure` over the cargo dep-info files and
+- `l2-closure` (prep, after the `1.1e` legs) runs `cache.py closure` over the cargo dep-info files and
   demotes the engine leg's result key from L2 to L1 when the build read a file outside its globs;
   the failure shows in `verdict.txt`. The helm leg `1.11` has no closure check yet:
   `deploy/helm/tests/static.sh` has no `--print-inputs` to take its inputs from.

@@ -86,9 +86,20 @@ def test_a_stack_leg_without_the_dependency_is_found_by_the_guard() -> None:
 
 
 def test_stage_one_legs_do_not_wait_for_pre() -> None:
-    """Hooks, 1.1e, 1.2 and build start at once: pre only gates what needs a stack."""
+    """Hooks, the 1.1e legs, 1.2 and build start at once: pre only gates what needs a stack."""
     table = model.load(PIPELINE / "legs.toml")
-    for leg_id in ("1.1", "1.1b", "1.1e", "1.2", "1.8", "1.10", "build", "scan"):
+    for leg_id in (
+        "1.1",
+        "1.1b",
+        "1.1e-lint",
+        "1.1e-test",
+        "1.1e-doc",
+        "1.2",
+        "1.8",
+        "1.10",
+        "build",
+        "scan",
+    ):
         assert "pre" not in table.legs[leg_id].order_deps, leg_id
     pre = table.legs["pre"]
     assert pre.order_deps == () and not pre.cacheable

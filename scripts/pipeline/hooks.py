@@ -5,7 +5,7 @@ Leg 1.1 runs ``SKIP=$SUPERSEDED_COMMIT_HOOKS safe-precommit.sh run --all-files``
 runs ``SKIP=$ENGINE_GATE_HOOKS,$CHART_GATE_HOOKS safe-precommit.sh run --all-files --hook-stage
 pre-push``. ``test-matrix.sh`` reads the skip lists from ``.github/workflows/pre-commit.yml``;
 this module reads the same lines, so the shards cannot drift from the legs they replace. The
-engine gate hooks are owned by leg 1.1e and the chart gate (``helm-static``, the same
+engine gate hooks are owned by the 1.1e legs and the chart gate (``helm-static``, the same
 ``deploy/helm/tests/static.sh``) by leg 1.11, so neither appears here.
 
 A shard is ``pre-commit run <hook-id> --all-files [--hook-stage pre-push]``

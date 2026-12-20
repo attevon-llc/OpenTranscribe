@@ -28,6 +28,7 @@ def _load_auditor() -> SimpleNamespace:
     try:
         from audit_tests import allowlist
         from audit_tests import findings
+        from audit_tests import orphans
         from audit_tests import scan
         from audit_tests import selftest
         from audit_tests import selftest_cases
@@ -43,7 +44,10 @@ def _load_auditor() -> SimpleNamespace:
         SELFTEST_ONCE=selftest_cases.SELFTEST_ONCE,
         SELFTEST_PATH_CASES=selftest_cases.SELFTEST_PATH_CASES,
         SELFTEST_PATH_CLEAN=selftest_cases.SELFTEST_PATH_CLEAN,
+        SELFTEST_TREE_CASES=selftest_cases.SELFTEST_TREE_CASES,
+        SELFTEST_TREE_CLEAN=selftest_cases.SELFTEST_TREE_CLEAN,
         apply_allowlist=allowlist.apply_allowlist,
+        find_orphans=orphans.find_orphans,
         load_allowlist=allowlist.load_allowlist,
         scan_source=scan.scan_source,
     )
@@ -135,6 +139,36 @@ def test_clean_path_fixture_produces_no_finding(rel: str, source: str) -> None:
 
 @pytest.mark.unit
 @pytest.mark.parametrize(
+    ("category", "tree"),
+    auditor.SELFTEST_TREE_CASES,
+    ids=[f"{i}-{c}" for i, (c, _) in enumerate(auditor.SELFTEST_TREE_CASES)],
+)
+def test_tree_detector_fires(category: str, tree: dict[str, str]) -> None:
+    """Orphans are an absence across files, so their must-fire cases are whole trees.
+
+    ``scan_source`` sees one file and can never report an orphan; ``find_orphans`` is the
+    entry that does, and without these cases both orphan detectors could go blind unnoticed.
+    """
+    fired = {f.category for f in auditor.find_orphans(tree)}
+    assert category in fired, (
+        f"detector `{category}` did not fire on its own tree; got {sorted(fired) or 'nothing'}"
+    )
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "tree",
+    auditor.SELFTEST_TREE_CLEAN,
+    ids=[f"clean-tree-{i}" for i in range(len(auditor.SELFTEST_TREE_CLEAN))],
+)
+def test_clean_tree_produces_no_orphan(tree: dict[str, str]) -> None:
+    """The false-positive half for the tree detectors: used fixtures and helpers stay silent."""
+    findings = auditor.find_orphans(tree)
+    assert not findings, "; ".join(f"{f.category}: {f.test}" for f in findings)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
     ("label", "check"),
     auditor.ALLOWLIST_SELFTEST_CASES,
     ids=[label for label, _ in auditor.ALLOWLIST_SELFTEST_CASES],
@@ -158,6 +192,7 @@ def test_every_category_has_a_must_fire_case() -> None:
     """A detector with no fixture is a detector nobody would notice going blind."""
     covered = {category for category, _ in auditor.SELFTEST_CASES}
     covered |= {category for category, _, _ in auditor.SELFTEST_PATH_CASES}
+    covered |= {category for category, _ in auditor.SELFTEST_TREE_CASES}
     missing = sorted(set(auditor.CATEGORIES) - covered)
     assert not missing, f"detectors with no --selftest case: {missing}"
 
@@ -173,6 +208,7 @@ def test_selftest_cases_name_real_categories() -> None:
     named = {c for c, _ in auditor.SELFTEST_CASES}
     named |= {c for c, _, _ in auditor.SELFTEST_PATH_CASES}
     named |= {c for c, _, _ in auditor.SELFTEST_ONCE}
+    named |= {c for c, _ in auditor.SELFTEST_TREE_CASES}
     unknown = sorted(named - set(auditor.CATEGORIES))
     assert not unknown, f"self-test cases naming a detector that does not exist: {unknown}"
 

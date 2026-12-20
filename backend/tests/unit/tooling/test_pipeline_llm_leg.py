@@ -28,7 +28,7 @@ def test_llm_real_is_not_run_with_one_card_booked() -> None:
     table, leg = _leg()
     pool = scheduler.ResourcePool(table.tracks, {"1": 1})
     reason = pool.never_fits(leg)
-    assert reason is not None and "2 card(s); 1 card(s) booked" in reason
+    assert reason is not None and "2 GPU slot(s); 1 slot(s) booked" in reason
 
 
 def test_llm_real_is_scheduled_on_the_second_card_with_two_booked() -> None:

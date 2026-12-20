@@ -20,7 +20,8 @@
 # port offset comes from scripts/lib/port_blocks.py. The destroy keeps the images: the later legs
 # of the pipeline need the built ones.
 #
-# Overrides, for tests only: OT_SMOKE_OPENTR (default ./opentr.sh).
+# Overrides, for tests only: OT_SMOKE_OPENTR (default ./opentr.sh), OT_SMOKE_E2E (default
+# scripts/test/e2e/run-e2e.sh, mode llm).
 #
 # Exit codes: the smoke's (0 pass, 1 fail, 4 not measured); 2 for a misuse; the start's code when
 # the stack does not come up.
@@ -30,7 +31,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OPENTR="${OT_SMOKE_OPENTR:-./opentr.sh}"
 
-usage() { sed -n '3,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '3,28p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 MODE=""
 VERSION=""
@@ -85,7 +86,7 @@ case "$MODE" in
         BLOCK="llm"
         read -r -a CARDS <<<"${OT_PIPELINE_GPU_CARDS:-1 2}"
         ((${#CARDS[@]} >= 2)) || {
-            echo "mode llm needs two cards (engine, then LLM) in OT_PIPELINE_GPU_CARDS" >&2; exit 2
+            echo "mode llm needs two distinct cards (engine, then LLM) in OT_PIPELINE_GPU_CARDS: not measured" >&2; exit 4
         }
         START_FLAGS=(--with-llm-test)
         START_ENV=("ENGINE_GPU_DEVICE_ID=${CARDS[0]}" "LLM_TEST_GPU_DEVICE_ID=${CARDS[1]}")
@@ -102,7 +103,7 @@ START=(env "${START_ENV[@]}" "$OPENTR" start dev --fresh "$BLOCK" --port-offset 
 if [[ "$MODE" == "llm" ]]; then
     # run-e2e.sh --fresh resolves the stack's URLs; the vLLM port is offset like every fresh port.
     SMOKE_CMD=(env RUN_PIPELINE_SMOKE=1 "LLM_TEST_PORT=$((5195 + OFFSET))"
-        scripts/test/e2e/run-e2e.sh --fresh "$BLOCK" backend/tests/e2e/test_full_pipeline_smoke.py -v -rs)
+        "${OT_SMOKE_E2E:-scripts/test/e2e/run-e2e.sh}" --fresh "$BLOCK" backend/tests/e2e/test_full_pipeline_smoke.py -v -rs)
 else
     SMOKE_CMD=("${SMOKE[@]}" --fresh "$BLOCK")
 fi
@@ -119,5 +120,17 @@ trap '"${DESTROY[@]}" || echo "warning: fresh-destroy $BLOCK failed; remove it b
 
 "${START[@]}"
 rc=0
+if [[ "$MODE" == "llm" ]]; then
+    # pytest exits 0 when the smoke skips (opt-in missing, no LLM reachable); that is not a pass.
+    LOG="$(mktemp)"
+    trap 'rm -f "$LOG"; "${DESTROY[@]}" || echo "warning: fresh-destroy $BLOCK failed; remove it by hand" >&2' EXIT
+    "${SMOKE_CMD[@]}" > >(tee "$LOG") 2>&1 || rc=$?
+    wait
+    if ((rc == 0)) && { grep -Eq '[0-9]+ skipped|no tests ran' "$LOG" || ! grep -Eq '[0-9]+ passed' "$LOG"; }; then
+        echo "llm smoke did not run to a pass (skipped or no tests ran): not measured" >&2
+        rc=4
+    fi
+    exit "$rc"
+fi
 "${SMOKE_CMD[@]}" || rc=$?
 exit "$rc"

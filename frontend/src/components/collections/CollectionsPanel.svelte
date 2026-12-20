@@ -695,7 +695,7 @@
 
   .panel-header h3 {
     margin: 0;
-    font-size: 18px;
+    font-size: var(--font-size-heading-sm);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
   }
@@ -710,7 +710,7 @@
     color: var(--text-on-solid);
     border: none;
     border-radius: var(--radius-lg);
-    font-size: 0.95rem;
+    font-size: var(--font-size-ui);
     font-weight: var(--font-weight-medium);
     cursor: pointer;
     transition: all var(--duration-base) ease;
@@ -735,7 +735,7 @@
   }
 
   .icon {
-    font-size: 18px;
+    font-size: var(--font-size-heading-sm);
     line-height: 1;
     color: var(--text-on-solid);
     font-weight: var(--font-weight-semibold);
@@ -746,7 +746,7 @@
   }
 
   .search-input {
-    padding: var(--space-2) var(--space-8) var(--space-2) 2.25rem;
+    padding: var(--space-2) var(--space-8) var(--space-2) var(--space-field-icon);
     font-size: var(--font-size-md);
   }
 

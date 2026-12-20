@@ -132,7 +132,7 @@ pip,backend-python,Events,0.5,BSD,license,OK,no
 pip,backend-python,Mako,1.4.3,MIT,license_expression,OK,no
 pip,backend-python,MarkupSafe,3.0.4,BSD-3-Clause,license_expression,OK,no
 pip,backend-python,PyJWT,2.15.1,MIT,license_expression,OK,no
-pip,backend-python,PyOTP,2.12.1,MIT,license_expression,OK,no
+pip,backend-python,PyOTP,2.12.4,MIT,license_expression,OK,no
 pip,backend-python,PyYAML,6.0.4,MIT,license,OK,no
 pip,backend-python,Pygments,2.21.0,BSD-2-Clause,license_expression,OK,no
 pip,backend-python,SQLAlchemy,2.0.58,MIT,license,OK,no
@@ -154,45 +154,45 @@ pip,backend-python,azure-cognitiveservices-speech,1.53.1,Other/Proprietary Licen
 pip,backend-python,azure-core,1.41.0,MIT,license_expression,OK,no
 pip,backend-python,bcrypt,4.3.0,Apache-2.0,license,OK,no
 pip,backend-python,billiard,4.3.2,BSD,license,OK,no
-pip,backend-python,boto3,1.44.6,Apache-2.0,license,OK,no
-pip,backend-python,botocore,1.44.6,Apache-2.0,license,OK,no
+pip,backend-python,boto3,1.44.18,Apache-2.0,license,OK,no
+pip,backend-python,botocore,1.44.18,Apache-2.0,license,OK,no
 pip,backend-python,brotli,1.2.1,MIT,license,OK,no
-pip,backend-python,cachetools,8.0.2,MIT,license_expression,OK,no
+pip,backend-python,cachetools,8.0.5,MIT,license_expression,OK,no
 pip,backend-python,celery,5.7.0,BSD-3-Clause,license,OK,no
-pip,backend-python,certifi,2026.10.23,MPL-2.0,license,REVIEW,no
+pip,backend-python,certifi,2026.11.20,MPL-2.0,license,REVIEW,no
 pip,backend-python,cffi,2.1.1,MIT-0,license_expression,OK,no
-pip,backend-python,charset-normalizer,3.5.2,MIT,license,OK,no
+pip,backend-python,charset-normalizer,3.5.3,MIT,license,OK,no
 pip,backend-python,click,8.5.1,BSD-3-Clause,license_expression,OK,no
 pip,backend-python,click-didyoumean,0.3.1,MIT,license,OK,no
 pip,backend-python,click-plugins,1.1.1.2,BSD,classifier,OK,no
 pip,backend-python,click-repl,0.4.1,MIT,license,OK,no
 pip,backend-python,cryptography,50.0.2,Apache-2.0 OR BSD-3-Clause,license_expression,OK,no
-pip,backend-python,deepgram-sdk,7.19.0,MIT,license,OK,no
+pip,backend-python,deepgram-sdk,7.21.0,MIT,license,OK,no
 pip,backend-python,dnspython,2.9.2,ISC,license_expression,OK,no
 pip,backend-python,email-validator,2.4.0,Unlicense,license,OK,no
 pip,backend-python,fastapi,0.136.3,MIT,license_expression,OK,no
 pip,backend-python,filelock,4.3.3,MIT,license_expression,OK,no
 pip,backend-python,flower,2.2.0,BSD,license,OK,no
-pip,backend-python,fonttools,4.68.0,MIT,license,OK,no
+pip,backend-python,fonttools,4.69.1,MIT,license,OK,no
 pip,backend-python,fpdf2,2.9.0,LGPL-3.0-only,license_expression,REVIEW,no
 pip,backend-python,frozenlist,1.8.0,Apache-2.0,license,OK,no
 pip,backend-python,fsspec,2026.9.0,BSD-3-Clause,license_expression,OK,no
 pip,backend-python,global_gender_predictor,0.0.5,MIT,classifier,OK,no
-pip,backend-python,google-api-core,2.44.0,Apache 2.0,license,OK,no
-pip,backend-python,google-auth,2.62.2,Apache 2.0,license,OK,no
+pip,backend-python,google-api-core,2.45.0,Apache 2.0,license,OK,no
+pip,backend-python,google-auth,2.63.2,Apache 2.0,license,OK,no
 pip,backend-python,google-cloud-speech,2.41.0,Apache-2.0,license,OK,no
 pip,backend-python,googleapis-common-protos,1.76.0,Apache-2.0,license_expression,OK,no
 pip,backend-python,greenlet,3.5.6,MIT AND PSF-2.0,license_expression,OK,no
-pip,backend-python,grpcio,1.85.3,Apache-2.0,license_expression,OK,no
-pip,backend-python,grpcio-status,1.85.3,Apache-2.0,license_expression,OK,no
+pip,backend-python,grpcio,1.86.0,Apache-2.0,license_expression,OK,no
+pip,backend-python,grpcio-status,1.86.0,Apache-2.0,license_expression,OK,no
 pip,backend-python,h11,0.16.0,MIT,license,OK,no
 pip,backend-python,hf-xet,1.8.0,Apache-2.0,license_expression,OK,no
 pip,backend-python,httpcore,1.0.9,BSD-3-Clause,license_expression,OK,no
-pip,backend-python,httpcore2,2.16.2,BSD-3-Clause,license_expression,OK,no
+pip,backend-python,httpcore2,2.17.0,BSD-3-Clause,license_expression,OK,no
 pip,backend-python,httptools,0.9.0,MIT,license_expression,OK,no
-pip,backend-python,httpx,0.28.1,BSD-3-Clause,license,OK,no
-pip,backend-python,httpx2,2.16.2,BSD-3-Clause,license_expression,OK,no
-pip,backend-python,huggingface_hub,1.17.0,Apache-2.0,license,OK,no
+pip,backend-python,httpx,0.29.0,BSD-3-Clause,license_expression,OK,no
+pip,backend-python,httpx2,2.17.0,BSD-3-Clause,license_expression,OK,no
+pip,backend-python,huggingface_hub,1.33.0,Apache-2.0,license,OK,no
 pip,backend-python,humanize,4.17.0,MIT,license_expression,OK,no
 pip,backend-python,idna,3.20,BSD-3-Clause,license_expression,OK,no
 pip,backend-python,imohash,1.1.0,MIT,license,OK,no
@@ -200,11 +200,11 @@ pip,backend-python,isodate,0.7.2,BSD,classifier,OK,no
 pip,backend-python,jiter,0.19.0,MIT,license_expression,OK,no
 pip,backend-python,jmespath,1.1.0,MIT,license,OK,no
 pip,backend-python,joserfc,1.8.0,BSD-3-Clause,license,OK,no
-pip,backend-python,json_repair,0.64.9,MIT,license_expression,OK,no
+pip,backend-python,json_repair,0.64.10,MIT,license_expression,OK,no
 pip,backend-python,kombu,5.7.0,BSD-3-Clause,license,OK,no
 pip,backend-python,ldap3,2.9.1,LGPL v3,license,REVIEW,no
 pip,backend-python,limits,5.8.0,MIT,license_expression,OK,no
-pip,backend-python,lxml,6.1.3,BSD-3-Clause,license,OK,no
+pip,backend-python,lxml,6.2.1,BSD-3-Clause,license,OK,no
 pip,backend-python,markdown-it-py,4.3.0,MIT,classifier,OK,no
 pip,backend-python,mdurl,0.1.2,MIT,classifier,OK,no
 pip,backend-python,minio,7.2.20,Apache-2.0,license,OK,no
@@ -212,26 +212,26 @@ pip,backend-python,mmh3,5.3.1,MIT,classifier,OK,no
 pip,backend-python,msal,1.39.0,MIT,license,OK,no
 pip,backend-python,multidict,6.9.1,Apache License 2.0,license,OK,no
 pip,backend-python,numpy,2.4.6,BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0,license_expression,OK,no
-pip,backend-python,openai,3.55.1,Apache-2.0,license_expression,OK,no
+pip,backend-python,openai,3.63.0,Apache-2.0,license_expression,OK,no
 pip,backend-python,opensearch-protobufs,1.2.0,Apache-2.0,license,OK,no
 pip,backend-python,opensearch-py,3.2.0,Apache-2.0,license,OK,no
-pip,backend-python,opentelemetry-api,1.45.2,Apache-2.0,license_expression,OK,no
-pip,backend-python,opentelemetry-exporter-http-transport,0.66b2,Apache-2.0,license_expression,OK,no
-pip,backend-python,opentelemetry-exporter-otlp-common,0.66b2,Apache-2.0,license_expression,OK,no
-pip,backend-python,opentelemetry-exporter-otlp-proto-common,1.45.2,Apache-2.0,license_expression,OK,no
-pip,backend-python,opentelemetry-exporter-otlp-proto-http,1.45.2,Apache-2.0,license_expression,OK,no
-pip,backend-python,opentelemetry-instrumentation,0.66b2,Apache-2.0,license_expression,OK,no
-pip,backend-python,opentelemetry-instrumentation-asgi,0.66b2,Apache-2.0,license_expression,OK,no
-pip,backend-python,opentelemetry-instrumentation-celery,0.66b2,Apache-2.0,license_expression,OK,no
-pip,backend-python,opentelemetry-instrumentation-fastapi,0.66b2,Apache-2.0,license_expression,OK,no
-pip,backend-python,opentelemetry-instrumentation-httpx,0.66b2,Apache-2.0,license_expression,OK,no
-pip,backend-python,opentelemetry-instrumentation-sqlalchemy,0.66b2,Apache-2.0,license_expression,OK,no
-pip,backend-python,opentelemetry-proto,1.45.2,Apache-2.0,license_expression,OK,no
-pip,backend-python,opentelemetry-sdk,1.45.2,Apache-2.0,license_expression,OK,no
-pip,backend-python,opentelemetry-semantic-conventions,0.66b2,Apache-2.0,license_expression,OK,no
-pip,backend-python,opentelemetry-util-http,0.66b2,Apache-2.0,license_expression,OK,no
+pip,backend-python,opentelemetry-api,1.45.3,Apache-2.0,license_expression,OK,no
+pip,backend-python,opentelemetry-exporter-http-transport,0.66b3,Apache-2.0,license_expression,OK,no
+pip,backend-python,opentelemetry-exporter-otlp-common,0.66b3,Apache-2.0,license_expression,OK,no
+pip,backend-python,opentelemetry-exporter-otlp-proto-common,1.45.3,Apache-2.0,license_expression,OK,no
+pip,backend-python,opentelemetry-exporter-otlp-proto-http,1.45.3,Apache-2.0,license_expression,OK,no
+pip,backend-python,opentelemetry-instrumentation,0.66b3,Apache-2.0,license_expression,OK,no
+pip,backend-python,opentelemetry-instrumentation-asgi,0.66b3,Apache-2.0,license_expression,OK,no
+pip,backend-python,opentelemetry-instrumentation-celery,0.66b3,Apache-2.0,license_expression,OK,no
+pip,backend-python,opentelemetry-instrumentation-fastapi,0.66b3,Apache-2.0,license_expression,OK,no
+pip,backend-python,opentelemetry-instrumentation-httpx,0.66b3,Apache-2.0,license_expression,OK,no
+pip,backend-python,opentelemetry-instrumentation-sqlalchemy,0.66b3,Apache-2.0,license_expression,OK,no
+pip,backend-python,opentelemetry-proto,1.45.3,Apache-2.0,license_expression,OK,no
+pip,backend-python,opentelemetry-sdk,1.45.3,Apache-2.0,license_expression,OK,no
+pip,backend-python,opentelemetry-semantic-conventions,0.66b3,Apache-2.0,license_expression,OK,no
+pip,backend-python,opentelemetry-util-http,0.66b3,Apache-2.0,license_expression,OK,no
 pip,backend-python,packaging,26.4,Apache-2.0 OR BSD-2-Clause,license_expression,OK,no
-pip,backend-python,passlib,1.7.4,BSD,license,OK,no
+pip,backend-python,passlib,1.9.6,BSD-3-Clause,license_expression,OK,no
 pip,backend-python,pillow,13.0.0,MIT-CMU,license_expression,OK,no
 pip,backend-python,prometheus_client,0.26.0,Apache-2.0 AND BSD-2-Clause,license_expression,OK,no
 pip,backend-python,prompt_toolkit,3.0.53,BSD,classifier,OK,no
@@ -243,12 +243,12 @@ pip,backend-python,psycopg2,2.9.13,LGPL-2.1-or-later,classifier,REVIEW,no
 pip,backend-python,pyasn1,0.6.5,BSD-2-Clause,license,OK,no
 pip,backend-python,pyasn1_modules,0.4.2,BSD,license,OK,no
 pip,backend-python,pycparser,3.12,BSD-3-Clause,license_expression,OK,no
-pip,backend-python,pycryptodome,4.5.0,BSD-2-Clause AND Unlicense AND MIT,license_expression,OK,no
+pip,backend-python,pycryptodome,4.7.0,BSD-2-Clause AND Unlicense AND MIT,license_expression,OK,no
 pip,backend-python,pycryptodomex,3.24.2,BSD OR Public Domain,classifier,OK,no
-pip,backend-python,pydantic,2.14.3,MIT,license_expression,OK,no
+pip,backend-python,pydantic,2.14.4,MIT,license_expression,OK,no
 pip,backend-python,pydantic-settings,2.16.3,MIT,license_expression,OK,no
-pip,backend-python,pydantic_core,2.50.4,MIT,license_expression,OK,no
-pip,backend-python,pyspnego,0.12.4,MIT,license_expression,OK,no
+pip,backend-python,pydantic_core,2.50.5,MIT,license_expression,OK,no
+pip,backend-python,pyspnego,0.13.0,MIT,license_expression,OK,no
 pip,backend-python,python-dateutil,2.9.0.post0,Apache-2.0 OR BSD,classifier,OK,no
 pip,backend-python,python-docx,1.2.0,MIT,license,OK,no
 pip,backend-python,python-dotenv,1.2.4,BSD-3-Clause,license,OK,no
@@ -257,7 +257,7 @@ pip,backend-python,python-multipart,0.0.34,Apache-2.0,license_expression,OK,no
 pip,backend-python,python3-saml,1.16.0,MIT,license,OK,no
 pip,backend-python,pytz,2026.6,MIT,license,OK,no
 pip,backend-python,qrcode,8.2,BSD,license,OK,no
-pip,backend-python,redis,8.1.0,MIT,license_expression,OK,no
+pip,backend-python,redis,8.2.0,MIT,license_expression,OK,no
 pip,backend-python,requests,2.34.2,Apache-2.0,license,OK,no
 pip,backend-python,rich,15.0.0,MIT,license,OK,no
 pip,backend-python,s3transfer,0.19.3,Apache License 2.0,license,OK,no
@@ -269,27 +269,27 @@ pip,backend-python,sniffio,1.3.1,MIT OR Apache-2.0,license,OK,no
 pip,backend-python,speechmatics-batch,1.2.0,MIT,license_expression,OK,no
 pip,backend-python,starlette,1.10.0,BSD-3-Clause,license_expression,OK,no
 pip,backend-python,tokenizers,0.22.2,Apache-2.0,classifier,OK,no
-pip,backend-python,tornado,6.6.1,Apache-2.0,license,OK,no
+pip,backend-python,tornado,6.6.2,Apache-2.0,license,OK,no
 pip,backend-python,tqdm,4.70.1,MPL-2.0 AND MIT,license,REVIEW,no
 pip,backend-python,truststore,0.10.5,MIT,license_expression,OK,no
-pip,backend-python,typer,0.25.1,MIT,license_expression,OK,no
+pip,backend-python,typer,0.29.3,MIT,license_expression,OK,no
 pip,backend-python,typing-inspection,0.4.5,MIT,license_expression,OK,no
 pip,backend-python,typing_extensions,4.16.0,PSF-2.0,license_expression,OK,no
 pip,backend-python,tzdata,2026.6,Apache-2.0,license,OK,no
 pip,backend-python,tzlocal,5.4.5,MIT,license_expression,OK,no
 pip,backend-python,uharfbuzz,0.57.0,Apache License 2.0,license,OK,no
 pip,backend-python,urllib3,2.8.0,MIT,license_expression,OK,no
-pip,backend-python,uvicorn,0.54.0,BSD-3-Clause,license_expression,OK,no
+pip,backend-python,uvicorn,0.55.0,BSD-3-Clause,license_expression,OK,no
 pip,backend-python,uvloop,0.23.0,MIT License,license,OK,no
 pip,backend-python,varint,1.0.2,MIT,license,OK,no
 pip,backend-python,vine,5.1.0,BSD,license,OK,no
-pip,backend-python,watchdog,7.1.0,Apache-2.0,license,OK,no
+pip,backend-python,watchdog,7.1.1,Apache-2.0,license,OK,no
 pip,backend-python,watchfiles,1.3.0,MIT,license,OK,no
-pip,backend-python,wcwidth,0.9.4,MIT,classifier,OK,no
+pip,backend-python,wcwidth,0.9.5,MIT,classifier,OK,no
 pip,backend-python,websockets,17.4,BSD-3-Clause,license_expression,OK,no
 pip,backend-python,webvtt-py,0.9.0,MIT,license_expression,OK,no
 pip,backend-python,wrapt,2.5.2,BSD-2-Clause,license_expression,OK,no
 pip,backend-python,xmlsec,1.3.18,MIT,license_expression,OK,no
 pip,backend-python,yarl,1.25.1,Apache-2.0,license,OK,no
-pip,backend-python,yt-dlp,2026.10.26,Unlicense,license_expression,OK,no
+pip,backend-python,yt-dlp,2026.11.23,Unlicense,license_expression,OK,no
 pip,backend-python,yt-dlp-ejs,0.8.0,Unlicense AND MIT AND ISC,license_expression,OK,no

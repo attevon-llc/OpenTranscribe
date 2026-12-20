@@ -1,0 +1,1 @@
+CLAUDE.md::total	8087	ratchet: all CLAUDE.md files together, lowered by --tighten, hard ceiling 9000

@@ -34,34 +34,16 @@
 .shimmer {
   position: relative;
   overflow: hidden;
-  background: rgba(100, 116, 139, 0.14);
+  background: var(--shimmer-base);
 }
 
 .shimmer::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.85) 50%,
-    transparent 100%
-  );
+  background: linear-gradient(90deg, transparent 0%, var(--shimmer-sweep) 50%, transparent 100%);
   transform: translateX(-100%);
   animation: shimmer-slide 1.4s linear infinite;
-}
-
-[data-theme='dark'] .shimmer {
-  background: rgba(148, 163, 184, 0.12);
-}
-
-[data-theme='dark'] .shimmer::after {
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.14) 50%,
-    transparent 100%
-  );
 }
 
 @keyframes shimmer-slide {
@@ -79,10 +61,6 @@
   }
 
   .shimmer {
-    background: rgba(100, 116, 139, 0.16);
-  }
-
-  [data-theme='dark'] .shimmer {
-    background: rgba(148, 163, 184, 0.14);
+    background: var(--shimmer-base-still);
   }
 }

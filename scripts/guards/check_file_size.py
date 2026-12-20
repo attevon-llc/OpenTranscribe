@@ -40,6 +40,7 @@ import _baseline
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BASELINE_PATH = REPO_ROOT / 'scripts' / 'guards' / 'baselines' / 'file_size.txt'
+LIMITS_PATH = REPO_ROOT / 'scripts' / 'guards' / 'limits' / 'file_size.txt'
 ALLOWLIST_PATH = REPO_ROOT / 'scripts' / 'guards' / 'allowlists' / 'file_size.txt'
 #: Owner decision 2026-11-27: a user-downloaded single-file installer has no line cap; it must stay
 #: one self-contained file (it embeds the release-signing keyring), so its size is not debt.
@@ -182,6 +183,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--baseline', type=Path, default=BASELINE_PATH)
     parser.add_argument('--allowlist', type=Path, default=None, help='allowlist file')
+    parser.add_argument(
+        '--limits', type=Path, default=None, help='ceiling file holding the CLAUDE.md::total line'
+    )
     parser.add_argument('--tighten', action='store_true', help='Lower baseline values, drop stale.')
     parser.add_argument('--root', type=Path, default=REPO_ROOT)
     _baseline.add_baseline_args(parser)
@@ -189,10 +193,16 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         violations, advisories = scan(args.root)
+        limits_path = args.limits or args.root / LIMITS_PATH.relative_to(REPO_ROOT)
+        total = {k: v for k, v in violations.items() if k == CLAUDE_MD_TOTAL_KEY}
+        violations = {k: v for k, v in violations.items() if k != CLAUDE_MD_TOTAL_KEY}
         if args.write_baseline:
             written: int = _baseline.run_write_baseline(args, args.baseline, violations)
+            if not written and total:
+                written = _baseline.run_write_baseline(args, limits_path, total)
             return written
         baseline = _baseline.load_baseline(args, args.baseline)
+        limits = _baseline.load(limits_path)
         allowlist = _baseline.load_allowlist(
             args.allowlist or args.root / ALLOWLIST_PATH.relative_to(REPO_ROOT)
         )
@@ -203,15 +213,22 @@ def main(argv: list[str] | None = None) -> int:
     errors = _baseline.compare(
         violations, baseline, unit='lines', allowlist=allowlist, uncapped=UNCAPPED_CLASSES
     )
-    if violations.get(CLAUDE_MD_TOTAL_KEY, 0) > CLAUDE_MD_TOTAL_MAX:
+    errors += _baseline.compare(total, limits, unit='lines')
+    if total.get(CLAUDE_MD_TOTAL_KEY, 0) > CLAUDE_MD_TOTAL_MAX:
         errors.append(
-            f'{CLAUDE_MD_TOTAL_KEY}: {violations[CLAUDE_MD_TOTAL_KEY]} lines is over the '
+            f'{CLAUDE_MD_TOTAL_KEY}: {total[CLAUDE_MD_TOTAL_KEY]} lines is over the '
             f'{CLAUDE_MD_TOTAL_MAX} ceiling'
         )
-    if not args.tighten and _baseline.self_tighten(args.baseline, errors, violations, baseline):
-        return 1
+    if not args.tighten:
+        for path, now, then in (
+            (args.baseline, violations, baseline),
+            (limits_path, total, limits),
+        ):
+            if _baseline.self_tighten(path, errors, now, then):
+                return 1
     if args.tighten:
         changed = _baseline.tighten(args.baseline, violations, baseline)
+        changed += _baseline.tighten(limits_path, total, limits) if limits_path.exists() else 0
         sys.stderr.write(f'tightened {changed} baseline line(s)\n')
         errors = [e for e in errors if 'new violation' in e or 'grew past' in e]
 

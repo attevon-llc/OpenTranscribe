@@ -248,10 +248,10 @@
 
   @keyframes pinned-pulse {
     from {
-      box-shadow: 0 0 0 6px rgba(var(--primary-color-rgb), 0.35);
+      box-shadow: var(--shadow-flash-primary-start);
     }
     to {
-      box-shadow: 0 0 0 0 rgba(var(--primary-color-rgb), 0);
+      box-shadow: var(--shadow-flash-primary-end);
     }
   }
 

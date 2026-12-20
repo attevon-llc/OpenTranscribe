@@ -116,3 +116,14 @@ def test_empty_ignores_the_baseline_and_reports_it(capsys, monkeypatch, tmp_path
 
 def test_selftest_passes() -> None:
     assert guard.main(["--selftest"]) == 0
+
+
+def test_a_missing_member_of_a_brace_list_is_reported() -> None:
+    assert guard.find_stale("see `backend/app/{main,no_such_zzz}.py`") == [
+        "backend/app/no_such_zzz.py"
+    ]
+
+
+def test_a_brace_list_of_existing_paths_and_a_placeholder_are_clean() -> None:
+    text = "`backend/app/{main,initial_data}.py` and `scripts/{name}.sh`"
+    assert guard.find_stale(text) == []

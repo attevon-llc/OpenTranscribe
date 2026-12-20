@@ -21,11 +21,11 @@
 //! `OT_GLINER_PRECISION=fp16` runs a `CudaSpan` with the FP16 backbone against the same bound.
 //!
 //! Third-party text stays outside git: the sets are read from
-//! `<main checkout>/.claude/work/model-parity/gliner-real/` (or `$OT_GLINER_REAL_DIR`), checked
+//! `<main checkout>/benchmark/model_parity/gliner-real/` (or `$OT_GLINER_REAL_DIR`), checked
 //! against `tests/fixtures/gliner_real.sha256`. Both tests are ignored by default:
 //!
 //! ```text
-//! OT_GLINER_REFS_DIR=<main checkout>/.claude/work/model-parity/gliner-refs \
+//! OT_GLINER_REFS_DIR=<main checkout>/benchmark/model_parity/gliner-refs \
 //!     cargo test --release -p ot-engine-text --test gliner_parity -- --ignored --nocapture \
 //!     the_text_side
 //! CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 \
@@ -64,17 +64,9 @@ fn models_dir() -> PathBuf {
     )
 }
 
-/// The parity harness's work dir: `MODEL_PARITY_WORK`, else `<repo>/.claude/work/model-parity`.
+/// The parity harness's work dir: `MODEL_PARITY_WORK`, else `<repo>/benchmark/model_parity`.
 fn parity_work() -> PathBuf {
-    std::env::var_os("MODEL_PARITY_WORK").map_or_else(
-        || {
-            PathBuf::from(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/../../../.claude/work/model-parity"
-            ))
-        },
-        PathBuf::from,
-    )
+    ot_test_support::parity_root()
 }
 
 fn snapshot() -> PathBuf {

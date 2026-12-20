@@ -117,7 +117,7 @@
   }
 
   .stepper-step[data-state='current'] .stepper-dot {
-    box-shadow: 0 0 0 4px rgba(var(--primary-color-rgb), 0.2);
+    box-shadow: var(--shadow-ring-primary-soft);
   }
 
   .stepper-label {

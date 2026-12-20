@@ -15,12 +15,12 @@ r"""O-w2v: the wav2vec2 gender model's and CTC aligner's FP32 oracle (RF-E5, RF-
         --out engine/crates/ot-encoder/tests/fixtures/tiny-wav2vec2
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python -I \\
         scripts/bench/encoder_oracle/wav2vec2_refs.py real \\
-        --out <main checkout>/.claude/work/model-parity/encoder-real/gender \\
+        --out $MODEL_PARITY_WORK/encoder-real/gender \\
         --manifest engine/crates/ot-encoder/tests/fixtures/real-wav2vec2/MANIFEST.sha256
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 backend/venv/bin/python -I \\
         scripts/bench/encoder_oracle/wav2vec2_refs.py real-ctc \\
         --snapshot <models root>/align-en/22aad52d435eb6dbaf354bdad9b0da84ce7d6156 \\
-        --out <main checkout>/.claude/work/model-parity/encoder-real/align-en \\
+        --out $MODEL_PARITY_WORK/encoder-real/align-en \\
         --manifest engine/crates/ot-encoder/tests/fixtures/real-wav2vec2/align-en.sha256
 
 Both run the call the Python backend made before v0.8.0

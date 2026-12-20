@@ -39,6 +39,8 @@ tokio-util = { workspace = true, features = ["rt"] }
 tracing.workspace = true
 
 [dev-dependencies]
+# The parity reference outputs' root (`parity_root`).
+ot-test-support.workspace = true
 # Turns on the fakes for this crate's own tests, so `cargo test --workspace` runs them.
 ot-engine-text = { path = ".", features = ["test-fakes"] }
 proptest.workspace = true

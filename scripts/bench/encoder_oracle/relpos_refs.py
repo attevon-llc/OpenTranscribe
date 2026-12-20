@@ -17,9 +17,9 @@ r"""O-relpos-enc: MPNet and DeBERTa-v2 references, FP32 CPU (RF-E3).
         --out engine/crates/ot-encoder/tests/fixtures/tiny-relpos
 
     CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 \\
-    HF_HOME=<main checkout>/.claude/work/model-parity/hf-home \\
+    HF_HOME=$MODEL_PARITY_WORK/hf-home \\
         scripts/bench/run-in-v070.sh -I scripts/bench/encoder_oracle/relpos_refs.py real \\
-        --out <main checkout>/.claude/work/model-parity/encoder-relpos \\
+        --out $MODEL_PARITY_WORK/encoder-relpos \\
         --manifest engine/crates/ot-encoder/tests/fixtures/real-relpos/MANIFEST.sha256
 
 ``tiny`` writes two seeded models the CPU tests run, with the oracle beside each

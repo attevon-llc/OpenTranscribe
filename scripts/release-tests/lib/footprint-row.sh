@@ -17,7 +17,7 @@
 #                                          print `pass<TAB>detail` or `fail<TAB>reason`; a footprint
 #                                          with no record for the commit is a fail, never a pass
 #   fpr_publish <file> <dest>              install a round's records where the docs generator reads them
-#                                          (docs-site/docs/operations/_generated/footprints.tsv)
+#                                          (the `_generated` folder of the operations docs)
 #
 # Bash 3.2 compatible on purpose: nothing here needs a newer shell.
 

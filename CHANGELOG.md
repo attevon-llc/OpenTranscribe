@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The test pipeline.** Rehearsal legs wait for the image build and preflight; a two-card leg takes two different cards; scan results are not reused across days; the real-model leg holds a whole card plus one slot; `helm-static` and the verify step no longer repeat earlier legs; the dead `check-engine` leg is gone.
+- Every `importorskip` in the tests states its reason, and the skip baseline is down to one line; the bench engine-backend test and the real loudness stitch test now run.
 - The stuck-files listing (`GET /api/files/management/stuck`) only reads now; it no longer changes any file's status. The repair sweep stays on `POST cleanup-orphaned`.
 - Retrying a failed file no longer fails the run it has just started: only the earlier attempts' task rows are marked failed.
 

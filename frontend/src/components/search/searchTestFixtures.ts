@@ -6,7 +6,7 @@ import type { SearchHit, SearchOccurrence } from '$stores/search/search';
 
 export const enLocaleMock = async () => (await import('$testMocks/localeMocks')).englishLocale();
 
-export function occurrence(overrides: Partial<SearchOccurrence> = {}): SearchOccurrence {
+function occurrence(overrides: Partial<SearchOccurrence> = {}): SearchOccurrence {
   return {
     snippet: 'we should <mark>ship</mark> it',
     speaker: 'Alice',

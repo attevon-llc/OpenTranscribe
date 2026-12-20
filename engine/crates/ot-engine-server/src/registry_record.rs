@@ -165,12 +165,12 @@ pub struct Record {
     /// The card this engine runs on, as its last NVML sample saw it; absent on a CPU engine.
     /// A field the board does not report is `null`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub gpu: Option<GpuCard>,
+    pub(crate) gpu: Option<GpuCard>,
 }
 
 /// The card an engine runs on, as the registry record publishes it (`gpu` key).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct GpuCard {
+pub(crate) struct GpuCard {
     /// Marketing name.
     pub name: String,
     /// `GPU-xxxxxxxx-...`.
@@ -190,7 +190,7 @@ pub struct GpuCard {
 impl GpuCard {
     /// The card named `name` and `uuid`, as `sample` saw it.
     #[must_use]
-    pub fn from_sample(name: &str, uuid: &str, sample: &ot_engine_gpu::GpuSample) -> Self {
+    pub(crate) fn from_sample(name: &str, uuid: &str, sample: &ot_engine_gpu::GpuSample) -> Self {
         Self {
             name: name.to_owned(),
             uuid: uuid.to_owned(),

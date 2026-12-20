@@ -253,6 +253,18 @@ def test_opensearch_tmpfs_is_larger_than_the_low_disk_watermark() -> None:
     assert size > low, f"opensearch_data tmpfs {size}g must exceed the {low}gb low watermark"
 
 
+def test_postgres_tmpfs_holds_every_seeded_clone_the_test_suite_may_keep_alive() -> None:
+    """Run 4 (D-027): a 4g postgres_data tmpfs filled up and 126 plan tests died at setup."""
+    from tests.fixtures.db_template import LARGE_CLONE_SLOTS
+
+    seed_mib = 512  # the library world is 392 MB; rounded up
+    wal_and_templates_gib = 2  # max_wal_size 1 GB, the bare template, the seeded template
+    spec = _bash("fresh_stack_fast_volumes", REPO_ROOT).split()
+    size = next(_gb(s.split(":")[1]) for s in spec if s.startswith("postgres_data:"))
+    need_gib = LARGE_CLONE_SLOTS * seed_mib / 1024 + wal_and_templates_gib
+    assert size >= need_gib, f"postgres_data tmpfs {size}g < {need_gib}g for the seeded clones"
+
+
 # ── preflight checks: each one fails fast with a reason and changes nothing ─────────────────
 
 

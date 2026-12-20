@@ -43,6 +43,8 @@ from collections.abc import Callable
 from collections.abc import Iterator
 from collections.abc import Mapping
 from contextlib import contextmanager
+from contextlib import nullcontext
+from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import Any
@@ -319,20 +321,111 @@ def clone_comment(worker: str, now: float) -> str:
     return json.dumps({"ot_test_clone": 1, "created_at": now, "worker": worker, "pid": os.getpid()})
 
 
+#: Copies of a large template alive at once, across every worker of every checkout on the server.
+#: Each is a full on-disk copy (the 392 MB library world), so the data volume holds at most this
+#: many plus the templates, whatever the worker count. Run 4 (D-027): 16+ workers each held one,
+#: and the stack's 4 GB data volume ran out (126 setup errors, "No space left on device").
+LARGE_CLONE_SLOTS = 8
+#: Longer than a plan module takes, under pytest-timeout's 300 s so a stuck slot fails with its name.
+CLONE_SLOT_WAIT_S = 240.0
+_SLOT_POLL_S = 0.5
+_SLOT_LOCK_SQL = "SELECT pg_try_advisory_lock(hashtext('ot_clone_slot'), %(i)s)"
+_SLOT_UNLOCK_SQL = "SELECT pg_advisory_unlock(hashtext('ot_clone_slot'), %(i)s)"
+_MIB = 2**20
+
+
 @contextmanager
-def clone(admin: AdminSql, template: str, *, worker: str, now: float) -> Iterator[str]:
-    """Copy ``template`` into a new database for the ``with`` body, then drop it."""
+def _clone_slot(
+    admin: AdminSql, sleep: Callable[[float], None], clock: Callable[[], float]
+) -> Iterator[int]:
+    """Hold one of ``LARGE_CLONE_SLOTS`` session advisory locks (in ``postgres``, shared by all).
+
+    A session lock ends with its connection, so a worker that dies frees its slot.
+    """
+    deadline = clock() + CLONE_SLOT_WAIT_S
+    while True:
+        for slot in range(LARGE_CLONE_SLOTS):
+            if admin.execute(_SLOT_LOCK_SQL, {"i": slot})[0][0]:
+                break
+        else:
+            if clock() >= deadline:
+                raise TemplateUnavailableError(
+                    f"every one of the {LARGE_CLONE_SLOTS} clone slots stayed taken for "
+                    f"{CLONE_SLOT_WAIT_S:.0f} s: other workers hold copies of the seeded world "
+                    "and none finished. `SELECT datname FROM pg_database WHERE datname LIKE "
+                    "'ot_t_%'` lists them."
+                )
+            sleep(_SLOT_POLL_S)
+            continue
+        break
+    try:
+        yield slot
+    finally:
+        admin.execute(_SLOT_UNLOCK_SQL, {"i": slot})
+
+
+def clone_failure_report(admin: AdminSql, template: str, strategy: str) -> str:
+    """What was on the server when a copy failed: the live clones, their sizes, the total.
+
+    The failure is usually "No space left on device", and the log of run 4 could not say what
+    filled the volume. Sizes are ``pg_database_size``, which is what the data directory holds.
+    """
+    rows = admin.execute(
+        "SELECT datname, pg_database_size(datname) FROM pg_database ORDER BY 2 DESC"
+    )
+    clones = [(name, size) for name, size in rows if name.startswith(CLONE_PREFIX)]
+    largest = ", ".join(f"{name} {size // _MIB} MiB" for name, size in clones[:5])
+    return (
+        f"clone failed ({strategy} of template {template}): "
+        f"{len(clones)} live clone databases hold {sum(s for _, s in clones) // _MIB} MiB; "
+        f"all {len(rows)} databases on the server hold {sum(s for _, s in rows) // _MIB} MiB"
+        + (f"; largest clones: {largest}" if largest else "")
+    )
+
+
+@contextmanager
+def clone(
+    admin: AdminSql,
+    template: str,
+    *,
+    worker: str,
+    now: float,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> Iterator[str]:
+    """Copy ``template`` into a new database for the ``with`` body, then drop it.
+
+    A file-level copy of a large template first takes one of ``LARGE_CLONE_SLOTS`` slots and
+    keeps it until the copy is dropped.
+    """
     slug = re.sub(r"[^a-z0-9]", "", worker.lower()) or "main"
     name = f"{CLONE_PREFIX}{slug}_{os.getpid()}_{next(_CLONE_SEQ)}_{uuid.uuid4().hex[:8]}"
     strategy = copy_strategy(admin, template)
+    with (
+        _clone_slot(admin, sleep, clock) if strategy == "FILE_COPY" else nullcontext(),
+        _copy_dropped_after(admin, template, name, strategy, worker, now),
+    ):
+        yield name
+
+
+@contextmanager
+def _copy_dropped_after(
+    admin: AdminSql, template: str, name: str, strategy: str, worker: str, now: float
+) -> Iterator[None]:
     try:
-        admin.execute(
-            f"CREATE DATABASE {_ident(name)} TEMPLATE {_ident(template)} STRATEGY {strategy}"
-        )
+        try:
+            admin.execute(
+                f"CREATE DATABASE {_ident(name)} TEMPLATE {_ident(template)} STRATEGY {strategy}"
+            )
+        except Exception as exc:
+            # A report that itself fails must not hide the copy error.
+            with suppress(Exception):
+                exc.add_note(clone_failure_report(admin, template, strategy))
+            raise
         admin.execute(
             f"COMMENT ON DATABASE {_ident(name)} IS %(c)s", {"c": clone_comment(worker, now)}
         )
-        yield name
+        yield
     finally:
         _drop(admin, name)
 

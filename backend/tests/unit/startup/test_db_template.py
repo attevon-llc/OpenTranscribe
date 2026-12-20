@@ -39,6 +39,8 @@ class FakeAdmin(CatalogDdlAdmin):
         self.dbs: dict[str, dict[str, Any]] = {}
         self.sql: list[str] = []
         self.lock_held = False
+        self.create_error: Exception | None = None
+        self.slots_held: set[int] = set()
 
     def add(
         self,
@@ -76,6 +78,18 @@ class FakeAdmin(CatalogDdlAdmin):
             return [(True,)]
         if sql.startswith(("SET lock_timeout", "RESET lock_timeout")):
             return []
+        if sql.startswith("SELECT datname, pg_database_size(datname)"):
+            return sorted(((n, d["size"]) for n, d in self.dbs.items()), key=lambda r: -r[1])
+        if sql.startswith("SELECT pg_try_advisory_lock"):
+            if p["i"] in self.slots_held:
+                return [(False,)]
+            self.slots_held.add(p["i"])
+            return [(True,)]
+        if sql.startswith("SELECT pg_advisory_unlock"):
+            self.slots_held.discard(p["i"])
+            return [(True,)]
+        if sql.startswith("CREATE DATABASE") and self.create_error is not None:
+            raise self.create_error
         return self.apply_ddl(sql, p)
 
 
@@ -284,6 +298,88 @@ def test_a_clone_is_a_wal_log_copy_dropped_even_when_the_body_fails() -> None:
     create = next(s for s in admin.sql if s.startswith("CREATE DATABASE"))
     assert create == f'CREATE DATABASE "{name}" TEMPLATE "{_NAME}" STRATEGY WAL_LOG'
     assert any(s.startswith(f'DROP DATABASE IF EXISTS "{name}"') for s in admin.sql)
+
+
+_BIG = tpl.FILE_COPY_OVER_BYTES + 1
+
+
+def test_a_failed_copy_names_the_live_clones_and_their_sizes() -> None:
+    # Run 4 (D-027): 126 setup errors "No space left on device" in CREATE DATABASE, and the log
+    # could not say what filled the data directory. The error now carries what was alive.
+    admin = FakeAdmin()
+    admin.add(_NAME, template=True, allowconn=False, size=_BIG)
+    admin.add("ot_t_gw1_11_1_aaaaaaaa", template=False, allowconn=True, size=300 * 2**20)
+    admin.add("ot_t_gw2_12_1_bbbbbbbb", template=False, allowconn=True, size=200 * 2**20)
+    admin.add("postgres", template=False, allowconn=True, size=8 * 2**20)
+    admin.create_error = OSError("No space left on device")
+
+    with pytest.raises(OSError, match="No space left") as caught:
+        with tpl.clone(admin, _NAME, worker="gw3", now=_NOW):
+            pass
+
+    notes = "\n".join(caught.value.__notes__)
+    assert "2 live clone databases" in notes
+    assert "ot_t_gw1_11_1_aaaaaaaa" in notes
+    assert "500 MiB" in notes, "the clones' total size"
+    assert "template" in notes and "FILE_COPY" in notes
+
+
+def test_a_report_that_itself_fails_does_not_hide_the_copy_error() -> None:
+    class Broken(FakeAdmin):
+        def execute(self, sql: str, params: Mapping[str, Any] | None = None) -> list[Any]:
+            if sql.startswith("SELECT datname, pg_database_size"):
+                raise RuntimeError("catalog read failed")
+            return super().execute(sql, params)
+
+    admin = Broken()
+    admin.add(_NAME, template=True, allowconn=False)
+    admin.create_error = OSError("No space left on device")
+    with pytest.raises(OSError, match="No space left"):
+        with tpl.clone(admin, _NAME, worker="gw3", now=_NOW):
+            pass
+
+
+def test_a_file_level_copy_holds_one_of_a_bounded_set_of_slots_for_its_whole_life() -> None:
+    # Run 4 (D-027): every worker copied the 392 MB library world at once, so the data volume held
+    # one copy per worker. A slot caps the copies alive at once whatever the worker count.
+    admin = FakeAdmin()
+    admin.add(_NAME, template=True, allowconn=False, size=_BIG)
+    with tpl.clone(admin, _NAME, worker="gw3", now=_NOW):
+        assert len(admin.slots_held) == 1
+    assert admin.slots_held == set()
+
+
+def test_a_file_level_copy_waits_while_every_slot_is_taken_and_then_fails_loudly() -> None:
+    admin = FakeAdmin()
+    admin.add(_NAME, template=True, allowconn=False, size=_BIG)
+    admin.slots_held = set(range(tpl.LARGE_CLONE_SLOTS))
+    ticks = iter(range(0, 10_000, 100))
+
+    with pytest.raises(tpl.TemplateUnavailableError, match="every one of the 8 clone slots"):
+        with tpl.clone(
+            admin, _NAME, worker="gw3", now=_NOW, sleep=lambda _s: None, clock=lambda: next(ticks)
+        ):
+            pass
+
+    assert not any(s.startswith("CREATE DATABASE") for s in admin.sql)
+    assert admin.slots_held == set(range(tpl.LARGE_CLONE_SLOTS)), "released nothing it never held"
+
+
+def test_a_file_level_copy_takes_the_slot_a_finished_copy_freed() -> None:
+    admin = FakeAdmin()
+    admin.add(_NAME, template=True, allowconn=False, size=_BIG)
+    admin.slots_held = set(range(tpl.LARGE_CLONE_SLOTS - 1))
+    with tpl.clone(admin, _NAME, worker="gw3", now=_NOW):
+        assert admin.slots_held == set(range(tpl.LARGE_CLONE_SLOTS))
+    assert admin.slots_held == set(range(tpl.LARGE_CLONE_SLOTS - 1))
+
+
+def test_a_small_copy_takes_no_slot() -> None:
+    admin = FakeAdmin()
+    admin.add(_NAME, template=True, allowconn=False, size=1)
+    with tpl.clone(admin, _NAME, worker="gw3", now=_NOW):
+        pass
+    assert not any("advisory" in s for s in admin.sql)
 
 
 @pytest.mark.parametrize(

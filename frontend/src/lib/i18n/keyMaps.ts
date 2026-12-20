@@ -310,6 +310,7 @@ export const TAKEDOWN_STATUS_KEYS = {
   counter_notice: 'takedown.status.counter_notice',
   upheld: 'takedown.status.upheld',
   released: 'takedown.status.released',
+  removed: 'takedown.status.removed',
   resolved: 'takedown.status.resolved',
 } as const;
 

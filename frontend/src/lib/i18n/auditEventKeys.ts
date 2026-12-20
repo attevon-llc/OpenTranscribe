@@ -15,6 +15,7 @@ export const ORG_AUDIT_EVENT_KEYS: Record<string, string> = {
   'resource.unshare': 'orgAudit.event.resourceUnshare',
   'admin.file.quarantine': 'orgAudit.event.fileQuarantine',
   'admin.file.release': 'orgAudit.event.fileRelease',
+  'admin.file.remove': 'orgAudit.event.fileRemove',
   'audit.export': 'orgAudit.event.auditExport',
   'content.hold.place': 'orgAudit.event.holdPlace',
   'content.hold.release': 'orgAudit.event.holdRelease',

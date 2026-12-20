@@ -206,7 +206,8 @@ image_source_prepare() {
     [ -z "${NO_BUILD_FLAG:-}" ] || return 0
     # shellcheck disable=SC2086  # $1 is a space-separated `-f file` list
     services="$(docker compose $1 config --services 2>/dev/null)" || services=""
-    for svc in frontend docs; do
+    # keycloak: the test overlay's tag is a hash of its build context and is built only on demand.
+    for svc in frontend docs keycloak; do
         while IFS= read -r active; do
             if [ "$active" = "$svc" ]; then
                 want+=("$svc")

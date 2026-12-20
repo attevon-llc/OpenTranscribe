@@ -29,7 +29,10 @@ case "$1" in
   image) exit 1 ;;
   compose)
     case " $* " in
-      *" config --services "*) printf 'backend\nfrontend\ndocs\npostgres\n'; exit 0 ;;
+      *" config --services "*)
+        printf 'backend\nfrontend\ndocs\npostgres\n'
+        case " $* " in *docker-compose.keycloak.yml*) echo keycloak ;; esac
+        exit 0 ;;
     esac
     exit 0 ;;
 esac
@@ -42,6 +45,7 @@ OVERLAYS = (
     "deploy/compose/docker-compose.nas.yml",
     "deploy/compose/docker-compose.prod.yml",
     "deploy/compose/docker-compose.local.yml",
+    "deploy/compose/dev/docker-compose.keycloak.yml",
 )
 
 
@@ -53,6 +57,9 @@ def _run(tmp_path: Path, args: list[str]) -> subprocess.CompletedProcess[str]:
         (checkout / name).parent.mkdir(parents=True, exist_ok=True)
         (checkout / name).write_text("services: {}\n", encoding="utf-8")
     (checkout / "VERSION").write_text("0.0.0-test\n", encoding="utf-8")
+    shutil.copy2(
+        REPO_ROOT / "deploy/compose/overlays.tsv", checkout / "deploy/compose/overlays.tsv"
+    )
     shutil.copy2(OPENTR, checkout / "opentr.sh")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -140,6 +147,32 @@ def test_dev_local_images_runs_the_shipped_backend_and_engine(tmp_path: Path) ->
     assert "--build" not in argv and "--no-build" in argv
     # The dev chain (bind mounts, dev env) is kept: only the images change.
     assert "deploy/compose/dev/docker-compose.dev.yml" in argv
+
+
+def test_dev_local_images_builds_the_keycloak_test_image_the_overlay_names(tmp_path: Path) -> None:
+    """D-021: the release test stage started Keycloak from a tag nothing had built.
+
+    The overlay's ``image:`` is a hash of the Dockerfile folder and compose builds it only when
+    that tag is absent; the local-images start builds an explicit list, so keycloak must be on it.
+    """
+    out = _ok(
+        _run(
+            tmp_path,
+            [
+                "start",
+                "dev",
+                "--fresh",
+                "li",
+                "--port-offset",
+                "4500",
+                "--local-images",
+                "v9.9.9",
+                "--with-keycloak-test",
+                "--dry-run",
+            ],
+        )
+    )
+    assert "build frontend docs keycloak" in out, out
 
 
 def test_local_images_with_no_build_builds_nothing_at_all(tmp_path: Path) -> None:

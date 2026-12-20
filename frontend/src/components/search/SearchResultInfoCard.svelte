@@ -236,7 +236,7 @@
 
   .info-card.panel.pinned {
     border-color: var(--primary-color);
-    box-shadow: 0 0 0 1px var(--primary-color);
+    box-shadow: var(--shadow-ring-pinned);
   }
 
   .pinned-row {
@@ -362,7 +362,7 @@
     align-items: center;
     gap: var(--space-1);
     max-width: 100%;
-    padding: 0.0625rem var(--space-2);
+    padding: var(--space-hairline-md) var(--space-2);
     border-radius: var(--radius-pill);
     background: var(--hover-color);
     border: 1px solid var(--border-color);

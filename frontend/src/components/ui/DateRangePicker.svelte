@@ -272,7 +272,7 @@
     width: 100%;
     margin: 0;
     padding: var(--field-padding-y) var(--field-padding-x);
-    padding-inline-end: 2.25rem;
+    padding-inline-end: var(--space-field-icon);
     border: 1px solid var(--field-border);
     border-radius: var(--field-radius);
     background-color: var(--field-bg);

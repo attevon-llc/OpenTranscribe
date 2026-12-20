@@ -220,7 +220,7 @@
     outline: none;
     color: var(--text-color);
     font-family: inherit;
-    font-size: 0.95rem;
+    font-size: var(--font-size-ui);
     line-height: 1.5;
     padding: var(--space-1-5) 0;
     max-height: 208px;

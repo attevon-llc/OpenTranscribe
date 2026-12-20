@@ -512,7 +512,7 @@
   .action-item-priority {
     text-transform: uppercase;
     font-weight: var(--font-weight-semibold);
-    padding: 0.05rem var(--space-1-5);
+    padding: var(--space-hairline) var(--space-1-5);
     border-radius: var(--radius-sm);
   }
 

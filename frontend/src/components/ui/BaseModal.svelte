@@ -394,7 +394,7 @@
     }
 
     .modal-header h2 {
-      font-size: 1.1rem;
+      font-size: var(--font-size-title-sm);
     }
 
     .modal-body {

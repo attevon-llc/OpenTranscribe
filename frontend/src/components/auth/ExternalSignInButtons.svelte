@@ -107,7 +107,7 @@
     gap: var(--space-3);
     width: 100%;
     padding: var(--space-3) var(--space-4);
-    font-size: 0.95rem;
+    font-size: var(--font-size-ui);
   }
 
   .external-auth-button svg {

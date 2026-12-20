@@ -81,8 +81,8 @@ markers = [
 
 [tier.gpu]
 description = "Tests that need a physical GPU (and, for multi_gpu, the scaled worker topology); they fail, never skip, without the card."
-# multi_gpu runs only on the scaled topology: leg 2b, which legs.toml marks pending, so no leg
-# runs it until that leg starts its stack.
+# multi_gpu tests are selected only when the scaled topology is up, and leg 2b (the only leg that
+# starts it) runs gpu-scale-smoke.sh, which runs no pytest: no leg runs them yet.
 runs = "leg 2a (scripts/test/run-integration-tests.sh gpu phase); leg 2b (scripts/test/gpu-scale-smoke.sh); scripts/test/run-diarization-gpu-tests.sh"
 needs = ["gpu", "stack"]
 paths = [

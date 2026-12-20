@@ -13,6 +13,21 @@ from app.models.media import MediaFile
 logger = logging.getLogger(__name__)
 
 
+def set_media_file_status(media_file: MediaFile, status: FileStatus) -> None:
+    """Stage a pipeline status on a row the caller holds (no commit, no refresh).
+
+    For a handler or sweep that owns the transaction and is already writing the row's other
+    fields. It is :func:`update_media_file_status`'s rule without its commit: a quarantined
+    file keeps showing ``QUARANTINED`` and the new status goes to ``pre_quarantine_status``
+    for release to restore (issue #824). Assigning ``media_file.status`` directly skips that.
+    Function-local import: see :func:`update_media_file_status`.
+    """
+    from app.services.takedown.takedown_service import apply_processing_status
+
+    logger.debug(f"Media file {media_file.id} state change: {media_file.status} -> {status}")
+    apply_processing_status(media_file, status)
+
+
 def update_media_file_status(db: Session, file_id: int, status: FileStatus) -> MediaFile | None:
     """Update media file status."""
     media_file: MediaFile | None = get_refreshed_object(db, MediaFile, file_id)

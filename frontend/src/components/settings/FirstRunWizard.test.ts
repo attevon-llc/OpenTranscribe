@@ -394,7 +394,7 @@ describe('FirstRunWizard terms step', () => {
     const panel = await screen.findByTestId('terms-panel');
     expect(panel.getAttribute('role')).toBe('region');
     expect(panel.getAttribute('aria-label')).toBe('Operator acknowledgment');
-    expect(panel.getAttribute('tabindex')).toBe('0');
+    expect(panel.hasAttribute('tabindex')).toBe(false);
   });
 
   it('opens the acknowledgment itself in the full-screen reader', async () => {

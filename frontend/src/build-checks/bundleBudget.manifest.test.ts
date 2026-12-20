@@ -39,7 +39,7 @@ function fixture(layoutImportsLocale: boolean, inlined = false) {
   );
   write('_app/immutable/nodes/1.js', 'export const e=1;');
   const lazy = ['chunks/en.js'];
-  const manifest: Record<string, any> = {
+  const manifest: Record<string, Record<string, unknown>> = {
     '../k/runtime/client/entry.js': {
       file: '_app/immutable/entry/start.js',
       isEntry: true,

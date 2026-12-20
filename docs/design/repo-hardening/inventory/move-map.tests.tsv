@@ -549,6 +549,7 @@ backend/tests/e2e/screenshot-provenance/settings-dark.json	keep	keep	-	-	-	keep	
 backend/tests/e2e/screenshot-provenance/settings-light.json	keep	keep	-	-	-	keep	-
 backend/tests/e2e/screenshot-provenance/speakers-dark.json	keep	keep	-	-	-	keep	-
 backend/tests/e2e/screenshot-provenance/speakers-light.json	keep	keep	-	-	-	keep	-
+backend/tests/e2e/search_readiness.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/search_results.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/session_guards.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/speaker_clusters_seed.py	keep	keep	-	-	-	keep	-
@@ -3998,6 +3999,7 @@ backend/tests/unit/tooling/test_docs_screenshots_manifest.py	keep	keep	-	-	-	kee
 backend/tests/unit/tooling/test_doctor.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_e2e_chat_lanes.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_e2e_owned_profiles.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_e2e_search_readiness.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_e2e_watch_seed_unique_clips.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_arm_target_dirs.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_deny_gate.py	keep	keep	-	-	-	keep	-

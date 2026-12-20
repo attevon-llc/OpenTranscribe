@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Every hard-coded style value now reads a design token,** with no visual change.
 - **Repo guards are stricter.** A skipped, ignored or xfail test with no written reason, a docs page that nothing links to, and a stale path inside a brace list now fail the checks; the root-layout and file-size baselines are empty and locked.
 - **A credentialed S3 watch source is tested end to end:** it imports files once and never returns its secret.
+- **Backups can be encrypted unattended.** `./opentranscribe.sh backup --encrypt --passphrase-file <path>` and `restore --passphrase-file <path>` run gpg without a prompt, so encrypted backups can be scripted.
+- **The model precision page lists every model's precision** on a card and on the CPU, with the reason and the evidence for each.
 - The scan setting `FAIL_ON_CRITICAL` is now `FAIL_ON_FIXABLE_HIGH`, which says what it gates on
   (HIGH and CRITICAL findings with a published fix). The old name is no longer read.
 

@@ -312,8 +312,7 @@
   .info-tooltip[data-tooltip]:hover::after {
     content: attr(data-tooltip);
     position: fixed;
-    left: var(--tooltip-left, 50%);
-    top: var(--tooltip-top, 50%);
+    inset: var(--tooltip-top) auto auto var(--tooltip-left);
     background: var(--tooltip-bg);
     color: var(--tooltip-text);
     padding: var(--space-2) var(--space-3);

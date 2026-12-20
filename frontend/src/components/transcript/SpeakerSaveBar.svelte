@@ -91,7 +91,7 @@
     color: var(--text-on-solid);
     border: none;
     border-radius: var(--radius-xl);
-    font-size: 0.95rem;
+    font-size: var(--font-size-ui);
     font-weight: var(--font-weight-medium);
     cursor: pointer;
     transition: all var(--duration-base) ease;

@@ -1,0 +1,115 @@
+"""scripts/pipeline/scenarios.py: the rehearsal's one leg per scenario, and its verdict leg.
+
+The legs run as real ``bash -c sleep`` commands (the scheduler's own test pattern); only the
+command text is swapped, so the order, the stock singleton and the verdict leg are the real ones.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import dataclasses
+import os
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests.unit.tooling._pipeline_pkg import ROOT
+from tests.unit.tooling._pipeline_pkg import load
+from tests.unit.tooling._pipeline_pkg import write_table
+
+model = load("model")
+scenarios = load("scenarios")
+scheduler = load("scheduler")
+V = model.Verdict
+
+IDS = ["D", "B-stock", "A-std", "A-tiny", "A-small", "B-v0.6.0", "C", "H"]
+SERIAL = """
+[[leg]]
+id = "rehearse-serial"
+command = "true"
+modes = ["round"]
+cpu = 1
+track = "A"
+resources = ["stock", "gpu"]
+expected_s = 1
+timeout_s = 9
+"""
+
+
+def _table(tmp_path: Path) -> Any:
+    return model.load(write_table(tmp_path / "legs.toml", SERIAL))
+
+
+def _fast(table: Any, command: str) -> Any:
+    legs = {
+        k: dataclasses.replace(v, command=command, timeout_s=30, expected_s=1)
+        for k, v in table.legs.items()
+    }
+    return model.Table(legs, table.tracks)
+
+
+def test_the_real_scenario_ids_come_from_the_rehearsal_script() -> None:
+    ids = scenarios.scenario_ids(ROOT)
+    assert ids[0] == "D"
+    assert {"B-stock", "A-std", "A-tiny", "A-small", "C", "H"} <= set(ids)
+    assert all(" " not in i and "\t" not in i for i in ids)
+
+
+def test_a_scenario_id_list_that_cannot_be_read_is_a_table_error(tmp_path: Path) -> None:
+    with pytest.raises(model.TableError):
+        scenarios.scenario_ids(tmp_path)
+
+
+def test_a_std_waits_for_d_and_b_stock_and_resources_follow_the_brief(tmp_path: Path) -> None:
+    table = scenarios.expand(_table(tmp_path), IDS)
+    legs = table.legs
+    assert set(legs["rh-A-std"].after) == {"rh-D", "rh-B-stock"}
+    assert legs["rh-A-tiny"].after == ("rh-D",)
+    assert legs["rh-A-tiny"].resources == ("gpu", "ports:rh-a-tiny")
+    assert legs["rh-A-small"].resources == ("gpu", "ports:rh-a-small")
+    assert legs["rh-B-v0.6.0"].resources == ("gpu", "ports:rh-b-1")
+    assert legs["rh-C"].resources == ("ports:rh-c",)
+    assert legs["rh-H"].resources == ("gpu",)
+    assert legs["rh-H"].after == ("rh-A-std",)
+    for stock in ("rh-B-stock", "rh-A-std"):
+        assert legs[stock].resources == ("stock", "gpu")
+    assert legs["rh-A-std"].command == (
+        'OT_REHEARSE_STATE_DIR="$OT_PIPELINE_OUT/rehearse" scripts/release/65-rehearse.sh --scenario A-std {version}'
+    )
+    assert all(not legs[f"rh-{i}"].cacheable for i in IDS)
+    assert not legs["rh-verdict"].cacheable
+
+
+def test_the_serial_leg_is_dropped_unless_asked_for(tmp_path: Path) -> None:
+    assert "rehearse-serial" not in scenarios.expand(_table(tmp_path), IDS).legs
+    assert "rehearse-serial" in scenarios.expand(_table(tmp_path), IDS, keep_serial=True).legs
+
+
+def _run(table: Any, tmp_path: Path) -> dict[str, Any]:
+    ctx = scheduler.RunContext(
+        out=tmp_path / "out",
+        values={"version": "0.0.0", "head": "h"},
+        env=dict(os.environ),
+        commit="h",
+        clean=True,
+        gate_poll_s=0.05,
+    )
+    pool = scheduler.ResourcePool(table.tracks, {"1": 4})
+    sched = scheduler.Scheduler(table, list(table.legs), pool, ctx, coord=scheduler.HostCoord(None))
+    return {r.leg: r for r in asyncio.run(sched.run())}
+
+
+def test_ordering_stock_exclusion_and_a_verdict_after_a_failed_scenario(tmp_path: Path) -> None:
+    table = scenarios.expand(_table(tmp_path), IDS)
+    failing = dataclasses.replace(table.legs["rh-A-tiny"], command="sleep 0.3; exit 1")
+    table = _fast(table, "sleep 0.3")
+    table = model.Table({**table.legs, "rh-A-tiny": failing}, table.tracks)
+    got = _run(table, tmp_path)
+    assert got["rh-A-tiny"].verdict == V.FAIL
+    assert got["rh-A-std"].start >= max(got["rh-D"].end, got["rh-B-stock"].end)
+    stock = [got["rh-B-stock"], got["rh-A-std"]]
+    assert not (stock[0].start < stock[1].end and stock[1].start < stock[0].end)
+    last = max(r.end for k, r in got.items() if k != "rh-verdict")
+    assert got["rh-verdict"].start >= last
+    assert got["rh-verdict"].verdict == V.PASS, "the verdict leg runs although a scenario failed"

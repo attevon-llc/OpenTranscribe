@@ -383,7 +383,7 @@
     background: rgba(var(--success-color-rgb), 0.2);
     border-color: rgba(var(--success-color-rgb), 0.5);
     transform: scale(1.02);
-    box-shadow: 0 4px 8px rgba(var(--success-color-rgb), 0.3);
+    box-shadow: var(--shadow-success-hover);
   }
 
   .recording-pulse {
@@ -435,12 +435,12 @@
     100% {
       opacity: 1;
       transform: scale(1);
-      box-shadow: 0 0 0 0 rgba(var(--error-color-rgb), 0.7);
+      box-shadow: var(--shadow-pulse-error-start);
     }
     50% {
       opacity: 0.6;
       transform: scale(1.2);
-      box-shadow: 0 0 0 8px rgba(var(--error-color-rgb), 0);
+      box-shadow: var(--shadow-pulse-error-end);
     }
   }
 
@@ -521,7 +521,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    font-size: 0.9rem;
+    font-size: var(--font-size-nav);
     font-weight: var(--font-weight-semibold);
   }
 

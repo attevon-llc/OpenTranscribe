@@ -230,7 +230,7 @@
     --connector-color: var(--primary-on-surface);
     align-self: flex-start;
     /* Centre the 24px rail under the step number (card border + padding + half the number). */
-    margin-inline-start: calc(1px + 1.25rem + 0.75rem - 12px);
+    margin-inline-start: calc(1px + var(--space-5) + var(--space-3) - var(--space-pipeline-dot));
     height: 48px;
     line-height: 0;
   }

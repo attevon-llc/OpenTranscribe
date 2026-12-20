@@ -1594,11 +1594,11 @@ Read when a container starts or before the database is up. Add a line to `.env` 
 | `ENGINE_GPU_B_DECLARED` |  | compose |
 | `ENGINE_GPU_B_DEVICE_ID` |  | compose |
 | `ENGINE_GPU_B_OPERATOR_FILE` | `./engine/config/slots/ot-engine-b.toml` | compose |
-| `ENGINE_GPU_CARDS` |  | backend, compose |
+| `ENGINE_GPU_CARDS` |  | compose |
 | `ENGINE_GPU_C_DECLARED` |  | compose |
 | `ENGINE_GPU_C_DEVICE_ID` |  | compose |
 | `ENGINE_GPU_C_OPERATOR_FILE` | `./engine/config/slots/ot-engine-c.toml` | compose |
-| `ENGINE_GPU_DEVICE_ID` | `${GPU_DEVICE_ID:-0}` | backend, compose, scripts |
+| `ENGINE_GPU_DEVICE_ID` | `${GPU_DEVICE_ID:-0}` | compose, scripts |
 | `ENGINE_GPU_DEVICE_IDS` |  | scripts |
 | `ENGINE_GPU_D_DECLARED` |  | compose |
 | `ENGINE_GPU_D_DEVICE_ID` |  | compose |

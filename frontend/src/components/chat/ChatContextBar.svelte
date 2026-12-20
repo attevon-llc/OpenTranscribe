@@ -214,7 +214,7 @@
     width: 1rem;
     height: 1rem;
     padding: 0;
-    margin: 0 calc(-1 * var(--space-0-5)) 0 0.05rem;
+    margin: 0 calc(-1 * var(--space-0-5)) 0 var(--space-hairline);
     border: none;
     border-radius: var(--radius-round);
     background: none;

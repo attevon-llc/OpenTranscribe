@@ -36,13 +36,14 @@
     display: inline-block;
     border-radius: var(--radius-round);
     border-style: solid;
-    border-color: color-mix(in srgb, var(--text-color) 10%, transparent);
+    --spinner-track: color-mix(in srgb, var(--text-color) 10%, transparent);
+    border-color: var(--spinner-track);
     animation: spin 0.8s linear infinite;
   }
 
   .spinner:not(.custom-color) {
-    border-top-color: var(--primary-color);
-    border-right-color: var(--primary-color);
+    border-color: var(--primary-color) var(--primary-color) var(--spinner-track)
+      var(--spinner-track);
   }
 
   .spinner-small {

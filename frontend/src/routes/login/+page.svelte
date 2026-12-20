@@ -668,6 +668,6 @@
 
   /* Banner offset for classification banner */
   .banner-offset {
-    padding-top: 30px;
+    padding-top: var(--space-banner-offset-login);
   }
 </style>

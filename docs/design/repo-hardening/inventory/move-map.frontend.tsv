@@ -201,6 +201,7 @@ frontend/src/components/chat/ChatTracePanel.test.ts	keep	keep	-	-	-	proposed	-	c
 frontend/src/components/chat/ChatTracePanelTestHost.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/chat/ChatTraceTree.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/chat/ConversationListItem.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/chat/ConversationListItem.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/chat/FilePickerModal.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/chat/LargeSelectionWarningModal.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/chat/ModelSwitcher.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -217,6 +218,7 @@ frontend/src/components/chat/picker/PickerTagsTab.svelte	keep	keep	-	-	-	propose
 frontend/src/components/collections/CLAUDE.md	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/collections/CollectionFormModal.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/collections/CollectionFormModal.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/collections/CollectionsEditor.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/collections/CollectionsList.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/collections/CollectionsList.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/collections/HeldCollectionCard.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -353,6 +355,7 @@ frontend/src/components/gallery/importAliases.test.ts	keep	keep	-	-	-	proposed	-
 frontend/src/components/groups/CLAUDE.md	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/groups/GroupCreateModal.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/groups/GroupDetailPanel.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/groups/GroupDetailPanel.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/groups/GroupMemberList.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/groups/GroupMemberList.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/groups/GroupMemberListTestHost.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -360,6 +363,7 @@ frontend/src/components/groups/GroupMemberSearch.svelte	keep	keep	-	-	-	proposed
 frontend/src/components/groups/GroupMemberSearch.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/groups/GroupRoleBadge.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/groups/GroupsOverview.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/groups/GroupsOverview.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/import/ImportTranscriptDialog.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/import/ImportTranscriptDialog.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/legal-hold/CLAUDE.md	frontend/src/components/legalHold/CLAUDE.md	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -434,6 +438,7 @@ frontend/src/components/notifications/NotificationRow.svelte	keep	keep	-	-	-	pro
 frontend/src/components/notifications/NotificationShell.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/notifications/NotificationsPanelBody.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/notifications/ProcessingJobCard.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/notifications/ProcessingJobCard.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/notifications/TaskStateGlyph.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/notifications/reducedMotion.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/percentDisplay.convention.test.ts	frontend/src/conventions/percentDisplay.convention.test.ts	move	FE-2	-	yes:own-location	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -441,6 +446,7 @@ frontend/src/components/placeholderCopy.convention.test.ts	frontend/src/conventi
 frontend/src/components/player/CLAUDE.md	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/player/CaptionOverlay.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/player/CaptionOverlay.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/player/FloatingPreviewPlayer.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/player/MediaControls.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/player/MediaPlayer.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/player/MiniPlayer.controls.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -526,6 +532,7 @@ frontend/src/components/settings/AuditIntegrityStatus.svelte	keep	keep	-	-	-	pro
 frontend/src/components/settings/AuditIntegrityStatus.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/AuditLogViewer.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/AuthConfigAuditPanel.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/settings/AuthConfigAuditPanel.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/settings/AuthMailDesignation.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/AuthMailDesignation.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/AuthenticationSettings.envSource.test.ts	DELETE	DELETE	WAVEFIX-3A	-	-	applied	merged into AuthenticationSettings.tabStrip.test.ts: both suites mock the same modules (duplicates guard)	wavefix-3a: checked against git log on hardening/phase-2
@@ -575,6 +582,7 @@ frontend/src/components/settings/FileStatusSettings.swr.test.ts	keep	keep	-	-	-	
 frontend/src/components/settings/GraceDaysField.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/GroupMappingForm.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/GroupMappingSettings.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/settings/GroupMappingSettings.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/settings/GroupMappingTester.duplicates.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/GroupMappingTester.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/GroupsSettings.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -607,13 +615,16 @@ frontend/src/components/settings/LazySectionTestHost.svelte	keep	keep	-	-	-	prop
 frontend/src/components/settings/LegalHoldsPanel.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/LegalHoldsPanel.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/LegalOrgAcceptance.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/settings/LegalOrgAcceptance.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/settings/LegalProcessingGateCard.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/LegalSettings.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/LegalSettings.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/LocalAuthSettings.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/settings/LocalAuthSettings.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/settings/LockedAccountsPanel.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/LockedAccountsPanel.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/MediaMirrorSettings.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/settings/MediaMirrorSettings.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/settings/MediaPrivateHostsCard.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/MediaPrivateHostsCard.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/MediaSourcesSettings.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -630,6 +641,7 @@ frontend/src/components/settings/OrgAuditLogPanel.test.ts	keep	keep	-	-	-	propos
 frontend/src/components/settings/OrgPrivacyPolicyPanel.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/OrgPrivacyPolicyPanel.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/OrgPrivacyRightsPanel.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/settings/OrgPrivacyRightsPanel.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/settings/OrgScheduledErasuresPanel.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/OrgScheduledErasuresPanel.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/OrgSearchModelPanel.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -658,6 +670,7 @@ frontend/src/components/settings/PromptCopyButton.test.ts	keep	keep	-	-	-	propos
 frontend/src/components/settings/PromptSettings.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/PromptSettings.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/ProxySettings.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/settings/ProxySettings.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/settings/PyannoteCredentialForm.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/PyannoteCredentialForm.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/QuarantinePanel.cells.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -674,7 +687,9 @@ frontend/src/components/settings/RetentionSettings.svelte	keep	keep	-	-	-	propos
 frontend/src/components/settings/RetentionSettings.swr.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/RetrySettings.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/SAMLSettings.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/settings/SAMLSettings.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/settings/SCIMTokenSettings.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/settings/SCIMTokenSettings.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/settings/SearchChunkingProvenance.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/SearchChunkingProvenance.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/SearchChunkingSettings.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -688,6 +703,7 @@ frontend/src/components/settings/SearchSynonymsSettings.test.ts	keep	keep	-	-	-	
 frontend/src/components/settings/SecuritySettings.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/SelfErasureAdminCard.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/ServiceAccountTokens.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/settings/ServiceAccountTokens.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/settings/ServiceTokenCreateModal.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/ServiceTokenRotateModal.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/ServiceTokenSecretModal.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -722,6 +738,7 @@ frontend/src/components/settings/SupportAccessApprovalsPanel.test.ts	keep	keep	-
 frontend/src/components/settings/SupportAccessStaffPanel.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/SupportAccessStaffPanel.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/SystemStatisticsPanel.estimates.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/settings/SystemStatisticsPanel.gpu.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/settings/SystemStatisticsPanel.meters.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/SystemStatisticsPanel.rtl.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/SystemStatisticsPanel.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -756,6 +773,7 @@ frontend/src/components/settings/WatchSourcesSettings.test.ts	keep	keep	-	-	-	pr
 frontend/src/components/settings/YouTubePolicySettings.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/YouTubePolicySettings.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/asr/AsrCloudProviders.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/settings/asr/AsrCloudProviders.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/settings/asr/AsrConfigRow.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/asr/AsrInUseCard.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/settings/asr/AsrModelPanel.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -908,6 +926,7 @@ frontend/src/components/speakers/SpeakerClusterCard.test.ts	keep	keep	-	-	-	prop
 frontend/src/components/speakers/SpeakerIdentityHistory.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/speakers/SpeakerIdentityHistory.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/speakers/SpeakerInboxItem.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/components/speakers/SpeakerInboxItem.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/speakers/SpeakerPreviewPlayer.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/speakers/SpeakerPromoteModal.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/speakers/VoiceReviewSection.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -973,6 +992,7 @@ frontend/src/components/takedown/TakedownStatusChip.svelte	keep	keep	-	-	-	propo
 frontend/src/components/transcript/CLAUDE.md	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/transcript/SegmentWordTimingNote.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/transcript/SpeakerCrossVideoMatches.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/components/transcript/SpeakerCrossVideoMatches.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/transcript/SpeakerEditorHeader.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 frontend/src/components/transcript/SpeakerEditorPanel.imported.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/transcript/SpeakerEditorPanel.privacyNotice.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -980,9 +1000,11 @@ frontend/src/components/transcript/SpeakerEditorPanel.suggestionSource.test.ts	k
 frontend/src/components/transcript/SpeakerEditorPanel.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/transcript/SpeakerEditorRow.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 frontend/src/components/transcript/SpeakerEditorRow.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/components/transcript/SpeakerMerge.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/transcript/SpeakerSaveBar.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 frontend/src/components/transcript/SpeakerSaveBar.test.ts	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 frontend/src/components/transcript/SpeakerSuggestions.svelte	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+frontend/src/components/transcript/SpeakerSuggestions.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/components/transcript/TranscriptActionsBar.documents.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/transcript/TranscriptActionsBar.supportAccess.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/transcript/TranscriptActionsBar.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1309,6 +1331,7 @@ frontend/src/lib/chat/revealPacer.test.ts	keep	keep	-	-	-	proposed	-	confirmed (
 frontend/src/lib/chat/revealPacer.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/chat/scopeAvailability.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/chat/scopeAvailability.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/lib/chat/streamActions.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/lib/chat/streamActions.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/chat/streamReducer.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/chat/streamReducer.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1712,6 +1735,7 @@ frontend/src/lib/settings/llmUsageView.test.ts	keep	keep	-	-	-	proposed	-	confir
 frontend/src/lib/settings/llmUsageView.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/settings/localModelView.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/settings/localModelView.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/lib/settings/orgAdminAccess.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/lib/settings/orgAdminAccess.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/settings/perFileModel.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/settings/perFileModel.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -2037,6 +2061,8 @@ frontend/src/stores/network.ts	frontend/src/stores/app/network.ts	move	FE-2	-	no
 frontend/src/stores/notificationFrameFolds.ts	frontend/src/stores/notifications/notificationFrameFolds.ts	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/stores/notificationRetention.ts	frontend/src/stores/notifications/notificationRetention.ts	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/stores/notificationStorage.ts	frontend/src/stores/notifications/notificationStorage.ts	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/stores/notifications/notificationFrameFolds.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+frontend/src/stores/notifications/websocketNotifications.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/stores/notificationsPanel.test.ts	frontend/src/stores/notifications/notificationsPanel.test.ts	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/stores/notificationsPanel.ts	frontend/src/stores/notifications/notificationsPanel.ts	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/stores/pageStore.server.test.ts	frontend/src/stores/app/pageStore.server.test.ts	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)

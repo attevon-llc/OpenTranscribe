@@ -311,6 +311,7 @@ scripts/guards/_baseline.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, 
 scripts/guards/_svelte_check.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/allowlists/doc_references.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/allowlists/file_size.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/guards/allowlists/layout_root.txt	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/guards/allowlists/migration_safety.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/allowlists/naming_leaks.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/allowlists/shell_helpers.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -413,6 +414,7 @@ scripts/guards/config/sqlfluff.cfg	keep	keep	-	-	-	keep	-	confirmed (old path tr
 scripts/guards/config/yamllint.yaml	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/dockerfile-build-check.sh	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/guards/guards.toml	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/guards/limits/file_size.txt	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/guards/size_report.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/tiers.toml	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/vendor/scip/scip.proto	keep	keep	-	-	-	keep	-	added after the inventory was written (ROOT-2 step 0); old path tracked, once in the ledger
@@ -733,6 +735,7 @@ scripts/pipeline/legs.toml	keep	keep	-	-	-	keep	added after the move map was wri
 scripts/pipeline/model.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pipeline/ot-pipeline	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pipeline/runner.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+scripts/pipeline/scenarios.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pipeline/scheduler.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pipeline/store.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pki/CLAUDE.md	scripts/ops/pki/CLAUDE.md	move	ROOT-3	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)

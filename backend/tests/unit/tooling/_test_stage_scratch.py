@@ -150,10 +150,14 @@ def scratch_stage(tmp_path: Path, stage_text: str | None = None) -> Path:
     pbin = tmp_path / "pbin"
     _write(pbin / "docker", _DOCKER)
     _write(pbin / "curl", _CURL)
-    _write(pbin / "ps", 'echo "    1     0 /sbin/init"\n')
+    _write(pbin / "ps", '#!/bin/bash\necho "    1     0 /sbin/init"\n')
+    # A unit test never reads the host's GPUs: the slots come from OT_TEST_SHARD_CARDS, and a read
+    # that slips through fails here instead of passing on whatever the host reports. The shebang is
+    # load-bearing: Python's subprocess skips a PATH entry that fails with ENOEXEC and runs the next
+    # `nvidia-smi`, the host's (the stub used to have none, so gpu_slots.py read the real cards).
     _write(
         pbin / "nvidia-smi",
-        'case "$*" in *query-gpu*) printf "1, GPU-ti, 12288\\n2, GPU-a6, 49140\\n" ;; esac\n',
+        '#!/bin/bash\necho "nvidia-smi: not available in a unit test" >&2\nexit 9\n',
     )
     (tmp_path / "loadavg").write_text("1.00 1.00 1.00 1/1 1\n")
     return root

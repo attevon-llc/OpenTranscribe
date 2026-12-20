@@ -1,28 +1,32 @@
 Package,Version,License,Status,Reason,Repository,Publisher
 @adobe/css-tools,4.5.0,MIT,OK,permissive,https://github.com/adobe/css-tools,TJ Holowaychuk
-@asamuzakjp/css-color,7.1.9,MIT,OK,permissive,https://github.com/asamuzaK/cssColor,asamuzaK
-@asamuzakjp/dom-selector,10.0.5,MIT,OK,permissive,https://github.com/asamuzaK/domSelector,asamuzaK
-@babel/code-frame,7.29.7,MIT,OK,permissive,https://github.com/babel/babel,The Babel Team
-@babel/helper-string-parser,7.29.13,MIT,OK,permissive,https://github.com/babel/babel,The Babel Team
-@babel/helper-validator-identifier,7.29.7,MIT,OK,permissive,https://github.com/babel/babel,The Babel Team
-@babel/parser,7.29.13,MIT,OK,permissive,https://github.com/babel/babel,The Babel Team
-@babel/runtime,7.29.13,MIT,OK,permissive,https://github.com/babel/babel,The Babel Team
-@babel/types,7.29.11,MIT,OK,permissive,https://github.com/babel/babel,The Babel Team
+@apidevtools/json-schema-ref-parser,11.9.3,MIT,OK,permissive,https://github.com/APIDevTools/json-schema-ref-parser,James Messinger
+@babel/code-frame,7.29.20,MIT,OK,permissive,https://github.com/babel/babel,The Babel Team
+@babel/helper-string-parser,7.29.20,MIT,OK,permissive,https://github.com/babel/babel,The Babel Team
+@babel/helper-validator-identifier,7.29.20,MIT,OK,permissive,https://github.com/babel/babel,The Babel Team
+@babel/parser,7.29.21,MIT,OK,permissive,https://github.com/babel/babel,The Babel Team
+@babel/runtime,7.29.20,MIT,OK,permissive,https://github.com/babel/babel,The Babel Team
+@babel/types,7.29.20,MIT,OK,permissive,https://github.com/babel/babel,The Babel Team
 @bcoe/v8-coverage,1.0.2,MIT,OK,permissive,https://github.com/bcoe/v8-coverage,Charles Samborski
-@bramus/specificity,2.4.3,MIT,OK,permissive,https://github.com/bramus/specificity,Bramus Van Damme
-@cacheable/memory,2.2.0,MIT,OK,permissive,https://github.com/jaredwray/cacheable,Jared Wray
-@cacheable/utils,2.5.0,MIT,OK,permissive,https://github.com/jaredwray/cacheable,Jared Wray
-@csstools/color-helpers,6.1.2,MIT-0,OK,permissive,https://github.com/csstools/postcss-plugins,
-@csstools/css-calc,3.4.3,MIT,OK,permissive,https://github.com/csstools/postcss-plugins,
-@csstools/css-color-parser,4.2.7,MIT,OK,permissive,https://github.com/csstools/postcss-plugins,
-@csstools/css-parser-algorithms,4.0.2,MIT,OK,permissive,https://github.com/csstools/postcss-plugins,
-@csstools/css-syntax-patches-for-csstree,1.1.16,MIT-0,OK,permissive,https://github.com/csstools/postcss-plugins,
-@csstools/css-tokenizer,4.0.2,MIT,OK,permissive,https://github.com/csstools/postcss-plugins,
+@cacheable/memory,2.2.2,MIT,OK,permissive,https://github.com/jaredwray/cacheable,Jared Wray
+@cacheable/utils,2.5.2,MIT,OK,permissive,https://github.com/jaredwray/cacheable,Jared Wray
+@csstools/css-calc,3.4.4,MIT,OK,permissive,https://github.com/csstools/postcss-plugins,
+@csstools/css-parser-algorithms,4.0.3,MIT,OK,permissive,https://github.com/csstools/postcss-plugins,
+@csstools/css-syntax-patches-for-csstree,1.1.17,MIT-0,OK,permissive,https://github.com/csstools/postcss-plugins,
+@csstools/css-tokenizer,4.0.3,MIT,OK,permissive,https://github.com/csstools/postcss-plugins,
+@csstools/media-query-list-parser,5.0.3,MIT,OK,permissive,https://github.com/csstools/postcss-plugins,
+@csstools/selector-resolve-nested,4.0.2,MIT-0,OK,permissive,https://github.com/csstools/postcss-plugins,
+@csstools/selector-specificity,6.0.1,MIT-0,OK,permissive,https://github.com/csstools/postcss-plugins,
 @dependents/detective-less,5.0.3,MIT,OK,permissive,https://github.com/dependents/node-detective-less,Joel Kemp
 @discoveryjs/json-ext,1.1.0,MIT,OK,permissive,https://github.com/discoveryjs/json-ext,Roman Dvornov
+@es-joy/escodegen,5.0.1,BSD-2-Clause,OK,permissive,https://github.com/es-joy/escodegen,Yusuke Suzuki
+@es-joy/estraverse,7.1.1,BSD-2-Clause,OK,permissive,https://github.com/es-joy/estraverse,Yusuke Suzuki
+@es-joy/esutils,3.0.0,BSD-2-Clause,OK,permissive,https://github.com/es-joy/esutils,Yusuke Suzuki
+@es-joy/jsdoccomment,1.2.14,MIT,OK,permissive,https://github.com/es-joy/jsdoccomment,Brett Zamir
+@es-joy/resolve.exports,1.2.0,MIT,OK,permissive,https://github.com/es-joy/resolve.exports,Luke Edwards
 @eslint-community/eslint-utils,4.10.1,MIT,OK,permissive,https://github.com/eslint-community/eslint-utils,Toru Nagashima
-@eslint-community/regexpp,4.12.2,MIT,OK,permissive,https://github.com/eslint-community/regexpp,Toru Nagashima
-@eslint/config-array,0.23.5,Apache-2.0,OK,permissive,https://github.com/eslint/rewrite,Nicholas C. Zakas
+@eslint-community/regexpp,4.12.4,MIT,OK,permissive,https://github.com/eslint-community/regexpp,Toru Nagashima
+@eslint/config-array,0.23.7,Apache-2.0,OK,permissive,https://github.com/eslint/rewrite,Nicholas C. Zakas
 @eslint/config-helpers,0.7.0,Apache-2.0,OK,permissive,https://github.com/eslint/rewrite,
 @eslint/core,1.2.1,Apache-2.0,OK,permissive,https://github.com/eslint/rewrite,Nicholas C. Zakas
 @eslint/js,10.0.1,MIT,OK,permissive,https://github.com/eslint/eslint,
@@ -37,33 +41,40 @@ Package,Version,License,Status,Reason,Repository,Publisher
 @humanfs/types,0.15.0,Apache-2.0,OK,permissive,https://github.com/humanwhocodes/humanfs,Nicholas C. Zakas
 @humanwhocodes/module-importer,1.0.1,Apache-2.0,OK,permissive,https://github.com/humanwhocodes/module-importer,Nicholas C. Zaks
 @humanwhocodes/retry,0.4.3,Apache-2.0,OK,permissive,https://github.com/humanwhocodes/retry,Nicholas C. Zaks
+@isaacs/nonrecursive-glob-match,1.1.9,BlueOak-1.0.0,UNKNOWN,unrecognized license identifier: BlueOak-1.0.0,https://github.com/isaacs/nonrecursive-glob-match,
 @jridgewell/gen-mapping,0.3.13,MIT,OK,permissive,https://github.com/jridgewell/sourcemaps,Justin Ridgewell
 @jridgewell/remapping,2.3.5,MIT,OK,permissive,https://github.com/jridgewell/sourcemaps,Justin Ridgewell
-@jridgewell/resolve-uri,3.1.2,MIT,OK,permissive,https://github.com/jridgewell/resolve-uri,Justin Ridgewell
+@jridgewell/resolve-uri,3.1.3,MIT,OK,permissive,https://github.com/jridgewell/resolve-uri,Justin Ridgewell
 @jridgewell/sourcemap-codec,1.6.0,MIT,OK,permissive,https://github.com/jridgewell/sourcemaps,Justin Ridgewell
 @jridgewell/trace-mapping,0.3.31,MIT,OK,permissive,https://github.com/jridgewell/sourcemaps,Justin Ridgewell
+@jsdevtools/ono,7.1.3,MIT,OK,permissive,https://github.com/JS-DevTools/ono,James Messinger
 @keyv/bigmap,1.3.1,MIT,OK,permissive,https://github.com/jaredwray/keyv,Jared Wray
 @keyv/serialize,1.1.1,MIT,OK,permissive,https://github.com/jaredwray/keyv,Jared Wray
 @lit-labs/ssr-dom-shim,1.6.0,BSD-3-Clause,OK,permissive,https://github.com/lit/lit,Google LLC
 @lit/context,1.1.6,BSD-3-Clause,OK,permissive,https://github.com/lit/lit,Google LLC
 @lit/reactive-element,2.1.2,BSD-3-Clause,OK,permissive,https://github.com/lit/lit,Google LLC
-@oxc-parser/binding-linux-x64-gnu,0.156.0,MIT,OK,permissive,https://github.com/oxc-project/oxc,Boshen and oxc contributors
-@oxc-project/types,0.156.0,MIT,OK,permissive,https://github.com/oxc-project/oxc,Boshen and oxc contributors
-@oxc-resolver/binding-linux-x64-gnu,11.24.2,MIT,OK,permissive,https://github.com/oxc-project/oxc-resolver,
+@oxc-parser/binding-linux-x64-gnu,0.162.0,MIT,OK,permissive,https://github.com/oxc-project/oxc,Boshen and oxc contributors
+@oxc-project/types,0.162.0,MIT,OK,permissive,https://github.com/oxc-project/oxc,Boshen and oxc contributors
+@oxc-project/types,0.163.0,MIT,OK,permissive,https://github.com/oxc-project/oxc,Boshen and oxc contributors
+@oxc-resolver/binding-linux-x64-gnu,11.25.0,MIT,OK,permissive,https://github.com/oxc-project/oxc-resolver,
 @polka/url,1.0.0-next.29,MIT,OK,permissive,https://github.com/lukeed/polka,Luke Edwards
-@rolldown/binding-linux-x64-gnu,1.2.16,MIT,OK,permissive,https://github.com/rolldown/rolldown,
-@rolldown/pluginutils,1.0.1,MIT,OK,permissive,https://github.com/rolldown/plugins,
+@redocly/ajv,8.11.2,MIT,OK,permissive,https://github.com/ajv-validator/ajv,Evgeny Poberezkin
+@redocly/config,0.22.0,MIT,OK,permissive,,
+@redocly/openapi-core,1.34.25,MIT,OK,permissive,https://github.com/Redocly/redocly-cli,
+@rolldown/binding-linux-x64-gnu,1.5.1,MIT,OK,permissive,https://github.com/rolldown/rolldown,
+@rolldown/pluginutils,1.1.2,MIT,OK,permissive,https://github.com/rolldown/plugins,
+@sindresorhus/base62,1.0.0,MIT,OK,permissive,https://github.com/sindresorhus/base62,Sindre Sorhus
 @standard-schema/spec,1.1.0,MIT,OK,permissive,https://github.com/standard-schema/standard-schema,Colin McDonnell
 @svelte-plugins/datepicker,1.0.11,MIT,OK,permissive,https://github.com/svelte-plugins/datepicker,Kieran Boyle
 @sveltejs/acorn-typescript,1.0.13,MIT,OK,permissive,https://github.com/sveltejs/acorn-typescript,tyrealhu and the Svelte team
 @sveltejs/adapter-static,4.0.1,MIT,OK,permissive,https://github.com/sveltejs/kit,
-@sveltejs/kit,3.1.1,MIT,OK,permissive,https://github.com/sveltejs/kit,
-@sveltejs/load-config,0.2.3,MIT,OK,permissive,https://github.com/sveltejs/language-tools,
-@sveltejs/vite-plugin-svelte,7.3.1,MIT,OK,permissive,https://github.com/sveltejs/vite-plugin-svelte,
+@sveltejs/kit,3.5.3,MIT,OK,permissive,https://github.com/sveltejs/kit,
+@sveltejs/load-config,0.2.4,MIT,OK,permissive,https://github.com/sveltejs/language-tools,
+@sveltejs/vite-plugin-svelte,7.3.3,MIT,OK,permissive,https://github.com/sveltejs/vite-plugin-svelte,
 @svta/cml-error-codes,0.1.2,Apache-2.0,OK,permissive,https://github.com/streaming-video-technology-alliance/common-media-library,
-@svta/cml-utils,1.7.0,Apache-2.0,OK,permissive,https://github.com/streaming-video-technology-alliance/common-media-library,
+@svta/cml-utils,1.9.0,Apache-2.0,OK,permissive,https://github.com/streaming-video-technology-alliance/common-media-library,
 @testing-library/dom,10.4.2,MIT,OK,permissive,https://github.com/testing-library/dom-testing-library,Kent C. Dodds
-@testing-library/jest-dom,7.0.1,MIT,OK,permissive,https://github.com/testing-library/jest-dom,Ernesto Garcia
+@testing-library/jest-dom,8.0.0,MIT,OK,permissive,https://github.com/testing-library/jest-dom,Ernesto Garcia
 @testing-library/svelte-core,1.1.3,MIT,OK,permissive,https://github.com/testing-library/svelte-testing-library,
 @testing-library/svelte,5.4.2,MIT,OK,permissive,https://github.com/testing-library/svelte-testing-library,
 @ts-graphviz/adapter,2.0.6,MIT,OK,permissive,https://github.com/ts-graphviz/ts-graphviz,Yuki Yamazaki
@@ -73,21 +84,21 @@ Package,Version,License,Status,Reason,Repository,Publisher
 @types/aria-query,5.0.4,MIT,OK,permissive,https://github.com/DefinitelyTyped/DefinitelyTyped,
 @types/chai,5.2.3,MIT,OK,permissive,https://github.com/DefinitelyTyped/DefinitelyTyped,
 @types/deep-eql,4.0.2,MIT,OK,permissive,https://github.com/DefinitelyTyped/DefinitelyTyped,
-@types/esrecurse,4.3.1,MIT,OK,permissive,https://github.com/DefinitelyTyped/DefinitelyTyped,
-@types/estree,1.0.10,MIT,OK,permissive,https://github.com/DefinitelyTyped/DefinitelyTyped,
+@types/estree,1.0.11,MIT,OK,permissive,https://github.com/DefinitelyTyped/DefinitelyTyped,
 @types/json-schema,7.0.15,MIT,OK,permissive,https://github.com/DefinitelyTyped/DefinitelyTyped,
-@types/node,26.6.6,MIT,OK,permissive,https://github.com/DefinitelyTyped/DefinitelyTyped,
+@types/lodash,4.17.28,MIT,OK,permissive,https://github.com/DefinitelyTyped/DefinitelyTyped,
+@types/node,26.6.12,MIT,OK,permissive,https://github.com/DefinitelyTyped/DefinitelyTyped,
 @types/trusted-types,2.0.7,MIT,OK,permissive,https://github.com/DefinitelyTyped/DefinitelyTyped,
-@typescript-eslint/eslint-plugin,8.72.1,MIT,OK,permissive,https://github.com/typescript-eslint/typescript-eslint,
-@typescript-eslint/parser,8.72.1,MIT,OK,permissive,https://github.com/typescript-eslint/typescript-eslint,
-@typescript-eslint/project-service,8.72.1,MIT,OK,permissive,https://github.com/typescript-eslint/typescript-eslint,
-@typescript-eslint/scope-manager,8.72.1,MIT,OK,permissive,https://github.com/typescript-eslint/typescript-eslint,
-@typescript-eslint/tsconfig-utils,8.72.1,MIT,OK,permissive,https://github.com/typescript-eslint/typescript-eslint,
-@typescript-eslint/type-utils,8.72.1,MIT,OK,permissive,https://github.com/typescript-eslint/typescript-eslint,
-@typescript-eslint/types,8.72.1,MIT,OK,permissive,https://github.com/typescript-eslint/typescript-eslint,
-@typescript-eslint/typescript-estree,8.72.1,MIT,OK,permissive,https://github.com/typescript-eslint/typescript-eslint,
-@typescript-eslint/utils,8.72.1,MIT,OK,permissive,https://github.com/typescript-eslint/typescript-eslint,
-@typescript-eslint/visitor-keys,8.72.1,MIT,OK,permissive,https://github.com/typescript-eslint/typescript-eslint,
+@typescript-eslint/eslint-plugin,8.76.0,MIT,OK,permissive,https://github.com/typescript-eslint/typescript-eslint,
+@typescript-eslint/parser,8.76.0,MIT,OK,permissive,https://github.com/typescript-eslint/typescript-eslint,
+@typescript-eslint/project-service,8.76.0,MIT,OK,permissive,https://github.com/typescript-eslint/typescript-eslint,
+@typescript-eslint/scope-manager,8.76.0,MIT,OK,permissive,https://github.com/typescript-eslint/typescript-eslint,
+@typescript-eslint/tsconfig-utils,8.76.0,MIT,OK,permissive,https://github.com/typescript-eslint/typescript-eslint,
+@typescript-eslint/type-utils,8.76.0,MIT,OK,permissive,https://github.com/typescript-eslint/typescript-eslint,
+@typescript-eslint/types,8.76.0,MIT,OK,permissive,https://github.com/typescript-eslint/typescript-eslint,
+@typescript-eslint/typescript-estree,8.76.0,MIT,OK,permissive,https://github.com/typescript-eslint/typescript-eslint,
+@typescript-eslint/utils,8.76.0,MIT,OK,permissive,https://github.com/typescript-eslint/typescript-eslint,
+@typescript-eslint/visitor-keys,8.76.0,MIT,OK,permissive,https://github.com/typescript-eslint/typescript-eslint,
 @videojs/core,10.3.0,Apache-2.0,OK,permissive,https://github.com/videojs/video.js,
 @videojs/element,10.3.0,Apache-2.0,OK,permissive,https://github.com/videojs/video.js,
 @videojs/html,10.3.0,Apache-2.0,OK,permissive,https://github.com/videojs/video.js,
@@ -96,46 +107,56 @@ Package,Version,License,Status,Reason,Repository,Publisher
 @videojs/spf,10.3.0,Apache-2.0,OK,permissive,https://github.com/videojs/video.js,
 @videojs/store,10.3.0,Apache-2.0,OK,permissive,https://github.com/videojs/video.js,
 @videojs/utils,10.3.0,Apache-2.0,OK,permissive,https://github.com/videojs/video.js,
-@vitest/coverage-v8,5.1.0,MIT,OK,permissive,https://github.com/vitest-dev/vitest,Anthony Fu
-@vitest/istanbul-lib-coverage,2.1.0,MIT,OK,permissive,https://github.com/vitest-dev/istanbuljs,Vitest Team
-@vitest/istanbul-lib-report,2.1.0,MIT,OK,permissive,https://github.com/vitest-dev/istanbuljs,Vitest Team
-@vitest/mocker,5.1.0,MIT,OK,permissive,https://github.com/vitest-dev/vitest,
-@vitest/spy,5.1.0,MIT,OK,permissive,https://github.com/vitest-dev/vitest,
-@vue/compiler-core,3.5.45,MIT,OK,permissive,https://github.com/vuejs/core,Evan You
-@vue/compiler-dom,3.5.45,MIT,OK,permissive,https://github.com/vuejs/core,Evan You
-@vue/compiler-sfc,3.5.45,MIT,OK,permissive,https://github.com/vuejs/core,Evan You
-@vue/compiler-ssr,3.5.45,MIT,OK,permissive,https://github.com/vuejs/core,Evan You
-@vue/shared,3.5.45,MIT,OK,permissive,https://github.com/vuejs/core,Evan You
+@vitest/coverage-v8,5.1.2,MIT,OK,permissive,https://github.com/vitest-dev/vitest,Anthony Fu
+@vitest/istanbul-lib-coverage,2.2.0,MIT,OK,permissive,https://github.com/vitest-dev/istanbuljs,Vitest Team
+@vitest/istanbul-lib-report,2.2.0,MIT,OK,permissive,https://github.com/vitest-dev/istanbuljs,Vitest Team
+@vitest/mocker,5.1.2,MIT,OK,permissive,https://github.com/vitest-dev/vitest,
+@vitest/spy,5.1.2,MIT,OK,permissive,https://github.com/vitest-dev/vitest,
+@vue/compiler-core,3.5.48,MIT,OK,permissive,https://github.com/vuejs/core,Evan You
+@vue/compiler-dom,3.5.48,MIT,OK,permissive,https://github.com/vuejs/core,Evan You
+@vue/compiler-sfc,3.5.48,MIT,OK,permissive,https://github.com/vuejs/core,Evan You
+@vue/compiler-ssr,3.5.48,MIT,OK,permissive,https://github.com/vuejs/core,Evan You
+@vue/shared,3.5.48,MIT,OK,permissive,https://github.com/vuejs/core,Evan You
 acorn-jsx,5.3.2,MIT,OK,permissive,https://github.com/acornjs/acorn-jsx,
-acorn,8.19.0,MIT,OK,permissive,https://github.com/acornjs/acorn,
+acorn,8.19.2,MIT,OK,permissive,https://github.com/acornjs/acorn,
 agent-base,6.0.2,MIT,OK,permissive,https://github.com/TooTallNate/node-agent-base,Nathan Rajlich
+agent-base,7.1.4,MIT,OK,permissive,https://github.com/TooTallNate/proxy-agents,Nathan Rajlich
 ajv,6.15.0,MIT,OK,permissive,https://github.com/ajv-validator/ajv,Evgeny Poberezkin
+ansi-colors,4.1.3,MIT,OK,permissive,https://github.com/doowb/ansi-colors,Brian Woodward
 ansi-regex,5.0.1,MIT,OK,permissive,https://github.com/chalk/ansi-regex,Sindre Sorhus
-ansi-regex,6.5.0,MIT,OK,permissive,https://github.com/chalk/ansi-regex,Sindre Sorhus
+ansi-regex,6.6.0,MIT,OK,permissive,https://github.com/chalk/ansi-regex,Sindre Sorhus
 ansi-styles,4.3.0,MIT,OK,permissive,https://github.com/chalk/ansi-styles,Sindre Sorhus
 ansi-styles,5.2.0,MIT,OK,permissive,https://github.com/chalk/ansi-styles,Sindre Sorhus
 ansi-styles,6.2.3,MIT,OK,permissive,https://github.com/chalk/ansi-styles,Sindre Sorhus
 any-promise,1.3.0,MIT,OK,permissive,https://github.com/kevinbeaty/any-promise,Kevin Beaty
 app-module-path,2.2.0,BSD-2-Clause,OK,permissive,https://github.com/patrick-steele-idem/app-module-path-node,Patrick Steele-Idem
+are-docs-informative,0.1.2,MIT,OK,permissive,https://github.com/JoshuaKGoldberg/are-docs-informative,JoshuaKGoldberg
+argparse,2.0.1,Python-2.0,OK,permissive,https://github.com/nodeca/argparse,
+argparse,3.0.5,PSF-2.0,OK,permissive,https://github.com/nodeca/argparse,
 aria-query,5.3.0,Apache-2.0,OK,permissive,https://github.com/A11yance/aria-query,Jesse Beach
 aria-query,5.3.1,Apache-2.0,OK,permissive,https://github.com/A11yance/aria-query,Jesse Beach
 assertion-error,2.0.1,MIT,OK,permissive,https://github.com/chaijs/assertion-error,Jake Luer
 ast-module-types,6.0.2,MIT,OK,permissive,https://github.com/dependents/node-ast-module-types,Joel Kemp
-ast-v8-to-istanbul,1.0.7,MIT,OK,permissive,https://github.com/AriPerkkio/ast-v8-to-istanbul,Ari Perkkiö
+ast-v8-to-istanbul,1.1.1,MIT,OK,permissive,https://github.com/AriPerkkio/ast-v8-to-istanbul,Ari Perkkiö
 asynckit,0.4.0,MIT,OK,permissive,https://github.com/alexindigo/asynckit,Alex Indigo
-axios,1.21.0,MIT,OK,permissive,https://github.com/axios/axios,Matt Zabriskie
+axios,1.22.0,MIT,OK,permissive,https://github.com/axios/axios,Matt Zabriskie
 axobject-query,4.1.0,Apache-2.0,OK,permissive,https://github.com/A11yance/axobject-query,Jesse Beach
+balanced-match,1.0.2,MIT,OK,permissive,https://github.com/juliangruber/balanced-match,Julian Gruber
 balanced-match,4.0.4,MIT,OK,permissive,https://github.com/juliangruber/balanced-match,
 base64-js,1.5.1,MIT,OK,permissive,https://github.com/beatgammit/base64-js,T. Jameson Little
-bidi-js,1.1.0,MIT,OK,permissive,https://github.com/lojjic/bidi-js,Jason Johnston
+bcp-47-match,3.0.0,MIT,OK,permissive,https://github.com/wooorm/bcp-47-match,Titus Wormer
+bcp-47,3.0.1,MIT,OK,permissive,https://github.com/wooorm/bcp-47,Titus Wormer
 bl,4.1.0,MIT,OK,permissive,https://github.com/rvagg/bl,
-brace-expansion,5.0.12,MIT,OK,permissive,https://github.com/juliangruber/brace-expansion,
+brace-expansion,2.1.8,MIT,OK,permissive,https://github.com/juliangruber/brace-expansion,Julian Gruber
+brace-expansion,5.1.6,MIT,OK,permissive,https://github.com/juliangruber/brace-expansion,
 buffer,5.7.1,MIT,OK,permissive,https://github.com/feross/buffer,Feross Aboukhadijeh
 bundle-name,4.1.1,MIT,OK,permissive,https://github.com/sindresorhus/bundle-name,Sindre Sorhus
-cacheable,2.5.0,MIT,OK,permissive,https://github.com/jaredwray/cacheable,Jared Wray
+cacheable,2.6.0,MIT,OK,permissive,https://github.com/jaredwray/cacheable,Jared Wray
 call-bind-apply-helpers,1.0.2,MIT,OK,permissive,https://github.com/ljharb/call-bind-apply-helpers,Jordan Harband
 chai,6.3.0,MIT,OK,permissive,https://github.com/chaijs/chai,Jake Luer
 chalk,4.1.2,MIT,OK,permissive,https://github.com/chalk/chalk,
+change-case,5.4.4,MIT,OK,permissive,https://github.com/blakeembrey/change-case,Blake Embrey
+character-entities,2.0.2,MIT,OK,permissive,https://github.com/wooorm/character-entities,Titus Wormer
 chokidar,4.0.3,MIT,OK,permissive,https://github.com/paulmillr/chokidar,Paul Miller
 cli-cursor,3.1.0,MIT,OK,permissive,https://github.com/sindresorhus/cli-cursor,Sindre Sorhus
 cli-spinners,2.9.2,MIT,OK,permissive,https://github.com/sindresorhus/cli-spinners,Sindre Sorhus
@@ -144,23 +165,25 @@ clone,1.0.4,MIT,OK,permissive,https://github.com/pvorb/node-clone,Paul Vorbach
 clsx,2.1.1,MIT,OK,permissive,https://github.com/lukeed/clsx,Luke Edwards
 color-convert,2.0.1,MIT,OK,permissive,https://github.com/Qix-/color-convert,Heather Arthur
 color-name,1.1.4,MIT,OK,permissive,https://github.com/colorjs/color-name,DY
+colord,2.14.1,MIT,OK,permissive,https://github.com/omgovich/colord,Vlad Shilov
+colorette,1.4.0,MIT,OK,permissive,https://github.com/jorgebucaran/colorette,Jorge Bucaran
 combined-stream,1.0.8,MIT,OK,permissive,https://github.com/felixge/node-combined-stream,Felix Geisendörfer
 commander,12.1.0,MIT,OK,permissive,https://github.com/tj/commander.js,TJ Holowaychuk
 commander,15.1.0,MIT,OK,permissive,https://github.com/tj/commander.js,TJ Holowaychuk
 commander,7.2.0,MIT,OK,permissive,https://github.com/tj/commander.js,TJ Holowaychuk
+comment-parser,1.4.11,MIT,OK,permissive,https://github.com/yavorskiy/comment-parser,Sergiy Yavorsky
 commondir,1.0.1,MIT,OK,permissive,https://github.com/substack/node-commondir,James Halliday
 cookie,2.0.2,MIT,OK,permissive,https://github.com/jshttp/cookie,Roman Shtylman
-cross-spawn,7.0.6,MIT,OK,permissive,https://github.com/moxystudio/node-cross-spawn,André Cruz
+cosmiconfig,10.0.1,MIT,OK,permissive,https://github.com/cosmiconfig/cosmiconfig,Daniel Fischer
+cross-spawn,7.1.2,MIT,OK,permissive,https://github.com/moxystudio/node-cross-spawn,André Cruz
 css-tree,3.2.1,MIT,OK,permissive,https://github.com/csstree/csstree,Roman Dvornov
 css.escape,1.5.1,MIT,OK,permissive,https://github.com/mathiasbynens/CSS.escape,Mathias Bynens
-cssesc,3.0.0,MIT,OK,permissive,https://github.com/mathiasbynens/cssesc,Mathias Bynens
 data-urls,8.0.0,MIT,OK,permissive,https://github.com/jsdom/data-urls,Domenic Denicola
 date-fns,4.4.0,MIT,OK,permissive,https://github.com/date-fns/date-fns,
 debug,4.4.3,MIT,OK,permissive,https://github.com/debug-js/debug,Josh Junon
 decimal.js,10.6.0,MIT,OK,permissive,https://github.com/MikeMcl/decimal.js,Michael Mclaughlin
 deep-extend,0.6.0,MIT,OK,permissive,https://github.com/unclechu/node-deep-extend,Viacheslav Lotsmanov
 deep-is,0.1.4,MIT,OK,permissive,https://github.com/thlorenz/deep-is,Thorsten Lorenz
-deepmerge,4.3.1,MIT,OK,permissive,https://github.com/TehShrike/deepmerge,
 default-browser-id,5.0.1,MIT,OK,permissive,https://github.com/sindresorhus/default-browser-id,Sindre Sorhus
 default-browser,5.5.1,MIT,OK,permissive,https://github.com/sindresorhus/default-browser,Sindre Sorhus
 defaults,1.0.4,MIT,OK,permissive,https://github.com/sindresorhus/node-defaults,Elijah Insua
@@ -178,15 +201,21 @@ detective-scss,5.0.2,MIT,OK,permissive,https://github.com/dependents/node-detect
 detective-stylus,5.0.1,MIT,OK,permissive,https://github.com/dependents/node-detective-stylus,Joel Kemp
 detective-typescript,14.1.2,MIT,OK,permissive,https://github.com/dependents/detective-typescript,Patrik Henningsson
 detective-vue2,2.3.0,MIT,OK,permissive,https://github.com/dependents/detective-vue2,Havunen
-devalue,5.9.4,MIT,OK,permissive,https://github.com/sveltejs/devalue,
+devalue,6.0.4,MIT,OK,permissive,https://github.com/sveltejs/devalue,
 dom-accessibility-api,0.5.16,MIT,OK,permissive,https://github.com/eps1lon/dom-accessibility-api,
 dom-accessibility-api,0.6.3,MIT,OK,permissive,https://github.com/eps1lon/dom-accessibility-api,
-dompurify,3.4.17,(MPL-2.0 OR Apache-2.0),OK,satisfied by an OR'd permissive option: (MPL-2.0 OR Apache-2.0),https://github.com/cure53/DOMPurify,"Dr.-Ing. Mario Heiderich, Cure53"
+dom-serializer,2.0.0,MIT,OK,permissive,https://github.com/cheeriojs/dom-serializer,Felix Boehm
+domelementtype,2.3.0,BSD-2-Clause,OK,permissive,https://github.com/fb55/domelementtype,Felix Boehm
+domhandler,5.0.3,BSD-2-Clause,OK,permissive,https://github.com/fb55/domhandler,Felix Boehm
+dompurify,3.5.2,(MPL-2.0 OR Apache-2.0),OK,satisfied by an OR'd permissive option: (MPL-2.0 OR Apache-2.0),https://github.com/cure53/DOMPurify,"Dr.-Ing. Mario Heiderich, Cure53"
+domutils,3.2.2,BSD-2-Clause,OK,permissive,https://github.com/fb55/domutils,Felix Boehm
 dunder-proto,1.0.1,MIT,OK,permissive,https://github.com/es-shims/dunder-proto,Jordan Harband
 emoji-regex,10.6.0,MIT,OK,permissive,https://github.com/mathiasbynens/emoji-regex,Mathias Bynens
-enhanced-resolve,5.26.1,MIT,OK,permissive,https://github.com/webpack/enhanced-resolve,Tobias Koppers @sokra
+enhanced-resolve,5.27.3,MIT,OK,permissive,https://github.com/webpack/enhanced-resolve,Tobias Koppers @sokra
+entities,4.5.0,BSD-2-Clause,OK,permissive,https://github.com/fb55/entities,Felix Boehm
 entities,7.0.1,BSD-2-Clause,OK,permissive,https://github.com/fb55/entities,Felix Boehm
 entities,9.0.0,BSD-2-Clause,OK,permissive,https://github.com/fb55/entities,Felix Boehm
+env-paths,2.2.1,MIT,OK,permissive,https://github.com/sindresorhus/env-paths,Sindre Sorhus
 es-define-property,1.0.1,MIT,OK,permissive,https://github.com/ljharb/es-define-property,Jordan Harband
 es-errors,1.3.0,MIT,OK,permissive,https://github.com/ljharb/es-errors,Jordan Harband
 es-module-lexer,2.3.2,MIT,OK,permissive,https://github.com/guybedford/es-module-lexer,Guy Bedford
@@ -194,21 +223,23 @@ es-object-atoms,1.1.2,MIT,OK,permissive,https://github.com/ljharb/es-object-atom
 es-set-tostringtag,2.1.0,MIT,OK,permissive,https://github.com/es-shims/es-set-tostringtag,Jordan Harband
 escalade,3.2.0,MIT,OK,permissive,https://github.com/lukeed/escalade,Luke Edwards
 escape-string-regexp,4.0.0,MIT,OK,permissive,https://github.com/sindresorhus/escape-string-regexp,Sindre Sorhus
+escape-string-regexp,5.0.0,MIT,OK,permissive,https://github.com/sindresorhus/escape-string-regexp,Sindre Sorhus
 escodegen,2.1.0,BSD-2-Clause,OK,permissive,https://github.com/estools/escodegen,
-eslint-config-prettier,10.1.8,MIT,OK,permissive,https://github.com/prettier/eslint-config-prettier,Simon Lydell
+eslint-config-prettier,10.2.0,MIT,OK,permissive,https://github.com/prettier/eslint-config-prettier,Simon Lydell
+eslint-plugin-jsdoc,65.9.0,BSD-3-Clause,OK,permissive,https://github.com/gajus/eslint-plugin-jsdoc,Gajus Kuizinas
 eslint-plugin-svelte,3.24.1,MIT,OK,permissive,https://github.com/sveltejs/eslint-plugin-svelte,Yosuke Ota
 eslint-scope,8.4.0,BSD-2-Clause,OK,permissive,https://github.com/eslint/js,
-eslint-scope,9.1.2,BSD-2-Clause,OK,permissive,https://github.com/eslint/js,
+eslint-scope,9.1.3,BSD-2-Clause,OK,permissive,https://github.com/eslint/js,
 eslint-visitor-keys,3.4.3,Apache-2.0,OK,permissive,https://github.com/eslint/eslint-visitor-keys,Toru Nagashima
 eslint-visitor-keys,4.2.1,Apache-2.0,OK,permissive,https://github.com/eslint/js,Toru Nagashima
 eslint-visitor-keys,5.0.1,Apache-2.0,OK,permissive,https://github.com/eslint/js,Toru Nagashima
-eslint,10.14.0,MIT,OK,permissive,https://github.com/eslint/eslint,Nicholas C. Zakas
+eslint,10.17.0,MIT,OK,permissive,https://github.com/eslint/eslint,Nicholas C. Zakas
 esm-env,1.2.2,MIT,OK,permissive,https://github.com/benmccann/esm-env,Ben McCann
 espree,10.4.0,BSD-2-Clause,OK,permissive,https://github.com/eslint/js,Nicholas C. Zakas
 espree,11.2.0,BSD-2-Clause,OK,permissive,https://github.com/eslint/js,Nicholas C. Zakas
 esprima,4.0.1,BSD-2-Clause,OK,permissive,https://github.com/jquery/esprima,Ariya Hidayat
 esquery,1.7.0,BSD-3-Clause,OK,permissive,https://github.com/estools/esquery,Joel Feenstra
-esrap,2.4.0,MIT,OK,permissive,https://github.com/sveltejs/esrap,
+esrap,2.4.2,MIT,OK,permissive,https://github.com/sveltejs/esrap,
 esrecurse,4.3.0,BSD-2-Clause,OK,permissive,https://github.com/estools/esrecurse,
 estraverse,5.3.0,BSD-2-Clause,OK,permissive,https://github.com/estools/estraverse,
 estree-walker,2.0.2,MIT,OK,permissive,https://github.com/Rich-Harris/estree-walker,Rich Harris
@@ -220,14 +251,14 @@ fast-json-stable-stringify,2.1.0,MIT,OK,permissive,https://github.com/epoberezki
 fast-levenshtein,2.0.6,MIT,OK,permissive,https://github.com/hiddentao/fast-levenshtein,Ramesh Nair
 fd-package-json,2.0.0,MIT,OK,permissive,https://github.com/es-tooling/fd-package-json,James Garbutt
 fdir,6.5.0,MIT,OK,permissive,https://github.com/thecodrr/fdir,thecodrr
-file-entry-cache,11.1.5,MIT,OK,permissive,https://github.com/jaredwray/cacheable,Jared Wray
+file-entry-cache,11.1.7,MIT,OK,permissive,https://github.com/jaredwray/cacheable,Jared Wray
 filing-cabinet,5.5.1,MIT,OK,permissive,https://github.com/dependents/node-filing-cabinet,Joel Kemp
 find-up,5.0.0,MIT,OK,permissive,https://github.com/sindresorhus/find-up,Sindre Sorhus
-flat-cache,6.1.23,MIT,OK,permissive,https://github.com/jaredwray/cacheable,Jared Wray
-flatted,3.4.4,ISC,OK,permissive,https://github.com/WebReflection/flatted,Andrea Giammarchi
-follow-redirects,1.16.2,MIT,OK,permissive,https://github.com/follow-redirects/follow-redirects,Ruben Verborgh
-form-data,4.0.6,MIT,OK,permissive,https://github.com/form-data/form-data,Felix Geisendörfer
-formatly,0.11.4,MIT,OK,permissive,https://github.com/JoshuaKGoldberg/formatly,Josh Goldberg ✨
+flat-cache,6.1.25,MIT,OK,permissive,https://github.com/jaredwray/cacheable,Jared Wray
+flatted,3.6.1,ISC,OK,permissive,https://github.com/WebReflection/flatted,Andrea Giammarchi
+follow-redirects,1.16.3,MIT,OK,permissive,https://github.com/follow-redirects/follow-redirects,Ruben Verborgh
+form-data,4.0.7,MIT,OK,permissive,https://github.com/form-data/form-data,Felix Geisendörfer
+formatly,0.12.3,MIT,OK,permissive,https://github.com/JoshuaKGoldberg/formatly,Josh Goldberg ✨
 function-bind,1.1.2,MIT,OK,permissive,https://github.com/Raynos/function-bind,Raynos
 fuse.js,7.5.0,Apache-2.0,OK,permissive,https://github.com/krisk/Fuse,Kiro Risk
 get-amd-module-type,6.0.2,MIT,OK,permissive,https://github.com/dependents/node-get-amd-module-type,Joel Kemp
@@ -236,33 +267,44 @@ get-east-asian-width,1.7.0,MIT,OK,permissive,https://github.com/sindresorhus/get
 get-intrinsic,1.3.0,MIT,OK,permissive,https://github.com/ljharb/get-intrinsic,Jordan Harband
 get-own-enumerable-property-symbols,3.0.2,ISC,OK,permissive,https://github.com/mightyiam/get-own-enumerable-property-symbols,Shahar Or
 get-proto,1.0.1,MIT,OK,permissive,https://github.com/ljharb/get-proto,Jordan Harband
-get-tsconfig,4.14.3,MIT,OK,permissive,https://github.com/privatenumber/get-tsconfig,Hiroki Osame
+get-tsconfig,4.14.7,MIT,OK,permissive,https://github.com/privatenumber/get-tsconfig,Hiroki Osame
 glob-parent,6.0.2,ISC,OK,permissive,https://github.com/gulpjs/glob-parent,Gulp Team
 globals,16.5.0,MIT,OK,permissive,https://github.com/sindresorhus/globals,Sindre Sorhus
-globals,17.14.0,MIT,OK,permissive,https://github.com/sindresorhus/globals,Sindre Sorhus
+globals,17.15.0,MIT,OK,permissive,https://github.com/sindresorhus/globals,Sindre Sorhus
+globster,1.0.2,ISC,OK,permissive,https://github.com/webpro-nl/knip,Lars Kappert
 gonzales-pe,4.3.0,MIT,OK,permissive,https://github.com/tonyganch/gonzales-pe,Tony Ganch
 gopd,1.2.0,MIT,OK,permissive,https://github.com/ljharb/gopd,Jordan Harband
-graceful-fs,4.2.11,ISC,OK,permissive,https://github.com/isaacs/node-graceful-fs,
+graceful-fs,4.2.12,BlueOak-1.0.0,UNKNOWN,unrecognized license identifier: BlueOak-1.0.0,https://github.com/isaacs/node-graceful-fs,
 has-flag,4.0.0,MIT,OK,permissive,https://github.com/sindresorhus/has-flag,Sindre Sorhus
 has-symbols,1.1.0,MIT,OK,permissive,https://github.com/inspect-js/has-symbols,Jordan Harband
 has-tostringtag,1.0.2,MIT,OK,permissive,https://github.com/inspect-js/has-tostringtag,Jordan Harband
 hashery,1.5.1,MIT,OK,permissive,https://github.com/jaredwray/hashery,Jared Wray
+hashery,3.0.6,MIT,OK,permissive,https://github.com/jaredwray/hashery,Jared Wray
 hasown,2.0.4,MIT,OK,permissive,https://github.com/inspect-js/hasOwn,Jordan Harband
-highlight.js,11.12.0,BSD-3-Clause,OK,permissive,https://github.com/highlightjs/highlight.js,Josh Goebel
+highlight.js,11.13.0,BSD-3-Clause,OK,permissive,https://github.com/highlightjs/highlight.js,Josh Goebel
+hls.js,1.7.4,Apache-2.0,OK,permissive,https://github.com/video-dev/hls.js,
 hookified,1.15.1,MIT,OK,permissive,https://github.com/jaredwray/hookified,Jared Wray
-hookified,2.2.0,MIT,OK,permissive,https://github.com/jaredwray/hookified,Jared Wray
+hookified,3.3.0,MIT,OK,permissive,https://github.com/jaredwray/hookified,Jared Wray
 html-encoding-sniffer,7.0.0,MIT,OK,permissive,https://github.com/jsdom/html-encoding-sniffer,Domenic Denicola
+html-entities,2.6.1,MIT,OK,permissive,https://github.com/mdevils/html-entities,Marat Dulin
+htmlparser2,9.1.0,MIT,OK,permissive,https://github.com/fb55/htmlparser2,Felix Boehm
 https-proxy-agent,5.0.1,MIT,OK,permissive,https://github.com/TooTallNate/node-https-proxy-agent,Nathan Rajlich
-i18next-browser-languagedetector,8.3.0,MIT,OK,permissive,https://github.com/i18next/i18next-browser-languageDetector,Jan Mühlemann
-i18next,25.10.10,MIT,OK,permissive,https://github.com/i18next/i18next,Jan Mühlemann
+https-proxy-agent,7.0.6,MIT,OK,permissive,https://github.com/TooTallNate/proxy-agents,Nathan Rajlich
+i18next-browser-languagedetector,8.3.2,MIT,OK,permissive,https://github.com/i18next/i18next-browser-languageDetector,Jan Mühlemann
+i18next,27.2.16,MIT,OK,permissive,https://github.com/i18next/i18next,Jan Mühlemann
 ieee754,1.2.1,BSD-3-Clause,OK,permissive,https://github.com/feross/ieee754,Feross Aboukhadijeh
 ignore,5.3.2,MIT,OK,permissive,https://github.com/kaelzhang/node-ignore,kael
-ignore,7.0.14,MIT,OK,permissive,https://github.com/kaelzhang/node-ignore,kael
+ignore,7.0.18,MIT,OK,permissive,https://github.com/kaelzhang/node-ignore,kael
+import-meta-resolve,4.2.0,MIT,OK,permissive,https://github.com/wooorm/import-meta-resolve,Titus Wormer
 imurmurhash,0.1.4,MIT,OK,permissive,https://github.com/jensyt/imurmurhash-js,Jens Taylor
 indent-string,4.0.0,MIT,OK,permissive,https://github.com/sindresorhus/indent-string,Sindre Sorhus
+index-to-position,1.2.0,MIT,OK,permissive,https://github.com/sindresorhus/index-to-position,Sindre Sorhus
 inherits,2.0.4,ISC,OK,permissive,https://github.com/isaacs/inherits,
 ini,1.3.8,ISC,OK,permissive,https://github.com/isaacs/ini,Isaac Z. Schlueter
-is-core-module,2.18.0,MIT,OK,permissive,https://github.com/inspect-js/is-core-module,Jordan Harband
+is-alphabetical,2.0.1,MIT,OK,permissive,https://github.com/wooorm/is-alphabetical,Titus Wormer
+is-alphanumerical,2.0.1,MIT,OK,permissive,https://github.com/wooorm/is-alphanumerical,Titus Wormer
+is-core-module,2.19.0,MIT,OK,permissive,https://github.com/inspect-js/is-core-module,Jordan Harband
+is-decimal,2.0.1,MIT,OK,permissive,https://github.com/wooorm/is-decimal,Titus Wormer
 is-docker,3.0.0,MIT,OK,permissive,https://github.com/sindresorhus/is-docker,Sindre Sorhus
 is-extglob,2.1.1,MIT,OK,permissive,https://github.com/jonschlinkert/is-extglob,Jon Schlinkert
 is-glob,4.0.3,MIT,OK,permissive,https://github.com/micromatch/is-glob,Jon Schlinkert
@@ -278,15 +320,24 @@ is-url-superb,4.0.0,MIT,OK,permissive,https://github.com/sindresorhus/is-url-sup
 is-wsl,3.1.1,MIT,OK,permissive,https://github.com/sindresorhus/is-wsl,Sindre Sorhus
 isexe,2.0.0,ISC,OK,permissive,https://github.com/isaacs/isexe,Isaac Z. Schlueter
 jiti,2.7.0,MIT,OK,permissive,https://github.com/unjs/jiti,
-js-tokens,10.0.0,MIT,OK,permissive,https://github.com/lydell/js-tokens,Simon Lydell
+js-levenshtein,1.1.6,MIT,OK,permissive,https://github.com/gustf/js-levenshtein,Gustaf Andersson
+js-tokens,10.0.3,MIT,OK,permissive,https://github.com/lydell/js-tokens,Simon Lydell
 js-tokens,4.0.0,MIT,OK,permissive,https://github.com/lydell/js-tokens,Simon Lydell
-jsdom,30.1.3,MIT,OK,permissive,https://github.com/jsdom/jsdom,
+js-tokens,9.0.1,MIT,OK,permissive,https://github.com/lydell/js-tokens,Simon Lydell
+js-yaml,4.3.3,MIT,OK,permissive,https://github.com/nodeca/js-yaml,Vladimir Zapparov
+js-yaml,5.6.1,MIT,OK,permissive,https://github.com/nodeca/js-yaml,Vladimir Zapparov
+jscpd-linux-x64-gnu,5.4.3,MIT,OK,permissive,https://github.com/kucherenko/jscpd,
+jscpd,5.4.3,MIT,OK,permissive,https://github.com/kucherenko/jscpd,
+jsdoc-type-pratt-parser,9.5.1,MIT,OK,permissive,https://github.com/jsdoc-type-pratt-parser/jsdoc-type-pratt-parser,Simon Seyock
+jsdom,31.3.0,MIT,OK,permissive,https://github.com/jsdom/jsdom,
+json-schema-to-typescript,16.0.0,MIT,OK,permissive,https://github.com/bcherny/json-schema-to-typescript,Boris Cherny
 json-schema-traverse,0.4.1,MIT,OK,permissive,https://github.com/epoberezkin/json-schema-traverse,Evgeny Poberezkin
+json-schema-traverse,1.0.0,MIT,OK,permissive,https://github.com/epoberezkin/json-schema-traverse,Evgeny Poberezkin
 json-stable-stringify-without-jsonify,1.0.1,MIT,OK,permissive,https://github.com/samn/json-stable-stringify,James Halliday
 json5,2.2.3,MIT,OK,permissive,https://github.com/json5/json5,Aseem Kishore
 katex,0.19.1,MIT,OK,permissive,https://github.com/KaTeX/KaTeX,
 keyv,5.6.0,MIT,OK,permissive,https://github.com/jaredwray/keyv,Jared Wray
-knip,6.44.2,ISC,OK,permissive,https://github.com/webpro-nl/knip,Lars Kappert
+knip,6.57.0,ISC,OK,permissive,https://github.com/webpro-nl/knip,Lars Kappert
 known-css-properties,0.37.0,MIT,OK,permissive,https://github.com/known-css/known-css-properties,Viorel Cojocaru
 levn,0.4.1,MIT,OK,permissive,https://github.com/gkz/levn,George Zahariev
 lightningcss-linux-x64-gnu,1.33.0,MPL-2.0,REVIEW,weak copyleft,https://github.com/parcel-bundler/lightningcss,
@@ -294,21 +345,23 @@ lightningcss,1.33.0,MPL-2.0,REVIEW,weak copyleft,https://github.com/parcel-bundl
 lilconfig,2.1.0,MIT,OK,permissive,https://github.com/antonk52/lilconfig,antonk52
 locate-character,3.0.0,MIT,OK,permissive,git+https://gitlab.com/Rich-Harris/locate-character,Rich Harris
 locate-path,6.0.0,MIT,OK,permissive,https://github.com/sindresorhus/locate-path,Sindre Sorhus
+lodash,4.18.1,MIT,OK,permissive,https://github.com/lodash/lodash,John-David Dalton
 log-symbols,4.1.0,MIT,OK,permissive,https://github.com/sindresorhus/log-symbols,Sindre Sorhus
-lru-cache,11.5.3,BlueOak-1.0.0,UNKNOWN,unrecognized license identifier: BlueOak-1.0.0,https://github.com/isaacs/node-lru-cache,Isaac Z. Schlueter
+lru-cache,11.6.3,BlueOak-1.0.0,UNKNOWN,unrecognized license identifier: BlueOak-1.0.0,https://github.com/isaacs/node-lru-cache,Isaac Z. Schlueter
 lz-string,1.5.0,MIT,OK,permissive,https://github.com/pieroxy/lz-string,pieroxy
 madge,8.0.0,MIT,OK,permissive,https://github.com/pahen/madge,Patrik Henningsson
 magic-string,0.30.21,MIT,OK,permissive,https://github.com/Rich-Harris/magic-string,Rich Harris
-magic-string,1.4.5,MIT,OK,permissive,https://github.com/Rich-Harris/magic-string,Rich Harris
+magic-string,1.5.1,MIT,OK,permissive,https://github.com/made-in-common/magic-string,Rich Harris
 magicast,0.5.5,MIT,OK,permissive,https://github.com/unjs/magicast,
-marked,18.1.3,MIT,OK,permissive,https://github.com/markedjs/marked,Christopher Jeffrey
+marked,18.4.2,MIT,OK,permissive,https://github.com/markedjs/marked,Christopher Jeffrey
 math-intrinsics,1.1.0,MIT,OK,permissive,https://github.com/es-shims/math-intrinsics,Jordan Harband
 mdn-data,2.27.1,CC0-1.0,OK,permissive,https://github.com/mdn/data,Mozilla Developer Network
 mime-db,1.52.0,MIT,OK,permissive,https://github.com/jshttp/mime-db,
 mime-types,2.1.35,MIT,OK,permissive,https://github.com/jshttp/mime-types,
 mimic-fn,2.1.0,MIT,OK,permissive,https://github.com/sindresorhus/mimic-fn,Sindre Sorhus
 min-indent,1.0.1,MIT,OK,permissive,https://github.com/thejameskyle/min-indent,James Kyle
-minimatch,10.2.6,BlueOak-1.0.0,UNKNOWN,unrecognized license identifier: BlueOak-1.0.0,https://github.com/isaacs/minimatch,Isaac Z. Schlueter
+minimatch,11.0.19,BlueOak-1.0.0,UNKNOWN,unrecognized license identifier: BlueOak-1.0.0,https://github.com/isaacs/minimatch,Isaac Z. Schlueter
+minimatch,5.1.9,ISC,OK,permissive,https://github.com/isaacs/minimatch,Isaac Z. Schlueter
 minimist,1.2.8,MIT,OK,permissive,https://github.com/minimistjs/minimist,James Halliday
 module-definition,6.0.2,MIT,OK,permissive,https://github.com/dependents/module-definition,Joel Kemp
 module-lookup-amd,9.1.3,MIT,OK,permissive,https://github.com/dependents/node-module-lookup-amd,Joel Kemp
@@ -319,39 +372,50 @@ murmurhash3js-revisited,3.0.0,MIT,OK,permissive,https://github.com/cimi/murmurha
 nanoid,3.3.20,MIT,OK,permissive,https://github.com/ai/nanoid,Andrey Sitnik
 natural-compare,1.4.0,MIT,OK,permissive,https://github.com/litejs/natural-compare-lite,Lauri Rooden
 node-source-walk,7.0.2,MIT,OK,permissive,https://github.com/dependents/node-source-walk,Joel Kemp
-obug,2.2.1,MIT,OK,permissive,https://github.com/sxzz/obug,Kevin Deng
+object-deep-merge,2.0.1,MIT,OK,permissive,,Forcir Engineering
 obug,3.0.0,MIT,OK,permissive,https://github.com/sxzz/obug,Kevin Deng
 onetime,5.1.2,MIT,OK,permissive,https://github.com/sindresorhus/onetime,Sindre Sorhus
 open,11.0.4,MIT,OK,permissive,https://github.com/sindresorhus/open,Sindre Sorhus
+openapi-typescript,7.13.0,MIT,OK,permissive,https://github.com/openapi-ts/openapi-typescript,Drew Powers
 optionator,0.9.4,MIT,OK,permissive,https://github.com/gkz/optionator,George Zahariev
 ora,5.4.1,MIT,OK,permissive,https://github.com/sindresorhus/ora,Sindre Sorhus
-oxc-parser,0.156.0,MIT,OK,permissive,https://github.com/oxc-project/oxc,Boshen and oxc contributors
-oxc-resolver,11.24.2,MIT,OK,permissive,https://github.com/oxc-project/oxc-resolver,
+oxc-parser,0.162.0,MIT,OK,permissive,https://github.com/oxc-project/oxc,Boshen and oxc contributors
+oxc-resolver,11.25.0,MIT,OK,permissive,https://github.com/oxc-project/oxc-resolver,
 p-limit,3.1.0,MIT,OK,permissive,https://github.com/sindresorhus/p-limit,Sindre Sorhus
 p-locate,5.0.0,MIT,OK,permissive,https://github.com/sindresorhus/p-locate,Sindre Sorhus
-package-manager-detector,1.9.0,MIT,OK,permissive,https://github.com/antfu-collective/package-manager-detector,Anthony Fu
+package-manager-detector,1.10.0,MIT,OK,permissive,https://github.com/made-in-common/package-manager-detector,Anthony Fu
+parse-imports-exports,0.2.4,MIT,OK,permissive,https://github.com/joomcode/parse-imports-exports,uid11
+parse-json,8.3.0,MIT,OK,permissive,https://github.com/sindresorhus/parse-json,Sindre Sorhus
 parse-ms,2.1.0,MIT,OK,permissive,https://github.com/sindresorhus/parse-ms,Sindre Sorhus
+parse-standard-args,0.3.0,MIT,OK,permissive,https://github.com/JoshuaKGoldberg/parse-standard-args,Josh Goldberg
+parse-statements,1.0.11,MIT,OK,permissive,https://github.com/joomcode/parse-statements,uid11
+parse5-parser-stream,8.1.1,MIT,OK,permissive,https://github.com/inikulin/parse5,Ivan Nikulin
 parse5,8.1.1,MIT,OK,permissive,https://github.com/inikulin/parse5,Ivan Nikulin
 path-exists,4.0.0,MIT,OK,permissive,https://github.com/sindresorhus/path-exists,Sindre Sorhus
 path-key,3.1.1,MIT,OK,permissive,https://github.com/sindresorhus/path-key,Sindre Sorhus
 path-parse,1.0.7,MIT,OK,permissive,https://github.com/jbgutierrez/path-parse,Javier Blanco
 picocolors,1.1.1,ISC,OK,permissive,https://github.com/alexeyraspopov/picocolors,Alexey Raspopov
 picomatch,4.0.7,MIT,OK,permissive,https://github.com/micromatch/picomatch,Jon Schlinkert
+playwright-core,1.65.2,Apache-2.0,OK,permissive,https://github.com/microsoft/playwright,Microsoft Corporation
 pluralize,8.0.0,MIT,OK,permissive,https://github.com/blakeembrey/pluralize,Blake Embrey
+postcss-html,2.0.1,MIT,OK,permissive,https://github.com/ota-meshi/postcss-html,gucong
 postcss-load-config,3.1.4,MIT,OK,permissive,https://github.com/postcss/postcss-load-config,Michael Ciniawky
 postcss-safe-parser,7.1.0,MIT,OK,permissive,https://github.com/postcss/postcss-safe-parser,Andrey Sitnik
 postcss-scss,4.0.9,MIT,OK,permissive,https://github.com/postcss/postcss-scss,Andrey Sitnik
-postcss-selector-parser,7.1.7,MIT,OK,permissive,https://github.com/postcss/postcss-selector-parser,
+postcss-selector-parser,7.2.1,MIT,OK,permissive,https://github.com/postcss/postcss-selector-parser,
+postcss-value-parser,4.2.0,MIT,OK,permissive,https://github.com/TrySound/postcss-value-parser,Bogdan Chadkin
 postcss-values-parser,6.0.2,MPL-2.0,REVIEW,weak copyleft,https://github.com/shellscape/postcss-values-parser,Andrew Powell
-postcss,8.5.32,MIT,OK,permissive,https://github.com/postcss/postcss,Andrey Sitnik
+postcss,8.5.35,MIT,OK,permissive,https://github.com/postcss/postcss,Andrey Sitnik
 powershell-utils,0.2.1,MIT,OK,permissive,https://github.com/sindresorhus/powershell-utils,Sindre Sorhus
 precinct,12.3.2,MIT,OK,permissive,https://github.com/dependents/node-precinct,Joel Kemp
 prelude-ls,1.2.1,MIT,OK,permissive,https://github.com/gkz/prelude-ls,George Zahariev
+prettier-plugin-svelte,4.2.0,MIT,OK,permissive,https://github.com/sveltejs/prettier-plugin-svelte,James Birtles
+prettier,3.1.0,MIT,OK,permissive,https://github.com/prettier/prettier,James Long
+prettier,3.10.3,MIT,OK,permissive,https://github.com/prettier/prettier,James Long
 pretty-format,27.5.1,MIT,OK,permissive,https://github.com/facebook/jest,James Kyle
 pretty-ms,7.0.1,MIT,OK,permissive,https://github.com/sindresorhus/pretty-ms,Sindre Sorhus
-proxy-from-env,2.1.0,MIT,OK,permissive,https://github.com/Rob--W/proxy-from-env,Rob Wu
 punycode,2.3.1,MIT,OK,permissive,https://github.com/mathiasbynens/punycode.js,Mathias Bynens
-qified,0.10.1,MIT,OK,permissive,https://github.com/jaredwray/qified,Jared Wray
+qified,0.13.4,MIT,OK,permissive,https://github.com/jaredwray/qified,Jared Wray
 quote-unquote,1.0.0,MIT,OK,permissive,https://github.com/dominictarr/quote-unquote,Dominic Tarr
 rc,1.2.8,(BSD-2-Clause OR MIT OR Apache-2.0),OK,satisfied by an OR'd permissive option: (BSD-2-Clause OR MIT OR Apache-2.0),https://github.com/dominictarr/rc,Dominic Tarr
 react-compiler-runtime,1.0.0,MIT,OK,permissive,https://github.com/facebook/react,
@@ -363,12 +427,13 @@ redent,3.0.0,MIT,OK,permissive,https://github.com/sindresorhus/redent,Sindre Sor
 require-from-string,2.0.2,MIT,OK,permissive,https://github.com/floatdrop/require-from-string,Vsevolod Strukchinsky
 requirejs-config-file,4.0.0,MIT,OK,permissive,https://github.com/webforge-labs/requirejs-config-file,Philipp Scheit
 requirejs,2.3.8,MIT,OK,permissive,https://github.com/jrburke/r.js,James Burke
+reserved-identifiers,1.2.0,MIT,OK,permissive,https://github.com/sindresorhus/reserved-identifiers,Sindre Sorhus
 resolve-dependency-path,4.0.1,MIT,OK,permissive,https://github.com/dependents/node-resolve-dependency-path,Joel Kemp
 resolve-pkg-maps,1.0.0,MIT,OK,permissive,https://github.com/privatenumber/resolve-pkg-maps,Hiroki Osame
 resolve,1.22.14,MIT,OK,permissive,https://github.com/browserify/resolve,James Halliday
 restore-cursor,3.1.0,MIT,OK,permissive,https://github.com/sindresorhus/restore-cursor,Sindre Sorhus
-rolldown,1.2.16,MIT,OK,permissive,https://github.com/rolldown/rolldown,
-rollup-plugin-visualizer,7.1.2,MIT,OK,permissive,https://github.com/btd/rollup-plugin-visualizer,Denis Bardadym
+rolldown,1.5.1,MIT,OK,permissive,https://github.com/rolldown/rolldown,
+rollup-plugin-visualizer,7.3.0,MIT,OK,permissive,https://github.com/btd/rollup-plugin-visualizer,Denis Bardadym
 run-applescript,7.1.0,MIT,OK,permissive,https://github.com/sindresorhus/run-applescript,Sindre Sorhus
 sade,1.8.1,MIT,OK,permissive,https://github.com/lukeed/sade,Luke Edwards
 safe-buffer,5.2.1,MIT,OK,permissive,https://github.com/feross/safe-buffer,Feross Aboukhadijeh
@@ -378,17 +443,21 @@ semver,7.8.6,ISC,OK,permissive,https://github.com/npm/node-semver,GitHub Inc.
 shebang-command,2.0.0,MIT,OK,permissive,https://github.com/kevva/shebang-command,Kevin Mårtensson
 shebang-regex,3.0.0,MIT,OK,permissive,https://github.com/sindresorhus/shebang-regex,Sindre Sorhus
 signal-exit,3.0.7,ISC,OK,permissive,https://github.com/tapjs/signal-exit,Ben Coe
-signal-polyfill,0.2.2,Apache-2.0,OK,permissive,https://github.com/proposal-signals/signal-polyfill,EisenbergEffect
+signal-exit,4.1.0,ISC,OK,permissive,https://github.com/tapjs/signal-exit,Ben Coe
+signal-polyfill,0.2.3,Apache-2.0,OK,permissive,https://github.com/proposal-signals/signal-polyfill,EisenbergEffect
 sirv,3.0.2,MIT,OK,permissive,https://github.com/lukeed/sirv,Luke Edwards
 smol-toml,1.9.1,BSD-3-Clause,OK,permissive,https://github.com/squirrelchat/smol-toml,Cynthia Rey
-source-map-js,1.2.2,BSD-3-Clause,OK,permissive,https://github.com/7rulnik/source-map-js,Valentin 7rulnik Semirulnik
+source-map-js,1.3.0,BSD-3-Clause,OK,permissive,https://github.com/7rulnik/source-map-js,Valentin 7rulnik Semirulnik
 source-map,0.6.1,BSD-3-Clause,OK,permissive,https://github.com/mozilla/source-map,Nick Fitzgerald
 source-map,0.8.0,BSD-3-Clause,OK,permissive,https://github.com/mozilla/source-map,Nick Fitzgerald
+spdx-exceptions,2.5.0,CC-BY-3.0,REVIEW,weak copyleft,https://github.com/kemitchell/spdx-exceptions.json,The Linux Foundation
+spdx-expression-parse,5.0.0,MIT,OK,permissive,https://github.com/jslicense/spdx-expression-parse.js,Kyle E. Mitchell
+spdx-license-ids,3.0.24,CC0-1.0,OK,permissive,https://github.com/jslicense/spdx-license-ids,Shinnosuke Watanabe
 std-env,4.3.0,MIT,OK,permissive,https://github.com/unjs/std-env,
 stream-to-array,2.3.0,MIT,OK,permissive,https://github.com/stream-utils/stream-to-array,Jonathan Ong
 string-width,7.2.0,MIT,OK,permissive,https://github.com/sindresorhus/string-width,Sindre Sorhus
 string-width,8.3.0,MIT,OK,permissive,https://github.com/sindresorhus/string-width,Sindre Sorhus
-string_decoder,1.3.0,MIT,OK,permissive,https://github.com/nodejs/string_decoder,
+string_decoder,1.4.0,MIT,OK,permissive,https://github.com/nodejs/string_decoder,
 stringify-object,3.3.0,BSD-2-Clause,OK,permissive,https://github.com/yeoman/stringify-object,Sindre Sorhus
 strip-ansi,6.0.1,MIT,OK,permissive,https://github.com/chalk/strip-ansi,Sindre Sorhus
 strip-ansi,7.2.0,MIT,OK,permissive,https://github.com/chalk/strip-ansi,Sindre Sorhus
@@ -396,58 +465,68 @@ strip-bom,3.0.0,MIT,OK,permissive,https://github.com/sindresorhus/strip-bom,Sind
 strip-indent,3.0.0,MIT,OK,permissive,https://github.com/sindresorhus/strip-indent,Sindre Sorhus
 strip-json-comments,2.0.1,MIT,OK,permissive,https://github.com/sindresorhus/strip-json-comments,Sindre Sorhus
 strip-json-comments,5.0.3,MIT,OK,permissive,https://github.com/sindresorhus/strip-json-comments,Sindre Sorhus
+stylelint-config-recommended,19.1.0,MIT,OK,permissive,https://github.com/stylelint/stylelint-config-recommended,Stylelint
+stylelint-config-standard,41.1.0,MIT,OK,permissive,https://github.com/stylelint/stylelint-config-standard,Stylelint
+stylelint,18.2.0,MIT,OK,permissive,https://github.com/stylelint/stylelint,stylelint
 stylus-lookup,6.1.2,MIT,OK,permissive,https://github.com/dependents/node-stylus-lookup,Joel Kemp
+supports-color,10.2.2,MIT,OK,permissive,https://github.com/chalk/supports-color,Sindre Sorhus
 supports-color,7.2.0,MIT,OK,permissive,https://github.com/chalk/supports-color,Sindre Sorhus
 supports-preserve-symlinks-flag,1.0.0,MIT,OK,permissive,https://github.com/inspect-js/node-supports-preserve-symlinks-flag,Jordan Harband
-svelte-check,4.7.8,MIT,OK,permissive,https://github.com/sveltejs/language-tools,The Svelte Community
-svelte-eslint-parser,1.10.1,MIT,OK,permissive,https://github.com/sveltejs/svelte-eslint-parser,Yosuke Ota
+svelte-check,4.8.1,MIT,OK,permissive,https://github.com/sveltejs/language-tools,The Svelte Community
+svelte-eslint-parser,1.13.0,MIT,OK,permissive,https://github.com/sveltejs/svelte-eslint-parser,Yosuke Ota
 svelte-multiselect,11.8.0,MIT,OK,permissive,https://github.com/janosh/svelte-multiselect,Janosh Riebesell
 svelte-range-slider-pips,4.1.1,MPL-2.0,REVIEW,weak copyleft,https://github.com/simeydotme/svelte-range-slider-pips,Simon Goellner
-svelte,5.57.3,MIT,OK,permissive,https://github.com/sveltejs/svelte,
-tapable,2.3.3,MIT,OK,permissive,https://github.com/webpack/tapable,Tobias Koppers @sokra
-tinybench,6.2.3,MIT,OK,permissive,https://github.com/tinylibs/tinybench,
-tinyexec,1.3.1,MIT,OK,permissive,https://github.com/tinylibs/tinyexec,James Garbutt
+svelte,5.60.2,MIT,OK,permissive,https://github.com/sveltejs/svelte,
+tapable,2.3.6,MIT,OK,permissive,https://github.com/webpack/tapable,Tobias Koppers @sokra
+tinybench,6.2.5,MIT,OK,permissive,https://github.com/tinylibs/tinybench,
+tinyexec,1.6.0,MIT,OK,permissive,https://github.com/tinylibs/tinyexec,James Garbutt
 tinyglobby,0.2.17,MIT,OK,permissive,https://github.com/SuperchupuDev/tinyglobby,Superchupu
-tinyrainbow,3.2.0,MIT,OK,permissive,https://github.com/tinylibs/tinyrainbow,
-tldts-core,7.4.20,MIT,OK,permissive,https://github.com/remusao/tldts,Rémi Berson
-tldts,7.4.19,MIT,OK,permissive,https://github.com/remusao/tldts,Rémi Berson
+tinyrainbow,3.2.1,MIT,OK,permissive,https://github.com/tinylibs/tinyrainbow,
+tldts-core,7.6.10,MIT,OK,permissive,https://github.com/remusao/tldts,Rémi Berson
+tldts,7.6.10,MIT,OK,permissive,https://github.com/remusao/tldts,Rémi Berson
+to-valid-identifier,1.0.0,MIT,OK,permissive,https://github.com/sindresorhus/to-valid-identifier,Sindre Sorhus
 totalist,3.0.1,MIT,OK,permissive,https://github.com/lukeed/totalist,Luke Edwards
-tough-cookie,6.1.0,BSD-3-Clause,OK,permissive,https://github.com/salesforce/tough-cookie,Jeremy Stashewsky
+tough-cookie,6.1.1,BSD-3-Clause,OK,permissive,https://github.com/salesforce/tough-cookie,Jeremy Stashewsky
 tr46,7.0.0,MIT,OK,permissive,https://github.com/jsdom/tr46,Sebastian Mayr
 ts-api-utils,2.5.0,MIT,OK,permissive,https://github.com/JoshuaKGoldberg/ts-api-utils,JoshuaKGoldberg
 ts-graphviz,2.1.6,MIT,OK,permissive,https://github.com/ts-graphviz/ts-graphviz,kamiazya
 tsconfig-paths,4.2.0,MIT,OK,permissive,https://github.com/dividab/tsconfig-paths,Jonas Kello
 type-check,0.4.0,MIT,OK,permissive,https://github.com/gkz/type-check,George Zahariev
-typescript-eslint,8.72.1,MIT,OK,permissive,https://github.com/typescript-eslint/typescript-eslint,
+type-fest,4.41.0,(MIT OR CC0-1.0),OK,satisfied by an OR'd permissive option: (MIT OR CC0-1.0),https://github.com/sindresorhus/type-fest,Sindre Sorhus
+typescript-eslint,8.76.0,MIT,OK,permissive,https://github.com/typescript-eslint/typescript-eslint,
 typescript,6.0.3,Apache-2.0,OK,permissive,https://github.com/microsoft/TypeScript,Microsoft Corp.
-unbash,6.0.4,ISC,OK,permissive,https://github.com/webpro-nl/unbash,Lars Kappert
+unbash,6.0.6,ISC,OK,permissive,https://github.com/webpro-nl/unbash,Lars Kappert
 undici-types,8.9.0,MIT,OK,permissive,https://github.com/nodejs/undici,
-undici,8.12.4,MIT,OK,permissive,https://github.com/nodejs/undici,
+undici,8.14.1,MIT,OK,permissive,https://github.com/nodejs/undici,
+uri-js-replace,1.0.3,MIT,OK,permissive,https://github.com/andreinwald/uri-js-replace,https://github.com/andreinwald
 uri-js,4.4.1,BSD-2-Clause,OK,permissive,https://github.com/garycourt/uri-js,Gary Court
 util-deprecate,1.0.2,MIT,OK,permissive,https://github.com/TooTallNate/util-deprecate,Nathan Rajlich
 video.js,10.3.0,Apache-2.0,OK,permissive,https://github.com/videojs/video.js,
-vite,8.3.6,MIT,OK,permissive,https://github.com/vitejs/vite,Evan You
-vitefu,1.1.3,MIT,OK,permissive,https://github.com/svitejs/vitefu,
-vitest,5.1.0,MIT,OK,permissive,https://github.com/vitest-dev/vitest,Anthony Fu
+vite,8.4.4,MIT,OK,permissive,https://github.com/vitejs/vite,Evan You
+vitefu,1.1.4,MIT,OK,permissive,https://github.com/svitejs/vitefu,
+vitest,5.1.2,MIT,OK,permissive,https://github.com/vitest-dev/vitest,Anthony Fu
 w3c-xmlserializer,6.0.0,MIT,OK,permissive,https://github.com/jsdom/w3c-xmlserializer,
 walk-up-path,4.0.0,ISC,OK,permissive,https://github.com/isaacs/walk-up-path,Isaac Z. Schlueter
 walkdir,0.4.1,MIT,OK,permissive,https://github.com/soldair/node-walkdir,Ryan Day
 wcwidth,1.0.1,MIT,OK,permissive,https://github.com/timoxley/wcwidth,Tim Oxley
 webidl-conversions,8.0.1,BSD-2-Clause,OK,permissive,https://github.com/jsdom/webidl-conversions,Domenic Denicola
 whatwg-mimetype,5.0.0,MIT,OK,permissive,https://github.com/jsdom/whatwg-mimetype,Domenic Denicola
-whatwg-url,17.3.0,MIT,OK,permissive,https://github.com/jsdom/whatwg-url,Sebastian Mayr
+whatwg-url,17.3.2,MIT,OK,permissive,https://github.com/jsdom/whatwg-url,Sebastian Mayr
 which,2.0.2,ISC,OK,permissive,https://github.com/isaacs/node-which,Isaac Z. Schlueter
 why-is-node-running,3.2.1,MIT,OK,permissive,https://github.com/mafintosh/why-is-node-running,Mathias Buus
 word-wrap,1.2.5,MIT,OK,permissive,https://github.com/jonschlinkert/word-wrap,Jon Schlinkert
 wrap-ansi,9.0.2,MIT,OK,permissive,https://github.com/chalk/wrap-ansi,Sindre Sorhus
+write-file-atomic,8.0.0,ISC,OK,permissive,https://github.com/npm/write-file-atomic,GitHub Inc.
 wsl-utils,1.0.1,MIT,OK,permissive,https://github.com/sindresorhus/wsl-utils,Sindre Sorhus
 xml-name-validator,5.0.0,Apache-2.0,OK,permissive,https://github.com/jsdom/xml-name-validator,Domenic Denicola
 xmlchars,2.2.0,MIT,OK,permissive,https://github.com/lddubeau/xmlchars,Louis-Dominique Dubeau
 y18n,5.0.8,ISC,OK,permissive,https://github.com/yargs/y18n,Ben Coe
+yaml-ast-parser,0.0.43,Apache-2.0,OK,permissive,https://github.com/mulesoft-labs/yaml-ast-parser,
 yaml,1.10.3,ISC,OK,permissive,https://github.com/eemeli/yaml,Eemeli Aro
 yaml,2.9.1,ISC,OK,permissive,https://github.com/eemeli/yaml,Eemeli Aro
-yargs-parser,22.0.0,ISC,OK,permissive,https://github.com/yargs/yargs-parser,Ben Coe
-yargs,18.2.0,MIT,OK,permissive,https://github.com/yargs/yargs,
+yargs-parser,21.1.1,ISC,OK,permissive,https://github.com/yargs/yargs-parser,Ben Coe
+yargs-parser,22.0.1,ISC,OK,permissive,https://github.com/yargs/yargs-parser,Ben Coe
+yargs,18.2.1,MIT,OK,permissive,https://github.com/yargs/yargs,
 yocto-queue,0.1.0,MIT,OK,permissive,https://github.com/sindresorhus/yocto-queue,Sindre Sorhus
 zimmerframe,1.1.5,MIT,OK,permissive,https://github.com/sveltejs/zimmerframe,
 zod,4.6.7,MIT,OK,permissive,https://github.com/colinhacks/zod,Colin McDonnell

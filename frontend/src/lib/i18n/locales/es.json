@@ -5353,6 +5353,8 @@
   "chat.scopeUnavailable.message": "Ninguna de las grabaciones que esta conversación consulta sigue disponible. Elija otras grabaciones o busque en todas sus grabaciones.",
   "chat.scopeUnavailable.choose": "Elegir grabaciones",
   "chat.scopeUnavailable.searchAll": "Buscar en todas mis grabaciones",
+  "chat.scopeUnavailable.projectMessage": "Ninguna de las grabaciones que busca el proyecto de este chat sigue disponible. Elige grabaciones para este chat o edita las grabaciones del proyecto.",
+  "chat.scopeUnavailable.editProject": "Editar el alcance del proyecto",
   "chat.errors.unavailable": "El chat no está disponible en esta instalación.",
   "chat.groups.last30Days": "Últimos 30 días",
   "chat.groups.last7Days": "Últimos 7 días",

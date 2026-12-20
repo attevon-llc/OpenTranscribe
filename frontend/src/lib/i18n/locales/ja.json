@@ -5219,6 +5219,8 @@
   "chat.scopeUnavailable.message": "この会話が検索対象としている録音はいずれも利用できなくなりました。別の録音を選ぶか、すべての録音を検索してください。",
   "chat.scopeUnavailable.choose": "録音を選ぶ",
   "chat.scopeUnavailable.searchAll": "すべての録音を検索",
+  "chat.scopeUnavailable.projectMessage": "このチャットのプロジェクトが検索する録音は、どれも利用できなくなりました。このチャット用の録音を選ぶか、プロジェクトの録音を編集してください。",
+  "chat.scopeUnavailable.editProject": "プロジェクトの対象を編集",
   "chat.errors.unavailable": "この環境ではチャットを利用できません。",
   "chat.groups.last30Days": "過去 30 日間",
   "chat.groups.last7Days": "過去 7 日間",

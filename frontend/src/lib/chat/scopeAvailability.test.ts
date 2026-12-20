@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { availableScopeFileCount } from './scopeAvailability';
+import { availableScopeFileCount, deadScopeOwner } from './scopeAvailability';
 import { emptyScope, type ChatScope, type Conversation } from '$lib/types/chat';
 
 function conversation(fileUuids: string[], available: number | undefined): Conversation {
@@ -31,5 +31,22 @@ describe('availableScopeFileCount (#1213)', () => {
   it('is null with no conversation, or one from a server that sends no count', () => {
     expect(availableScopeFileCount(picks(['a']), null)).toBeNull();
     expect(availableScopeFileCount(picks(['a']), conversation(['a'], undefined))).toBeNull();
+  });
+});
+
+describe('deadScopeOwner', () => {
+  it('is the project when the chat pins nothing of its own and has a project', () => {
+    expect(deadScopeOwner({ ...conversation([], 0), project_uuid: 'p1' })).toBe('project');
+  });
+
+  it('is the conversation when it pins its own recordings or has no project', () => {
+    expect(deadScopeOwner({ ...conversation(['a'], 0), project_uuid: 'p1' })).toBe('conversation');
+    expect(deadScopeOwner(conversation([], 0))).toBe('conversation');
+  });
+
+  it('counts collections and tags as the chat pinning something of its own', () => {
+    const withTag = conversation([], 0);
+    withTag.scope = { ...withTag.scope, tag_names: ['atlas'] };
+    expect(deadScopeOwner({ ...withTag, project_uuid: 'p1' })).toBe('conversation');
   });
 });

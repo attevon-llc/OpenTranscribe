@@ -31,12 +31,15 @@ from sqlalchemy.orm import Session
 
 from app.core.enums import FileStatus
 from app.core.redaction_config import EffectiveRedactionConfig
+from app.models.chat import ChatMessage
 from app.models.comment import Comment
 from app.models.data_subject_request import DataSubjectRequest
 from app.models.media import MediaFile
 from app.models.speaker import SpeakerProfile
 from app.models.user import User
 from app.models.voiceprint_consent_record import VoiceprintConsentRecord
+from app.services.chat.derived_message_policy import read_view
+from app.services.chat.message_source_queries import quarantined_source_message_ids
 from app.services.files.file_route_queries import list_comments_by_time
 from app.services.files.file_route_queries import list_file_speakers
 from app.services.files.file_route_queries import list_ordered_segments
@@ -195,9 +198,30 @@ def profile_entries(
     ]
 
 
+def _message_entry(message: ChatMessage, *, hidden: bool) -> schema.ChatMessageEntry:
+    content, _reasoning, state, _metadata = read_view(
+        message.content, None, message.source_state, None, hidden_by_takedown=hidden
+    )
+    return schema.ChatMessageEntry(
+        uuid=str(message.uuid),
+        role=message.role,
+        content=content,
+        created_at=message.created_at,
+        source_state=state,
+    )
+
+
 def conversation_entries(db: Session, conversations: list) -> list[schema.ChatConversationEntry]:
-    """A page of chat conversations with their messages (one messages query for the page)."""
+    """A page of chat conversations with their messages.
+
+    One messages query and one takedown query for the page. An answer that was withdrawn, or
+    that drew on a recording now under takedown, exports empty with ``source_state`` saying
+    why (issue #1213): the person's own export must not carry text the app no longer shows.
+    """
     messages = q.messages_by_conversation(db, [int(c.id) for c in conversations])
+    hidden = quarantined_source_message_ids(
+        db, [int(m.id) for page in messages.values() for m in page]
+    )
     return [
         schema.ChatConversationEntry(
             uuid=str(c.uuid),
@@ -205,10 +229,7 @@ def conversation_entries(db: Session, conversations: list) -> list[schema.ChatCo
             created_at=c.created_at,
             last_message_at=c.last_message_at,
             messages=[
-                schema.ChatMessageEntry(
-                    uuid=str(m.uuid), role=m.role, content=m.content, created_at=m.created_at
-                )
-                for m in messages.get(int(c.id), [])
+                _message_entry(m, hidden=int(m.id) in hidden) for m in messages.get(int(c.id), [])
             ],
         )
         for c in conversations

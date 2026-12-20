@@ -213,12 +213,18 @@ class ProfileEntry(_Model):
 
 
 class ChatMessageEntry(_Model):
-    """One chat message."""
+    """One chat message.
+
+    ``source_state`` is ``source_deleted`` (the text is kept, its recording is gone) or
+    ``withdrawn`` (the text is empty because an erasure or a takedown reached the recording it
+    drew on), and absent otherwise.
+    """
 
     uuid: str
     role: str
     content: str
     created_at: datetime | None = None
+    source_state: str | None = None
 
 
 class ChatConversationEntry(_Model):

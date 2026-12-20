@@ -518,6 +518,44 @@ async def _run_imohash_recompute() -> None:
         logger.error(f"Error scheduling imohash recompute: {e}", exc_info=True)
 
 
+async def _run_chat_source_backfill() -> None:
+    """One-time backfill of derived chat answers' provenance (issue #1213).
+
+    Answers written before a reply inherited the recordings of the answers it replayed need the
+    links an erasure follows. Checks the completion flag first and returns at once when it is
+    set; otherwise dispatches the batched task (500 conversations per batch, resumable from a
+    stored cursor), which sets the flag when the whole table is done. Same pattern as the imohash
+    recompute.
+    """
+    try:
+        await asyncio.sleep(90)
+
+        from app.db.base import SessionLocal
+        from app.services.system.system_setting_queries import find_system_setting
+        from app.tasks.chat.source_backfill import FLAG_KEY
+
+        db = SessionLocal()
+        try:
+            flag = find_system_setting(db, FLAG_KEY)
+            if flag and flag.value == "true":
+                logger.info("chat source backfill already completed — skipping")
+                return
+        finally:
+            db.close()
+
+        from app.tasks.chat.source_backfill import backfill_chat_sources
+        from app.utils.boot_once import run_once_per_boot
+
+        # The flag is set only when every conversation is done, so every replica booting before
+        # then would otherwise start its own chain.
+        if not run_once_per_boot("chat_source_backfill_dispatch"):
+            return
+        result = backfill_chat_sources.delay()
+        logger.info(f"chat source backfill task scheduled: {result.id}")
+    except Exception as e:
+        logger.error(f"Error scheduling chat source backfill: {e}", exc_info=True)
+
+
 async def _run_one_time_embedding_normalization() -> None:
     """Dispatch the one-time embedding normalization to a worker until it has completed.
 

@@ -141,3 +141,66 @@ def test_a_file_that_is_not_completed_has_no_transcript_and_is_not_an_exclusion(
         _file(status=FileStatus.PROCESSING), _Resolver(EffectiveRedactionConfig(enabled=False))
     )
     assert (content, exclusion, masked) == (None, None, False)
+
+
+# --- chat answers in the subject-access export (issue #1213) ---------------------------------
+
+
+def _conversation_export(monkeypatch, *, state, hidden_ids):
+    from datetime import UTC
+    from datetime import datetime
+    from types import SimpleNamespace
+
+    message = SimpleNamespace(
+        id=31,
+        uuid="0192f3a1-0000-7000-8000-0000000000dd",
+        role="assistant",
+        content="The board approved the budget.",
+        source_state=state,
+        created_at=datetime(2026, 12, 1, tzinfo=UTC),
+    )
+    conversation = SimpleNamespace(
+        id=4,
+        uuid="0192f3a1-0000-7000-8000-0000000000ee",
+        title="t",
+        created_at=None,
+        last_message_at=None,
+    )
+    monkeypatch.setattr(collect.q, "messages_by_conversation", lambda db, ids: {4: [message]})
+    seen: list[list[int]] = []
+
+    def hidden(db, message_ids):
+        seen.append(list(message_ids))
+        return set(hidden_ids)
+
+    monkeypatch.setattr(collect, "quarantined_source_message_ids", hidden)
+    (entry,) = collect.conversation_entries(cast(Session, None), [conversation])
+    assert seen == [[31]], "one quarantine query for the page"
+    return entry.messages[0]
+
+
+def test_an_answer_under_takedown_exports_empty_and_withdrawn(monkeypatch):
+    message = _conversation_export(monkeypatch, state=None, hidden_ids={31})
+
+    assert (message.content, message.source_state) == ("", "withdrawn")
+
+
+def test_a_withdrawn_answer_exports_empty_even_if_text_survived(monkeypatch):
+    message = _conversation_export(monkeypatch, state="withdrawn", hidden_ids=set())
+
+    assert (message.content, message.source_state) == ("", "withdrawn")
+
+
+def test_a_normal_answer_exports_its_text(monkeypatch):
+    message = _conversation_export(monkeypatch, state=None, hidden_ids=set())
+
+    assert (message.content, message.source_state) == ("The board approved the budget.", None)
+
+
+def test_an_answer_whose_source_was_deleted_keeps_its_text_and_says_so(monkeypatch):
+    message = _conversation_export(monkeypatch, state="source_deleted", hidden_ids=set())
+
+    assert (message.content, message.source_state) == (
+        "The board approved the budget.",
+        "source_deleted",
+    )

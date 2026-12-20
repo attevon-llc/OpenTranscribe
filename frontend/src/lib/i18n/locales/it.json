@@ -5353,6 +5353,8 @@
   "chat.scopeUnavailable.message": "Nessuna delle registrazioni consultate da questa conversazione è più disponibile. Scegli altre registrazioni o cerca in tutte le tue registrazioni.",
   "chat.scopeUnavailable.choose": "Scegli registrazioni",
   "chat.scopeUnavailable.searchAll": "Cerca in tutte le mie registrazioni",
+  "chat.scopeUnavailable.projectMessage": "Nessuna delle registrazioni che il progetto di questa chat cerca è più disponibile. Scegli le registrazioni per questa chat o modifica quelle del progetto.",
+  "chat.scopeUnavailable.editProject": "Modifica l'ambito del progetto",
   "chat.errors.unavailable": "La chat non è disponibile su questa distribuzione.",
   "chat.groups.last30Days": "Ultimi 30 giorni",
   "chat.groups.last7Days": "Ultimi 7 giorni",

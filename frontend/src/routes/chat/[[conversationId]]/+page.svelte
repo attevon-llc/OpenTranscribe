@@ -260,6 +260,19 @@
     }
   }
 
+  /** The banner's "Edit project scope": the dead scope is the project's, not the chat's. */
+  async function handleEditActiveProject(): Promise<void> {
+    const projectUuid = state.activeConversation?.project_uuid;
+    if (projectUuid) await openEditProject(projectUuid);
+  }
+
+  /** A saved project may have just given the open chat a scope again: re-read the chat. */
+  async function handleProjectSaved(): Promise<void> {
+    await loadProjects();
+    const active = state.activeConversation;
+    if (active?.scope_unavailable) await chatStore.openConversation(active.uuid);
+  }
+
   async function newChatInProject(uuid: string): Promise<void> {
     // The conversation row is created lazily on first send, so the project is
     // held in the store and attached at that point rather than creating an empty row.
@@ -391,7 +404,7 @@
     <ProjectModal
       isOpen={projectModalOpen}
       project={editingProject}
-      on:saved={loadProjects}
+      on:saved={handleProjectSaved}
       on:deleted={() => {
         void loadProjects();
         void chatStore.loadConversations();
@@ -551,8 +564,10 @@
       <div class="chat-body">
         {#if state.activeConversation?.scope_unavailable}
           <ChatScopeUnavailable
+            reason={state.activeConversation.scope_unavailable_reason ?? null}
             on:choose={() => (pickerOpen = true)}
             on:searchAll={handleClearScope}
+            on:editProject={handleEditActiveProject}
           />
         {/if}
 

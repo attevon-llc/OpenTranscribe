@@ -7,6 +7,7 @@ streaming half accumulates everything it persists on a :class:`ChatTurn`.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
 from app.models.chat import STATUS_CANCELLED
@@ -42,8 +43,11 @@ class ChatTurn:
     block has one place to persist from.
     """
 
-    def __init__(self) -> None:
-        """Initialize the ChatTurn."""
+    def __init__(self, history_message_ids: Sequence[int] = ()) -> None:
+        """Initialize the ChatTurn.
+
+        ``history_message_ids`` are the stored messages replayed to the model as history.
+        """
         self.answer_parts: list[str] = []
         # Separate from answer_parts so the collapsible reasoning block in the UI
         # never gets reasoning tokens mixed into the rendered answer.
@@ -62,6 +66,9 @@ class ChatTurn:
         # Recordings that reached the prompt with no citation id of their own (a non-citable
         # overview). Recorded as this answer's uncited sources (issue #1213).
         self.overview_file_uuids: tuple[str, ...] = ()
+        # The earlier messages whose wording is in this turn's prompt. The reply inherits the
+        # recordings they drew on, so erasing one reaches this answer too (issue #1213).
+        self.history_message_ids: tuple[int, ...] = tuple(history_message_ids)
         self.metadata: dict[str, Any] = {}
         # Filled in by _finalize_turn so the trailing frames can read them.
         self.total_tokens = 0

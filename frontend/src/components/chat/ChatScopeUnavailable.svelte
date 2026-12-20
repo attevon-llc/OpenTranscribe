@@ -5,16 +5,33 @@
   The scope keeps its dead UUIDs on purpose (dropping them would widen it to "everything"), and
   the server refuses the next turn with 409. Both ways forward are the user's explicit choice:
   pick other recordings, or deliberately search everything.
+
+  When the dead scope is the PROJECT's (the conversation pins nothing of its own), "search
+  everything" would clear the conversation's own scope and land on the same project scope again,
+  so that button is replaced by one that opens the project to choose its recordings.
 -->
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import { t } from '$stores/locale';
 
-  const dispatch = createEventDispatcher<{ choose: void; searchAll: void }>();
+  /** Whose scope is the unavailable one (`scope_unavailable_reason`). */
+  export let reason: 'conversation' | 'project' | null = null;
+
+  const dispatch = createEventDispatcher<{
+    choose: void;
+    searchAll: void;
+    editProject: void;
+  }>();
 </script>
 
 <div class="scope-unavailable" role="alert" data-testid="chat-scope-unavailable">
-  <span class="message">{$t('chat.scopeUnavailable.message')}</span>
+  <span class="message">
+    {$t(
+      reason === 'project'
+        ? 'chat.scopeUnavailable.projectMessage'
+        : 'chat.scopeUnavailable.message'
+    )}
+  </span>
   <div class="actions">
     <button
       type="button"
@@ -24,14 +41,25 @@
     >
       {$t('chat.scopeUnavailable.choose')}
     </button>
-    <button
-      type="button"
-      class="action"
-      data-testid="chat-scope-unavailable-all"
-      on:click={() => dispatch('searchAll')}
-    >
-      {$t('chat.scopeUnavailable.searchAll')}
-    </button>
+    {#if reason === 'project'}
+      <button
+        type="button"
+        class="action"
+        data-testid="chat-scope-unavailable-project"
+        on:click={() => dispatch('editProject')}
+      >
+        {$t('chat.scopeUnavailable.editProject')}
+      </button>
+    {:else}
+      <button
+        type="button"
+        class="action"
+        data-testid="chat-scope-unavailable-all"
+        on:click={() => dispatch('searchAll')}
+      >
+        {$t('chat.scopeUnavailable.searchAll')}
+      </button>
+    {/if}
   </div>
 </div>
 

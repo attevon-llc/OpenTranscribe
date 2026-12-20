@@ -5227,6 +5227,8 @@
   "chat.scopeUnavailable.message": "이 대화가 검색하는 녹음을 더 이상 사용할 수 없습니다. 다른 녹음을 선택하거나 모든 녹음에서 검색하세요.",
   "chat.scopeUnavailable.choose": "녹음 선택",
   "chat.scopeUnavailable.searchAll": "내 모든 녹음에서 검색",
+  "chat.scopeUnavailable.projectMessage": "이 채팅의 프로젝트가 검색하는 녹음을 더 이상 사용할 수 없습니다. 이 채팅에 사용할 녹음을 선택하거나 프로젝트의 녹음을 편집하세요.",
+  "chat.scopeUnavailable.editProject": "프로젝트 범위 편집",
   "chat.errors.unavailable": "이 배포 환경에서는 채팅을 사용할 수 없습니다.",
   "chat.groups.last30Days": "지난 30일",
   "chat.groups.last7Days": "지난 7일",

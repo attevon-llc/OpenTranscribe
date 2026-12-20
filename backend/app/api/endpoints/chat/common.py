@@ -10,6 +10,7 @@ that someone else's conversation exists.
 from __future__ import annotations
 
 import logging
+from typing import Literal
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -25,6 +26,7 @@ from app.schemas.chat import ConversationSettings
 from app.schemas.chat import ConversationSummary
 from app.services.access.request_context import RequestContext
 from app.services.access.support_access_service import coded_error
+from app.services.chat.context_resolver import ChatScopeUnavailableError
 from app.services.chat.context_resolver import available_scope_file_count
 from app.services.chat.context_resolver import scope_is_unavailable
 from app.services.chat.conversation_queries import find_user_conversation
@@ -64,6 +66,37 @@ def get_owned_conversation(
     return conversation
 
 
+def effective_scope_withdrawn(conversation: ChatConversation, project: ChatProject | None) -> bool:
+    """Whether the scope a turn would use was emptied by an erasure (issue #1213).
+
+    The conversation's own scope counts, and so does the project's when the conversation pins
+    nothing of its own and would inherit it. A withdrawn scope has no recording left, which on
+    its own would read as "all accessible", so it must be refused, not resolved.
+    """
+    if conversation.scope_withdrawn_at is not None:
+        return True
+    if project is None or project.scope_withdrawn_at is None:
+        return False
+    return ChatScope(**conversation.scope).is_empty
+
+
+def effective_scope_origin(
+    conversation: ChatConversation, project: ChatProject | None
+) -> Literal["conversation", "project"]:
+    """Whose scope a turn uses: the project's only when the conversation pins nothing of its own.
+
+    Mirrors :func:`resolve_effective_scope`'s precedence, including a project scope an erasure
+    emptied (which has no recording left but is still the one in force).
+    """
+    if conversation.scope_withdrawn_at is not None or project is None:
+        return "conversation"
+    if not ChatScope(**conversation.scope).is_empty:
+        return "conversation"
+    if project.scope_withdrawn_at is not None or project.has_scope:
+        return "project"
+    return "conversation"
+
+
 def resolve_effective_scope(
     conversation: ChatConversation, project: ChatProject | None
 ) -> ChatScope:
@@ -90,7 +123,12 @@ def resolve_effective_scope(
 
     Returns:
         The scope to resolve into file UUIDs.
+
+    Raises:
+        ChatScopeUnavailableError: An erasure emptied the scope (:func:`effective_scope_withdrawn`).
     """
+    if effective_scope_withdrawn(conversation, project):
+        raise ChatScopeUnavailableError()
     conv_scope = ChatScope(**conversation.scope)
     if not conv_scope.is_empty or project is None or not project.has_scope:
         return conv_scope
@@ -198,6 +236,9 @@ def to_detail(
     if conversation.llm_config_id is not None:
         llm_config_uuid = llm_config_uuid_for_id(db, conversation.llm_config_id)
     scope = ChatScope(**conversation.scope)
+    scope_unavailable = effective_scope_withdrawn(
+        conversation, conversation.project
+    ) or scope_is_unavailable(db, ctx, resolve_effective_scope(conversation, conversation.project))
 
     return ConversationDetail(
         uuid=str(conversation.uuid),
@@ -212,8 +253,11 @@ def to_detail(
         settings=conversation_settings(conversation),
         llm_config_uuid=llm_config_uuid,
         use_context=resolve_use_context(conversation, user_defaults),
-        scope_unavailable=scope_is_unavailable(
-            db, ctx, resolve_effective_scope(conversation, conversation.project)
+        scope_unavailable=scope_unavailable,
+        scope_unavailable_reason=(
+            effective_scope_origin(conversation, conversation.project)
+            if scope_unavailable
+            else None
         ),
         scope_files_available=available_scope_file_count(db, ctx, scope),
     )

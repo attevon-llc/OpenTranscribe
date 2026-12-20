@@ -60,6 +60,7 @@ import time
 from collections.abc import AsyncGenerator
 from collections.abc import Awaitable
 from collections.abc import Callable
+from collections.abc import Sequence
 from typing import TYPE_CHECKING
 from typing import Any
 
@@ -426,6 +427,7 @@ class ChatService:
         history: list[dict[str, str]],
         file_uuids: list[str] | None,
         speakers: list[str] | None,
+        history_message_ids: Sequence[int] = (),
         hidden_file_uuids: frozenset[str] = frozenset(),
         scope_files_dropped: int = 0,
         settings: ChatSettings,
@@ -451,6 +453,8 @@ class ChatService:
             organization_id: Tenant stamp for metering and audit.
             question: The user's message (already persisted by the endpoint).
             history: Prior turns, oldest first.
+            history_message_ids: The stored messages those turns are; the reply inherits their
+                sources (issue #1213).
             file_uuids: Resolved scope; None = all accessible transcripts.
             speakers: Restrict retrieval to these speakers' turns.
             hidden_file_uuids: The caller's hidden files (issue #1102), resolved by the
@@ -488,7 +492,7 @@ class ChatService:
         Yields:
             SSE frame strings.
         """
-        turn = ChatTurn()
+        turn = ChatTurn(history_message_ids)
         if scope_files_dropped:
             turn.metadata["scope_files_dropped"] = scope_files_dropped
         cancel_event = threading.Event()

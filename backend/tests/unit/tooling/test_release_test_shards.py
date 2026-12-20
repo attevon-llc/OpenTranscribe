@@ -35,6 +35,12 @@ GOLDEN = [
 ]
 
 
+#: The slots of the shard tests, pinned (OT_TEST_SHARD_CARDS): the stage never reads the host's GPUs
+#: here, and the scratch's nvidia-smi fails, so a missed host read cannot pass.
+CARDS_FOUR = "1 2 2 2"
+CARDS_TWO = "1 2"
+
+
 def _norm(line: str) -> str:
     return " ".join(line.split())
 
@@ -59,9 +65,9 @@ def _starts(calls: list[str]) -> list[str]:
 
 
 def test_four_shards_start_four_stacks_on_distinct_blocks_and_slots(tmp_path: Path) -> None:
-    """Four granted slots (the pipeline passes them as OT_TEST_SHARD_CARDS) give four stacks."""
-    env = {"OT_TEST_SHARDS": "4", "OT_GPU_BOOKED": "1,2", "OT_TEST_SHARD_CARDS": "1 2 2 2"}
-    proc, calls, root = run_stage(tmp_path, env)
+    proc, calls, root = run_stage(
+        tmp_path, {"OT_TEST_SHARDS": "4", "OT_TEST_SHARD_CARDS": CARDS_FOUR}
+    )
     assert proc.returncode == 0, proc.stderr
     starts = _starts(calls)
     assert len(starts) == 4
@@ -69,6 +75,7 @@ def test_four_shards_start_four_stacks_on_distinct_blocks_and_slots(tmp_path: Pa
     assert sorted(offsets) == ["400", "500", "600", "700"], "one port block per shard"
     projects = {f" {s} ".split(" COMPOSE_PROJECT_NAME=")[1].split()[0] for s in starts}
     assert len(projects) == 4
+    # The pinned slots, one per shard, as the pipeline grants them.
     cards = sorted(s.split("ENGINE_GPU_DEVICE_ID=")[1].split()[0] for s in starts)
     assert cards == ["1", "2", "2", "2"]
     slices = sorted(
@@ -99,11 +106,9 @@ def test_four_shards_start_four_stacks_on_distinct_blocks_and_slots(tmp_path: Pa
 
 
 def test_two_shards_carry_the_same_work(tmp_path: Path) -> None:
-    proc, calls, _ = run_stage(tmp_path, {"OT_TEST_SHARDS": "2", "OT_GPU_BOOKED": "1,2"})
+    proc, calls, _ = run_stage(tmp_path, {"OT_TEST_SHARDS": "2", "OT_TEST_SHARD_CARDS": CARDS_TWO})
     assert proc.returncode == 0, proc.stderr
     assert len(_starts(calls)) == 2
-    # GPU 1 (12 GB) holds one slot and the 48 GB GPU 2 two: never two on GPU 1.
-    assert sorted(_field(s, "ENGINE_GPU_DEVICE_ID") for s in _starts(calls)) == ["1", "2"]
     joined = "\n".join(calls)
     for one in (
         "GATE_LIVE_SPLIT=1/2",
@@ -118,7 +123,7 @@ def test_two_shards_carry_the_same_work(tmp_path: Path) -> None:
 
 def test_a_test_run_on_two_shards_fails_the_gate(tmp_path: Path) -> None:
     """A planted overlap in the shard manifests is caught by check_shard_coverage.py."""
-    env = {"OT_TEST_SHARDS": "2", "OT_GPU_BOOKED": "1,2", "STUB_OVERLAP": "1"}
+    env = {"OT_TEST_SHARDS": "2", "OT_TEST_SHARD_CARDS": CARDS_TWO, "STUB_OVERLAP": "1"}
     proc, _, _ = run_stage(tmp_path, env)
     assert proc.returncode == 1
     assert "integration-gate" in proc.stderr and "more than one shard" in proc.stderr
@@ -126,7 +131,7 @@ def test_a_test_run_on_two_shards_fails_the_gate(tmp_path: Path) -> None:
 
 def test_the_phase_one_skip_ceiling_holds_over_the_shards_together(tmp_path: Path) -> None:
     """Each shard skipped 1 (within the scratch ceiling of 1 alone); together 2 is over it."""
-    env = {"OT_TEST_SHARDS": "2", "OT_GPU_BOOKED": "1,2", "STUB_SKIPPED": "1"}
+    env = {"OT_TEST_SHARDS": "2", "OT_TEST_SHARD_CARDS": CARDS_TWO, "STUB_SKIPPED": "1"}
     proc, _, _ = run_stage(tmp_path, env)
     assert proc.returncode == 1
     assert "NOT MEASURED" in proc.stderr and "2 skipped" in proc.stderr
@@ -140,7 +145,7 @@ def test_every_stack_takes_the_engine_budget_of_its_own_card(tmp_path: Path, sha
     """
     env = {
         "OT_TEST_SHARDS": shards,
-        "OT_GPU_BOOKED": "1,2",
+        "OT_TEST_SHARD_CARDS": CARDS_TWO,
         "OT_ENGINE__GPU__VRAM_BUDGET_MB": "11264",
     }
     proc, calls, _ = run_stage(tmp_path, env)
@@ -151,12 +156,7 @@ def test_every_stack_takes_the_engine_budget_of_its_own_card(tmp_path: Path, sha
 
 
 def test_a_failing_shard_fails_the_stage_and_every_shard_still_runs(tmp_path: Path) -> None:
-    env = {
-        "OT_TEST_SHARDS": "4",
-        "OT_GPU_BOOKED": "1,2",
-        "OT_TEST_SHARD_CARDS": "1 2 2 2",
-        "STUB_RC": "1",
-    }
+    env = {"OT_TEST_SHARDS": "4", "OT_TEST_SHARD_CARDS": CARDS_FOUR, "STUB_RC": "1"}
     proc, calls, _ = run_stage(tmp_path, env)
     assert proc.returncode == 1
     assert len(_starts(calls)) == 4
@@ -166,10 +166,8 @@ def test_a_failing_shard_fails_the_stage_and_every_shard_still_runs(tmp_path: Pa
 @pytest.mark.parametrize(
     ("env", "why"),
     [
-        ({"OT_TEST_SHARDS": "4", "OT_GPU_BOOKED": "1"}, "only 1 GPU slot(s) for 4 shards"),
-        # This host: one stack on the 12 GB GPU 1 and two on the 48 GB GPU 2.
-        ({"OT_TEST_SHARDS": "4", "OT_GPU_BOOKED": "1,2"}, "only 3 GPU slot(s) for 4 shards"),
-        ({"OT_TEST_SHARDS": "3", "OT_GPU_BOOKED": "1,2"}, "must be 1, 2 or 4"),
+        ({"OT_TEST_SHARDS": "4", "OT_TEST_SHARD_CARDS": "1"}, "only 1 GPU slot(s) for 4 shards"),
+        ({"OT_TEST_SHARDS": "3", "OT_TEST_SHARD_CARDS": CARDS_TWO}, "must be 1, 2 or 4"),
     ],
 )
 def test_shards_without_slots_or_with_an_odd_count_are_a_precondition(

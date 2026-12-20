@@ -222,9 +222,29 @@ def _persist_reply(
             pairs = citations_mod.provenance_pairs(
                 turn.offered_citations, used_citations, turn.overview_file_uuids
             )
-            if pairs:
+            if pairs or turn.history_message_ids:
                 db.flush()
+            if pairs:
                 message_source_queries.insert_message_sources(db, int(message.id), pairs)
+            # Also the recordings the replayed history drew on: its wording shaped this answer
+            # (issue #1213). After the own links, so a source this answer cited keeps its flag.
+            if turn.history_message_ids:
+                message_source_queries.inherit_message_sources(
+                    db, int(message.id), turn.history_message_ids
+                )
+            # An erasure can commit between the turn reading its inputs and this write; the
+            # reply did not exist for it to reach, so it is checked here, in the same
+            # transaction as the insert (issue #1213).
+            if (
+                pairs or turn.history_message_ids
+            ) and message_source_queries.sources_erased_meanwhile(
+                db, turn.history_message_ids, [file_uuid for file_uuid, _ in pairs]
+            ):
+                message_source_queries.withdraw_message(db, int(message.id))
+                logger.warning(
+                    "Withdrew chat reply %s: a recording it used was destroyed while it streamed",
+                    assistant_message_uuid,
+                )
 
             conversation.last_message_at = datetime.now(UTC)
             if is_first_exchange and not conversation.title:
@@ -235,6 +255,16 @@ def _persist_reply(
         # landing between that SELECT and this transaction's commit. Narrowed to
         # IntegrityError specifically (not a bare except) so a genuinely
         # unexpected persistence failure still surfaces loudly to the caller.
+        constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None) or ""
+        if constraint.startswith("chat_message_source"):
+            # An erasure locked and deleted a recording first, so the source link had nothing to
+            # point at: the reply drew on erased content and must not be written (issue #1213).
+            logger.warning(
+                "Dropped chat reply %s: a recording it used was erased while it streamed (%s)",
+                assistant_message_uuid,
+                exc.__class__.__name__,
+            )
+            return None
         logger.info(
             "Abandoning persistence of chat reply %s: conversation %s was deleted mid-persist (%s)",
             assistant_message_uuid,

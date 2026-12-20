@@ -1,4 +1,4 @@
-"""``_history_for_prompt`` never replays citations to the LLM provider (issue #817).
+"""``history_for_prompt`` never replays citations to the LLM provider (issue #817).
 
 The #817 investigation's original claim — that prompt history re-sends a message's
 citations, and so could leak a taken-down file's transcript text to a remote
@@ -6,18 +6,18 @@ provider on every later turn — does not hold against this function: it selects
 only ``role``/``content`` from each row, so a citation's ``snippet`` (which can be
 raw, unmasked transcript text on a local-model deployment) never reaches the
 returned list at all. This is a cheap non-regression pin, not a fix — see the
-comment on ``_history_for_prompt`` in ``chat/messages.py`` for the full argument.
+docstring of ``history_for_prompt`` in ``chat/conversation_queries.py`` for the full argument.
 """
 
 from __future__ import annotations
 
 import uuid as uuid_pkg
 
-from app.api.endpoints.chat.messages import _history_for_prompt
 from app.models.chat import ROLE_ASSISTANT
 from app.models.chat import ROLE_USER
 from app.models.chat import ChatConversation
 from app.models.chat import ChatMessage
+from app.services.chat.conversation_queries import history_for_prompt
 
 SECRET_SNIPPET = "text that must never reach a remote provider on the next turn"
 
@@ -57,7 +57,7 @@ def test_history_for_prompt_carries_no_citations_key(db_session, normal_user):
     )
     db_session.commit()
 
-    history = _history_for_prompt(db_session, conversation.id, max_turns=10)
+    history = history_for_prompt(db_session, conversation.id, max_turns=10).messages
 
     assert len(history) == 2
     for turn in history:

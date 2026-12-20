@@ -96,6 +96,60 @@ build_leg() {
     return "$rc"
 }
 
+# --- BEGIN host-leg-pool ---
+# (extracted verbatim and driven against a fake build_leg by
+#  backend/tests/unit/tooling/test_build_host_leg_pool.py: keep the markers)
+# run_host_legs <jobs> <component|platform>...: build the legs at most <jobs> at a time, each with its own log.
+# Sets host_pool_built (legs that built) and host_pool_failed ("<component> <platform>" of the FIRST
+# failed leg in declared order, else ""). After a failure no further leg is started; the legs already
+# running are waited for, never signalled. Logs replay in declared order. Finished legs are found by
+# polling `kill -0` and reaped with `wait <pid>` (a leg whose status cannot be read counts as failed):
+# `wait -n` was measured to lose a job that ended during a command substitution (exit 127).
+host_pool_built=0
+host_pool_failed=""
+run_host_legs() {
+    local jobs="$1" n next=0 running=0 aborted=false i rc
+    shift
+    local -a pool_legs=("$@") pids=() logs=() leg_rc=() reaped=()
+    n=${#pool_legs[@]}
+    host_pool_built=0
+    host_pool_failed=""
+    ((jobs >= 1)) || jobs=1
+    while ((next < n || running > 0)); do
+        while ((next < n && running < jobs)) && [[ "$aborted" == false ]]; do
+            logs[next]="$(mktemp -t ot-build-host.XXXXXX)"
+            build_leg "${pool_legs[next]%%|*}" "${pool_legs[next]##*|}" >"${logs[next]}" 2>&1 &
+            pids[next]=$!
+            echo -e "${BLUE}  build leg ${pool_legs[next]%%|*} ${pool_legs[next]##*|} started ($((next + 1))/${n}, at most ${jobs} at once)${NC}" >&2
+            next=$((next + 1))
+            running=$((running + 1))
+        done
+        ((running > 0)) || break
+        for ((i = 0; i < next; i++)); do
+            [[ -z "${reaped[i]:-}" ]] || continue
+            kill -0 "${pids[i]}" 2>/dev/null && continue
+            rc=0
+            wait "${pids[i]}" || rc=$?
+            leg_rc[i]=$rc
+            reaped[i]=1
+            running=$((running - 1))
+            [[ "$rc" == 0 ]] || aborted=true
+            echo -e "${BLUE}  build leg ${pool_legs[i]%%|*} ${pool_legs[i]##*|} finished rc=${rc}${NC}" >&2
+        done
+        ((running == 0)) || sleep 0.2
+    done
+    for ((i = 0; i < next; i++)); do
+        cat "${logs[i]}" >&2
+        rm -f "${logs[i]}"
+        if [[ "${leg_rc[i]:-1}" == 0 ]]; then
+            host_pool_built=$((host_pool_built + 1))
+        elif [[ -z "$host_pool_failed" ]]; then
+            host_pool_failed="${pool_legs[i]%%|*} ${pool_legs[i]##*|}"
+        fi
+    done
+}
+# --- END host-leg-pool ---
+
 host_legs=()
 remote_legs=()
 while IFS=$'\t' read -r component _capability platforms; do
@@ -230,37 +284,21 @@ if [[ "${OT_BUILD_REMOTE_CONCURRENT:-false}" == "true" ]]; then
     cat "$remote_log" >&2
     rm -f "$remote_log" "${remote_log}.failed"
 else
-    # B2, OPT-IN and default OFF (the docker root is HDD RAID6: measure before enabling): host-arch
-    # legs run as background jobs, at most OT_BUILD_HOST_JOBS (default 2) at once, each with its own
-    # mktemp log. Every pid is reaped with `wait <pid>`, logs replay in declared order, and the first
-    # failed leg in declared order is named, so every-declared-leg-built stays fail-closed.
-    # docker-build-push.sh was audited for shared mutable state between concurrent calls: its only
-    # temp path is a unique mktemp, per-leg image tags are distinct, builder choice is per-process.
-    if [[ "${OT_BUILD_HOST_CONCURRENT:-false}" == "true" && ${#host_legs[@]} -gt 0 ]]; then
-        host_jobs="${OT_BUILD_HOST_JOBS:-2}"
-        ((host_jobs >= 1)) || host_jobs=1
-        for ((i = 0; i < ${#host_legs[@]}; i += host_jobs)); do
-            batch_pids=()
-            batch_logs=()
-            batch_legs=()
-            for leg in "${host_legs[@]:i:host_jobs}"; do
-                log="$(mktemp -t ot-build-host.XXXXXX)"
-                build_leg "${leg%%|*}" "${leg##*|}" >"$log" 2>&1 &
-                batch_pids+=($!)
-                batch_logs+=("$log")
-                batch_legs+=("$leg")
-            done
-            for j in "${!batch_pids[@]}"; do
-                if wait "${batch_pids[$j]}"; then
-                    legs_built=$((legs_built + 1))
-                elif [[ -z "$failed_leg" ]]; then
-                    failed_leg="${batch_legs[$j]%%|*} ${batch_legs[$j]##*|}"
-                fi
-                cat "${batch_logs[$j]}" >&2
-                rm -f "${batch_logs[$j]}"
-            done
-            [[ -z "$failed_leg" ]] || break
-        done
+    # Host-arch legs run through a bounded pool (run_host_legs, above): at most OT_BUILD_HOST_JOBS
+    # (default 3) at once, ON by default since the build measured 391 s warm serially;
+    # OT_BUILD_HOST_CONCURRENT=false restores the serial order. It is safe to overlap because the legs
+    # share no mutable state: docker-build-push.sh's only temp path is a unique mktemp, per-leg image
+    # tags are distinct (a component's host leg is built once; its bare tag is re-pointed after the
+    # pool), builder choice is per-process, every base image is digest-pinned, and the shared cache
+    # mounts are either concurrency-safe (pip, npm) or `sharing=locked` (the engine's cargo target dir,
+    # so engine legs queue on it rather than race). Identical stages in flight at once (the ffmpeg
+    # stage of two backend legs) are built once by BuildKit. Fail-closed is unchanged: every started
+    # leg is reaped, the first failure in declared order is named, and legs.tsv still records and
+    # checks every leg's image ID and architecture below.
+    if [[ "${OT_BUILD_HOST_CONCURRENT:-true}" == "true" && ${#host_legs[@]} -gt 0 ]]; then
+        run_host_legs "${OT_BUILD_HOST_JOBS:-3}" "${host_legs[@]}"
+        legs_built=$((legs_built + host_pool_built))
+        failed_leg="$host_pool_failed"
         host_legs=()
     fi
     for leg in "${host_legs[@]}" "${remote_legs[@]}"; do

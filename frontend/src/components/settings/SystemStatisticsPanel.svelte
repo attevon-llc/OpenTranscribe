@@ -470,7 +470,9 @@
                 </div>
               {/if}
             </h4>
-            <div class="stat-value">{activeGpu.memory_percent || '0%'}</div>
+            <div class="stat-value">
+              {activeGpu.memory_percent ?? $t('settings.statistics.notReported')}
+            </div>
             <div class="stat-detail">
               <span>
                 {$t('settings.statistics.gpu')}:
@@ -482,28 +484,36 @@
               </span>
               <span>
                 {$t('settings.statistics.total')}:
-                <bdi dir="ltr">{activeGpu.memory_total || $t('common.unknown')}</bdi>
+                <bdi dir="ltr">
+                  {activeGpu.memory_total ?? $t('settings.statistics.notReported')}
+                </bdi>
               </span>
               <span>
                 {$t('settings.statistics.used')}:
-                <bdi dir="ltr">{activeGpu.memory_used || $t('common.unknown')}</bdi>
+                <bdi dir="ltr">
+                  {activeGpu.memory_used ?? $t('settings.statistics.notReported')}
+                </bdi>
               </span>
               <span>
                 {$t('settings.statistics.free')}:
-                <bdi dir="ltr">{activeGpu.memory_free || $t('common.unknown')}</bdi>
+                <bdi dir="ltr">
+                  {activeGpu.memory_free ?? $t('settings.statistics.notReported')}
+                </bdi>
               </span>
-              {#if activeGpu.utilization_percent && activeGpu.utilization_percent !== 'N/A'}
-                <span>
-                  {$t('settings.statistics.gpuUtilization')}:
-                  <bdi dir="ltr">{activeGpu.utilization_percent}</bdi>
-                </span>
-              {/if}
-              {#if activeGpu.temperature_celsius !== null && activeGpu.temperature_celsius !== undefined}
-                <span>
-                  {$t('settings.statistics.gpuTemperature')}:
-                  <bdi dir="ltr">{activeGpu.temperature_celsius}°C</bdi>
-                </span>
-              {/if}
+              <span>
+                {$t('settings.statistics.gpuUtilization')}:
+                <bdi dir="ltr">
+                  {activeGpu.utilization_percent ?? $t('settings.statistics.notReported')}
+                </bdi>
+              </span>
+              <span>
+                {$t('settings.statistics.gpuTemperature')}:
+                <bdi dir="ltr">
+                  {activeGpu.temperature_celsius != null
+                    ? `${activeGpu.temperature_celsius}°C`
+                    : $t('settings.statistics.notReported')}
+                </bdi>
+              </span>
             </div>
           </div>
           <div
@@ -520,13 +530,24 @@
           <div class="stat-card-content">
             <h4>{$t('settings.statistics.gpuVram')}</h4>
             <div class="stat-value loading-text">{$t('common.loading')}</div>
-            <div class="stat-detail">{$t('settings.statistics.gpuStatsLoading')}</div>
+            <div class="stat-detail">
+              {activeGpu.status === 'waiting'
+                ? $t('settings.statistics.gpuWaitingFirstSample')
+                : $t('settings.statistics.gpuStatsLoading')}
+              {#if activeGpu.engine}<bdi dir="ltr">({activeGpu.engine})</bdi>{/if}
+            </div>
           </div>
         {:else}
           <div class="stat-card-content">
             <h4>{$t('settings.statistics.gpuVram')}</h4>
             <div class="stat-value">{$t('common.notAvailable')}</div>
-            <div class="stat-detail">{activeGpu?.name || $t('settings.statistics.noGpu')}</div>
+            <div class="stat-detail">
+              {#if activeGpu?.status === 'engine_not_reporting'}
+                {$t('settings.statistics.engineNotReporting')}
+              {:else}
+                {activeGpu?.name || $t('settings.statistics.noGpu')}
+              {/if}
+            </div>
           </div>
         {/if}
       </div>

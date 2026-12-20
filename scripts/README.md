@@ -353,6 +353,7 @@ fails when it is stale.
 | `scripts/test/stack-images.py` | Record the image every service of a running stack runs, and later assert a stack runs the same. |
 | `scripts/test/test-all-auth.sh` | Comprehensive Authentication & Security Testing Suite Tests PKI, LDAP, OIDC (Keycloak), and FedRAMP security features |
 | `scripts/test/test-fedramp.sh` | FedRAMP Compliance Testing Script Tests all authentication and security features |
+| `scripts/test/test-frontend-dev-nonroot.sh` | Runtime proof for issue #1372: the dev frontend image drops root and starts Vite on a reused root-owned node_modules/.svelte-kit volume with no manual step, and on brand-new volumes too. |
 | `scripts/test/test-lan-install.sh` | test-lan-install.sh - check an OpenTranscribe LAN install FROM A CLIENT DEVICE (issue #1264). |
 | `scripts/test/test-ldap-auth.sh` | LDAP Authentication Testing Script for PR #119 |
 | `scripts/test/test-matrix.sh` | Dispatcher for the local full-application test matrix documented in docs-site/docs/developer-guide/full-test-matrix.md. |

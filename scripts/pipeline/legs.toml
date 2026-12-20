@@ -319,3 +319,18 @@ inputs = "S"
 env_class = "stack"
 expected_s = 300
 timeout_s = 3600
+
+[[leg]]
+id = "frontend-dev-nonroot"
+description = "dev frontend image runs non-root on reused root-owned volumes (#1372), own labelled containers"
+command = 'scripts/test/test-frontend-dev-nonroot.sh'
+modes = ["prep", "round"]
+cpu = 1
+track = "D"
+resources = ["docker-build"]
+contract = "smoke"
+inputs = "L2"
+input_globs = ["frontend/Dockerfile.dev", "frontend/docker-entrypoint.dev.sh", "frontend/package.json", "frontend/package-lock.json", "scripts/test/test-frontend-dev-nonroot.sh"]
+env_class = "stack"
+expected_s = 240
+timeout_s = 1800

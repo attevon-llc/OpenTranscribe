@@ -99,7 +99,7 @@ hook already lints all 10 in CI. **Delete the job (owner: DEP-6, which owns the 
 
 | File | Last stage | Kind | Answer | verified |
 |---|---|---|---|---|
-| `frontend/Dockerfile.dev` | the only stage | runtime, dev stack only | **Exempt.** Text for the test to read: "Starts as root only so docker-entrypoint.dev.sh can repair the ownership of reused node_modules and .svelte-kit volumes, then su-exec drops to the bind-mount owner; proven by test_frontend_dev_dockerfile_non_root.py and scripts/test-frontend-dev-nonroot.sh." | confirmed (no USER in frontend/Dockerfile.dev; test file and scripts/test-frontend-dev-nonroot.sh and docker-entrypoint.dev.sh exist) |
+| `frontend/Dockerfile.dev` | the only stage | runtime, dev stack only | **Exempt.** Text for the test to read: "Starts as root only so docker-entrypoint.dev.sh can repair the ownership of reused node_modules and .svelte-kit volumes, then su-exec drops to the bind-mount owner; proven by test_frontend_dev_dockerfile_non_root.py and scripts/test/test-frontend-dev-nonroot.sh." | confirmed (no USER in frontend/Dockerfile.dev; test file and scripts/test/test-frontend-dev-nonroot.sh and docker-entrypoint.dev.sh exist) |
 | `frontend/ffmpeg-wasm-build/Dockerfile` | `exportor`, `FROM scratch` | builder only, export with `-o` | **Exempt** while the file exists: "Export-only stage FROM scratch: two files, no executable, never run as a container." After list 2 the file is gone, and the new `ffmpeg-wasm-export` target in `frontend/Dockerfile.prod` carries the same text | confirmed (exportor FROM scratch at wasm Dockerfile:101, no USER) |
 | `docker/keycloak/Dockerfile` | unnamed, `FROM quay.io/keycloak/keycloak:26.7.3` | runtime (test IdP container) | **Fix:** state the upstream user explicitly, `USER 1000`. Pending wave run: confirm `Config.User` with `docker buildx imagetools inspect quay.io/keycloak/keycloak:26.7.3 --format '{{json .Image}}'` | confirmed (docker/keycloak/Dockerfile final FROM at :37 has no USER; Config.User check is pending a pull) |
 
@@ -254,7 +254,6 @@ coordinator assigns it.
 | `scripts/fix-shared-volume-perms.sh:29` | `alpine:3` (with `--platform`) | no | confirmed (fix-shared-volume-perms.sh:29 HELPER\_IMAGE=alpine:3) |
 | `scripts/release-tests/test-upgrade.sh:786` | `busybox:latest` | no | confirmed (test-upgrade.sh:786) |
 | `scripts/release-tests/lib/guardrails.sh:753` | `alpine:3.20` (`GR_PROBE_IMAGE`) | no | confirmed (guardrails.sh:753 alpine:3.20) |
-| `scripts/test-frontend-dev-nonroot.sh:44` | `alpine:3` | no | confirmed (test-frontend-dev-nonroot.sh:44) |
 | `scripts/setup-remote-builder.sh:221` | `alpine:latest` | no | confirmed (setup-remote-builder.sh:221 FROM alpine:latest) |
 | `scripts/lib/scan-dockle.sh:49` | `goodwithtech/dockle:latest` (local copy built 2025-01-06) | no (release scan) | confirmed (scan-dockle.sh:49 dockle:latest) |
 | `scripts/zap-baseline.sh:30` | `ghcr.io/zaproxy/zaproxy:stable` (moving) | no | confirmed (zap-baseline.sh:30 zaproxy:stable) |

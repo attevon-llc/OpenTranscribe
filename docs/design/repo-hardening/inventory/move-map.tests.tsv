@@ -1462,6 +1462,7 @@ backend/tests/unit/captions/test_caption_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/chat/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/chat/test_chat_evidence_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/chat/test_chat_message_stream_frames.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/chat/test_chat_scope_uuid_case.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/chat/test_finalize_turn_off_loop.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/chat/test_hidden_files_in_the_counted_leg.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/chat/test_hidden_files_in_the_query.py	keep	keep	-	-	-	keep	-
@@ -1560,6 +1561,7 @@ backend/tests/unit/media_sources/test_download_claim_query_plans.py	keep	keep	-	
 backend/tests/unit/media_sources/test_media_source_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/middleware/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/models/__init__.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/models/test_v524_migration_consistency.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/notifications/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/notifications/test_file_notification_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/opensearch_service/__init__.py	keep	keep	-	-	-	keep	-

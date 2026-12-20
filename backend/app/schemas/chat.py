@@ -37,11 +37,15 @@ _UUID_RE = re.compile(
 
 
 def _validate_uuid_list(values: list[str]) -> list[str]:
-    """Reject anything that is not a canonical UUID before it reaches a query."""
+    """Reject anything that is not a canonical UUID, and store the rest lower case.
+
+    One spelling, because an erasure finds the scopes that name a recording by an exact match on
+    the lower-case text (``message_source_queries.strip_scope_files``).
+    """
     for value in values:
         if not _UUID_RE.match(value):
             raise ValueError(f"Invalid UUID: {value!r}")
-    return values
+    return [value.lower() for value in values]
 
 
 class ChatWarningCode(StrEnum):

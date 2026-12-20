@@ -76,6 +76,12 @@ class ChatProject(IntIdMixin, UuidMixin, OrganizationStampMixin, Base):
     system_prompt: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Default retrieval scope, same JSONB shape as ChatConversation.context.
     scope: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    # Set when an erasure removed the last recording the scope named (v524). An emptied scope
+    # reads as "all accessible", so this flag is what keeps it unavailable until the user
+    # chooses a new one; a scope PATCH clears it.
+    scope_withdrawn_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     llm_config_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("user_llm_settings.id", ondelete="SET NULL"), nullable=True
     )
@@ -142,6 +148,10 @@ class ChatConversation(IntIdMixin, UuidMixin, OrganizationStampMixin, Base):
     # Pinned retrieval scope: {"file_uuids": [], "collection_uuids": [], "tag_names": []}
     # All-empty means "every transcript I can access" (authz still applies at query time).
     context: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    # See ``ChatProject.scope_withdrawn_at`` (v524).
+    scope_withdrawn_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     llm_config_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("user_llm_settings.id", ondelete="SET NULL"), nullable=True
     )

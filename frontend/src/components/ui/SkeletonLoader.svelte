@@ -41,9 +41,9 @@
   :global([data-theme='dark']) .skeleton-line {
     background: linear-gradient(
       90deg,
-      rgba(255, 255, 255, 0.06) 25%,
-      rgba(255, 255, 255, 0.1) 50%,
-      rgba(255, 255, 255, 0.06) 75%
+      var(--shimmer-band-dim) 25%,
+      var(--shimmer-band-bright) 50%,
+      var(--shimmer-band-dim) 75%
     );
     background-size: 200% 100%;
   }

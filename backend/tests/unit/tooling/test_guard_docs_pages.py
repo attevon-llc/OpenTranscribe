@@ -128,3 +128,21 @@ def test_baseline_covers_then_tighten_repairs(tmp_path: Path) -> None:
     assert baseline.read_text() == "long::dev/long\t220\tAUD-4 shortens this page to the budget\n"
     long_page.write_text("x\n" * 10)
     assert _run(root) == 1  # stale entry
+
+
+def test_page_in_no_sidebar_and_linked_from_nowhere_is_an_orphan(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _tree(tmp_path, [])
+    (root / "docs-site" / "docs" / "dev" / "lost.md").write_text("# Lost\n")
+    assert _run(root) == 1
+    assert "orphan::dev/lost" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("link", ["[x](lost.md)", "[x](../dev/lost.md#top)", "[x](/docs/dev/lost)"])
+def test_a_page_linked_from_another_page_is_not_an_orphan(tmp_path: Path, link: str) -> None:
+    root = _tree(tmp_path, [])
+    docs = root / "docs-site" / "docs"
+    (docs / "dev" / "lost.md").write_text("# Lost\n")
+    (docs / "dev" / "long.md").write_text(f"# Long\n\nSee {link}\n")
+    assert _run(root) == 0

@@ -157,7 +157,7 @@
   .tabs {
     display: flex;
     gap: var(--space-1);
-    box-shadow: inset 0 -1px 0 var(--border-color);
+    box-shadow: var(--shadow-tabs-edge);
     overflow: auto hidden;
     scrollbar-width: thin;
   }
@@ -185,9 +185,7 @@
     background: var(--surface-color);
   }
   .tabs.sticky.stuck {
-    box-shadow:
-      inset 0 -1px 0 var(--border-color),
-      0 6px 8px -6px color-mix(in srgb, var(--text-color) 40%, transparent);
+    box-shadow: var(--shadow-tabs-stuck);
   }
   /* Zero-height marker just above the strip: once it leaves its scroll container the strip is pinned. */
   .tabs-sentinel {
@@ -256,7 +254,7 @@
     background: var(--warning-color);
     /* A ring in the surface colour keeps the dot legible on the active tab's tint in
        both themes. */
-    box-shadow: 0 0 0 2px var(--surface-color);
+    box-shadow: var(--shadow-ring-surface);
   }
   .tab-badge {
     display: inline-flex;

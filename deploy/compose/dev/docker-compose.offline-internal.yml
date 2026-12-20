@@ -1,0 +1,13 @@
+# No-egress overlay for the offline-install rehearsal (scripts/release-tests/test-offline-install.sh).
+# Layered after deploy/compose/docker-compose.offline.yml. docker-compose.yml puts every service on the
+# implicit `default` network and declares no per-service `networks:`, so marking that one network
+# internal removes the default route for every container of the stack: nothing can reach a registry or
+# the internet, which is the air-gapped condition. Docker publishes no host ports for a container that
+# sits only on an internal network, so the rehearsal reaches the API from a client container on this
+# network instead (scripts/release-tests/test-offline-install.sh, `oi_curl`).
+# Docs: https://docs.docker.com/reference/compose-file/networks/#internal
+---
+networks:
+  default:
+    driver: bridge
+    internal: true

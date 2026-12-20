@@ -66,7 +66,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-1-5);
-    font-size: 0.95rem;
+    font-size: var(--font-size-ui);
     color: var(--text-color);
   }
 

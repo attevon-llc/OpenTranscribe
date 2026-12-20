@@ -201,7 +201,7 @@
     border-radius: var(--radius-sm);
     background-color: var(--surface-secondary);
     font-family: var(--font-mono);
-    font-size: 0.9em;
+    font-size: var(--font-size-inline-small);
     overflow-wrap: anywhere;
   }
 

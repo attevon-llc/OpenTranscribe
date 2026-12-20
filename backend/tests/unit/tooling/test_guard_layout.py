@@ -211,3 +211,18 @@ def test_not_a_git_repo_exits_2(tmp_path: Path) -> None:
 @pytest.mark.parametrize("rule", sorted(guard.RULES))
 def test_real_repo_passes_against_committed_baseline(rule: str) -> None:
     assert guard.main(["--rule", rule, "--root", str(REPO)]) == 0
+
+
+def test_dockleignore_is_no_longer_an_allowed_root_entry(tmp_path: Path) -> None:
+    root = _git_tree(tmp_path, [*CLEAN, ".dockleignore"])
+    assert _run(root, "root", tmp_path / "baseline.txt") == 1
+
+
+def test_an_allowlisted_root_entry_passes_and_a_stale_allowlist_line_fails(tmp_path: Path) -> None:
+    root = _git_tree(tmp_path, [*CLEAN, "tools/spike/a.rs"])
+    allow = root / "scripts" / "guards" / "allowlists" / "layout_root.txt"
+    allow.parent.mkdir(parents=True)
+    allow.write_text("tools\t1\treasoned-exemption: a benchmark leg runs its binary\n")
+    assert _run(root, "root", tmp_path / "baseline.txt") == 0
+    subprocess.run(["git", "rm", "-q", "-r", "--cached", "tools"], cwd=root, check=True)
+    assert _run(root, "root", tmp_path / "baseline.txt") == 1

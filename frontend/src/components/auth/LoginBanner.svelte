@@ -135,7 +135,7 @@
   .classification-footer {
     padding: var(--space-2);
     text-align: center;
-    font-weight: bold;
+    font-weight: var(--font-weight-banner);
     text-transform: uppercase;
     letter-spacing: 2px;
   }
@@ -210,7 +210,7 @@
     padding: var(--space-3) var(--space-8);
     border: none;
     border-radius: var(--radius-sm);
-    font-weight: bold;
+    font-weight: var(--font-weight-banner);
     cursor: pointer;
   }
 

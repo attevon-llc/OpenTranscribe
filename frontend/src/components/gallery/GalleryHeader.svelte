@@ -218,7 +218,7 @@
       padding: var(--space-2) var(--space-4);
       /* Prevent content showing through gap between navbar and toolbar */
       background-color: var(--background-color);
-      box-shadow: 0 -20px 0 0 var(--background-color);
+      box-shadow: var(--shadow-toolbar-mask);
     }
 
     .toolbar-row {

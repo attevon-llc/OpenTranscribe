@@ -218,7 +218,7 @@
 
   .raised .search-field {
     border-bottom-color: var(--border-color);
-    box-shadow: 0 6px 8px -6px color-mix(in srgb, var(--text-color) 35%, transparent);
+    box-shadow: var(--shadow-raised-field);
   }
 
   .settings-search-results {

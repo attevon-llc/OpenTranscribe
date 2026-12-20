@@ -68,7 +68,7 @@
 
   .error-heading {
     margin: 0 0 var(--space-3);
-    font-size: 1.6rem;
+    font-size: var(--font-size-display);
     line-height: 1.2;
     color: var(--text-color);
   }

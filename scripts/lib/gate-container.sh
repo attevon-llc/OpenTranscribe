@@ -140,9 +140,28 @@ gc_assert_not_a_stack_member() {
     fi
 }
 
+# gc_engine_card BACKEND_CONTAINER -> the card ordinal(s) the engine container of the backend's
+# compose project reserves (compose `device_ids`, as docker records them in HostConfig), or
+# nothing when the project has no engine on a GPU. A container handed one card sees only that
+# card's processes, so the live placement checks (tests/integration/test_engine_live.py,
+# scripts/engine/engine-smoke.sh) can find the engine only from a container given ITS card.
+gc_engine_card() {
+    local project engine ids
+    project="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' "$1" 2>/dev/null)" || return 1
+    [[ -n "$project" ]] || return 1
+    engine="$(docker ps -q --filter "label=com.docker.compose.project=$project" \
+        --filter "label=com.docker.compose.service=ot-engine" 2>/dev/null | head -n 1)"
+    [[ -n "$engine" ]] || return 1
+    ids="$(docker inspect --format '{{range .HostConfig.DeviceRequests}}{{join .DeviceIDs ","}}{{end}}' "$engine" 2>/dev/null)" || return 1
+    [[ -n "$ids" ]] || return 1
+    printf '%s\n' "$ids"
+}
+
 # gc_setup RUNTIME BACKEND_CONTAINER  (uses the caller's PROJECT_ROOT, VENV_PY, GATE_ARTIFACT_DIR)
+# The GPU phases get GATE_GPU_DEVICE when set; else the card the stack's engine runs on (a shard
+# on GPU 2 was tested from a container holding GPU 1, which cannot see its engine); else GPU 1.
 gc_setup() {
-    local runtime=$1 backend=$2 gpu="${GATE_GPU_DEVICE:-1}" base running tag_id tag mcd common
+    local runtime=$1 backend=$2 gpu="${GATE_GPU_DEVICE:-}" base running tag_id tag mcd common
     GPU_ENV=()
     if [[ "$runtime" == "host" ]]; then
         PYTEST_PY="$VENV_PY"
@@ -152,13 +171,21 @@ gc_setup() {
     [[ "$runtime" == "container" ]] || {
         echo "gate-container: unknown runtime '$runtime'" >&2; return 2
     }
-    if ! gc_valid_gpu "$gpu"; then
+    if [[ -n "$gpu" ]] && ! gc_valid_gpu "$gpu"; then
         echo "gate-container: GATE_GPU_DEVICE='$gpu' refused (device ordinals, never GPU 0)" >&2
         return 2
     fi
     [[ -n "$backend" ]] || {
         echo "gate-container: the stack has no backend container" >&2; return 1
     }
+    if [[ -z "$gpu" ]]; then
+        gpu="$(gc_engine_card "$backend")" || gpu=1
+        if ! gc_valid_gpu "$gpu"; then
+            echo "gate-container: the stack's engine reserves '$gpu', which is not a device" \
+                "ordinal other than GPU 0; set GATE_GPU_DEVICE (never 0)" >&2
+            return 2
+        fi
+    fi
     base="$(docker inspect --format '{{.Config.Image}}' "$backend")" || return 1
     running="$(docker inspect --format '{{.Image}}' "$backend")" || return 1
     tag_id="$(docker image inspect --format '{{.Id}}' "$base" 2>/dev/null)" || tag_id=""

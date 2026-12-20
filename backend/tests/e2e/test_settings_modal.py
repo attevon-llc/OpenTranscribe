@@ -26,7 +26,6 @@ import os
 from pathlib import Path
 
 import pytest
-import requests
 from form_login import authenticated_app_page
 from form_login import logged_in_storage_state
 from page_state import console_errors
@@ -92,19 +91,6 @@ def _unexpected_console_errors(errors: list[str]) -> list[str]:
 def auth_storage_state(browser, base_url: str):
     """Login once and persist browser storage state for reuse across tests."""
     yield from logged_in_storage_state(browser, base_url)
-
-
-@pytest.fixture(scope="module")
-def api_token(backend_url: str) -> str:
-    """Get an API token once for the entire module (mirrors test_gallery_actions.py)."""
-    resp = requests.post(
-        f"{backend_url}/api/auth/token",
-        data={"username": TEST_ADMIN_EMAIL, "password": TEST_ADMIN_PASSWORD},
-        headers={"Content-Type": "application/x-www-form-urlencoded"},
-        timeout=30,
-    )
-    assert resp.status_code == 200, f"API login failed: {resp.status_code}"
-    return str(resp.json()["access_token"])
 
 
 @pytest.fixture

@@ -41,7 +41,7 @@ depends_on = None
 #: Module-level so a consistency test can replay the real statements.
 UPGRADE_SQL = """
 CREATE TABLE IF NOT EXISTS privacy_purge_pending (
-    task_id VARCHAR(255) PRIMARY KEY,
+    task_id VARCHAR(255) CONSTRAINT privacy_purge_pending_pkey PRIMARY KEY,
     scope JSONB NOT NULL,
     cluster_uuids JSONB NOT NULL DEFAULT '[]'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),

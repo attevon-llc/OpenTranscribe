@@ -40,8 +40,8 @@ depends_on = None
 #: Literal SQL so the migration-safety guard reads all of it.
 UPGRADE_SQL = """
 CREATE TABLE IF NOT EXISTS model_licence_acceptance (
-    id SERIAL PRIMARY KEY,
-    uuid UUID NOT NULL UNIQUE,
+    id SERIAL CONSTRAINT model_licence_acceptance_pkey PRIMARY KEY,
+    uuid UUID NOT NULL CONSTRAINT model_licence_acceptance_uuid_key UNIQUE,
     model_id TEXT NOT NULL,
     licence_id TEXT NOT NULL,
     licence_sha256 TEXT NOT NULL,
@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS model_licence_acceptance (
     accepted_by_host TEXT,
     method TEXT NOT NULL,
     tool_version TEXT NOT NULL,
-    line_sha256 TEXT NOT NULL UNIQUE,
+    line_sha256 TEXT NOT NULL CONSTRAINT model_licence_acceptance_line_sha256_key UNIQUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 -- Query: is this model's current licence version accepted (the download gate, the catalog).

@@ -39,8 +39,8 @@ depends_on = None
 UPGRADE_SQL = """
 SET LOCAL lock_timeout = '30s';
 CREATE TABLE IF NOT EXISTS user_hidden_media (
-    user_id INTEGER NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
-    media_file_id INTEGER NOT NULL REFERENCES media_file(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL CONSTRAINT user_hidden_media_user_id_fkey REFERENCES "user"(id) ON DELETE CASCADE,
+    media_file_id INTEGER NOT NULL CONSTRAINT user_hidden_media_media_file_id_fkey REFERENCES media_file(id) ON DELETE CASCADE,
     hidden_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
     CONSTRAINT pk_user_hidden_media PRIMARY KEY (user_id, media_file_id)
 );

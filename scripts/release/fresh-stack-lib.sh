@@ -31,6 +31,7 @@
 
 # shellcheck source=../lib/model-cache-dir.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib/model-cache-dir.sh"
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib/fresh-stack-claim.sh"
 
 # fresh_stack_step <label> [command...]
 #   Time one setup step: a UTC start line, then `done duration_s=<n>` (stderr, so it never mixes
@@ -202,33 +203,6 @@ fresh_stack_complete_first_run() {
 #   RELEASE_TEST_MAX_LOAD        1-min load ceiling              default 40
 #   RELEASE_TEST_OS_MAX_SECONDS  create+delete index ceiling     default 5
 #   RELEASE_TEST_LOADAVG_FILE    where to read load from         default /proc/loadavg
-
-# Sibling stacks of one pipeline run (OT_PIPELINE_RUN_ID, exported by the pipeline runner and by
-# 60-test.sh for its shards). A stack is a sibling only when its claim file holds this run's id:
-# identity, not a name pattern, so a stack of another run or a leftover is still a competitor.
-#   FRESH_STACK_CLAIMS_DIR  default <repo>/.release/.fresh-claims (git-ignored)
-fresh_stack_claims_dir() {
-    echo "${FRESH_STACK_CLAIMS_DIR:-${REPO_ROOT:-.}/.release/.fresh-claims}"
-}
-
-# fresh_stack_claim <name>: record that this run owns otfresh-<name> (no-op without a run id).
-fresh_stack_claim() {
-    [[ -n "${OT_PIPELINE_RUN_ID:-}" ]] || return 0
-    mkdir -p "$(fresh_stack_claims_dir)" &&
-        printf '%s\n' "$OT_PIPELINE_RUN_ID" >"$(fresh_stack_claims_dir)/otfresh-$1.run-id"
-}
-
-fresh_stack_unclaim() {
-    rm -f "$(fresh_stack_claims_dir)/otfresh-$1.run-id"
-}
-
-# fresh_stack_is_sibling <project>: 0 when <project>'s claim holds this run's OT_PIPELINE_RUN_ID.
-fresh_stack_is_sibling() {
-    local claim
-    [[ -n "${OT_PIPELINE_RUN_ID:-}" ]] || return 1
-    claim="$(fresh_stack_claims_dir)/$1.run-id"
-    [[ -f "$claim" && "$(head -n1 "$claim")" == "$OT_PIPELINE_RUN_ID" ]]
-}
 
 # fresh_stack_proc_in_run <pid>: 0 when the process carries this run's OT_PIPELINE_RUN_ID.
 fresh_stack_proc_in_run() {

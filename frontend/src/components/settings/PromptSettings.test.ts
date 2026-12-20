@@ -170,6 +170,39 @@ describe('active prompt', () => {
   });
 });
 
+describe('loading and cloning', () => {
+  it('reports a failed load and falls back to the empty custom section', async () => {
+    api.getAllPrompts.mockRejectedValue(new Error('down'));
+    api.getActivePrompt.mockResolvedValue({ active_prompt_id: null, active_prompt: null });
+    const { container } = render(PromptSettings, { props: {} });
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(container.querySelectorAll('.saved-configs-section')).toHaveLength(1)
+    );
+    expect(container.querySelector('.config-item')).toBeNull();
+  });
+
+  it('clones a shared prompt, reloads the list and reports it', async () => {
+    serve([SYS_UNIVERSAL, THEIRS], 'sys-uni');
+    api.clonePrompt.mockResolvedValue(undefined);
+    const onSettingsChange = vi.fn();
+    const { container } = await mount({ onSettingsChange });
+    await fireEvent.click(container.querySelector('.clone-button') as HTMLElement);
+    await waitFor(() => expect(api.clonePrompt).toHaveBeenCalledWith('theirs'));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('prompts.cloneSuccess'));
+    expect(api.getAllPrompts).toHaveBeenCalledTimes(2);
+    expect(onSettingsChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('names the limit when the server answers 400 to a clone', async () => {
+    serve([SYS_UNIVERSAL, THEIRS], 'sys-uni');
+    api.clonePrompt.mockRejectedValue({ response: { status: 400 } });
+    const { container } = await mount();
+    await fireEvent.click(container.querySelector('.clone-button') as HTMLElement);
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('prompts.cloneLimitReached'));
+  });
+});
+
 describe('sharing', () => {
   it('flips the toggle optimistically and keeps it on success', async () => {
     serve([SYS_UNIVERSAL, MINE], 'sys-uni');

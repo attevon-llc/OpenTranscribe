@@ -1092,7 +1092,6 @@ backend/tests/fixtures/two_speaker_file.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/unserved_model.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/value_set_checks.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/ws_handshake.py	keep	keep	-	-	-	keep	-
-backend/tests/gpu_memory.py	backend/tests/fixtures/gpu_memory.py	move	TST-8	-	no	applied	rule: a loose helper no test imports by name
 backend/tests/helpers.py	backend/tests/fixtures/helpers.py	move	TST-8	-	no	applied	rule: helper of 22 folders across tiers (78 users)
 backend/tests/integration/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/integration/_orphan_worker_app.py	keep	keep	-	-	-	keep	-

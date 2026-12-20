@@ -43,7 +43,11 @@ def test_the_catalog_reads_find_the_tag_on_the_owners_file(db_session, world):
 
     assert usage_counts(db_session, scope) == {tag.id: 1}
     assert [t.id for t in visible_tags(db_session, scope, "mine")] == [tag.id]
-    assert unused_tags(db_session, scope) == []
+    # Unused means no openable file carries it: the system's default tags, which a deployment's
+    # database holds and a bare one does not, are unused here too; the owner's tag is not.
+    unused = unused_tags(db_session, scope)
+    assert tag.id not in {t.id for t in unused}
+    assert all(t.user_id is None and t.organization_id is None for t in unused)
     assert [(t.id, n) for t, n in tags_on_files(db_session, scope, [media_file.id])] == [
         (tag.id, 1)
     ]

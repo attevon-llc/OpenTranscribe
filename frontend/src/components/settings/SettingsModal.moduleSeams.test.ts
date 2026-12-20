@@ -7,14 +7,13 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vite
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 
 const mocks = await vi.hoisted(() => import('$testMocks/settingsModalMocks'));
-vi.mock('$lib/axios', () => mocks.axiosModule());
-vi.mock('$stores/auth/auth', () => mocks.authUserMock());
-vi.mock('$stores/toast');
 vi.mock('$stores/locale');
+vi.mock('$stores/auth/auth', () => mocks.authUserMock());
+vi.mock('$lib/axios', () => mocks.axiosModule());
 vi.mock('$lib/api/userSettings', () => mocks.userSettingsModule());
+vi.mock('$lib/api/userApprovals', () => mocks.userApprovalsMock());
 const supportApi = vi.hoisted(() => ({ listRequests: vi.fn() }));
 vi.mock('$lib/api/supportAccess', () => ({ SupportAccessApi: supportApi }));
-vi.mock('$lib/api/userApprovals', () => mocks.userApprovalsMock());
 const sectionData = vi.hoisted(() => ({ invalidate: vi.fn() }));
 vi.mock('$lib/settings/sectionData', async (importOriginal) => ({
   ...(await importOriginal<typeof import('$lib/settings/sectionData')>()),
@@ -26,7 +25,7 @@ vi.mock('$lib/settings/sectionLoaders', async (importOriginal) => ({
 }));
 
 import SettingsModal from './SettingsModal.svelte';
-import SectionEventStub from './settingsModal/SectionEventStub.svelte';
+import SectionEventTestStub from './settingsModal/SectionEventTestStub.svelte';
 import { user as mockUser } from '$stores/auth/auth';
 import { settingsModalStore } from '$stores/settingsModalStore';
 import { capabilities } from '$stores/capabilities';
@@ -78,7 +77,7 @@ async function open(section: Parameters<typeof settingsModalStore.open>[0]) {
 }
 
 const stubFor = (key: string) => {
-  loaders[key] = async () => ({ default: SectionEventStub });
+  loaders[key] = async () => ({ default: SectionEventTestStub });
 };
 
 describe('events from a section panel', () => {

@@ -103,6 +103,14 @@ HAND_BUILT_EXEMPTIONS = {
         "copy. The shipped opentranscribe.sh selects its chain in get_compose_files() and has "
         "no local-image mode."
     ),
+    "release-tests/test-offline-install.sh": (
+        "the scenario proves an installed OFFLINE package starts with no egress, so it layers the "
+        "no-egress overlay (deploy/compose/dev/docker-compose.offline-internal.yml, a test fixture the "
+        "scenario copies into the install and no shipped command can select) on the base, "
+        "offline and engine-GPU files of the install, inside a helper container with a project "
+        "namespace of its own. The installed front end (opentr-offline.sh) takes no extra overlay, so delegating would "
+        "drop the one file under test."
+    ),
     "lib/bench-stack.sh": (
         "not a second front end: like lib/lite-demo-overlay.sh it is a piece OF ./opentr.sh, "
         "sourced by it alone, and bench_stack_env is the single home of the `opentr.sh bench` "

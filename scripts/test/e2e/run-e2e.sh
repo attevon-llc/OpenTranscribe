@@ -243,7 +243,10 @@ SKIP_REASONS=(-rs)
 #:                        "MFA not configured for test user — run setup test first"
 #:    3  pipeline smoke — RUN_PIPELINE_SMOKE=1, strict opt-in (--with-pipeline-smoke)
 #:    2  search corpus  — needs the self-seeded RUN_SEARCH_QUALITY_TESTS corpus
-#:    2  watch sources  — stack started without --with-watch
+#:    2  watch sources  — stack started without --with-watch (the stepper walk and the local
+#:                        source create; `--all-overlays` starts the overlay on the `test` leg, so
+#:                        there they run. The S3 import test, test_watch_sources_import_e2e.py,
+#:                        needs no overlay and never skips: it fails on any real error.)
 #:    1  MFA (setup)    — "MFA not required for this user — run setup test first"
 #:    1  search pager   — 'administration' matches <2 pages in this dev corpus
 #: Phase 2 (chat) — 35 tests, 2 skipped: "LLM is configured — the setup CTA path does not
@@ -497,7 +500,9 @@ enforce_skip_ceiling() {
     return 0
 }
 
-# e2e_phase_on <phase>: whether this run owns the phase (E2E_PHASES, default all three).
+# e2e_phase_on <phase>: whether this run owns the phase (E2E_PHASES, default phase1 chat visual;
+# `watch` is opt-in: phase 1 already runs both watch files on the whole tree, this phase runs
+# just them, for `E2E_PHASES=watch` and the manual scripts/test/test-watch-e2e.sh path).
 e2e_phase_on() {
     [[ " ${E2E_PHASES:-phase1 chat visual} " == *" $1 "* ]]
 }
@@ -505,10 +510,10 @@ e2e_phase_on() {
 read -r -a _e2e_phases <<<"${E2E_PHASES:-phase1 chat visual}"
 _e2e_bad=$((${#_e2e_phases[@]} == 0))
 for _p in "${_e2e_phases[@]}"; do
-    case "$_p" in phase1 | chat | visual) ;; *) _e2e_bad=1 ;; esac
+    case "$_p" in phase1 | chat | visual | watch) ;; *) _e2e_bad=1 ;; esac
 done
 if ((_e2e_bad)); then
-    echo -e "${RED}E2E_PHASES may name only phase1, chat and visual (got '${E2E_PHASES:-}')${NC}" >&2
+    echo -e "${RED}E2E_PHASES may name only phase1, chat, visual and watch (got '${E2E_PHASES:-}')${NC}" >&2
     exit 2
 fi
 
@@ -588,16 +593,71 @@ if e2e_phase_on visual; then
         "$E2E_ARTIFACT_DIR/e2e-visual.xml" "$E2E_VISUAL_SKIP_CEILING"
 fi
 
+# Watch phase: both watch files, and only when the stack was started with --with-watch. Without it
+# the phase is NOT RUN with the reason (exit 5 via NOT_MEASURED_PHASES), never a silent skip. The
+# probe is a GET of /api/watch-sources/capabilities; a probe that errors is a harness failure.
+watch_status=0
+if e2e_phase_on watch; then
+    watch_reason="$("$VENV_PY" - "$E2E_BACKEND_URL" <<'PYEOF'
+import os, sys
+import requests
+backend = sys.argv[1]
+try:
+    tok = requests.post(
+        f"{backend}/api/auth/token",
+        data={"username": os.environ.get("E2E_ADMIN_EMAIL", "admin@example.com"),
+              "password": os.environ.get("E2E_ADMIN_PASSWORD", "password")},
+        timeout=30,
+    )
+    tok.raise_for_status()
+    caps = requests.get(f"{backend}/api/watch-sources/capabilities",
+                        headers={"Authorization": f"Bearer {tok.json()['access_token']}"}, timeout=30)
+    caps.raise_for_status()
+except Exception as exc:
+    print(f"PROBE-FAILED {exc!r}")
+    sys.exit(0)
+print("" if caps.json().get("local_enabled") else "stack started without --with-watch (no host-folder mount)")
+PYEOF
+    )"
+    if [[ "$watch_reason" == PROBE-FAILED* ]]; then
+        echo -e "${RED}Watch phase: capabilities probe failed: ${watch_reason#PROBE-FAILED }${NC}" >&2
+        watch_status=$EXIT_HARNESS
+    elif [[ -n "$watch_reason" ]]; then
+        echo -e "${YELLOW}⊘ Watch phase NOT RUN: ${watch_reason}${NC}" >&2
+        NOT_MEASURED_PHASES+=("Watch phase (not run: ${watch_reason})")
+    else
+        # The import test seeds a bucket on the stack's own object store: hand it that store's
+        # credentials from the minio container, never from a file and never printed.
+        if [[ -z "${MINIO_ROOT_PASSWORD:-}" ]]; then
+            _minio_cid="$(docker ps -q --filter "label=com.docker.compose.project=${ST_PROJECT}" \
+                --filter "label=com.docker.compose.service=minio" | head -n1)"
+            if [[ -n "$_minio_cid" ]]; then
+                MINIO_ROOT_PASSWORD="$(docker exec "$_minio_cid" printenv MINIO_ROOT_PASSWORD)" || MINIO_ROOT_PASSWORD=""
+                MINIO_ROOT_USER="${MINIO_ROOT_USER:-$(docker exec "$_minio_cid" printenv MINIO_ROOT_USER 2>/dev/null || true)}"
+                export MINIO_ROOT_PASSWORD MINIO_ROOT_USER
+            fi
+        fi
+        echo -e "${GREEN}Running E2E (watch sources, serial):${NC}"
+        "$VENV_PY" -m pytest --base-url "$E2E_FRONTEND_URL" --backend-url "$E2E_BACKEND_URL" \
+            --output "$E2E_ARTIFACT_DIR/playwright-watch" \
+            backend/tests/e2e/test_watch_sources_e2e.py backend/tests/e2e/test_watch_sources_import_e2e.py \
+            "${SKIP_REASONS[@]}" --junitxml="$E2E_ARTIFACT_DIR/e2e-watch.xml" || watch_status=$?
+        watch_status=$(resolve_phase "$watch_status" "Watch phase (test_watch_sources_e2e.py, test_watch_sources_import_e2e.py)")
+        # Both files must run: any skip here means a gate went quiet.
+        enforce_skip_ceiling "Watch phase" "$watch_status" "$E2E_ARTIFACT_DIR/e2e-watch.xml" 0
+    fi
+fi
+
 echo -e "${GREEN}junit reports and failure traces (playwright-<phase>/):${NC} $E2E_ARTIFACT_DIR"
 
 # A real failure outranks a not-measured phase, and collapses to 1 rather than propagating
 # pytest's own code: pytest's exit 4 means "usage error", which under this script's contract
 # is NOT MEASURED, so propagating it would turn a broken invocation into a green-ish
 # "verified nothing". A phase that did not reach a verdict at all is the harness failing (70).
-final_failure=$(e2e_failure_code "$status" "$chat_status" "$visual_status")
+final_failure=$(e2e_failure_code "$status" "$chat_status" "$visual_status" "$watch_status")
 if [[ $final_failure -ne 0 ]]; then
     [[ $final_failure -ne 1 ]] && echo -e "${RED}HARNESS FAILED: a pytest phase ended without a verdict" \
-        "(statuses $status/$chat_status/$visual_status); not a verdict on the code.${NC}" >&2
+        "(statuses $status/$chat_status/$visual_status/$watch_status); not a verdict on the code.${NC}" >&2
     exit "$final_failure"
 fi
 if [[ ${#NOT_MEASURED_PHASES[@]} -gt 0 ]]; then

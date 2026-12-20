@@ -626,8 +626,10 @@ backend/tests/e2e/test_upload.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/test_upload_tray_and_notifications.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/test_visual_regression.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/test_watch_sources_e2e.py	keep	keep	-	-	-	keep	-
+backend/tests/e2e/test_watch_sources_import_e2e.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/timeouts.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/trace_capture.py	keep	keep	-	-	-	keep	-
+backend/tests/e2e/watch_seed.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/ws_frames.py	keep	keep	-	-	-	keep	-
 backend/tests/engine_placement.py	backend/tests/fixtures/engine_placement.py	move	TST-8	-	no	applied	rule: helper of 2 folders across tiers (2 users)
 backend/tests/engine_store.py	backend/tests/fixtures/engine_store.py	move	TST-8	-	no	applied	rule: helper of 2 folders across tiers (2 users)

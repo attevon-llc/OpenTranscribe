@@ -90,7 +90,7 @@ _ALLOWED: dict[str, str] = {
         "Reports index SIZE for the admin panel. Every document counts, including "
         "digests; filtering would under-report what the cluster is holding."
     ),
-    "api/endpoints/search/search_index_health.py::_probe_index_health": (
+    "services/search/index_repair.py::_probe_index_health": (
         "A liveness probe — match_all/size 0 against each of eight indices, asking "
         "whether the index answers at all. It selects no documents to act on, and "
         "seven of the eight have no planes. Extracted from repair_indices, which "

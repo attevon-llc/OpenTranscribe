@@ -40,6 +40,7 @@ gate_shard_split() {
     printf '%s\n' -p tests.shard_manifest --splits "${BASH_REMATCH[2]}" --group "${BASH_REMATCH[1]}" \
         --splitting-algorithm duration_based_chunks \
         --durations-path "${GATE_DURATIONS_PATH:-$GATE_ARTIFACT_DIR/no-durations.json}"
+    [[ "${OT_TEST_STORE_DURATIONS:-}" != 1 ]] || printf '%s\n' --store-durations
 }
 
 # gate_shard_reference <live lane command without its split>: collect it unsplit into

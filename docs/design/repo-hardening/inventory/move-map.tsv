@@ -318,6 +318,7 @@ scripts/guards/allowlists/shell_helpers.txt	keep	keep	-	-	-	keep	-	confirmed (ol
 scripts/guards/allowlists/suppressions.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/allowlists/unused_css.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/allowlists/usage.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/guards/audit_tests/orphans.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/guards/baselines/ZERO	keep	keep	-	-	-	keep	-	added after the inventory was written (ROOT-2 step 0); old path tracked, once in the ledger
 scripts/guards/baselines/api_boundary.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/baselines/broad_except.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -730,10 +731,14 @@ scripts/pii_oracle/v070_analyzer.py	scripts/bench/pii_oracle/v070_analyzer.py	mo
 scripts/pipeline/__init__.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pipeline/cache.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pipeline/cli.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+scripts/pipeline/durations.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pipeline/hooks.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+scripts/pipeline/impact.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+scripts/pipeline/impact.toml	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pipeline/legs.toml	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pipeline/model.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pipeline/ot-pipeline	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+scripts/pipeline/prewarm.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pipeline/runner.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pipeline/scenarios.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/pipeline/scheduler.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-

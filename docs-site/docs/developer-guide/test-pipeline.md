@@ -14,10 +14,10 @@ on their own and keep their contracts.
 
 | Command | Tree | Runs | Evidence |
 |---|---|---|---|
-| `ot-pipeline check` | dirty allowed | the legs marked `check` | advisory, never evidence |
+| `ot-pipeline check` | dirty allowed | the legs the changed paths select (see below) | advisory, never evidence |
 | `ot-pipeline prep --expect-head <sha>` | clean, HEAD pinned | stage-1 legs, hook shards, `verify`, `build`, `scan`, `test`, the smokes | yes |
 | `ot-pipeline round <version> --expect-head <sha>` | clean, HEAD pinned, `VERSION` bumped | everything in `prep`, plus `preflight`, `rehearse` and `3-pki`; stops before `tag` | yes |
-| `ot-pipeline plan <mode>` | any | nothing: prints the predicted timeline from each leg's `expected_s` | no |
+| `ot-pipeline plan <mode>` | any | nothing: prints the predicted timeline from each leg's measured median wall (`expected_s` until one is recorded) | no |
 | `ot-pipeline explain <leg>` | any | nothing: prints the leg, its dependencies and dependents | no |
 
 Options of the three run modes: `--only <leg,...>` (the legs' dependencies are added),
@@ -169,9 +169,28 @@ cards and slots, for tests.
 | `OT_ARTIFACTS_DIR` | read by `scripts/lib/artifacts-dir.sh`: where a runner writes its artifacts |
 | `OT_SMOKE_OPENTR` | tests only: the `opentr.sh` that `smoke-on-built.sh` calls |
 
-## Still open
+## Check mode: the changed paths pick the legs
 
-- Result reuse: the scheduler calls a `ResultStore` (key, lookup, record); until the content
-  keyed store is wired every leg runs, which is also what `--no-reuse` asks for.
-- `check` runs the cheap static legs marked `check`; selecting legs by changed paths is not
-  wired yet.
+`check` takes the paths changed since the merge-base with the upstream (`OT_CHECK_BASE` overrides it;
+without either, only the working tree counts): commits, edits and untracked files.
+`scripts/pipeline/impact.toml` maps them to legs, as Turborepo's inputs select tasks. A path selects
+the legs of every `[[rule]]` it matches; a path no rule matches selects its top folder's full set; a
+`[[global]]` path (lock files, `conftest.py`, Dockerfiles, compose files, `scripts/lib/**`, the hook
+config) selects its area's full set, or every area's. `check-hooks` (pre-commit on the changed files,
+both stages) runs for any change. The legs are existing commands: `run-backend-tests.sh --affected`,
+`vitest related --run`, and the static legs `1.6`, `1.8` and `1.11`. The engine leg (nextest on reverse
+dependencies) reads "not available" until `engine-cargo-hook.sh` has an arm for it. `check` starts no
+stack, writes no result record and no durations; the smoke a stack would give runs in `prep`'s `test`
+leg. `--only` runs the named legs whatever changed.
+
+## Measured durations
+
+After every `prep` and `round`, each PASS leg's wall goes into `.test-matrix/pipeline/durations.json`
+(median of the last three) and `plan` reads it in place of `expected_s`. `prep --store-durations`
+also makes the shard runners pass pytest-split `--store-durations` (`OT_TEST_STORE_DURATIONS=1`).
+
+## Upgrade-source images
+
+Leg `prewarm-from` (round) runs `scripts/pipeline/prewarm.py`: it pulls the backend and frontend image of
+each Scenario B upgrade source the host lacks, so no scenario downloads. A held image is pulled again only
+when it differs from the id recorded in `.test-matrix/pipeline/prewarm.json`.

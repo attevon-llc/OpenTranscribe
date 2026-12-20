@@ -499,3 +499,87 @@ SELFTEST_ONCE: tuple[tuple[str, str, str], ...] = (
         '        assert r.json()["status"] == "ok"\n',
     ),
 )
+
+#: ``(category, tree)``: scanned as a whole tree (relative path -> source), because an orphan is
+#: an absence across files. Each tree MUST produce the category.
+SELFTEST_TREE_CASES: tuple[tuple[str, dict[str, str]], ...] = (
+    (
+        'orphan-fixture',
+        {
+            'unit/test_a.py': (
+                'import pytest\n\n'
+                '@pytest.fixture\n'
+                'def never_requested():\n'
+                '    return 1\n\n'
+                'def test_a():\n'
+                '    assert 1 == 1\n'
+            ),
+        },
+    ),
+    (
+        'orphan-fixture',
+        {
+            # A conftest fixture is only visible below its own folder.
+            'unit/conftest.py': '@pytest.fixture\ndef only_unit():\n    return 1\n',
+            'api/test_b.py': 'def test_b(only_unit):\n    assert only_unit\n',
+        },
+    ),
+    (
+        'orphan-helper',
+        {
+            'unit/helpers/unused_helper.py': 'def make():\n    return 1\n',
+            'unit/test_a.py': 'def test_a():\n    assert 1 == 1\n',
+        },
+    ),
+)
+
+#: Trees that must stay clean: requested by parameter name, by ``usefixtures``, autouse, by a
+#: renamed fixture, through another fixture; a helper that is imported.
+SELFTEST_TREE_CLEAN: tuple[dict[str, str], ...] = (
+    {
+        'unit/test_a.py': (
+            'import pytest\n\n'
+            '@pytest.fixture\n'
+            'def by_param():\n    return 1\n\n'
+            '@pytest.fixture\n'
+            'def by_usefixtures():\n    return 1\n\n'
+            '@pytest.fixture(autouse=True)\n'
+            'def by_autouse():\n    return 1\n\n'
+            '@pytest.fixture(name="renamed")\n'
+            'def _impl():\n    return 1\n\n'
+            '@pytest.fixture\n'
+            'def inner():\n    return 1\n\n'
+            '@pytest.fixture\n'
+            'def outer(inner):\n    return inner\n\n'
+            'def test_a(by_param, renamed, outer):\n'
+            '    assert by_param == renamed == outer\n\n'
+            '@pytest.mark.usefixtures("by_usefixtures")\n'
+            'def test_b():\n    assert 1 == 1\n'
+        ),
+    },
+    {
+        'unit/conftest.py': '@pytest.fixture\ndef shared():\n    return 1\n',
+        'unit/deep/test_c.py': 'def test_c(shared):\n    assert shared\n',
+    },
+    {
+        'unit/helpers/used_helper.py': 'def make():\n    return 1\n',
+        'unit/test_a.py': 'from unit.helpers.used_helper import make\n\n\ndef test_a():\n    assert make()\n',
+        'unit/helpers/__init__.py': '',
+        'unit/helpers/script_helper.py': 'if __name__ == "__main__":\n    print(1)\n',
+    },
+    {
+        'conftest.py': 'pytest_plugins = ["fixtures.plug"]\n',
+        'fixtures/plug.py': '@pytest.fixture\ndef plugged():\n    return 1\n',
+        'unit/test_p.py': 'def test_p(plugged):\n    assert plugged\n',
+    },
+    {
+        'unit/conftest.py': (
+            '@pytest.fixture\ndef browser_context_args(browser_context_args):\n    return {}\n'
+        ),
+    },
+    {
+        'conftest.py': 'from fixtures.cache import seed_session\n',
+        'fixtures/cache.py': '@pytest.fixture\ndef seed_session():\n    return 1\n',
+        'unit/test_q.py': 'def test_q(seed_session):\n    assert seed_session\n',
+    },
+)

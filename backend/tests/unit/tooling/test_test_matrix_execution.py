@@ -178,6 +178,9 @@ def _repo_path_tokens(cmd: str) -> list[str]:
     resolving an arbitrary shell pipeline is not this test's job.
     """
     tokens = shlex.split(cmd, comments=False, posix=True)
+    # `VAR=value cmd ...`: the leading assignments are environment, not paths.
+    while tokens and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", tokens[0], re.DOTALL):
+        tokens.pop(0)
     return [
         t
         for t in tokens
@@ -189,6 +192,12 @@ def _repo_path_tokens(cmd: str) -> list[str]:
         and not t.startswith("backend/venv/")
         and ("/" in t or t.endswith((".sh", ".py")))
     ]
+
+
+def test_leading_variable_assignments_are_not_paths() -> None:
+    cmd = 'OT_TEST_OUT_DIR="${OT_TEST_OUT_DIR:-$PWD/.test-matrix/out}/1.2" scripts/test/x.sh --a'
+    assert _repo_path_tokens(cmd) == ["scripts/test/x.sh"]
+    assert _repo_path_tokens("scripts/x.sh FOO=bar/baz") == ["scripts/x.sh", "FOO=bar/baz"]
 
 
 @pytest.mark.parametrize("leg", _legs(), ids=lambda leg: leg[0])

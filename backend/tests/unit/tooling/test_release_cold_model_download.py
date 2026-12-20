@@ -465,6 +465,7 @@ def _scratch(tmp_path: Path, cold_body: str) -> tuple[Path, Path]:
     markers = tmp_path / "markers"
     markers.mkdir()
     (tests_dir / "test-lite-mode.sh").write_text("#!/bin/bash\nexit 0\n")
+    (tests_dir / "test-offline-install.sh").write_text("#!/bin/bash\nexit 0\n")
     # Like the real one, it names its source releases for --list-sources (65-rehearse.sh runs one
     # Scenario B per source: no source listed is a B that was not measured).
     (tests_dir / "test-upgrade.sh").write_text(
@@ -495,6 +496,8 @@ def _rehearse(repo: Path, env_extra: dict[str, str] | None = None) -> tuple[int,
         "TO_BRANCH": "master",
         "OT_HELM_GPU_UUID": "GPU-test",
         "COLD_CACHE_ROOT": str(repo.parent / "coldcache"),
+        # Scenario O builds its package from a provisioned cache; these runs are about D, not O.
+        "OFFLINE_MODEL_CACHE_SOURCE": str(repo.parent / "offline-cache"),
         **(env_extra or {}),
     }
     proc = subprocess.run(

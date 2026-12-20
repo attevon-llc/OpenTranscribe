@@ -199,3 +199,6 @@ integration/test_reindex_on_mutation_666.py::test_rediarize_always_dispatches_a_
 
 # --- mock-heavy (7) — issue #908 send_ws_event_for_file wiring/leak tests
 integration/test_live_archive_store_live.py::test_recovery_completes_the_contiguous_parts_of_an_unfinished_upload::external-service-mock  # the "patch" the detector sees only repoints the two storage-client module globals (multipart_upload.minio_client, client.minio_client) and the bucket name at a REAL throwaway Silo container reached over TCP; nothing stands in for S3, and the module-level client has no other way to be aimed at the throwaway store.
+
+# ---------------------------------------------------------------- ORPHANS (lane T1b)
+integration/test_compliance_audit_rows.py::organizations_capability_on::orphan-fixture  # BACKLOG(T1b): orphan found by the new orphan-fixture detector; deleting it needs a file outside lane T1b's owned list, so the coordinator deletes it and removes this line (a stale line fails the audit)

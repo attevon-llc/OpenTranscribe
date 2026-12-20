@@ -11,3 +11,5 @@ networks:
   default:
     driver: bridge
     internal: true
+    labels:
+      com.opentranscribe.release-test: offline-install

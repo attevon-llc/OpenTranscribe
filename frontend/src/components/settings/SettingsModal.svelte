@@ -1,37 +1,28 @@
 <script lang="ts">
   import { onMount, onDestroy, tick } from 'svelte';
   import { lockScroll, unlockScroll } from '$lib/ui/scrollLock';
-  import InfoTip from '$components/settings/transcription/InfoTip.svelte';
-  import { page } from '$app/state';
-  import { afterNavigate } from '$app/navigation';
-  import { reopenSettingsAfterBack } from '$lib/settings/returnToSettings';
   import { user as userStore } from '$stores/auth/auth';
   import { capabilities } from '$stores/capabilities';
   import { isCloudEdition } from '$lib/edition';
   import { settingsModalStore, type SettingsSection } from '$stores/settingsModalStore';
-  import { listLegalDocuments } from '$lib/api/legal';
 
-  // Sections are lazy (LazySection + sectionLoaders): only the pieces the modal itself needs
-  // are imported statically.
+  // Sections are lazy (LazySection + sectionLoaders), rendered by the three section routers
+  // below; only the pieces the modal itself needs are imported statically.
   import SettingsModalFrame from '$components/settings/SettingsModalFrame.svelte';
-  import SettingsSectionShell from '$components/settings/modal/SettingsSectionShell.svelte';
-  import RecordingSettingsPanel from '$components/settings/modal/RecordingSettingsPanel.svelte';
   import SettingsSidebarNav from '$components/settings/modal/SettingsSidebarNav.svelte';
   import SettingsMobileNav from '$components/settings/modal/SettingsMobileNav.svelte';
-  import LazySection from '$components/settings/LazySection.svelte';
+  import SettingsUserSections from '$components/settings/settingsModal/SettingsUserSections.svelte';
+  import SettingsAdminSections from '$components/settings/settingsModal/SettingsAdminSections.svelte';
+  import SettingsOrgSections from '$components/settings/settingsModal/SettingsOrgSections.svelte';
+  import { createModalBadges } from '$components/settings/settingsModal/modalBadges';
   import {
-    sectionLoaders,
-    startIdlePrefetch,
-    type PrefetchRole,
-  } from '$lib/settings/sectionLoaders';
-  import { invalidateSectionData, SectionDataKey } from '$lib/settings/sectionData';
+    createPipelineOverviewGuard,
+    createSectionWarmup,
+  } from '$components/settings/settingsModal/sectionWarmup';
+  import type { PrefetchRole } from '$lib/settings/sectionLoaders';
   import type { ConfirmRequest } from '$components/settings/AdminTaskHealthPanel.svelte';
-  import { TakedownNoticesApi } from '$lib/api/takedownNotices';
   import { SUPPORT_ACCESS_EVENT } from '$lib/supportAccess/events';
-  import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import { createConfirmDialog } from '$lib/ui/confirmDialog';
-  import ProcessingDetailsModal from '$components/settings/ProcessingDetailsModal.svelte';
-  import EmptyState from '$components/ui/EmptyState.svelte';
 
   import type { SettingsSearchItem } from '$lib/search/settingsSearchIndex';
   import type { FuzzyIndex } from '$lib/search/fuzzyMatcher';
@@ -40,32 +31,24 @@
     sectionLocked,
     lockReason as lockReasonFor,
   } from '$lib/settings/sectionAccess';
-  import {
-    buildSidebarSections,
-    capOn,
-    orgAdminCapOn as orgAdminCapOnFor,
-    orgPrivacyOn,
-    orgSearchModelOn,
-  } from '$lib/settings/sidebarSections';
+  import { capOn, orgAdminCapOn } from '$lib/settings/sidebarSections';
   import {
     buildSettingsFuzzyIndex,
-    buildVisibleSections,
     flashSettingControl as flashControl,
   } from '$lib/settings/settingsSearch';
   import { buildSectionAccess } from '$lib/settings/sectionCapabilities';
   import { createRecordingForm } from '$lib/settings/recordingForm';
   import { createAdminStats } from '$lib/settings/adminStatsState';
   import { createAdminUsers } from '$lib/settings/adminUsersState';
-  import { countPendingApprovals, countSupportRequests } from '$lib/settings/adminLoaders';
+  import { sidebarRowFor } from '$lib/settings/sectionAliases';
   import {
-    dataTabFor,
-    statusTabFor,
-    privacyDataTabFor,
-    sidebarRowFor,
-    speakerIdTabFor,
-    transcriptionTabFor,
-    watchSourcesTabFor,
-  } from '$lib/settings/sectionAliases';
+    buildModalSections,
+    effectiveSectionFor,
+  } from '$components/settings/settingsModal/modalView';
+  import SettingsModalDialogs from '$components/settings/settingsModal/SettingsModalDialogs.svelte';
+  import LockedSectionPane from '$components/settings/settingsModal/LockedSectionPane.svelte';
+  import { revealActiveNavItem } from '$components/settings/settingsModal/revealActiveNav';
+  import { createCloseFlow } from '$components/settings/settingsModal/closeFlow';
 
   // Import i18n
   import { t, locale } from '$stores/locale';
@@ -73,13 +56,10 @@
   /** The root layout shows the shell first when the chunk was still loading; skip the enter animation then. */
   export let skipEnter = false;
 
-  // Modal state
   let modalElement: HTMLElement | undefined;
   // The nav list (not the sidebar) scrolls; the search header above it draws a divider once it has.
   let sidebarScrolled = false;
-  let showCloseConfirmation = false;
 
-  // Settings state
   $: isOpen = $settingsModalStore.isOpen;
   $: activeSection = $settingsModalStore.activeSection;
 
@@ -89,20 +69,6 @@
   let mobileSearchActive = false;
   let settingsSearchIndex: FuzzyIndex<SettingsSearchItem> | null;
 
-  // The modal closes itself on every route change, then a browser Back onto a page it was open
-  // over reopens it on the section it was left on. Here, not in the root layout: the layout's
-  // static size is budgeted, and the modal is mounted whenever a link could have stamped a history
-  // entry. Driven by afterNavigate, not a `$:` over `page.url`: an imported `page` is not a
-  // tracked dependency of a legacy reactive statement, so that form never re-ran on navigation
-  // and "Open full screen" left Settings floating over the new page. Closing comes first so a
-  // popstate that reopens the modal is not immediately closed by its own path change.
-  let previousPath = page.url.pathname;
-  afterNavigate(({ type, to }) => {
-    const newPath = to?.url.pathname ?? page.url.pathname;
-    if (isOpen && newPath !== previousPath) closeModal();
-    previousPath = newPath;
-    if (type === 'popstate') reopenSettingsAfterBack();
-  });
   $: isAdmin = $userStore?.role === 'admin' || $userStore?.role === 'super_admin';
   $: isSuperAdmin = $userStore?.role === 'super_admin';
 
@@ -112,43 +78,19 @@
 
   const lockReason = (section: SettingsSection): string => lockReasonFor(section, $t);
 
-  // Recording settings section
   const recordingForm = createRecordingForm();
-
-  // Admin Users section
+  const closeFlow = createCloseFlow(recordingForm);
+  closeFlow.closeOnNavigate(() => isOpen);
   const adminUsers = createAdminUsers();
 
-  /**
-   * Accounts awaiting an approval decision. Owned here rather than in the panel
-   * because the sidebar badge has to show it while the user is looking at some
-   * other section — a queue nobody can see is a queue nobody works. Zero while
-   * `require_account_approval` is off, which is when the badge disappears.
-   *
-   * A failed fetch leaves it at 0: an admin whose deployment 404s or 403s this
-   * endpoint should see no badge, not a permanent phantom count.
-   */
-  let pendingApprovalCount = 0;
-
-  async function loadPendingApprovalCount() {
-    pendingApprovalCount = await countPendingApprovals();
-  }
-
-  /**
-   * Support-access requests awaiting this user's decision (issue #1122), across their personal
-   * workspace and, for an organization admin, their organization. Owned here, like the
-   * approval count, because the sidebar badge shows while another section is open.
-   */
-  let supportRequestCount = 0;
+  // Sidebar badges and row availability live here, not in a panel: the badge has to show while
+  // the user is looking at some other section.
+  const badges = createModalBadges();
   $: supportOrgTab =
     orgAdminCapOn(capState, 'organizations') && $userStore?.org_role === 'org:admin';
-
-  async function loadSupportRequestCount() {
-    supportRequestCount = await countSupportRequests(tenancyMulti, supportOrgTab);
-  }
-
+  const loadSupportRequestCount = () => badges.loadSupportRequests(tenancyMulti, supportOrgTab);
   const onSupportAccessChange = () => void loadSupportRequestCount();
 
-  // Admin Stats section
   const adminStats = createAdminStats(
     // Cloud only: capabilities are fail-open until their fetch resolves, so wait for them
     // before asking for a stat the tenant may not have.
@@ -159,7 +101,6 @@
 
   // Admin Task Health confirmation flow (panel dispatches, modal owns ConfirmationModal)
   const confirmDialog = createConfirmDialog();
-  const { isOpen: confirmOpen, title: confirmTitle, message: confirmMessage } = confirmDialog;
 
   // Edition capability gating (server-driven entitlements): a section item
   // tagged with `cap` renders only when the backend lists that capability as
@@ -172,58 +113,22 @@
   $: tenancyMulti = capState.tenancyMode === 'multi';
 
   $: access = buildSectionAccess(capState, isAdmin, isSuperAdmin);
-  $: transcriptionAccess = access.transcription;
-  $: speakerIdAccess = access.speakerId;
-  $: dataAccess = access.data;
-  $: statusAccess = access.status;
-  $: privacyAccess = access.privacy;
 
-  // The modal's default landing section is 'system-statistics' (self-host: a
-  // reasonable dashboard for any signed-in user). The capabilities store is
-  // fail-open until its fetch resolves (see stores/capabilities.ts) so on a
-  // deployment where system.hardware_stats is disabled (cloud), the default
-  // section is briefly selected before capabilities arrive and hide its nav
-  // entry. A purely local derived fallback (rather than writing the correction
-  // back into settingsModalStore) — the render condition below reads this
-  // instead of `activeSection` directly, so there's no cross-store update to
-  // land in the same reactive flush as the capabilities change. No-op for
-  // self-host, where the capability is always enabled and this never departs
-  // from `activeSection`.
-  $: effectiveActiveSection =
-    activeSection === 'system-statistics' &&
-    capState.loaded &&
-    !capOn(capState, 'system.hardware_stats')
-      ? 'profile'
-      : sidebarRowFor(activeSection); // aliases highlight the row that now holds them
+  $: effectiveActiveSection = effectiveSectionFor(activeSection, capState);
 
-  const orgAdminCapOn = orgAdminCapOnFor;
-
-  $: sidebarSections = buildSidebarSections({
+  $: ({ sidebarSections, visibleSections } = buildModalSections({
     t: $t,
     capState,
     isAdmin,
     isSuperAdmin,
     orgRole: $userStore?.org_role,
     tenancyMulti,
-    supportRequestCount,
-    pendingApprovalCount,
-    hasTakedowns,
-    legalAvailable,
-    transcriptionAccess,
-    speakerIdAccess,
-    dataAccess,
-    privacyAccess,
-  });
-
-  $: visibleSections = buildVisibleSections($t, sidebarSections, {
-    isAdmin,
-    isSuperAdmin,
-    transcriptionAccess,
-    speakerIdAccess,
-    dataAccess,
-    statusAccess,
-    privacyAccess,
-  });
+    supportRequestCount: $badges.supportRequestCount,
+    pendingApprovalCount: $badges.pendingApprovalCount,
+    hasTakedowns: $badges.hasTakedowns,
+    legalAvailable: $badges.legalAvailable,
+    access,
+  }));
 
   const indexFor = (_locale: string, sections: Parameters<typeof buildSettingsFuzzyIndex>[0]) =>
     buildSettingsFuzzyIndex(sections);
@@ -235,16 +140,8 @@
   // user landed: a row far below the fold is otherwise invisible and the change reads as "nothing
   // happened". One reactive hook covers every path instead of each caller scrolling.
   // The list is unmounted while a search is open, so it also re-reveals when the search closes.
-  $: void revealActiveNavItem(effectiveActiveSection, desktopSearchActive);
+  $: void revealActiveNavItem(modalElement, effectiveActiveSection, desktopSearchActive);
   $: if (desktopSearchActive) sidebarScrolled = false;
-
-  async function revealActiveNavItem(_section: string, _searching: boolean) {
-    await tick();
-    const row = modalElement?.querySelector('.settings-sidebar .nav-item.active');
-    if (!row?.scrollIntoView) return;
-    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    row.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
-  }
 
   async function handleSettingsNavigate(
     event: CustomEvent<{ sectionId: SettingsSection; anchorText: string }>
@@ -258,49 +155,34 @@
 
   const flashSettingControl = (anchorText: string) => flashControl(modalElement, anchorText);
 
-  // Reactive recording settings change detection
-  $: {
-    settingsModalStore.setDirty('recording', $recordingForm.changed);
-  }
-
-  let legalAvailable = false;
-  let hasTakedowns = false;
+  $: settingsModalStore.setDirty('recording', $recordingForm.changed);
 
   onMount(() => {
-    listLegalDocuments()
-      .then((list) => (legalAvailable = list.length > 0))
-      .catch(() => (legalAvailable = false));
+    badges.loadRowAvailability($userStore?.uuid);
 
-    // A refusal (429 included) just hides the entry; nothing is logged or toasted for it.
-    TakedownNoticesApi.hasAnyMine($userStore?.uuid)
-      .then((any) => (hasTakedowns = any))
-      .catch(() => (hasTakedowns = false));
-
-    // Load recording settings
     void recordingForm.load();
 
     // Section data and the admin badge count are NOT loaded here: this component mounts already
     // open (the layout imports it on demand), so the "just opened" block below runs on init and
     // owns those loads. Loading them in both places requested every endpoint twice.
 
-    // Add escape key listener
-    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('keydown', closeFlow.onKeyDown);
     window.addEventListener('gpu-stats-updated', adminStats.onGpuStats);
     window.addEventListener('reindex-complete', adminStats.onReindexComplete);
     window.addEventListener(SUPPORT_ACCESS_EVENT, onSupportAccessChange);
   });
 
   onDestroy(() => {
-    document.removeEventListener('keydown', handleKeyDown);
+    document.removeEventListener('keydown', closeFlow.onKeyDown);
     window.removeEventListener('gpu-stats-updated', adminStats.onGpuStats);
     window.removeEventListener('reindex-complete', adminStats.onReindexComplete);
     window.removeEventListener(SUPPORT_ACCESS_EVENT, onSupportAccessChange);
-    cancelWarmup?.();
+    warmup.cancel();
     if (previousOpenState) unlockScroll();
   });
 
-  // Background warm-up of the other sections (code on idle, a few cheap reads), for the sections
-  // this user can open only. Restarts when the visible set changes; cancelled on close/destroy.
+  // Background warm-up of the other sections, for the sections this user can open only.
+  const warmup = createSectionWarmup();
   $: prefetchRole = (isSuperAdmin ? 'super_admin' : isAdmin ? 'admin' : 'user') as PrefetchRole;
   $: warmKey = isOpen
     ? `${prefetchRole}|${sidebarSections
@@ -309,35 +191,11 @@
         .map((item) => item.id)
         .join(',')}`
     : '';
-  let appliedWarmKey = '';
-  let cancelWarmup: (() => void) | null = null;
-  $: syncWarmup(warmKey);
+  $: warmup.sync(warmKey, prefetchRole, () => activeSection);
 
-  function syncWarmup(key: string) {
-    if (key === appliedWarmKey) return;
-    appliedWarmKey = key;
-    cancelWarmup?.();
-    cancelWarmup = null;
-    if (!key) return;
-    const ids = key.slice(key.indexOf('|') + 1).split(',') as SettingsSection[];
-    const role = prefetchRole;
-    // Let the section the user opened on paint first.
-    const timer = window.setTimeout(() => {
-      cancelWarmup = startIdlePrefetch(ids, role, activeSection);
-    }, 400);
-    cancelWarmup = () => window.clearTimeout(timer);
-  }
-
-  // The pipeline overview is derived from other sections' settings; a save elsewhere makes the
-  // remembered copy wrong, so drop it (the overview still refreshes on every visit).
-  let hadDirty = false;
-  function dropPipelineOverviewAfterSave(anyDirty: boolean) {
-    if (hadDirty && !anyDirty) invalidateSectionData(SectionDataKey.pipeline);
-    hadDirty = anyDirty;
-  }
+  const dropPipelineOverviewAfterSave = createPipelineOverviewGuard();
   $: dropPipelineOverviewAfterSave(settingsModalStore.hasAnyDirty($settingsModalStore));
 
-  // Track previous open state to detect when modal opens
   let previousOpenState = false;
 
   // Prevent body scroll when modal is open and load initial data
@@ -353,7 +211,7 @@
       } else if (activeSection === 'admin-users' && isAdmin) {
         void adminUsers.load();
       }
-      if (isAdmin) void loadPendingApprovalCount();
+      if (isAdmin) void badges.loadPendingApprovals();
       void loadSupportRequestCount();
 
       previousOpenState = true;
@@ -362,47 +220,6 @@
       unlockScroll();
       previousOpenState = false;
     }
-  }
-
-  function handleKeyDown(event: KeyboardEvent) {
-    if (event.key === 'Escape' && isOpen) {
-      // A nested BaseModal (support-access request, break-glass, approve, access log...) owns
-      // this Escape: its own handler closes it. Closing the whole settings dialog as well threw
-      // away an in-progress break-glass confirmation along with it.
-      if (document.querySelector('.modal-backdrop')) return;
-      attemptClose();
-    }
-  }
-
-  function attemptClose() {
-    const hasUnsavedChanges = settingsModalStore.hasAnyDirty($settingsModalStore);
-    if (hasUnsavedChanges) {
-      showCloseConfirmation = true;
-    } else {
-      closeModal();
-    }
-  }
-
-  function closeModal() {
-    settingsModalStore.close();
-    showCloseConfirmation = false;
-    resetAllForms();
-  }
-
-  function forceClose() {
-    showCloseConfirmation = false;
-    closeModal();
-  }
-
-  function resetAllForms() {
-    // Profile & password fields live in UserProfileSettings, which unmounts when
-    // the modal closes and re-initializes from authStore on its next mount.
-
-    // Reset recording settings
-    void recordingForm.load();
-
-    // Clear all dirty states
-    settingsModalStore.clearAllDirty();
   }
 
   function switchSection(sectionId: SettingsSection) {
@@ -427,15 +244,10 @@
     const { title, message, callback } = event.detail;
     confirmDialog.request(title, message, callback);
   }
-
-  // AI settings change handlers
-  function onAISettingsChange() {
-    // Handler for AI settings changes - can be extended for additional logic
-  }
 </script>
 
 {#if isOpen}
-  <SettingsModalFrame bind:element={modalElement} {skipEnter} on:close={attemptClose}>
+  <SettingsModalFrame bind:element={modalElement} {skipEnter} on:close={closeFlow.attempt}>
     <svelte:fragment slot="sidebar">
       <SettingsSidebarNav
         sections={sidebarSections}
@@ -463,555 +275,49 @@
     />
 
     {#if activeSectionLocked}
-      <!-- A deep link (or a demotion mid-session) can land on a section this
-           user may not open. Say so explicitly — the old behaviour was to
-           render nothing, which looked like a broken blank pane. -->
-      <SettingsSectionShell>
-        <EmptyState
-          icon="lock"
-          title={activeSectionRequires === 'super_admin'
-            ? $t('settings.permission.superAdminTitle')
-            : $t('settings.permission.adminTitle')}
-          description={activeSectionRequires === 'super_admin'
-            ? $t('settings.permission.superAdminMessage')
-            : $t('settings.permission.adminMessage')}
-        />
-      </SettingsSectionShell>
+      <LockedSectionPane requires={activeSectionRequires} />
     {:else}
       <!-- Every section's heading renders at once; its panel loads on first use (LazySection),
          so a section's chunk is only fetched when somebody opens it. -->
-
-      <!-- Profile Section -->
-      {#if effectiveActiveSection === 'profile'}
-        <LazySection load={sectionLoaders.profile} let:Component>
-          <Component />
-        </LazySection>
-      {/if}
-
-      <!-- Recording Settings Section -->
-      {#if activeSection === 'recording'}
-        <SettingsSectionShell
-          title={$t('settings.recording.title')}
-          description={$t('settings.recording.description')}
-        >
-          <RecordingSettingsPanel form={recordingForm} />
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Audio Extraction Settings Section -->
-      {#if activeSection === 'audio-extraction'}
-        <SettingsSectionShell
-          title={$t('settings.audioExtraction.title')}
-          description={$t('settings.audioExtraction.description')}
-        >
-          <LazySection load={sectionLoaders.audioExtraction} let:Component>
-            <Component />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Processing pipeline: read-only view of how the next recording is processed. Mounted
-         only while open, so every visit reads the current plan. -->
-      {#if activeSection === 'processing-pipeline'}
-        <SettingsSectionShell
-          title={$t('settings.pipeline.title')}
-          description={$t('settings.pipeline.description')}
-        >
-          <LazySection load={sectionLoaders.pipeline} let:Component>
-            <Component on:navigate={(e: CustomEvent<SettingsSection>) => switchSection(e.detail)} />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Transcription: language, provider and model, vocabulary, accuracy (tabs).
-         asr-provider and custom-vocabulary are kept as ids and open their tab. -->
-      {#if sidebarRowFor(activeSection) === 'transcription'}
-        <SettingsSectionShell
-          title={$t('settings.transcription.title')}
-          description={$t('settings.transcription.description')}
-        >
-          <LazySection load={sectionLoaders.transcription} let:Component>
-            <Component
-              {...transcriptionAccess}
-              initialTab={transcriptionTabFor(activeSection) ?? 'tx-language'}
-            />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Speaker Identification: detection, voice attributes, engine, maintenance (tabs).
-         speaker-attributes and engine-settings are kept as ids and open their tab. -->
-      {#if sidebarRowFor(activeSection) === 'speaker-identification'}
-        <SettingsSectionShell
-          title={$t('settings.speakerIdentification.title')}
-          description={$t('settings.speakerIdentification.description')}
-        >
-          <LazySection load={sectionLoaders.speakerIdentification} let:Component>
-            <Component
-              {...speakerIdAccess}
-              embeddingCap={capOn(capState, 'admin.embedding_migration')}
-              initialTab={speakerIdTabFor(activeSection) ?? 'spk-detection'}
-              on:navigate={(e: CustomEvent<SettingsSection>) => switchSection(e.detail)}
-            />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Organization Context Section -->
-      {#if activeSection === 'organization-context'}
-        <SettingsSectionShell
-          title={$t('settings.orgContext.title')}
-          description={$t('settings.orgContext.description')}
-        >
-          <InfoTip slot="tip" label={$t('settings.orgContext.howItWorks')}>
-            <strong>{$t('settings.orgContext.howItWorks')}</strong>
-            <ul>
-              <li>{$t('settings.orgContext.howItWorks1')}</li>
-              <li>{$t('settings.orgContext.howItWorks2')}</li>
-              <li>{$t('settings.orgContext.howItWorks3')}</li>
-              <li>{$t('settings.orgContext.howItWorks4')}</li>
-            </ul>
-          </InfoTip>
-          <LazySection load={sectionLoaders.organizationContext} let:Component>
-            <Component />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Download Settings Section -->
-      {#if activeSection === 'download'}
-        <SettingsSectionShell
-          title={$t('settings.download.title')}
-          description={$t('settings.download.description')}
-        >
-          <LazySection load={sectionLoaders.download} let:Component>
-            <Component />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Media Sources Settings Section -->
-      {#if activeSection === 'media-sources'}
-        <SettingsSectionShell
-          title={$t('settings.mediaSources.title')}
-          description={$t('settings.mediaSources.description')}
-        >
-          <LazySection load={sectionLoaders.mediaSources} let:Component>
-            <Component />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Watch Sources Settings Section -->
-      {#if sidebarRowFor(activeSection) === 'watch-sources'}
-        <SettingsSectionShell
-          title={$t('settings.watchSources.title')}
-          description={$t('settings.watchSources.description')}
-        >
-          <LazySection load={sectionLoaders.watchSources} let:Component>
-            <Component initialTab={watchSourcesTabFor(activeSection) ?? 'sources'} />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- AI Prompts Section -->
-      {#if activeSection === 'ai-prompts'}
-        <SettingsSectionShell
-          title={$t('settings.aiPrompts.title')}
-          description={$t('settings.aiPrompts.description')}
-        >
-          <LazySection load={sectionLoaders.prompts} let:Component>
-            <Component onSettingsChange={onAISettingsChange} />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- LLM Provider Section -->
-      {#if activeSection === 'llm-provider'}
-        <SettingsSectionShell
-          title={$t('settings.llmProvider.title')}
-          description={$t('settings.llmProvider.description')}
-        >
-          <LazySection load={sectionLoaders.llm} let:Component>
-            <Component onSettingsChange={onAISettingsChange} {isAdmin} />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- AI usage: tokens against the limits (issue #790) -->
-      {#if activeSection === 'llm-usage'}
-        <SettingsSectionShell
-          title={$t('settings.llmUsage.title')}
-          description={$t('settings.llmUsage.description')}
-        >
-          <LazySection load={sectionLoaders.llmUsage} let:Component>
-            <Component {isAdmin} />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Auto-Labeling Section -->
-      {#if activeSection === 'auto-labeling'}
-        <SettingsSectionShell
-          title={$t('autoLabel.title')}
-          description={$t('autoLabel.description')}
-        >
-          <LazySection load={sectionLoaders.autoLabel} let:Component>
-            <Component />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Privacy & Redaction: per-user preference tab + admin policy tab.
-         'redaction-policy' is kept as a section id (settings search, deep links)
-         and opens the policy tab of this same panel. -->
-      {#if activeSection === 'content-redaction' || activeSection === 'redaction-policy'}
-        <SettingsSectionShell title={$t('settings.privacyRedaction.title')}>
-          <LazySection load={sectionLoaders.privacyRedaction} let:Component>
-            <Component
-              {isAdmin}
-              {isSuperAdmin}
-              userCap={privacyAccess.userCap}
-              policyCap={privacyAccess.policyCap}
-              initialTab={activeSection === 'redaction-policy' ? 'policy' : 'personal'}
-            />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Chat: per-user defaults + (admin) platform tuning, as tabs.
-         'chat-admin' is kept as a section id so the settings search and any
-         existing deep link still resolve — it just opens the Advanced tab
-         of the same panel instead of a second sidebar entry. -->
-      {#if activeSection === 'chat' || activeSection === 'chat-admin'}
-        <SettingsSectionShell title={$t('chat.settings.title')}>
-          <LazySection load={sectionLoaders.chat} let:Component>
-            <Component
-              {isAdmin}
-              initialTab={activeSection === 'chat-admin' && isAdmin
-                ? 'chat-advanced'
-                : 'chat-general'}
-            />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Search & Indexing Section -->
-      <!-- Groups Section -->
-      {#if activeSection === 'groups'}
-        <SettingsSectionShell>
-          <LazySection load={sectionLoaders.groups} let:Component>
-            <Component />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Admin Users Section -->
-      {#if activeSection === 'admin-users'}
-        <SettingsSectionShell
-          title={$t('settings.users.title')}
-          description={$t('settings.users.description')}
-        >
-          {#if isSuperAdmin}
-            <LazySection load={sectionLoaders.accountStatus} lines={2} let:Component>
-              <Component />
-            </LazySection>
-          {/if}
-          <!-- Above the table on purpose: a queue is work waiting, and the
-             accounts in it are not in the table's list until they are
-             admitted. `onDecided` refreshes the user list so an approved
-             account appears there in the same interaction. -->
-          <LazySection load={sectionLoaders.pendingApprovals} lines={2} let:Component>
-            <Component
-              onDecided={adminUsers.refresh}
-              on:countchange={(e: CustomEvent<number>) => (pendingApprovalCount = e.detail)}
-            />
-          </LazySection>
-          <LazySection load={sectionLoaders.userTable} let:Component>
-            <Component
-              users={$adminUsers.users}
-              loading={$adminUsers.loading}
-              onRefresh={adminUsers.refresh}
-              onSearch={(query: string) => void adminUsers.search(query)}
-              onUserRecovery={adminUsers.recoverFiles}
-            />
-          </LazySection>
-          <LazySection load={sectionLoaders.lockedAccounts} lines={2} let:Component>
-            <Component />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Quarantine / Takedown Review Queue Section (issue #576) -->
-      {#if activeSection === 'quarantine'}
-        <SettingsSectionShell>
-          <LazySection load={sectionLoaders.quarantine} let:Component>
-            <Component />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Operator legal holds, no takedown (legal-hold plan §8.4); release lives here only -->
-      {#if activeSection === 'platform-holds'}
-        <SettingsSectionShell title={$t('holds.platform.title')}>
-          <LazySection load={sectionLoaders.legalHolds} let:Component>
-            <Component scope="platform" />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Takedown notice records (issue #1254) -->
-      {#if activeSection === 'takedown-notices'}
-        <SettingsSectionShell>
-          <LazySection load={sectionLoaders.takedownNotices} let:Component>
-            <Component />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      {#if activeSection === 'my-takedowns' && hasTakedowns}
-        <SettingsSectionShell>
-          <LazySection load={sectionLoaders.myTakedowns} let:Component>
-            <Component />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Support access requests (issue #1122): every user decides for their own workspace -->
-      {#if activeSection === 'support-access-requests' && tenancyMulti}
-        <SettingsSectionShell title={$t('settings.supportAccessRequests.title')}>
-          <LazySection load={sectionLoaders.supportApprovals} let:Component>
-            <Component orgTab={supportOrgTab} on:countchange={loadSupportRequestCount} />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Support access (issue #1122): multi-tenant deployments only -->
-      {#if activeSection === 'support-access' && tenancyMulti}
-        <SettingsSectionShell title={$t('settings.supportAccess.title')}>
-          <LazySection load={sectionLoaders.supportStaff} let:Component>
-            <Component />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Legal documents -->
-      {#if activeSection === 'legal' && legalAvailable}
-        <SettingsSectionShell title={$t('settings.legal.title')}>
-          <LazySection load={sectionLoaders.legal} let:Component>
-            <Component {isAdmin} {isSuperAdmin} isOrgAdmin={$userStore?.org_role === 'org:admin'} />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- System Statistics Section -->
-      {#if effectiveActiveSection === 'system-statistics'}
-        <LazySection load={sectionLoaders.statistics} let:Component>
-          <Component
-            stats={$adminStats.stats}
-            statsLoading={$adminStats.loading}
-            statsRefreshing={$adminStats.refreshing}
-            searchIndexStatus={$adminStats.searchIndexStatus}
-            searchHealthStatus={$adminStats.searchHealthStatus}
-            on:refresh={adminStats.load}
-            on:openDetails={(e: CustomEvent<string>) => openProcessingDetails(e.detail)}
-          />
-        </LazySection>
-      {/if}
-
-      <!-- File Status (condensed; the full page is /file-status) -->
-      <!-- Tabs: Status (everyone) and Recovery (admins; the old admin-task-health id opens it). -->
-      {#if sidebarRowFor(activeSection) === 'file-status'}
-        <SettingsSectionShell title={$t('settings.fileStatus.title')}>
-          <LazySection load={sectionLoaders.fileStatusSection} let:Component>
-            <Component
-              {...statusAccess}
-              initialTab={statusTabFor(activeSection) ?? 'status-files'}
-              on:requestConfirm={handleTaskHealthConfirm}
-            />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Privacy & data rights: my data for everyone; policy, consent, retention and requests for
-         administrators (tabs; 'privacy-policy' and 'privacy-requests' open their tab). -->
-      {#if sidebarRowFor(activeSection) === 'privacy-data'}
-        <SettingsSectionShell
-          title={$t('privacyData.title')}
-          description={$t('privacyData.description')}
-        >
-          <LazySection load={sectionLoaders.privacyData} let:Component>
-            <Component
-              {isAdmin}
-              {isSuperAdmin}
-              initialTab={privacyDataTabFor(activeSection) ?? 'pd-mine'}
-            />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Cloud edition — Billing (org admins only) -->
-      {#if activeSection === 'billing' && orgAdminCapOn(capState, 'billing')}
-        <SettingsSectionShell title={$t('billing.title')} description={$t('billing.description')}>
-          <LazySection load={sectionLoaders.billing} let:Component>
-            <Component />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Cloud edition — Usage Dashboard (org admins only) -->
-      {#if activeSection === 'usage' && orgAdminCapOn(capState, 'usage_dashboard')}
-        <SettingsSectionShell title={$t('usage.title')} description={$t('usage.description')}>
-          <LazySection load={sectionLoaders.usage} let:Component>
-            <Component />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Cloud edition — Team Management (org admins only) -->
-      {#if activeSection === 'team' && orgAdminCapOn(capState, 'organizations')}
-        <SettingsSectionShell title={$t('team.title')} description={$t('team.description')}>
-          <LazySection load={sectionLoaders.team} let:Component>
-            <Component />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Cloud edition — organization takedown queue (org admins only, issue #1253) -->
-      {#if activeSection === 'org-takedown' && orgAdminCapOn(capState, 'org.takedown')}
-        <SettingsSectionShell>
-          <LazySection load={sectionLoaders.orgTakedown} let:Component>
-            <Component scope="organization" />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Cloud edition — organization audit log (org admins only, issue #1277) -->
-      {#if activeSection === 'org-audit-logs' && orgAdminCapOn(capState, 'org.audit_logs')}
-        <SettingsSectionShell title={$t('orgAudit.title')}>
-          <LazySection load={sectionLoaders.orgAuditLog} let:Component>
-            <Component />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Cloud edition — scheduled organization/member erasures (org admins only, issue #1105) -->
-      {#if activeSection === 'org-erasures' && orgAdminCapOn(capState, 'organizations')}
-        <SettingsSectionShell title={$t('orgErasures.title')}>
-          <LazySection load={sectionLoaders.orgErasures} let:Component>
-            <Component />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Cloud edition — organization legal holds (org admins only, issue #1276) -->
-      {#if activeSection === 'org-holds' && orgAdminCapOn(capState, 'org.legal_hold')}
-        <SettingsSectionShell title={$t('holds.title')}>
-          <LazySection load={sectionLoaders.legalHolds} let:Component>
-            <Component scope="organization" />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Cloud edition — organization consent overview and data subject requests (issue #1132) -->
-      {#if activeSection === 'org-privacy-rights' && orgPrivacyOn(capState, $userStore?.org_role)}
-        <SettingsSectionShell title={$t('privacyData.title')}>
-          <LazySection load={sectionLoaders.orgPrivacyRights} let:Component>
-            <Component />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Cloud edition — organization privacy policy (org admins only, issue #1280) -->
-      {#if activeSection === 'org-privacy' && orgPrivacyOn(capState, $userStore?.org_role)}
-        <SettingsSectionShell title={$t('privacy.org.title')}>
-          <LazySection load={sectionLoaders.orgPrivacy} let:Component>
-            <Component />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Cloud edition — the organization's embedding model (org admins only, #978) -->
-      {#if activeSection === 'org-search-model' && orgSearchModelOn(capState, $userStore?.org_role)}
-        <SettingsSectionShell title={$t('orgSearchModel.title')}>
-          <LazySection load={sectionLoaders.orgSearchModel} let:Component>
-            <Component />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Admin System Settings: removed (retry config moved to task health) -->
-
-      <!-- Data & Storage: retention, media cache, backups, integrity, search index, speaker
-         embeddings (tabs). retention / backup / data-integrity / search-indexing /
-         embedding-migration are kept as ids and open their tab. -->
-      {#if sidebarRowFor(activeSection) === 'data-management'}
-        <SettingsSectionShell
-          title={$t('settings.dataManagement.title')}
-          description={$t('settings.dataManagement.description')}
-        >
-          <LazySection load={sectionLoaders.dataManagement} let:Component>
-            <Component {...dataAccess} initialTab={dataTabFor(activeSection) ?? 'data-retention'} />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Authentication Settings Section (Super Admin only) -->
-      {#if activeSection === 'authentication'}
-        <SettingsSectionShell
-          title={$t('settings.authentication.title')}
-          description={$t('settings.authentication.description')}
-        >
-          <LazySection load={sectionLoaders.authentication} let:Component>
-            <Component />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
-
-      <!-- Audit Log Viewer (Super Admin only) -->
-      {#if activeSection === 'audit-logs'}
-        <SettingsSectionShell
-          title={$t('settings.auditLog.sectionTitle')}
-          description={$t('settings.auditLog.sectionDescription')}
-        >
-          <LazySection load={sectionLoaders.auditLog} let:Component>
-            <Component />
-          </LazySection>
-        </SettingsSectionShell>
-      {/if}
+      <SettingsUserSections
+        {activeSection}
+        {effectiveActiveSection}
+        {isAdmin}
+        {isSuperAdmin}
+        {capState}
+        {recordingForm}
+        transcriptionAccess={access.transcription}
+        speakerIdAccess={access.speakerId}
+        privacyAccess={access.privacy}
+        onSwitch={switchSection}
+      />
+      <SettingsAdminSections
+        {activeSection}
+        {effectiveActiveSection}
+        {isAdmin}
+        {isSuperAdmin}
+        {tenancyMulti}
+        {supportOrgTab}
+        legalAvailable={$badges.legalAvailable}
+        hasTakedowns={$badges.hasTakedowns}
+        {adminUsers}
+        {adminStats}
+        statusAccess={access.status}
+        dataAccess={access.data}
+        onPendingCount={badges.setPendingApprovals}
+        onSupportCount={loadSupportRequestCount}
+        onRequestConfirm={handleTaskHealthConfirm}
+        onOpenDetails={openProcessingDetails}
+      />
+      <SettingsOrgSections {activeSection} {capState} />
     {/if}
   </SettingsModalFrame>
 {/if}
 
-<!-- Close Confirmation Modal -->
-<ConfirmationModal
-  bind:isOpen={showCloseConfirmation}
-  title={$t('settings.unsavedChanges')}
-  message={$t('settings.unsavedChangesMessage')}
-  confirmText={$t('settings.closeWithoutSaving')}
-  cancelText={$t('settings.keepEditing')}
-  variant="danger"
-  on:confirm={forceClose}
-  on:cancel={() => (showCloseConfirmation = false)}
-  on:close={() => (showCloseConfirmation = false)}
-/>
-
-<!-- Admin Confirmation Modal -->
-<ConfirmationModal
-  bind:isOpen={$confirmOpen}
-  title={$confirmTitle}
-  message={$confirmMessage}
-  confirmText={$t('common.confirm')}
-  cancelText={$t('settings.cancel')}
-  variant="primary"
-  on:confirm={confirmDialog.confirm}
-  on:cancel={confirmDialog.cancel}
-  on:close={confirmDialog.cancel}
-/>
-
-<!-- Processing Details Modal -->
-<ProcessingDetailsModal
-  bind:isOpen={showProcessingDetails}
-  bind:section={processingDetailsSection}
-  stats={$adminStats.stats}
+<SettingsModalDialogs
+  {closeFlow}
+  {confirmDialog}
+  {adminStats}
+  bind:showProcessingDetails
+  bind:processingDetailsSection
 />

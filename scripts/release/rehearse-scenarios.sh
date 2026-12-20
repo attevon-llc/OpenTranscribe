@@ -13,6 +13,7 @@
 #   A-small    Scenario A, small footprint, namespace ot-reltest-a-small, block rh-a-small
 #   B-<from>   Scenario B from an older source (B-v0.6.0), namespace ot-reltest-b-v060, block rh-b-<n>
 #   C          Scenario C, lite, namespace ot-reltest-c, block rh-c
+#   O          Scenario O, the offline package installed with no network, namespace ot-reltest-o, block rh-o
 #   H          Scenario H, the Helm chart (k3d; binds no stock port)
 # The B ids are derived from `test-upgrade.sh --list-sources`, which keeps its rule that fewer
 # installable sources than required is not measured: no list, no B scenario ran.
@@ -55,7 +56,7 @@ rh_scenario_ids() {
     done < <(rh_upgrade_sources | head -n 1)
     printf '%s\n' A-std A-tiny A-small
     rh_upgrade_sources | tail -n +2 | sed 's/^/B-/'
-    printf '%s\n' C H
+    printf '%s\n' C O H
 }
 
 # rh_scenario_ns ID -- the namespace a scenario runs in; empty for a stock one or one with no stack.
@@ -64,6 +65,7 @@ rh_scenario_ns() {
         A-tiny) echo ot-reltest-a-tiny ;;
         A-small) echo ot-reltest-a-small ;;
         C) echo ot-reltest-c ;;
+        O) echo ot-reltest-o ;;
         B-stock) ;;
         B-*) printf 'ot-reltest-b-%s\n' "$(tr -cd 'a-z0-9' <<<"${1#B-}")" ;;
     esac
@@ -76,6 +78,7 @@ rh_scenario_block() {
         A-tiny) echo rh-a-tiny ;;
         A-small) echo rh-a-small ;;
         C) echo rh-c ;;
+        O) echo rh-o ;;
         B-stock) ;;
         B-*)
             while IFS= read -r src; do
@@ -296,6 +299,28 @@ rh_run_scenario() {
                     rehearse_timed "Scenario ${id}" ./scripts/release-tests/test-upgrade.sh --yes
             ) || rc=$?
             teardown_scenario "Scenario ${id}" "${ns:-$SC_STOCK_PROJECT}" env OT_SCENARIO_NS="$ns" FROM_VERSIONS="$src" ./scripts/release-tests/test-upgrade.sh || teardown_rc=$?
+            ;;
+        O)
+            # The offline package is built from the model cache Scenario D left (or one the caller
+            # names); nothing is downloaded. No cache is "not measured", never a pass. No GPU unless
+            # OT_OFFLINE_USE_GPU=true (then the card must be booked). Teardown selects by the ot-reltest-o namespace, label and ownership stamp.
+            local oi_gpu=()
+            (
+                rh_enter_namespace O || exit $?
+                rh_seed_from_d
+                export TEST_USE_GPU=false
+                export OFFLINE_MODEL_CACHE_SOURCE="${OFFLINE_MODEL_CACHE_SOURCE:-${OT_COLD_CACHE_SEED:-}}"
+                if [[ -z "$OFFLINE_MODEL_CACHE_SOURCE" ]]; then
+                    echo -e "${RED}O: no provisioned model cache (Scenario D left none and OFFLINE_MODEL_CACHE_SOURCE is unset)${NC}" >&2
+                    exit 3
+                fi
+                if [[ "${OT_OFFLINE_USE_GPU:-false}" == "true" ]]; then
+                    rh_gpu_allowed || exit $?
+                    oi_gpu=(--gpu)
+                fi
+                rehearse_timed "Scenario O" ./scripts/release-tests/test-offline-install.sh --build --yes ${oi_gpu[@]+"${oi_gpu[@]}"}
+            ) || rc=$?
+            teardown_scenario "Scenario O" "$ns" env OT_SCENARIO_NS="$ns" ./scripts/release-tests/test-offline-install.sh || teardown_rc=$?
             ;;
         C)
             (

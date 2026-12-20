@@ -137,6 +137,14 @@ def test_the_first_engine_advertises_the_address_the_clients_use() -> None:
     assert urls == {first}
 
 
+def test_the_base_engine_advertises_so_the_gpu_panel_has_a_record() -> None:
+    """A single engine writes its registry record too (routing stays off without OT_ENGINE_FLEET);
+    the admin GPU panel reads the engine's card from that record."""
+    base = _env_of(_services("docker-compose.yml")["ot-engine"])
+    assert base["OT_ENGINE__FLEET__ADVERTISE_URL"] == "http://ot-engine:8710"
+    assert "OT_ENGINE__LIVE__REDIS_URL" in base
+
+
 def test_every_engine_client_routes_by_the_registry() -> None:
     clients = sorted(
         name

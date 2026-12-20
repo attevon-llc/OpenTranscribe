@@ -1243,6 +1243,7 @@ Set these at install. The installer writes them.
 | `JWT_SECRET_KEY` | `this_should_be_changed_in_production` | backend, scripts |
 | `MINIO_KMS_SECRET_KEY` |  | backend, compose |
 | `MINIO_ROOT_PASSWORD` | `minioadmin` | backend, compose, scripts |
+| `MINIO_ROOT_USER` | `minioadmin` | backend, compose |
 | `MODEL_CACHE_DIR` | `./models` | compose, scripts |
 | `NGINX_HTTPS_PORT` | `443` | compose, scripts |
 | `NGINX_HTTP_PORT` | `80` | compose, scripts |
@@ -1684,7 +1685,6 @@ Read when a container starts or before the database is up. Add a line to `.env` 
 | `MINIO_NAS_PATH` | `/mnt/nas/opentranscribe-minio` | compose |
 | `MINIO_PORT` | `5178` | backend, compose |
 | `MINIO_PUBLIC_URL` |  | backend |
-| `MINIO_ROOT_USER` | `minioadmin` | backend, compose |
 | `MINIO_SECURE` | `False` | backend |
 | `MINIO_UPDATE` | `off` | compose |
 | `MOCK_ASR_CONTAINER_NAME` | `opentranscribe-mock-asr` | compose |

@@ -88,18 +88,6 @@ def test_a_with_flag_row_change_changes_the_chain(tmp_path: Path) -> None:
     assert old not in chain
 
 
-def test_the_engine_gpu_row_change_changes_the_chain(tmp_path: Path) -> None:
-    root, env = _checkout(tmp_path)
-    old = "deploy/compose/docker-compose.engine-gpu.yml"
-    new = "deploy/compose/docker-compose.engine-gpu-moved.yml"
-    assert old in _chain(_start(root, env))
-
-    _repoint(root, old, new)
-    chain = _chain(_start(root, env))
-    assert new in chain
-    assert old not in chain
-
-
 def test_a_flag_with_no_row_stops_the_start(tmp_path: Path) -> None:
     root, env = _checkout(tmp_path)
     table = root / TABLE

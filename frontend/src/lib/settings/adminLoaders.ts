@@ -108,14 +108,19 @@ export type SearchHealthStatus = Record<string, { status: string; doc_count: num
 /** One GPU entry of the stats payload; `loading` is set by the backend while it warms up. */
 interface GpuStats {
   available: boolean;
-  name: string;
-  memory_total: string;
-  memory_used: string;
-  memory_free: string;
-  memory_percent: string;
-  utilization_percent: string;
-  temperature_celsius: number | null;
+  /** `ok`, `no_gpu` (a CPU engine), `waiting` (no sample yet) or `engine_not_reporting`; the panel translates it. */
+  status?: 'ok' | 'no_gpu' | 'waiting' | 'engine_not_reporting';
+  name?: string;
+  /** A value the board does not report is `null`; the panel says so. */
+  memory_total?: string | null;
+  memory_used?: string | null;
+  memory_free?: string | null;
+  memory_percent?: string | null;
+  utilization_percent?: string | null;
+  temperature_celsius?: number | null;
   loading?: boolean;
+  /** The engine that reported this card (its host name). */
+  engine?: string;
 }
 
 /** A row of `GET /admin/users`; the users table reads the fields it needs. */
@@ -153,9 +158,6 @@ export function initialSystemStats(t: Translate): SystemStats {
       cpu: { total_percent: '0%', per_cpu: [], logical_cores: 0, physical_cores: 0 },
       memory: { total: '0 B', available: '0 B', used: '0 B', percent: '0%' },
       disk: { total: '0 B', used: '0 B', free: '0 B', percent: '0%' },
-      // These stay the untranslated literal "N/A" on purpose: it is the backend's
-      // wire sentinel for an unreadable GPU metric (admin.py / tasks/utility.py) and
-      // SystemStatisticsPanel compares `utilization_percent !== 'N/A'` against it.
       // The placeholder entry is `available: false`, so none of it ever renders.
       gpus: [
         {

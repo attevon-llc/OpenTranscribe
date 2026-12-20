@@ -30,7 +30,10 @@ describe('chat scrollbar edge', () => {
   it('centres the message column inside the full-width scroller with logical padding', () => {
     const t = rule(thread, '.thread');
     expect(t).toMatch(/overflow-y:\s*auto/);
-    expect(t).toMatch(/padding-inline:[^;]*52rem/);
+    expect(t).toMatch(/padding-inline:[^;]*var\(--reading-width\)/);
+    expect(readFileSync(resolve(__dirname, '../../styles/theme.css'), 'utf8')).toMatch(
+      /--reading-width:\s*52rem/
+    );
   });
 
   it('keeps the composer footer on the same 52rem measure', () => {

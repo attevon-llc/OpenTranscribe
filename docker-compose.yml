@@ -1236,6 +1236,8 @@ services:
       # Live sessions burn each token id and hear revocations on the stack's Redis, which has a
       # password whenever REDIS_PASSWORD is set; the same URL shape as CELERY_BROKER_URL.
       - OT_ENGINE__LIVE__REDIS_URL=redis://${REDIS_PASSWORD:+:${REDIS_PASSWORD}@}redis:6379/0
+      # The engine writes its fleet registry record (and the admin GPU panel reads its card from it).
+      - OT_ENGINE__FLEET__ADVERTISE_URL=http://ot-engine:8710
       # Cross-origin pages that may open a live socket: the API's own CORS_ORIGINS, the list its
       # /api/ws check reuses, so the two never drift. Empty when unset; the page's own origin
       # (nginx or the Vite proxy, any port) is always allowed and needs no entry.

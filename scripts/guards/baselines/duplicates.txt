@@ -1,5 +1,3 @@
-engine/crates/ot-encoder/src/device/exec.rs	3	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-encoder/src/device/exec32.rs	3	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-engine-align/examples/align_bench.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-engine-align/tests/aligner_tiny.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-engine-asr/tests/native_alignatt_gpu.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
@@ -41,9 +39,6 @@ engine/crates/ot-engine-vad/tests/silero.rs	1	Rust clone present when the guard 
 engine/crates/ot-engine-vad/tests/silero_gpu.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-nn-ptx-sm75/src/lib.rs	3	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-nn-ptx-sm80/src/lib.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-nn/src/kernels/leg/fp32.rs	3	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-nn/src/kernels/leg/relattn.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
-engine/crates/ot-nn/src/kernels/leg/span.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-nn/tests/kernels_gpu.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-ptx-sm75/src/lib.rs	1	Rust clone present when the guard started reading Rust, merged or extracted by RS-4
 engine/crates/ot-whisper-ptx-sm75/src/lib.rs	2	Rust clone present when the guard started reading Rust, merged or extracted by RS-4

@@ -558,7 +558,7 @@
 
     .nav-link {
       padding: var(--space-1-5) var(--space-3);
-      font-size: 0.9rem;
+      font-size: var(--font-size-nav);
     }
   }
 
@@ -608,7 +608,7 @@
     color: var(--text-on-solid);
     width: 18px;
     height: 18px;
-    font-size: 0.7rem;
+    font-size: var(--font-size-badge-sm);
     display: flex;
     align-items: center;
     justify-content: center;

@@ -434,7 +434,7 @@
   @keyframes new-file-glow {
     0% {
       transform: scale(1);
-      box-shadow: 0 0 15px rgba(var(--info-color-rgb), 0.4);
+      box-shadow: var(--shadow-glow-info);
       border-color: var(--info-color);
     }
     100% {
@@ -464,7 +464,7 @@
   .file-card.selected {
     border: 2px solid var(--info-color);
     background-color: rgba(var(--info-color-rgb), 0.05);
-    box-shadow: 0 4px 12px rgba(var(--info-color-rgb), 0.15);
+    box-shadow: var(--shadow-info-selected);
   }
 
   /* A blue tint needs more alpha on the dark surface to read as selected. */

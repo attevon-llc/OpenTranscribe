@@ -7,15 +7,15 @@
 //! other operation is refused, and [`super::CudaEncoder::with_precision`] refuses other families
 //! before a pass runs.
 
-use cudakit::{Epilogue, Math, Matmul, Operands, Output, Scale};
-use ot_nn::kernels::deberta::DebertaInputs;
+use cudakit::cudarc::driver::CudaView;
+use cudakit::{Epilogue, Math, Matmul, Operands, Output};
 use ot_nn::kernels::embed::{EmbedIds, EmbedTables};
 use ot_nn::kernels::fp32::Norm32;
-use ot_nn::reference::deberta::DebertaAttention;
 use ot_nn::reference::embed::EmbedShape;
 
-use super::exec::{Exec, check, missing, view};
-use crate::arena::{index, split};
+use super::exec::{ActParts, ActSet, Exec, check, missing, product_f32, view};
+use super::weights::DeviceWeights;
+use crate::arena::{DeviceArena, index, split};
 use crate::error::EncoderError;
 use crate::graph::PassKey;
 use crate::layout;
@@ -25,6 +25,26 @@ use crate::reference::Stages;
 /// The position of an activation buffer in the arena's FP32 set.
 pub(super) fn single_index(buf: Buf) -> Result<usize, EncoderError> {
     index(&Buf::HALF, buf).ok_or_else(|| missing("such FP32 activation buffer"))
+}
+
+impl ActSet for f32 {
+    const SCRATCH: &'static str = "FP32 disentangled scratch";
+
+    fn weight<'w>(w: &'w DeviceWeights, name: &str) -> Result<CudaView<'w, f32>, EncoderError> {
+        w.float(name)
+    }
+
+    fn parts(a: &mut DeviceArena) -> ActParts<'_, f32> {
+        ActParts {
+            buffers: &mut a.single,
+            scratch: &mut a.rel32,
+            lens: &a.lens,
+        }
+    }
+
+    fn slot(buf: Buf) -> Result<usize, EncoderError> {
+        single_index(buf)
+    }
 }
 
 impl Exec<'_> {
@@ -38,7 +58,7 @@ impl Exec<'_> {
         match op {
             Op::Embed { .. } => self.embed32(op, key),
             Op::Linear { gemm, relu } => self.linear32(gemm, *relu),
-            Op::Disentangled { .. } => self.disentangled32(op, key),
+            Op::Disentangled { .. } => self.disentangled::<f32>(op, key),
             Op::AddLayerNorm { x, dx, w, b, eps } => {
                 let (wv, bv) = (self.weights.float(w)?, self.weights.float(b)?);
                 let a = &mut *self.arena;
@@ -169,86 +189,13 @@ impl Exec<'_> {
             spec = spec.with_strides(Some(stride), None, None);
         }
         let plan = device.plans.plan(gpu, spec)?;
-        let w = self.weights.float(&g.w)?;
-        let bias = g.b.as_deref().map(|b| self.weights.float(b)).transpose()?;
-        let a = &mut *self.arena;
-        let (x, y) = split(
-            &mut a.single,
-            single_index(g.x.buf)?,
-            single_index(g.y.buf)?,
+        product_f32(
+            (device, self.weights),
+            g,
+            &plan,
+            (&mut self.arena.single, single_index),
+            "distinct product buffers",
         )
-        .ok_or_else(|| missing("distinct product buffers"))?;
-        let x = view(x, g.x.len)?;
-        check(g.y.len, y.len())?;
-        let mut y = y.slice_mut(..g.y.len);
-        match bias {
-            Some(bias) => gpu.matmul_bias(&plan, Scale::OVERWRITE, &x, &w, &bias, &mut y)?,
-            None => gpu.matmul(&plan, Scale::OVERWRITE, &x, &w, &mut y)?,
-        }
-        Ok(())
-    }
-
-    /// One chunk of the disentangled attention in FP32: rows `first..first + items`.
-    fn disentangled32(&mut self, op: &Op, key: PassKey) -> Result<(), EncoderError> {
-        let Op::Disentangled {
-            qkv,
-            out,
-            d,
-            head_dim,
-            layer,
-            positions,
-            first,
-            items,
-        } = op
-        else {
-            return Err(EncoderError::Device("not a disentangled attention".into()));
-        };
-        let (d, seq, rows) = (*d, key.bucket, *first..first + items);
-        let w = self.weights;
-        let pos_q = w.float(&layout::layer(*layer, layout::part::POS_Q))?;
-        let pos_k = w.float(&layout::layer(*layer, layout::part::POS_K))?;
-        let index = w.index(seq)?;
-        let a = &mut *self.arena;
-        let scratch = a
-            .rel32
-            .as_mut()
-            .ok_or_else(|| missing("FP32 disentangled scratch"))?;
-        scratch.reshape(DebertaAttention {
-            batch: *items,
-            seq,
-            d,
-            head_dim: *head_dim,
-            positions: *positions,
-        })?;
-        let (q, o) = split(
-            &mut a.single,
-            single_index(qkv.buf)?,
-            single_index(out.buf)?,
-        )
-        .ok_or_else(|| missing("distinct attention buffers"))?;
-        let (q, lens) = (view(q, qkv.len)?, view(&a.lens, key.class)?);
-        check(out.len, o.len())?;
-        let (qr, or) = (seq * 3 * d, seq * d);
-        if rows.end * qr > q.len() || rows.end * or > out.len || rows.end > lens.len() {
-            return Err(EncoderError::Device(format!(
-                "rows {rows:?} of a {}-row pass",
-                key.class
-            )));
-        }
-        let inputs = DebertaInputs {
-            qkv: &q.slice(rows.start * qr..rows.end * qr),
-            pos_q: &pos_q,
-            pos_k: &pos_k,
-            index: &index,
-            lens: &lens.slice(rows.clone()),
-        };
-        self.device.kernels.deberta.launch(
-            &self.device.runtime,
-            inputs,
-            scratch,
-            &mut o.slice_mut(rows.start * or..rows.end * or),
-        )?;
-        Ok(())
     }
 }
 

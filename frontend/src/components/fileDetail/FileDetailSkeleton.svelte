@@ -263,20 +263,11 @@
     background: linear-gradient(
       90deg,
       transparent 0%,
-      rgba(255, 255, 255, 0.35) 50%,
+      var(--shimmer-sweep-soft) 50%,
       transparent 100%
     );
     transform: translateX(-100%);
     animation: shimmer-slide 1.4s ease-in-out infinite;
-  }
-
-  :global([data-theme='dark']) .shimmer::after {
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      rgba(255, 255, 255, 0.06) 50%,
-      transparent 100%
-    );
   }
 
   :global([dir='rtl']) .shimmer::after {

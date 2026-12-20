@@ -9,14 +9,12 @@ whenever the Celery result backend could not be read.
 from __future__ import annotations
 
 import logging
-import subprocess
 from types import SimpleNamespace
 
 import pytest
 from redis.exceptions import RedisError
 
 import app.services.jobs.file_retry as file_retry
-import app.services.system.gpu_stats as gpu_stats
 import app.utils.benchmark_timing as bt
 import app.utils.boot_once as boot_once
 import app.utils.websocket_notify as ws_notify
@@ -113,22 +111,3 @@ def test_fetch_all_bug_propagates(monkeypatch):
     monkeypatch.setattr(core_redis, "get_redis", lambda: _Bug())
     with pytest.raises(RuntimeError):
         bt.fetch_all("task-1")
-
-
-def test_nvidia_smi_timeout_is_none_with_traceback(monkeypatch, caplog):
-    def _timeout(*_a, **_k):
-        raise subprocess.TimeoutExpired("nvidia-smi", 5)
-
-    monkeypatch.setattr(gpu_stats.subprocess, "run", _timeout)
-    with caplog.at_level(logging.WARNING, logger=gpu_stats.__name__):
-        assert gpu_stats.query_gpu_stats(0) is None
-    assert _traceback_logged(caplog, gpu_stats.__name__)
-
-
-def test_nvidia_smi_bug_propagates(monkeypatch):
-    def _bug(*_a, **_k):
-        raise RuntimeError("bug")
-
-    monkeypatch.setattr(gpu_stats.subprocess, "run", _bug)
-    with pytest.raises(RuntimeError):
-        gpu_stats.query_gpu_stats(0)

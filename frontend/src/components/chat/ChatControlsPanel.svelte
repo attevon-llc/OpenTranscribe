@@ -416,7 +416,7 @@
   .panel-header h2 {
     margin: 0;
     flex: 1;
-    font-size: 0.95rem;
+    font-size: var(--font-size-ui);
     font-weight: var(--font-weight-semibold);
     color: var(--text-color);
   }
@@ -430,7 +430,7 @@
   .close-btn {
     background: none;
     border: none;
-    font-size: 1.3rem;
+    font-size: var(--font-size-icon-sm);
     line-height: 1;
     color: var(--text-secondary);
     cursor: pointer;

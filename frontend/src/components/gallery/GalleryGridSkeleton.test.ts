@@ -150,8 +150,10 @@ describe('both skeletons sweep left to right, not just pulse', () => {
     // At rgba(255,255,255,0.35) over a 0.12 slate base the sweep changed the
     // composited pixel by ~8 of 255 — measurable in a frame diff, invisible to
     // a person. This pins the contrast that fixed it.
-    const base = Number(sheet.match(/rgba\(100, 116, 139, ([\d.]+)\)/)![1]);
-    const highlight = Number(sheet.match(/rgba\(255, 255, 255, ([\d.]+)\) 50%/)![1]);
+    const theme = readFileSync(resolve(__dirname, '../../styles/theme.css'), 'utf8');
+    const base = Number(theme.match(/--shimmer-base:\s*rgba\(100, 116, 139, ([\d.]+)\)/)![1]);
+    const highlight = Number(theme.match(/--shimmer-sweep:\s*rgba\(255, 255, 255, ([\d.]+)\)/)![1]);
+    expect(sheet).toMatch(/var\(--shimmer-sweep\) 50%/);
     expect(highlight - base).toBeGreaterThan(0.5);
   });
 

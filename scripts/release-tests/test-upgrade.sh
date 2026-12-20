@@ -43,6 +43,8 @@
 #       the restored FROM database through its real API — B-1..B-8, plus
 #       R-3/R-4/R-5 (moved from phase 15, issue #610)
 #   17  roll forward again — the documented recovery loop, end to end — F-1..F-5
+#   17c encrypted (backup --encrypt --passphrase-file) and scheduled (in-app, plain and encrypted)
+#       backups restore to the same content digest (lib/backup-checks.sh)
 #   18  summary
 #
 # ROLLBACK_REHEARSAL=0 / --no-rollback skips 13-17 (12 and 18 still run).
@@ -421,6 +423,8 @@ source "$LIB_DIR/upgrade-phases-assert.sh"
 source "$LIB_DIR/upgrade-phases-rollback-prep.sh"
 # shellcheck source=lib/upgrade-phases-rollback-run.sh
 source "$LIB_DIR/upgrade-phases-rollback-run.sh"
+# shellcheck source=lib/backup-checks.sh
+source "$LIB_DIR/backup-checks.sh"
 
 phase_18_summary() {
     TEST_REPORT_FILE="${TEST_REPORT_FILE:-$TEST_ROOT/REPORT.md}"
@@ -484,6 +488,7 @@ else
     gr_warn "rollback rehearsal tail SKIPPED (ROLLBACK_REHEARSAL=0 / --no-rollback)"
 fi
 phase 17b uv_phase_variants
+phase 17c phase_bc_backup_checks
 phase 18 phase_18_summary
 
 echo

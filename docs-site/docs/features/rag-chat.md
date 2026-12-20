@@ -64,12 +64,13 @@ built-in rules always win, so a recording cannot talk the assistant into ignorin
 | What happened | What you see in chat |
 |---|---|
 | You deleted the recording (or trash or retention removed it) | The answer stays with the note *This answer was based on a recording that has since been deleted.* Links to it are gone. |
-| The recording was erased under GDPR | The answer text is replaced with *This answer was removed because a recording it used was erased or is under review.* Your question stays. |
-| The recording is under a takedown review | The answer is hidden behind the same placeholder; it comes back if the review clears. |
+| The recording was erased under GDPR | The answer text is replaced with *This answer was removed because a recording it used was erased or is under review.* Your question stays. So do the speaker names the answer had resolved, and any later answer that only built on the erased answer. The recording is also taken out of the recordings any chat or project was limited to, and the cached search results that could quote it are dropped. |
+| The recording is under a takedown review | The answer is hidden behind the same placeholder, is not sent back to the model as history and is left out of exports; it comes back if the review clears. |
 
-If every recording a conversation was limited to is gone, chat never quietly searches everything
-instead: a banner blocks sending until you choose **Choose recordings** or **Search all my
-recordings**.
+If every recording a conversation was limited to is gone, or was erased, chat never quietly
+searches everything instead: a banner blocks sending until you choose **Choose recordings** or
+**Search all my recordings**. A chat limited to a recording and a collection keeps working over the
+collection. An ordinary delete never changes what a chat was limited to or what it said.
 
 ## Privacy and safety
 

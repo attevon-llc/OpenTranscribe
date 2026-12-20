@@ -1,7 +1,7 @@
 //! State shared by the gRPC services and the HTTP routes.
 
 use std::collections::BTreeSet;
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError};
 
 use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_core::registry::JobRegistry;
@@ -10,6 +10,7 @@ use ot_engine_proto::v1 as pb;
 use tonic::{Code, Status};
 
 use crate::grpc::status::status_with_reason;
+use crate::registry_record::GpuCard;
 
 /// The job registry the `Jobs` service serves.
 pub(crate) type Jobs = JobRegistry<pb::SubmitRequest, pb::JobResult>;
@@ -70,6 +71,29 @@ impl Features {
         ))
     }
 }
+
+/// The card's latest NVML sample, written by the sampler's sink and read into the registry record.
+/// One engine process runs on one card, so there is one cell; it stays empty on a CPU engine.
+#[derive(Debug, Default)]
+pub(crate) struct GpuCardCell(std::sync::Mutex<Option<GpuCard>>);
+
+impl GpuCardCell {
+    /// Replaces the card's latest sample.
+    pub(crate) fn set(&self, card: GpuCard) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(card);
+    }
+
+    /// The latest sample, `None` before the first one and on a CPU engine.
+    pub(crate) fn get(&self) -> Option<GpuCard> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+}
+
+/// This process's card.
+pub(crate) static GPU_CARD: GpuCardCell = GpuCardCell(std::sync::Mutex::new(None));
 
 /// Identity reported by `/healthz` and `AdminService.Capacity`.
 #[derive(Debug, Clone)]

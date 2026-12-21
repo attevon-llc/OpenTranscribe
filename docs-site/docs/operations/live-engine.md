@@ -63,7 +63,7 @@ and the live page shows that saving is delayed. A segment that still fails after
 the recording: the page says part of it could not be saved, keeps the browser's own recording and
 offers it for download. Captions continue either way.
 
-The engine does **not** hold MinIO's root credential. It signs as its own user,
+The engine does **not** hold the object store's root credential. It signs as its own user,
 `ot-engine-archive`, whose only policy (`ot-engine-live-archive`, the policy the `minio-init`
 service writes in `docker-compose.yml`) is:
 
@@ -74,21 +74,21 @@ service writes in `docker-compose.yml`) is:
 Nothing else: the engine cannot read, list, delete or run multipart uploads, nor write outside `live-parts/`. The
 one-shot `minio-init` service creates the user and policy on every start, before the engine
 (`mc admin policy create`, `mc admin user add`, `mc admin policy attach`, all idempotent). It also keeps exactly one lifecycle rule on `live-parts/` (segments of a session that was never assembled expire after 14 days, noncurrent versions after 1; [`mc ilm rule add`](https://docs.min.io/enterprise/aistor-object-store/reference/cli/mc-ilm-rule/mc-ilm-rule-add/) has no rule id, so the script reads the rule list first and edits the rule it finds). It is
-the only container besides MinIO that sees the root credential, read from the same `.env` MinIO
-reads. On first start it generates the user's secret (32 random bytes) into the
+the only container besides the object store (`minio`) that sees the root credential, read from the same `.env` the
+store reads. On first start it generates the user's secret (32 random bytes) into the
 `engine_archive_credentials` volume as `access_key` and `secret_key` (mode 0600, owned by the
 engine's `CONTAINER_UID_GID`); the engine mounts that volume read-only and reads the two files
 (`live.archive.access_key_file`, `live.archive.secret_key_file`). The secret is never an
 environment value and never printed, and there is nothing to set in `.env`. Every deployment has
-its own: a `--fresh` stack gets its own volume, the offline package uses the MinIO image it
+its own: a `--fresh` stack gets its own volume, the offline package uses the object store image it
 already ships. To rotate the secret, stop the stack, remove the volume
 (`docker volume rm <project>_engine_archive_credentials`) and start it again: a new secret is
 generated and set on the user.
 
-With `STORAGE_BACKEND=s3` the media bucket is not the bundled MinIO, so this wiring does not
+With `STORAGE_BACKEND=s3` the media bucket is not the bundled object store, so this wiring does not
 apply: point `OT_ENGINE__LIVE__ARCHIVE__ENDPOINT`, `__BUCKET`, `__ACCESS_KEY_FILE` and
 `__SECRET_KEY_FILE` at your bucket and an IAM identity with the same one grant (`s3:PutObject` on `live-parts/*`; with SSE-KMS also `kms:GenerateDataKey`) and a lifecycle rule on `live-parts/`, or the engine
-writes to the bundled MinIO, where the API does not look. Without an archive a session's
+writes to the bundled object store, where the API does not look. Without an archive a session's
 transcript is kept, but no recording is stored and no batch pass follows ("ended without an
 archive" in the API log); the browser's backup can still be attached with
 `POST /api/live/sessions/{uuid}/recover`.
@@ -105,7 +105,7 @@ archive" in the API log); the browser's backup can still be attached with
   (the bucket, not the checkpoint, is the truth), completes the longest run of parts numbered
   from 1, and aborts the rest. The browser's own backup (`POST /api/live/sessions/{uuid}/recover`)
   covers a session the engine could not finish.
-- **Bundled MinIO deadline:** MinIO removes an unfinished multipart upload once it is older than
+- **Bundled object store deadline:** Silo, like MinIO, removes an unfinished multipart upload once it is older than
   `api stale_uploads_expiry`, counted from when the upload started, and lifecycle rules do not act
   on multipart uploads ([MinIO lifecycle patterns](https://docs.min.io/aistor/administration/object-lifecycle-management/lifecycle-rule-patterns/)).
   Compose pins it to 24 h (`MINIO_API_STALE_UPLOADS_EXPIRY`, default `24h`). It must stay above the

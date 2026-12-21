@@ -223,12 +223,12 @@ const features = [
   {
     title: 'Transcription',
     icon: <IconMic />,
-    desc: 'WhisperX with word-level timestamps across 100+ languages. Native cross-attention alignment, 70x realtime on GPU, configurable models.',
+    desc: 'The Rust engine runs Whisper (100+ languages) and NVIDIA Parakeet with word-level timestamps, tens of times faster than realtime on an NVIDIA GPU, with configurable models.',
   },
   {
     title: 'Speaker Identification',
     icon: <IconUsers />,
-    desc: 'PyAnnote v4 diarization with cross-video voice fingerprinting. GPU-accelerated clustering, gender classification, and automatic profile matching.',
+    desc: 'Speaker detection in the Rust engine with cross-video voice fingerprinting. GPU-accelerated clustering, gender classification, and automatic profile matching.',
   },
   {
     title: 'AI Analysis',
@@ -248,7 +248,7 @@ const features = [
   {
     title: 'Self-Hosted',
     icon: <IconServer />,
-    desc: 'Docker Compose deployment. Multi-GPU scaling, 3-stage Celery pipeline, health monitoring. Runs air-gapped. Your data, your servers.',
+    desc: 'Docker Compose deployment. Multi-GPU scaling, Celery task queues, health monitoring. Runs air-gapped. Your data, your servers.',
   },
 ];
 
@@ -422,14 +422,18 @@ function UseCases() {
 function Architecture() {
   const stack = [
     {
-      name: 'WhisperX + PyAnnote v4',
+      name: 'Rust engine (ot-engine)',
       color: '#2563eb',
-      desc: 'Transcription and speaker diarization',
+      desc: 'Whisper and Parakeet transcription, speaker detection',
     },
-    { name: 'OpenSearch 3.4', color: '#475569', desc: 'Full-text and neural vector search' },
-    { name: 'Celery + Redis', color: '#b45309', desc: '7-queue task pipeline (GPU/CPU split)' },
+    { name: 'OpenSearch 3.10', color: '#475569', desc: 'Full-text and neural vector search' },
+    {
+      name: 'Celery + Redis',
+      color: '#b45309',
+      desc: 'Task queues for engine, CPU, download and search work',
+    },
     { name: 'PostgreSQL', color: '#1d4ed8', desc: 'Relational storage with Alembic migrations' },
-    { name: 'MinIO', color: '#7c3aed', desc: 'S3-compatible object storage, AES-256' },
+    { name: 'Silo', color: '#7c3aed', desc: 'MinIO-compatible object storage, AES-256' },
     { name: 'Svelte + FastAPI', color: '#64748b', desc: 'Frontend and async API backend' },
   ];
 
@@ -444,7 +448,7 @@ function Architecture() {
               air-gapped. Same Docker Compose config scales from a laptop to a multi-GPU rack.
             </p>
             <ul className={styles.archList}>
-              <li>3-stage Celery chain separates CPU and GPU work</li>
+              <li>Celery workers hand media to the engine, which owns the GPU</li>
               <li>Multi-GPU worker scaling with configurable concurrency</li>
               <li>Automatic Alembic migrations on startup</li>
               <li>Non-root containers, health checks, Flower monitoring</li>

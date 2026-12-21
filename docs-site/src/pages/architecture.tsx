@@ -39,13 +39,13 @@ const GROUPS: Group[] = [
         id: 'system-overview',
         title: 'System Overview',
         description:
-          'The full stack in one diagram: SvelteKit SPA, Nginx, FastAPI backend, Celery workers, Postgres, OpenSearch, MinIO, and the LLM provider. Start here.',
+          'The full stack in one diagram: SvelteKit SPA, Nginx, FastAPI backend, Celery workers, Postgres, OpenSearch, the object store, and the LLM provider. Start here.',
       },
       {
         id: 'celery-queues',
         title: 'Celery Queues',
         description:
-          'The queues behind "Celery Workers": gpu, cpu, nlp, embedding, redaction, utility, download, and cloud-asr/cpu-transcribe, which the pipeline plan picks per file, plus what lite runs without the gpu workers.',
+          'The queues behind "Celery Workers": gpu, cpu, nlp, embedding, redaction, utility, download and cloud-asr, which the pipeline plan picks per file, plus what lite runs without the gpu worker.',
       },
     ],
   },

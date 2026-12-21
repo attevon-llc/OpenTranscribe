@@ -76,6 +76,13 @@ class TestNeuralSearchHealth:
         and failed on a deployment that was correct seconds later. Poll instead of
         asserting once; a genuinely broken deployment (model never activates) still fails,
         just after actually waiting for the async bootstrap rather than a healthcheck.
+
+        Two shapes are healthy (D-044). Under the default app-side provider
+        (``SEARCH_EMBEDDING_PROVIDER=remote``, the engine's ``/v1/embeddings``) no ML Commons
+        model is ever registered, so ``active_model_id`` is None BY DESIGN and asserting it
+        failed every default stack; there, ``semantic_available`` (what the search page badge
+        and ``GET /search`` use) must be true AND the engine must answer for the model. Under
+        ``opensearch`` the active ML Commons model must be DEPLOYED, as before.
         """
         deadline = time.monotonic() + 90
         data: dict = {}
@@ -93,22 +100,30 @@ class TestNeuralSearchHealth:
                 )
                 if deployed:
                     break
+            elif data.get("semantic_available"):
+                break
             time.sleep(3)
 
         # Re-assert the full contract below regardless of how the loop exited, so the
         # happy path (deployed on an early poll) still proves something rather than
         # trusting the loop's own bookkeeping (issue #620's "bare return" finding).
-        assert data.get("active_model_id"), (
-            "Neural search enabled but no active model after 90s -- "
-            "app.main.initialize_neural_search never completed"
+        assert data.get("semantic_available") is True, (
+            "Neural search enabled but semantic search is unavailable after 90s: GET /search "
+            f"answers BM25 only (active_model_id={data.get('active_model_id')!r})"
         )
-        active = [m for m in data["models"] if m.get("model_id") == data["active_model_id"]]
-        assert active, f"Active model id not in model list: {data['active_model_id']}"
-        state = active[0].get("model_state") or active[0].get("state")
-        assert state == "DEPLOYED", (
-            f"Active neural model is {state!r}, not DEPLOYED after 90s — semantic search "
-            "is silently degraded to BM25-only"
-        )
+        if data.get("active_model_id") is None:
+            # App-side provider: the only server that can embed is the engine; ask it.
+            from tests.fixtures.search_corpus_stack import assert_app_embedder_usable
+
+            assert_app_embedder_usable()
+        else:
+            active = [m for m in data["models"] if m.get("model_id") == data["active_model_id"]]
+            assert active, f"Active model id not in model list: {data['active_model_id']}"
+            state = active[0].get("model_state") or active[0].get("state")
+            assert state == "DEPLOYED", (
+                f"Active neural model is {state!r}, not DEPLOYED after 90s — semantic search "
+                "is silently degraded to BM25-only"
+            )
 
 
 class TestTranscriptContentRetrieval:

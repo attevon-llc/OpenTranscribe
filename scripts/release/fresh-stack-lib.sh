@@ -242,6 +242,11 @@ fresh_stack_check_no_competitors() {
             cur="${parent[$cur]:-$(sed -n 's/^PPid:[[:space:]]*//p' "/proc/$cur/status" 2>/dev/null)}"
             hops=$((hops + 1))
         done
+        # Only what a process RUNS decides: its program, wrapper and script are the first four words. Text further
+        # along (a commit message, a search pattern, an editor argument) that names a gate script
+        # is not a rival (2026-12-20: `git commit -m "... run-integration-tests.sh ..."` blocked `test`).
+        read -r w1 w2 w3 w4 _ <<<"$args"
+        args="$w1 $w2 $w3 $w4"
         case "$args" in
             # `release.sh build|scan|status|explain` may run beside `test`: test uses its own fresh
             # stack at offset ports and no built image. Any other release.sh subcommand (test,

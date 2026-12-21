@@ -133,7 +133,17 @@ def _phase_command(title: str) -> str:
     return match.group(0)
 
 
-@pytest.mark.parametrize("title", ["Integration-marked tests", "GPU-marked tests"])
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Integration-marked tests",
+        "GPU-marked tests",
+        # Its corpus fixture indexes in the test process (eager), so it embeds through the
+        # engine itself; without the engine's address it asked http://ot-engine:8710, a name
+        # the host network cannot resolve, and every release run failed the harness (D-044).
+        "Search quality harness (corpus-dependent)",
+    ],
+)
 def test_the_phases_that_call_the_engine_get_it(title: str):
     assert '"${ENGINE_ENV[@]}"' in _phase_command(title)
 

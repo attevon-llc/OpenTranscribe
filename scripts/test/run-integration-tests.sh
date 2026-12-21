@@ -936,11 +936,12 @@ fi
 # 8. Optional: corpus-dependent search relevance harness
 #
 # Same treatment as the drift phase: this one sets RUN_SEARCH_QUALITY_TESTS itself, so a skip is
-# the gate failing to open, not a legitimate abstention. `-rs` was missing here too.
+# the gate failing to open, not a legitimate abstention. `-rs` was missing here too. ENGINE_ENV:
+# its corpus is indexed in this process, so it embeds through the stack's engine itself.
 if $SEARCH_QUALITY; then
     run_phase_watching_skips "Search quality harness (corpus-dependent)" \
         "$SEARCH_QUALITY_SKIP_CEILING" \
-        env RUN_SEARCH_QUALITY_TESTS=true "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/api/test_search_quality.py \
+        "${ENGINE_ENV[@]}" env RUN_SEARCH_QUALITY_TESTS=true "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/api/test_search_quality.py \
         -o addopts="" -q --tb=short "${SKIP_REASONS[@]}"
 fi
 

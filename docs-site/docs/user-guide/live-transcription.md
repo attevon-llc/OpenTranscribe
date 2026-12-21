@@ -32,13 +32,13 @@ before you start.
 
 Which languages each engine covers:
 
-- **NVIDIA streaming** (the shortest delay) is offered only when an administrator has installed
-  one of its two model sets: an English-only set, or a multilingual set that covers the 32
+- **NVIDIA streaming** (the shortest delay) is offered when one of its two model sets is installed
+  (a GPU server installs both by default): an English-only set, or a multilingual set that covers the 32
   language-locales its publisher calls ready to transcribe (or detects the language itself). The
   8 locales its model card lists as needing fine-tuning first (Greek, Lithuanian, Latvian, Maltese,
   Slovenian, Hebrew, Thai and Norwegian Nynorsk) are not offered on it. Each set has its own
-  licence, which a super admin reviews and accepts under **Settings → Transcription → Model library →
-  Live streaming models** before installing it on the server; see
+  licence; a super admin can also review, accept and install a set under **Settings → Transcription →
+  Model library → Live streaming models**; see
   [NVIDIA models and their licences](../features/local-transcription-models.md#nvidia-models-and-their-licences).
 - **Parakeet** covers 25 European languages.
 - **Whisper** covers the rest, with a longer delay.

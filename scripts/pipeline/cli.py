@@ -491,6 +491,10 @@ def _run(args: argparse.Namespace) -> int:
                 if not exclusive:
                     os.nice(19)
                 coord.add(owner)
+            # A racily clean index makes each hook's `git diff` re-hash the tree (`git help
+            # update-index`), and hook legs on their own locks leave it alone: refresh it here,
+            # before they fan out. A failure only costs time.
+            _git('update-index', '-q', '--refresh')
             try:
                 results = asyncio.run(_execute(sched, out))
             except (KeyboardInterrupt, asyncio.CancelledError):

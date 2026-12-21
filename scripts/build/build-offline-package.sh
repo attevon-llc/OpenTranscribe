@@ -379,6 +379,7 @@ copy_configuration() {
     cp scripts/lib/log.sh "${PACKAGE_DIR}/scripts/lib/"
     cp scripts/lib/host.sh "${PACKAGE_DIR}/scripts/lib/"
     cp scripts/lib/secrets.sh "${PACKAGE_DIR}/scripts/lib/"
+    cp scripts/lib/streaming-optin.sh "${PACKAGE_DIR}/scripts/lib/"
     # The installer tells the operator to run this when it cannot chown the models folder.
     cp scripts/ops/fix-model-permissions.sh "${PACKAGE_DIR}/scripts/ops/"
     write_layout_migration "${PACKAGE_DIR}/scripts/layout-migration.sh"

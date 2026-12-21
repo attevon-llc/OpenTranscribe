@@ -68,6 +68,33 @@ an arbitrary unstaged edit elsewhere in the tree safe** — only those two speci
 
 The incident write-ups (background subagents you just dispatched count as writers, a test run is a writer's victim, the three observed failure modes, the staged-snapshot trap) and the multi-writer conventions are in `docs/agent-workflow/pre-commit-and-concurrent-writers.md`. **Read it before dispatching more than one writer into a checkout.**
 
+## What a commit costs, and run the fixers first
+
+`git commit` runs the commit-stage hooks one after another. Measured 2026-12-20 with
+`safe-precommit.sh run --files <one file>` in a worktree, warm caches, on a host at load 26 to 28
+(48 cores), so a quiet host is faster:
+
+| One changed file | Commit-stage hooks |
+|---|---|
+| `backend/app` `.py` | 34 s |
+| `backend/tests` `.py` | 18 s |
+| `scripts` `.py` | 26 s |
+| Shell script | 8 to 9 s |
+| Docs `.md` | 22 to 27 s |
+| `.svelte` component | 65 s (99 s the first time) |
+
+- **Run the fixers before `git commit`.** A hook that rewrites a file fails the commit, and the whole
+  set then runs a second time. `pre-commit run` takes one hook id at a time:
+
+  ```bash
+  scripts/dev/safe-precommit.sh run ruff-format --files <paths>   # Python
+  scripts/dev/safe-precommit.sh run prettier --files <paths>      # frontend and docs-site
+  scripts/dev/safe-precommit.sh run shfmt --files <paths>         # shell
+  ```
+
+- **Check the commit message before committing** (`type(scope): summary`, one scope). The
+  commit-msg hook runs after the whole hook set, so a rejected message costs a full run.
+
 ## Fix the finding, never silence it
 
 **A hook failure is information, not an obstacle.** The lint gate has already caught real defects in

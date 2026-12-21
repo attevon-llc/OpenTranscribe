@@ -54,7 +54,8 @@ LEG_PREFIX = {'pre-commit': 'hooks-commit', 'pre-push': 'hooks-push'}
 HEAVY: dict[tuple[str, str], tuple[int, int]] = {
     ('pre-push', 'frontend-build'): (8, 444),
     ('pre-push', 'eslint-typed'): (4, 398),
-    ('pre-commit', 'audit-tests'): (4, 287),
+    # 18-21 s with 4 workers on 4 pinned cores, load 27 (2026-12-20); 9 s with 8 workers.
+    ('pre-commit', 'audit-tests'): (4, 20),
     ('pre-commit', 'shellcheck'): (4, 269),
     ('pre-push', 'guard-rust-unused-pub'): (2, 226),
     ('pre-push', 'gitleaks'): (2, 195),
@@ -66,6 +67,10 @@ DEFAULT_COST = (2, 20)
 #: Environment a hook is given beside its lock: the variable that sizes its own worker pool, set to
 #: the cores the leg is pinned to, so a hook never runs more workers than it holds cores.
 CORE_ENV: dict[tuple[str, str], str] = {('pre-push', 'eslint-typed'): 'ESLINT_TYPED_CONCURRENCY'}
+#: The same for the guards that scan over a process pool (scripts/guards/_ast_scan.py, audit_tests),
+#: which default to min(8, cpus). Set on every leg: any other hook ignores it, and a guard that
+#: starts using the pool needs no row here.
+POOL_WORKERS_ENV = 'OT_AUDIT_WORKERS'
 
 
 @dataclass(frozen=True)
@@ -94,6 +99,7 @@ class HookLeg:
         argv = [
             'env',
             f'OT_PRECOMMIT_LOCK={lock}',
+            f'{POOL_WORKERS_ENV}={self.cpu}',
             *([f'{sized}={self.cpu}'] if sized else []),
             'scripts/dev/safe-precommit.sh',
             'run',

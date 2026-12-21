@@ -7,6 +7,8 @@
 # Usage: ./scripts/ops/download-models.sh [-h|--help] [model_cache_dir]
 #        ./scripts/ops/download-models.sh --int8 <models> [model_cache_dir]
 #        ./scripts/ops/download-models.sh --describe-int8 <model>
+#        ./scripts/ops/download-models.sh --no-streaming-models [model_cache_dir]
+#        ./scripts/ops/download-models.sh --describe-streaming
 #
 # Options:
 #   --int8 <models>          also write the INT8 copy of these Whisper models (engine ids, comma
@@ -14,6 +16,9 @@
 #                            OT_ENGINE_INT8_MODELS. FP16 stays the default: choose INT8 for a model
 #                            in Settings > Transcription & Speakers > Model library to serve it.
 #   --describe-int8 <model>  print the measured trade of a model's INT8 copy and exit
+#   --no-streaming-models    do not install the NVIDIA streaming models for live transcription;
+#                            same as OT_ENGINE_STREAMING_MODELS=false
+#   --describe-streaming     print their licences, links, download and disk sizes and exit
 #
 # What it provisions, and nothing else (the Rust engine is the only processing path; there is no
 # Python speech or ML model to fetch):
@@ -24,7 +29,9 @@
 #      manifest's pinned safetensors), `models export-whisper` for each `<model>-native` set (the
 #      FP16 export, plus the INT8 one when the engine's built-in `native.weights` is "i8"), and
 #      `models verify`, which writes the provisioning marker the engine reads at start. Every set is
-#      ungated and pinned by sha256; a re-run skips what is already on disk and verified.
+#      ungated and pinned by sha256; a re-run skips what is already on disk and verified. On a GPU
+#      deployment this includes the NVIDIA streaming models for live sessions, whose licences are
+#      accepted for you (scripts/lib/streaming-optin.sh; see --no-streaming-models).
 #   2. The NLTK corpora the backend's sentence splitting and keyphrase extraction read (the
 #      backend image runs scripts/ops/download-models.py). An air-gapped install cannot fetch them at
 #      runtime.
@@ -38,6 +45,8 @@
 #   CONTAINER_UID_GID    - the account the containers run as (default 1000:999)
 #   HF_ENDPOINT, HF_TOKEN - forwarded to `models pull` (a Hub mirror, or a private repository)
 #   OT_ENGINE_INT8_MODELS - Whisper models whose INT8 copy is also written (see --int8; default none)
+#   OT_ENGINE_STREAMING_MODELS - false leaves the NVIDIA streaming models out (also read from .env;
+#                          default true)
 #   OT_MODEL_PULL_JOBS   - how many engine sets download at once (default 3; 1 downloads one at a time)
 #
 # Examples:
@@ -52,11 +61,14 @@
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/log.sh"
 # shellcheck source=scripts/lib/host.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/host.sh"
+# shellcheck source=scripts/lib/streaming-optin.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../lib/streaming-optin.sh"
 
 # Usage text: the header comment from "Usage:" to the end of its block.
 usage() { sed -n '/^# Usage:/,/^# neural model is downloaded\./p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 DESCRIBE_INT8=""
+DESCRIBE_STREAMING=""
 while [ $# -gt 0 ]; do
     case "$1" in
         -h | --help)
@@ -69,6 +81,14 @@ while [ $# -gt 0 ]; do
             fi
             if [ "$1" = "--int8" ]; then OT_ENGINE_INT8_MODELS="$2"; else DESCRIBE_INT8="$2"; fi
             shift 2
+            ;;
+        --no-streaming-models)
+            OT_ENGINE_STREAMING_MODELS=false
+            shift
+            ;;
+        --describe-streaming)
+            DESCRIBE_STREAMING=true
+            shift
             ;;
         -*)
             echo "download-models.sh: unknown option '$1'" >&2
@@ -163,29 +183,59 @@ resolve_engine_image() {
     echo "${image:-${DOCKERHUB_USERNAME:-davidamacey}/opentranscribe-engine:${tag:-latest}}"
 }
 
-# Engine sets whose licence the operator must accept (a manifest entry with an [acceptance] table,
-# e.g. the NVIDIA streaming model, plan D15) are optional and never pulled by default. `models list
-# --gated` prints `name<TAB>token<TAB>accepted|pending`; a set is pulled when it is already
-# accepted, named in OT_ENGINE_OPTIONAL_SETS (comma list, or `all`), or the operator answers y on a
-# terminal. The licence text is then shown by `ot-engine models pull`, which takes the typed word
-# `accept` on a terminal and otherwise only a token listed in OT_ACCEPT_LICENCES (comma list of
-# `<licence id>@<12 hex>`): nothing is implied, and the record goes to <models>/engine/licences/.
-# Prints the names of the sets that were pulled (stdout), progress goes to stderr.
+# Why the NVIDIA streaming models are not opted in here (empty: they are), from the environment or
+# the deployment's .env.
+streaming_off_reason() {
+    ot_streaming_off_reason \
+        "$(env_or_dotenv OT_ENGINE_STREAMING_MODELS "${OT_ENGINE_STREAMING_MODELS:-}")" \
+        "$(env_or_dotenv DEPLOYMENT_MODE "${DEPLOYMENT_MODE:-}")" \
+        "$(env_or_dotenv FORCE_CPU_MODE "${FORCE_CPU_MODE:-}")" \
+        "$(env_or_dotenv DETECTED_DEVICE "${DETECTED_DEVICE:-}")"
+}
+
+# What the automatic opt-in installs (licences, links, sizes), or why it installs nothing.
+describe_streaming_models() {
+    local off
+    off="$(streaming_off_reason)"
+    if [ -n "$off" ]; then
+        echo "NVIDIA streaming models for live transcription: not installed automatically ($off)."
+        return 0
+    fi
+    echo "NVIDIA streaming models for live transcription (opted in automatically):"
+    ot_streaming_describe "$REPO_ROOT/engine/models/manifest.toml" ||
+        echo "  $OT_STREAMING_OPTIN_SETS (sizes unknown: no model manifest in this install)"
+    echo "  Opt out: OT_ENGINE_STREAMING_MODELS=false in .env, or --no-streaming-models."
+}
+
+# Engine sets under their own licence (a manifest entry with an [acceptance] table, plan D15) are
+# optional for the engine. `models list --gated` prints `name<TAB>token<TAB>accepted|pending`; a set
+# is pulled when it is already accepted, opted in automatically (the NVIDIA streaming models,
+# scripts/lib/streaming-optin.sh), named in OT_ENGINE_OPTIONAL_SETS (comma list, or `all`), or the
+# operator answers y on a terminal. The licence is then shown by `ot-engine models pull`, which takes
+# `--accept-licence <token>` (the automatic opt-in, or a token listed in OT_ACCEPT_LICENCES, comma
+# list of `<licence id>@<12 hex>`) or the typed word `accept` on a terminal; the record goes to
+# <models>/engine/licences/. The list is read on fd 3, so the containers keep the script's stdin and
+# `-it` reaches the terminal. Prints the names of the sets that were pulled (stdout), progress goes
+# to stderr.
 pull_licensed_engine_sets() {
     local image="$1" models_dir="$2" name token state pulled=""
     local run=(docker run --rm -u "${CONTAINER_UID_GID:-1000:999}" -v "$models_dir:/models/engine"
         -e "OT_OPERATOR=$(id -un)" -e "OT_OPERATOR_HOST=$(hostname)")
-    local tty=() answer method="${OT_LICENCE_METHOD:-download_script}" gated
+    local tty=() answer method="${OT_LICENCE_METHOD:-download_script}" gated off
     # stderr, not stdout: stdout is captured by the caller (the names of the pulled sets).
     [ -t 0 ] && [ -t 2 ] && tty=(-it)
     gated="$("${run[@]}" "$image" models list --gated)" || return 1
-    while IFS=$'\t' read -r name token state _; do
+    off="$(streaming_off_reason)"
+    while IFS=$'\t' read -r -u 3 name token state _; do
         [ -n "$name" ] || continue
-        local chosen=false
-        if [ "$state" = accepted ]; then
+        local chosen=false auto=false
+        [ -z "$off" ] && ot_streaming_covered "$name" "$token" && auto=true
+        if [ "$state" = accepted ] || [ "$auto" = true ]; then
             chosen=true
         elif [[ ",${OT_ENGINE_OPTIONAL_SETS:-}," == *",$name,"* || "${OT_ENGINE_OPTIONAL_SETS:-}" == all ]]; then
             chosen=true
+        elif [ -n "$off" ] && ot_is_streaming_set "$name"; then
+            : # opted out, or this engine cannot run it: nothing to ask
         elif [ ${#tty[@]} -gt 0 ] && [ -z "${OPENTRANSCRIBE_UNATTENDED:-}" ]; then
             read -r -p "Download the optional model set '$name' (licence ${token%@*}; you will be shown it)? [y/N] " answer </dev/tty
             [[ "$answer" =~ ^[Yy]$ ]] && chosen=true
@@ -195,14 +245,21 @@ pull_licensed_engine_sets() {
             continue
         fi
         local flag=()
-        [[ ",${OT_ACCEPT_LICENCES:-}," == *",$token,"* ]] && flag=(--accept-licence "$token")
+        if [ "$auto" = true ] || [[ ",${OT_ACCEPT_LICENCES:-}," == *",$token,"* ]]; then
+            flag=(--accept-licence "$token")
+        fi
+        [ "$auto" = false ] || print_info "Engine set '$name': opted in automatically under the licence ${token%@*} (opt out: OT_ENGINE_STREAMING_MODELS=false or --no-streaming-models)" >&2
         "${run[@]}" ${tty[@]+"${tty[@]}"} -e HF_ENDPOINT -e HF_TOKEN "$image" models pull --set "$name" \
             --method "${method//_/-}" ${flag[@]+"${flag[@]}"} >&2 || {
-                print_error "Engine set '$name' needs its licence accepted: rerun on a terminal, or set OT_ACCEPT_LICENCES=$token" >&2
+                if [ "$auto" = true ]; then
+                    print_error "Engine set '$name' could not be pulled: re-run this script, or leave the streaming models out with OT_ENGINE_STREAMING_MODELS=false" >&2
+                else
+                    print_error "Engine set '$name' needs its licence accepted: rerun on a terminal, or set OT_ACCEPT_LICENCES=$token" >&2
+                fi
                 return 1
             }
         pulled="$pulled $name"
-    done <<<"$gated"
+    done 3<<<"$gated"
     echo "$pulled"
 }
 
@@ -450,6 +507,8 @@ main() {
     print_info "Provisioning: the engine's pinned model sets, and the NLTK corpora"
     print_warning "The engine models are several GB; this may take a while on a slow connection."
     echo ""
+    describe_streaming_models
+    echo ""
 
     OT_ENGINE_OPTIONAL_SETS=$(env_or_dotenv OT_ENGINE_OPTIONAL_SETS "${OT_ENGINE_OPTIONAL_SETS:-}")
     export OT_ENGINE_OPTIONAL_SETS
@@ -473,6 +532,10 @@ main() {
 # Run main function
 if [ -n "$DESCRIBE_INT8" ]; then
     int8_disclosure "$DESCRIBE_INT8"
+    exit 0
+fi
+if [ -n "$DESCRIBE_STREAMING" ]; then
+    describe_streaming_models
     exit 0
 fi
 main

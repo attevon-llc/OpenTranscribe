@@ -126,7 +126,7 @@ Pre-download models to avoid first-use delays:
 bash scripts/ops/download-models.sh         # source checkout
 ```
 
-Either fetches the whole set: the engine's pinned model sets (several GB, ungated: no Hugging Face account or token) and the NLTK corpora. See [Hardware Requirements](./hardware-requirements.md#model-cache) and, for airgapped hosts, [Offline Installation](./offline-installation.md).
+Either fetches the whole set: the engine's pinned model sets (several GB, ungated: no Hugging Face account or token) and the NLTK corpora. On a GPU deployment that includes the [NVIDIA streaming models](../features/local-transcription-models.md#the-streaming-models-are-installed-by-default), whose licences are accepted for you; `--no-streaming-models` leaves them out. See [Hardware Requirements](./hardware-requirements.md#model-cache) and, for airgapped hosts, [Offline Installation](./offline-installation.md).
 
 ### Step 5: Start OpenTranscribe
 

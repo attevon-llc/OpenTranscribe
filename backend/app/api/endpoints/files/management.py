@@ -15,14 +15,12 @@ from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_active_user
 from app.api.endpoints.files import bulk_actions
 from app.api.endpoints.files.crud import delete_media_file
-from app.api.endpoints.files.crud import get_media_file_by_id
 from app.api.endpoints.files.crud import get_media_file_by_uuid
 from app.api.hold_refusal import refuse_reprocess_if_held
 from app.core.enums import FileStatus
 from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.legal.processing_gate import require_processing_allowed_for_file
-from app.models.media import MediaFile
 from app.models.user import User
 from app.schemas.file_management import FileForceDeleteResponse
 from app.schemas.file_management import FileRecoveryResponse
@@ -225,18 +223,11 @@ def get_stuck_files(
     platform reach sees every file in scope. Another account's file is never listed. Pass the
     returned `next_cursor` as `cursor` until it is null.
     """
-
-    def readable_file(file_id: int) -> MediaFile | None:
-        try:
-            return get_media_file_by_id(
-                db, file_id, ctx.user.id, bypass=ctx.bypass, organization_id=ctx.org_id
-            )
-        except (HTTPException, DomainError):
-            return None
-
     page, next_cursor = list_stuck_files(
         db,
-        readable_file=readable_file,
+        bypass=ctx.bypass,
+        user_id=ctx.user.id,
+        organization_id=ctx.org_id,
         threshold_hours=threshold_hours,
         limit=limit,
         cursor=cursor,

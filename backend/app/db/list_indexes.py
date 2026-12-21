@@ -14,6 +14,7 @@ https://www.postgresql.org/docs/17/indexes-expressional.html
 
 from __future__ import annotations
 
+from app.core.enums import STUCK_CANDIDATE_STATUSES
 from app.db.concurrent_indexes import IndexSpec
 
 #: ``GET /files`` "mine" in its default sort, newest upload first.
@@ -53,6 +54,17 @@ TRASH_ORG = IndexSpec(
     where="deleted_at IS NOT NULL",
 )
 
+#: ``GET /files/management/stuck``: the files that may be stuck (``STUCK_CANDIDATE_STATUSES``),
+#: by key. Partial, so each holds only the unfinished files and a page walks from its cursor
+#: instead of reading and sorting the whole stuck set. The first serves a caller's own files (the
+#: owner is the leading key), the second a platform role that lists every owner's.
+_STUCK_STATUSES = ", ".join(f"'{s.value}'" for s in STUCK_CANDIDATE_STATUSES)
+_STUCK_WHERE = f"status IN ({_STUCK_STATUSES})"
+STUCK_USER = IndexSpec(
+    "ix_media_file_stuck_user_id", "media_file", ("user_id", "id"), where=_STUCK_WHERE
+)
+STUCK_ALL = IndexSpec("ix_media_file_stuck_id", "media_file", ("id",), where=_STUCK_WHERE)
+
 MEDIA_FILE_LIST_INDEXES = (
     GALLERY_USER_UPLOAD,
     GALLERY_USER_COMPLETED,
@@ -61,6 +73,8 @@ MEDIA_FILE_LIST_INDEXES = (
     GALLERY_USER_FILE_SIZE,
     TRASH_USER,
     TRASH_ORG,
+    STUCK_USER,
+    STUCK_ALL,
 )
 
 #: ``GET /chat/conversations``: most recently active first. The expression must be the one the

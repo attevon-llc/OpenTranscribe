@@ -60,6 +60,16 @@ SPECS = {
         "CREATE INDEX CONCURRENTLY ix_media_file_trash_org "
         "ON media_file (organization_id, deleted_at, id) WHERE deleted_at IS NOT NULL",
     ),
+    list_indexes.STUCK_USER: (
+        MediaFile,
+        "CREATE INDEX CONCURRENTLY ix_media_file_stuck_user_id ON media_file (user_id, id) "
+        "WHERE status IN ('pending', 'processing', 'error', 'orphaned')",
+    ),
+    list_indexes.STUCK_ALL: (
+        MediaFile,
+        "CREATE INDEX CONCURRENTLY ix_media_file_stuck_id ON media_file (id) "
+        "WHERE status IN ('pending', 'processing', 'error', 'orphaned')",
+    ),
     list_indexes.CHAT_CONVERSATION_RECENCY: (
         ChatConversation,
         "CREATE INDEX CONCURRENTLY ix_chat_conversation_user_recency "
@@ -102,6 +112,20 @@ def test_each_index_is_scope_then_sort_then_id_and_the_model_declares_it(spec):
     assert spec.name in {i.name for i in cast(Table, model.__table__).indexes}
 
 
+@pytest.mark.parametrize(
+    "spec",
+    [spec for spec in {**SPECS} if spec.where],
+    ids=lambda s: s.name,
+)
+def test_the_model_declares_the_same_partial_predicate_as_the_spec(spec):
+    """The runner builds the spec's DDL; the model declaration must carry the same predicate text,
+    or a database built from one and a schema compared against the other drift apart."""
+    model, _sql = SPECS[spec]
+    index = next(i for i in cast(Table, model.__table__).indexes if i.name == spec.name)
+    declared = index.dialect_options["postgresql"]["where"]
+    assert str(declared) == spec.where
+
+
 def test_the_speaker_index_holds_exactly_the_expression_the_list_sorts_on():
     from sqlalchemy.dialects import postgresql
 
@@ -139,6 +163,8 @@ def test_the_runner_builds_every_list_index():
         list_indexes.GALLERY_USER_FILE_SIZE,
         list_indexes.TRASH_USER,
         list_indexes.TRASH_ORG,
+        list_indexes.STUCK_USER,
+        list_indexes.STUCK_ALL,
     }
 
 

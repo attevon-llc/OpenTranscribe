@@ -16,6 +16,7 @@ import pytest
 
 from app.api.endpoints.files import management
 from app.models.media import MediaFile
+from app.models.transcript_segment import TranscriptSegment
 from app.schemas.file_management import FileForceDeleteResponse
 from app.schemas.file_management import FileRecoveryResponse
 from app.schemas.file_management import StuckFilesRecoveryResponse
@@ -254,8 +255,11 @@ def test_a_stuck_listing_changes_no_row(
         active_task_id="finished-task",
         task_last_update=datetime.now(UTC) - timedelta(hours=9),
     )
-    monkeypatch.setattr(stuck_file_recovery, "_celery_state", lambda _file: "SUCCESS")
-    monkeypatch.setattr(stuck_file_recovery, "_has_transcript", lambda _db, _id: True)
+    db_session.add(
+        TranscriptSegment(media_file_id=finished.id, start_time=0.0, end_time=1.0, text="done")
+    )
+    db_session.commit()
+    monkeypatch.setattr(stuck_file_recovery, "celery_task_state", lambda _file: "SUCCESS")
 
     for _ in range(2):
         response = client.get(_STUCK, params={"limit": 100}, headers=user_token_headers)

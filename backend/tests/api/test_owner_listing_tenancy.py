@@ -264,16 +264,9 @@ def test_request_recovery_passes_the_active_tenant(client, world, monkeypatch):
 
 
 @pytest.mark.parametrize(("relation", "stamped", "visible"), RELATIONS)
-def test_stuck_file_listing_follows_the_active_tenant(
-    client, world, monkeypatch, relation, stamped, visible
-):
-    from app.services.jobs import stuck_file_listing
-
+def test_stuck_file_listing_follows_the_active_tenant(client, world, relation, stamped, visible):
     w = world
     stuck = _mk_file(w.db, w.alice, _row_org(w, stamped), status=FileStatus.PROCESSING)
-    monkeypatch.setattr(
-        stuck_file_listing, "check_for_stuck_files", lambda db, hours, *, repair: [stuck.id]
-    )
 
     with _acting_as(w.alice, _acting_org(w, relation)):
         response = client.get("/api/files/management/stuck")

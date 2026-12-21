@@ -13,11 +13,10 @@ equivalent -- see below):
   ``_apply_successful_login`` and its ``_check_and_record_attempt_memory`` duplicate
   gate nothing but ``logger.info``; the resets below them run unconditionally
   either way). Not tested here — asserting log text breaks on every reword.
-* **2 equivalent**:
-  - ``_cas_write``'s ``expected or ""`` → ``expected or "XXXX"``. ``_decode_stored``
-    (this file's ``TestDecodeStored``) only ever returns ``None`` or a non-empty
-    string, so ``expected`` is never a falsy-but-not-``None`` value; the mutated
-    fallback literal is dead on arrival and no test can reach it.
+* **1 equivalent** (a second, ``_cas_write``'s ``expected or ""`` → ``"XXXX"``
+  (``x__cas_write__mutmut_8``), was listed here as unreachable; it is not: with
+  ``expected=None`` the literal IS sent as ``ARGV[1]``, which today's script ignores on
+  the expect-missing branch. ``TestCasWriteArguments`` pins the protocol instead):
   - ``_check_and_record_attempt_memory``'s expiry-reset
     ``record.first_failed_attempt = now.isoformat()`` → ``None``
     (``x__check_and_record_attempt_memory__mutmut_18``). First classified real and
@@ -188,6 +187,47 @@ class TestGetCasScript:
         assert script_a != script_b, (
             "reusing store A's script for store B would write through the wrong client"
         )
+
+
+# ── _cas_write: the ARGV vector the Lua script reads ──────────────────────────────
+
+
+class TestCasWriteArguments:
+    """Consequence prevented: an "expect missing" write that carries a stale expected value.
+
+    ``_CAS_LUA`` reads ``ARGV[1]`` (the expected value) only when ``ARGV[4]`` is ``"0"``, so today
+    a create-if-missing write with any ``ARGV[1]`` behaves the same. The protocol is still that a
+    missing key is sent as the empty value: a script change that compares ``ARGV[1]`` on that
+    branch (or drops the redundant flag) would turn a stray literal there into every first failed
+    login being rejected as a conflict. Pins ``_cas_write``'s ``expected or ""`` fallback.
+    """
+
+    @staticmethod
+    def _recorded_args(expected: str | None) -> list[Any]:
+        calls: list[list[Any]] = []
+
+        def script(*, keys: list[str], args: list[Any]) -> list[Any]:
+            calls.append(args)
+            return [1, ""]
+
+        record = lockout.LockoutRecord(identifier="argv@example.com", failed_attempts=1)
+        written, current = lockout._cas_write(script, "lockout:argv", expected, record)
+        assert (written, current) == (True, None)
+        assert len(calls) == 1
+        return calls[0]
+
+    def test_an_absent_record_is_sent_as_an_empty_expected_value(self) -> None:
+        args = self._recorded_args(None)
+
+        assert args[0] == ""
+        assert args[3] == "1"
+
+    def test_a_present_record_is_sent_verbatim_with_the_match_flag(self) -> None:
+        args = self._recorded_args('{"identifier": "argv@example.com"}')
+
+        assert args[0] == '{"identifier": "argv@example.com"}'
+        assert args[3] == "0"
+        assert args[2] == lockout._record_ttl_seconds()
 
 
 # ── _record_ttl_seconds / _save_record: the TTL that keeps a lockout durable ──────

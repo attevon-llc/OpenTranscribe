@@ -649,6 +649,31 @@
       "bound": 10.0,
       "why": "The speed experiments design notes row E-9: the smallest seconds of speech whose top-1 matching accuracy is no lower than at 40 s (vendor_sim/score.py curve), against the provisional 10 s a stored vendor-turn voiceprint needs; read on xs8, wider sets are reported"
     },
+    "lite.device.min_cosine": {
+      "metric": "pair_min_cosine", "family": "voiceprint", "direction": "higher_is_better",
+      "bound": 0.999,
+      "why": "Lite parity row L-1, fixed 2026-12-20 before any run: the lite engine's CPU Embed (leg B) against the GPU engine's Embed (leg A2) over the same windows of the same diarizer turns, same system speaker, speakers of at least 30 s on xs8. Only the device and its kernels differ (the GPU leg runs the card profile's TF32, measured against FP32 at cosine 0.9999975 in row S4), so the bar is the 0.999 the S4 row used for TF32. docs/results/benchmarks/v080/lite-parity/README.md"
+    },
+    "lite.pair.min_cosine": {
+      "metric": "pair_min_cosine", "family": "voiceprint", "direction": "higher_is_better",
+      "bound": 0.75,
+      "why": "Lite parity rows L-2 and L-5, fixed 2026-12-20 before any run: the lowest cosine between a speaker's GPU voiceprint (leg A, the diarizer centroid a full install stores) and the same speaker's lite voiceprint (leg B: CPU Embed over A's turns; legs C: CPU Embed over simulated vendor turns) must reach the app's auto-accept band, SPEAKER_CONFIDENCE_HIGH 0.75 (backend/app/core/constants/speaker_matching.py); speakers of at least 30 s on xs8. The distribution (p1, mean, every pair) is reported in the same file"
+    },
+    "lite.pair.diff_max": {
+      "metric": "sep_diff_max", "family": "voiceprint", "direction": "lower_is_better",
+      "bound": 0.7499,
+      "why": "Lite parity rows L-3 and L-6, fixed 2026-12-20 before any run: the highest cosine between a GPU voiceprint and a lite voiceprint of a DIFFERENT participant (any recording of xs8, at least 30 s, mapping purity at least 0.7) stays below the auto-accept band (the app accepts at >= 0.75, so the bound is the largest value below it at four decimals). Read only beside its control, lite.control.diff_max"
+    },
+    "lite.control.diff_max": {
+      "metric": "sep_diff_max", "family": "voiceprint", "direction": "lower_is_better",
+      "bound": 0.7499,
+      "why": "Lite parity control, fixed 2026-12-20 before any run: the same different-participant bar inside the GPU space alone (leg A against itself, space.py separation). If the control fails, two participants of the corpus already meet the auto-accept band on a full install, and a lite.pair.diff_max failure on the same pair is recorded as inconclusive, not as a lite defect"
+    },
+    "lite.decisions.mismatches": {
+      "metric": "decision_mismatches", "family": "voiceprint", "direction": "lower_is_better",
+      "bound": 0,
+      "why": "Lite parity rows L-4 and L-7, fixed 2026-12-20 before any run: enrol each xs8 participant from the other meetings with one path and query the held-out meeting with the other (space.py decisions over the GPU path and one lite path, every ordered pair: a GPU-built library queried by lite, and the reverse); the top-1 identity and its band (HIGH 0.75, MEDIUM 0.50) must be identical for every query"
+    },
     "cluster.b3.bcubed_precision": {
       "metric": "bcubed_precision", "family": "cluster", "direction": "higher_is_better",
       "max_delta_abs": 0.0, "baseline": "docs/results/benchmarks/v080/bank/scores_cluster_b3_v070_native.json#bcubed_precision",

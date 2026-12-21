@@ -4084,6 +4084,7 @@ backend/tests/unit/tooling/test_lib_sourced_paths_resolve.py	keep	keep	-	-	-	kee
 backend/tests/unit/tooling/test_license_gate_cargo_policy.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_license_gates_deny.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_lite_dockerfile_parity.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_lite_parity.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_lite_requirements_parity.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_manager_layout_migration.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_manager_verifier_bootstrap.py	keep	keep	-	-	-	keep	-

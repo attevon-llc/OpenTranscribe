@@ -121,6 +121,10 @@ scripts/audit_tests/selftest_cases.py	scripts/guards/audit_tests/selftest_cases.
 scripts/audit_tests/status.py	scripts/guards/audit_tests/status.py	move	ROOT-3	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/audit_tests/vacuous.py	scripts/guards/audit_tests/vacuous.py	move	ROOT-3	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/bench-transcript-document.py	scripts/bench/bench-transcript-document.py	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/bench/lite_parity/__init__.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+scripts/bench/lite_parity/find_key.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+scripts/bench/lite_parity/plan_items.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+scripts/bench/lite_parity/run-lite-parity.sh	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/bench/perf/engine-vram-sample.sh	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/bench/v070-oracle/pytest-requirements.txt	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/bench_common.py	scripts/bench/bench_common.py	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)

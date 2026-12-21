@@ -36,7 +36,9 @@ case "$*" in
     *"models list"*) echo vad ;;
     *"models pull --set "*)
         line="$*"; name="${line##*models pull --set }"; name="${name%% *}"
-        mkdir -p "$engine/$name/rev1" && echo weights > "$engine/$name/rev1/model.safetensors" ;;
+        rev="$(sed -n "/^\[sets\.$name\]$/,/^revision/s/^revision = \"\(.*\)\"$/\1/p" "$MANIFEST")"
+        rev="${FAKE_REVISION:-$rev}"
+        mkdir -p "$engine/$name/$rev" && echo weights > "$engine/$name/$rev/model.safetensors" ;;
     *"models verify"*) echo '{}' > "$engine/engine-provision.json" ;;
 esac
 """
@@ -50,6 +52,7 @@ def _build(
     (repo / "scripts" / "ops").mkdir(parents=True)
     shutil.copy(REPO_ROOT / "scripts/ops/download-models.sh", repo / "scripts" / "ops")
     (repo / "scripts" / "lib").symlink_to(REPO_ROOT / "scripts/lib")
+    (repo / "engine").symlink_to(REPO_ROOT / "engine")
     (repo / ".env").write_text(dotenv)
     (repo / "models" / "nltk_data" / "tokenizers" / "punkt_tab").mkdir(parents=True)
     (tmp_path / "package" / "models" / "engine").mkdir(parents=True)
@@ -84,6 +87,7 @@ def _build(
             "PATH": f"{bin_dir}:/usr/bin:/bin",
             "HOME": str(tmp_path),
             "DOCKER_LOG": str(tmp_path / "docker.log"),
+            "MANIFEST": str(REPO_ROOT / "engine/models/manifest.toml"),
             "PACKAGE_DIR": str(tmp_path / "package"),
             "BUILD_DIR": str(tmp_path / "build"),
             "OT_ENGINE_IMAGE": "img",
@@ -114,10 +118,18 @@ def test_a_built_package_holds_the_two_streaming_sets(tmp_path: Path) -> None:
         ("DEPLOYMENT_MODE=lite\n", {}),
         ("FORCE_CPU_MODE=true\n", {}),
         ("DETECTED_DEVICE=cpu\n", {}),
+        ("DETECTED_DEVICE=mps\n", {}),
         ("", {"FORCE_CPU_MODE": "true"}),
         ("", {"OT_ENGINE_STREAMING_MODELS": "0"}),
     ],
-    ids=["dotenv-lite", "dotenv-force-cpu", "dotenv-cpu-device", "env-force-cpu", "not-false"],
+    ids=[
+        "dotenv-lite",
+        "dotenv-force-cpu",
+        "dotenv-cpu-device",
+        "dotenv-mps-device",
+        "env-force-cpu",
+        "not-false",
+    ],
 )
 def test_sets_left_out_for_any_reason_but_false_stop_the_build_before_it_downloads(
     tmp_path: Path, dotenv: str, env: dict[str, str]
@@ -125,7 +137,16 @@ def test_sets_left_out_for_any_reason_but_false_stop_the_build_before_it_downloa
     proc = _build(tmp_path, dotenv, env)
     assert proc.returncode != 0, proc.stdout
     assert "would be left out of this package" in proc.stderr, proc.stdout + proc.stderr
+    assert dotenv.strip() in proc.stdout, "the refusal does not name this cause"
     assert not (tmp_path / "docker.log").exists(), "the build went on to the models"
+
+
+@pytest.mark.unit
+def test_the_build_page_names_every_setting_that_stops_the_build() -> None:
+    page = REPO_ROOT / "docs-site/docs/installation/offline-building-package.md"
+    text = page.read_text(encoding="utf-8")
+    for cause in ("lite", "FORCE_CPU_MODE=true", "DETECTED_DEVICE=cpu", "DETECTED_DEVICE=mps"):
+        assert cause in text, cause
 
 
 @pytest.mark.unit
@@ -146,6 +167,14 @@ def test_an_explicit_false_builds_a_package_without_them(tmp_path: Path) -> None
 def test_sets_the_downloader_never_delivers_fail_the_build(tmp_path: Path) -> None:
     """The last line of defence: whatever the reason, the package itself is checked."""
     proc = _build(tmp_path, env={"FAKE_NO_GATED_SETS": "1"})
+    assert proc.returncode != 0, proc.stdout
+    assert "lacks the NVIDIA streaming model set(s)" in proc.stderr, proc.stdout + proc.stderr
+
+
+@pytest.mark.unit
+def test_weights_of_another_revision_than_the_manifest_pins_fail_the_build(tmp_path: Path) -> None:
+    """The engine loads the pinned revision only; an older one in the cache is not the model."""
+    proc = _build(tmp_path, env={"FAKE_REVISION": "0" * 40})
     assert proc.returncode != 0, proc.stdout
     assert "lacks the NVIDIA streaming model set(s)" in proc.stderr, proc.stdout + proc.stderr
 

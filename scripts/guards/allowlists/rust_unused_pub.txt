@@ -278,7 +278,6 @@ ot-whisper::lane::device::Launch	1	public-signature: named by the signature of `
 ot-whisper::lane::driver::Advance	1	public-signature: named by the signature of `WhisperLane::<D, T>::advance`; rustc private_interfaces rejects pub(crate)
 ot-whisper::lane::driver::Rejected	1	public-signature: named by the signature of `WhisperLane::<D, T>::admit`; rustc private_interfaces rejects pub(crate)
 ot-whisper::lane::gate::Gate	1	public-signature: named by the signature of `WhisperLane::<D, T>::advance` and `Transcriber::<D, S, T>::step` (+1 more); rustc private_interfaces rejects pub(crate)
-ot-whisper::lane::host::stepper::RowOut	1	public-signature: named by the signature of `<CpuStepper<'_> as RowStepper>::step_rows` and `RowStepper::step_rows`; rustc private_interfaces rejects pub(crate)
 ot-whisper::mel::WindowFrames	1	public-signature: named by the signature of `PadMode::frames`; rustc private_interfaces rejects pub(crate)
 ot-whisper::mel::device::MelScratch	1	public-signature: named by the signature of `DeviceMel::scratch` and `DeviceMel::run`; rustc private_interfaces rejects pub(crate)
 ot-whisper::parity::tokens::TokenAgreement	1	public-signature: named by the signature of `ScoreReport::add_token_agreement` and `compare_tokens`; rustc private_interfaces rejects pub(crate)

@@ -45,6 +45,8 @@ class AssemblyTarget:
     end_reason: str | None
     storage_path: str
     archive: dict[str, Any] | None
+    #: The file is under takedown: nothing is assembled or started until its release (D-046).
+    quarantined: bool = False
 
 
 def assembly_target(db: Session, session_uuid: uuid_pkg.UUID) -> AssemblyTarget | None:
@@ -59,13 +61,14 @@ def assembly_target(db: Session, session_uuid: uuid_pkg.UUID) -> AssemblyTarget 
             LiveSession.end_reason,
             MediaFile.storage_path,
             LiveSession.archive,
+            MediaFile.is_quarantined,
         )
         .join(MediaFile, MediaFile.id == LiveSession.media_file_id)
         .where(LiveSession.uuid == session_uuid)
     ).one_or_none()
     if row is None:
         return None
-    session_id, file_id, user_id, file_uuid, state, reason, storage_path, archive = row
+    session_id, file_id, user_id, file_uuid, state, reason, storage_path, archive, held = row
     return AssemblyTarget(
         int(session_id),
         int(file_id),
@@ -75,6 +78,7 @@ def assembly_target(db: Session, session_uuid: uuid_pkg.UUID) -> AssemblyTarget 
         reason,
         str(storage_path or ""),
         dict(archive) if archive else None,
+        bool(held),
     )
 
 
@@ -164,7 +168,9 @@ def pending_assemblies(db: Session, file_uuids: Sequence[uuid_pkg.UUID]) -> list
 
     The files a hold freezes are left out: the assembly is not a content change (it creates the
     recording), but a held file's parts are kept untouched until the hold is released, and the
-    next tick picks the session up then.
+    next tick picks the session up then. A quarantined file is left out too (D-046): the
+    assembly would write a recording object carrying no quarantine tag and start a batch pass;
+    ``takedown.release_restart`` queues it on release.
     """
     if not file_uuids:
         return []
@@ -178,6 +184,7 @@ def pending_assemblies(db: Session, file_uuids: Sequence[uuid_pkg.UUID]) -> list
             func.coalesce(LiveSession.end_reason, "") != "revoked",
             func.coalesce(MediaFile.storage_path, "") == "",
             not_held_pred(),
+            ~MediaFile.is_quarantined,
         )
     )
     return [

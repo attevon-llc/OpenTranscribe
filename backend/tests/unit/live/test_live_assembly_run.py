@@ -252,3 +252,13 @@ def test_a_failed_parts_delete_does_not_stop_the_batch_pass(monkeypatch) -> None
         delete_parts=refuse,
     )
     assert result == run_mod.ASSEMBLED and rig.dispatched == [FILE]
+
+
+def test_a_file_under_takedown_is_not_assembled_and_keeps_its_parts(monkeypatch) -> None:
+    """D-046: no new recording object (it would carry no quarantine tag) and no batch pass; the
+    parts stay for the release, which queues the assembly again."""
+    rig = _Rig(monkeypatch, _target(quarantined=True))
+
+    assert rig.run() == run_mod.UNDER_TAKEDOWN
+    assert rig.events == []
+    assert rig.dispatched == [] and rig.merged == [] and rig.failed == []

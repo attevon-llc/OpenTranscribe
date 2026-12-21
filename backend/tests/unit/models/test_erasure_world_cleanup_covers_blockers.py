@@ -56,6 +56,8 @@ def passes_run(monkeypatch) -> list[int]:
     monkeypatch.setattr(world_module, "_db", _Recorder)
     monkeypatch.setattr("app.services.opensearch_service.get_opensearch_client", lambda: None)
     monkeypatch.setattr(world_module, "delete_user_rows", lambda _db, user_id: ran.append(user_id))
+    # The hold release reads the database (covered by integration/test_throwaway_account_cleanup).
+    monkeypatch.setattr(world_module, "release_holds_of", lambda _db, _ids: None)
     return ran
 
 

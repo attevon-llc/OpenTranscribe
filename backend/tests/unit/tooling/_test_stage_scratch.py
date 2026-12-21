@@ -130,6 +130,7 @@ def scratch_stage(tmp_path: Path, stage_text: str | None = None) -> Path:
     lib = root / "scripts" / "lib"
     for name in (
         "model-cache-dir.sh",
+        "fresh-stack-claim.sh",
         "gpu-slots.sh",
         "gpu_slots.py",
         "port-blocks.sh",

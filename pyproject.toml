@@ -213,6 +213,7 @@ module = [
     "media_matrix.*",
     "media_player.*",
     "meeteval.*",
+    "mock_llm_actions.*",
     "navigation_retry.*",
     "nlp_to_rttm.*",
     "oracle_common.*",

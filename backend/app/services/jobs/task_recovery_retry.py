@@ -87,12 +87,16 @@ class TaskRecoveryRetryMixin:
         priority, so an automatically retried file runs ahead of submissions that
         arrived after it.
 
+        A file under takedown is not dispatched (D-046): it stays as the caller left it
+        (PENDING, recorded in ``pre_quarantine_status``) and ``release_file`` starts it on
+        release. That deferral counts as scheduled, so no caller marks the file failed.
+
         Args:
             media_file_id: ID of the media file to retry
             countdown: Seconds to hold the retry before it starts (backoff)
 
         Returns:
-            bool: True if retry was scheduled successfully
+            bool: True if retry was scheduled successfully, or deferred until release
         """
         try:
             with self._session_scope() as db:
@@ -100,6 +104,12 @@ class TaskRecoveryRetryMixin:
                 if not media_file:
                     logger.error(f"File {media_file_id} not found for retry")
                     return False
+                if media_file.is_quarantined:
+                    logger.info(
+                        f"Retry of file {media_file_id} deferred: it is under takedown, and "
+                        "its release starts it"
+                    )
+                    return True
 
                 file_uuid = str(media_file.uuid)
                 source_url = str(media_file.source_url) if media_file.source_url else None

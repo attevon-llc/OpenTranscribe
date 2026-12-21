@@ -547,3 +547,54 @@ def test_the_health_check_never_redispatches_a_dead_run_of_a_cancelled_file(
     assert dispatched == []
     assert _reload(db_session, Task, run.id).status == "in_progress"
     assert _reload(db_session, MediaFile, media_file.id).status == FileStatus.CANCELLING
+
+
+# =============================================================================
+# A run of a file under takedown is retired, never re-dispatched by a sweep (D-046)
+# =============================================================================
+def _quarantined_run(db, user):
+    media_file = _file(
+        db,
+        user,
+        status=FileStatus.QUARANTINED,
+        is_quarantined=True,
+        pre_quarantine_status=FileStatus.PROCESSING.value,
+    )
+    return media_file, _run(db, user, media_file)
+
+
+def test_the_health_check_parks_a_dead_run_of_a_quarantined_file(
+    db_session, normal_user, fake_redis, notifications, dispatched, policy_db
+):
+    """Retired and left PENDING: release restores it and starts it (takedown.release_restart)."""
+    media_file, run = _quarantined_run(db_session, normal_user)
+
+    assert TaskRecoveryService(config=CONFIG).recover_stuck_task(db_session, run) is True
+
+    assert dispatched == []
+    assert _reload(db_session, Task, run.id).status == "failed"
+    stored = _reload(db_session, MediaFile, media_file.id)
+    assert stored.is_quarantined is True
+    assert stored.status == FileStatus.QUARANTINED
+    assert stored.pre_quarantine_status == FileStatus.PENDING.value
+    assert notifications["error"] == []
+    # Parking spends no infrastructure requeue: nothing about the file was wrong.
+    assert fake_redis.zscore(INFRA_REQUEUES_KEY, str(media_file.uuid)) is None
+
+
+def test_an_overrun_run_of_a_quarantined_file_is_parked_not_retried(
+    db_session, normal_user, fake_redis, notifications, dispatched, policy_db
+):
+    from app.services.transcription.transcription_retry import RunOutcome
+    from app.services.transcription.transcription_retry import recover_overrun_run
+
+    media_file, run = _quarantined_run(db_session, normal_user)
+
+    assert recover_overrun_run(db_session, run) == RunOutcome.PARKED
+
+    assert dispatched == []
+    assert _reload(db_session, Task, run.id).status == "failed"
+    stored = _reload(db_session, MediaFile, media_file.id)
+    assert stored.status == FileStatus.QUARANTINED
+    assert stored.pre_quarantine_status == FileStatus.PENDING.value
+    assert int(stored.retry_count or 0) == 0

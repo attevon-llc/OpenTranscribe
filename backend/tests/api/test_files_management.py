@@ -582,6 +582,36 @@ def test_cleanup_errors_name_a_file_by_uuid_and_echo_no_exception(
     assert "secret-internal-detail" not in response.text
 
 
+def test_recovering_a_file_under_takedown_is_a_409_not_a_500(
+    client, admin_token_headers, admin_user, db_session
+):
+    """A deliberate refusal (D-046 review S5): only an administrator exempt from quarantine
+    concealment reaches it, and it must read as a conflict with a takedown code."""
+    media_file = _make_file(
+        db_session,
+        admin_user,
+        file_status="quarantined",
+        is_quarantined=True,
+        pre_quarantine_status="pending",
+    )
+
+    response = client.post(f"/api/files/{media_file.uuid}/recover", headers=admin_token_headers)
+
+    assert response.status_code == status.HTTP_409_CONFLICT
+    assert response.json()["detail"]["error"] == "file_under_takedown"
+
+
+def test_the_bulk_recover_action_names_a_file_under_takedown(admin_user, db_session):
+    from app.api.endpoints.files.bulk_action_handlers import _handle_recover_action
+
+    media_file = _make_file(db_session, admin_user, file_status="quarantined", is_quarantined=True)
+
+    result = _handle_recover_action(db_session, str(media_file.uuid), int(media_file.id))
+
+    assert result.success is False
+    assert result.error == "FILE_UNDER_TAKEDOWN"
+
+
 @pytest.mark.parametrize(
     "method,path_suffix",
     [

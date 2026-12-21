@@ -47,6 +47,7 @@ def fake_repo(tmp_path: Path) -> Path:
         f'#!/bin/bash\necho "opentr $*" >> "{log}"\n'
         f'claim="{root}/.release/.fresh-claims/otfresh-pki.run-id"\n'
         f'[[ "$1" == start && -f "$claim" ]] && echo "claimed-at-start $(cat "$claim")" >> "{log}"\n'
+        '[[ "$1" == start ]] && echo "start-flower-len ${#FLOWER_PASSWORD}" >> "' + str(log) + '"\n'
         '[[ "$1" == start && -n "${STUB_START_FAIL:-}" ]] && exit 1\nexit 0\n',
     )
     _write(
@@ -67,7 +68,8 @@ def fake_repo(tmp_path: Path) -> Path:
     # told to refuse, so the leg's own ordering and cleanup can be driven.
     _write(
         root / "scripts" / "lib" / "stack-target.sh",
-        f"""st_require_prestart() {{ echo "prestart $*" >> "{log}"; [[ -z "${{STUB_PRESTART_FAIL:-}}" ]]; }}
+        f"""st_require_prestart() {{ echo "prestart $*" >> "{log}"; [[ -z "${{STUB_PRESTART_FAIL:-}}" ]] &&
+    {{ [[ -z "${{STUB_NO_ENV_FLOWER:-}}" || -n "${{FLOWER_PASSWORD:-}}" || "$*" != *env:FLOWER_PASSWORD* ]]; }}; }}
 st_target() {{ echo "target $*" >> "{log}"; ST_PROJECT=stub; }}
 st_require() {{ echo "require $*" >> "{log}"; [[ -z "${{STUB_REQUIRE_FAIL:-}}" ]]; }}
 """,
@@ -183,6 +185,34 @@ def test_missing_prerequisites_refuse_before_the_image_build(fake_repo: Path) ->
     calls = _calls(fake_repo)
     assert "prestart env:FLOWER_PASSWORD asset:nginx-ssl" in calls, calls
     assert not any(c.startswith("opentr start") for c in calls), calls
+
+
+def test_a_missing_flower_password_gets_a_generated_one_for_the_throwaway_stack(
+    fake_repo: Path,
+) -> None:
+    """Pre-flight R7: with FLOWER_PASSWORD in neither the environment nor .env the leg refused
+    (rc 3). Its stack is a throwaway fresh deployment, so it generates its own test value."""
+    env = {k: v for k, v in os.environ.items() if k != "FLOWER_PASSWORD"}
+    full = {**env, "PATH": f"{fake_repo / 'stubs'}:{env['PATH']}", "STUB_NO_ENV_FLOWER": "1"}
+    proc = subprocess.Popen(
+        ["bash", str(fake_repo / "scripts" / "ops" / "pki" / LEG.name), "--yes"],
+        env=full,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
+    out, _ = proc.communicate(timeout=60)
+    assert proc.returncode == 0, out
+    calls = _calls(fake_repo)
+    assert "start-flower-len 32" in calls, calls
+    assert "prestart env:FLOWER_PASSWORD asset:nginx-ssl" in calls, calls
+
+
+def test_an_exported_flower_password_is_used_as_it_is(fake_repo: Path) -> None:
+    proc = _run(fake_repo, STUB_NO_ENV_FLOWER="1", FLOWER_PASSWORD="operator-set")
+    out, _ = proc.communicate(timeout=60)
+    assert proc.returncode == 0, out
+    assert "start-flower-len 12" in _calls(fake_repo)
 
 
 def test_an_unhealthy_or_stale_stack_is_a_precondition_failure_and_is_stopped(

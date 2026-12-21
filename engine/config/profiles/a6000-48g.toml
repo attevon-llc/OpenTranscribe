@@ -67,8 +67,12 @@ max_queue_delay_us = 0
 
 [models.whisper-large-v3-turbo]
 # PROVISIONAL, derived: pinned because this is a 24 GB class card whose budget holds every pinned
-# lease (Whisper turbo 1545 + 1307 MiB, its full lane), headroom, the arena and the live diarizer's copy. Awaits a measurement of
-# what pinning buys on this card.
+# lease (the Whisper slot 1545 + 1307 MiB, its full lane), headroom, the arena, the live diarizer's
+# copy and the lazy Parakeet v3 (1200 + 2580 MiB) once it loads. The one offline recognition model
+# pinned (owner ruling D-061, 2026-12-21): every job reads the slot (language identification before
+# a Parakeet route, translation, the languages Parakeet lacks); Parakeet loads on its first job and
+# is evicted when idle. Committed: 12186 of the 47620 MiB budget, 15966 with Parakeet v3
+# loaded. Awaits a measurement of what pinning buys on this card.
 residency = "pinned"
 
 [models.whisper-large-v3-turbo.vram]
@@ -84,12 +88,6 @@ preferred_batch_sizes = [12]
 max_batch = 12
 # PROVISIONAL, derived: copied from the 3080 Ti (a file's windows arrive together).
 max_queue_delay_us = 0
-
-[models.parakeet-tdt-0_6b-v3]
-# PROVISIONAL, derived: pinned because this is a 24 GB class card whose budget holds every pinned
-# lease (Parakeet v3 1200 + 2580 MiB), headroom, the arena and the live diarizer's copy. Awaits a measurement of
-# what pinning buys on this card.
-residency = "pinned"
 
 [models.parakeet-tdt-0_6b-v3.vram]
 # PROVISIONAL, derived: copied from the 3080 Ti (the FP16 weights of the pinned bundle).
@@ -160,7 +158,6 @@ residency = "pinned"
 "models.parakeet-tdt-0_6b-v3.batching.max_batch" = "provisional"
 "models.parakeet-tdt-0_6b-v3.batching.max_queue_delay_us" = "provisional"
 "models.parakeet-tdt-0_6b-v3.batching.preferred_batch_sizes" = "provisional"
-"models.parakeet-tdt-0_6b-v3.residency" = "provisional"
 "models.parakeet-tdt-0_6b-v3.vram.weights_mb" = "provisional"
 "models.parakeet-tdt-0_6b-v3.vram.workspace_mb" = "provisional"
 "models.speakrs-community1.diar.max_files_per_unit" = "provisional"

@@ -119,9 +119,10 @@ def test_foreign_memory_is_part_of_the_lazy_stacks_reservation() -> None:
 
 
 def test_the_slot_size_follows_the_card_class() -> None:
-    """A card of 20 GiB or more runs a profile that pins every model; a smaller one loads lazily."""
+    """A card of 20 GiB or more pins the Whisper slot; a smaller one loads every model lazily."""
     a6000, ti = _gpus()[2], _gpus()[1]
-    # The engine's own validator, 2026-12-20 on the A6000: committed 15966 MB.
+    # The engine's own validator, 2026-12-20 on the A6000: committed 15966 MB, which is now the
+    # pinned set (12186) with the lazy Parakeet v3 (3780) loaded.
     assert gpu_slots.slot_mib(a6000, {}) == 16384 > 15966
     assert gpu_slots.slot_mib(ti, {}) == 12720
     l4 = gpu_slots.Gpu(3, "GPU-l4", 23034)

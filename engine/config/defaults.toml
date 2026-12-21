@@ -404,7 +404,10 @@ max_queue_size = 256
 live_open_max_batch = 1
 
 [models.parakeet-tdt-0_6b-v3]
-# "pinned" or "lazy"; lazy for the same reason as Whisper.
+# "pinned" or "lazy"; lazy for the same reason as Whisper, and on every shipped and derived
+# profile: one offline recognition model is resident (owner ruling D-061), and where one is pinned
+# it is the Whisper slot, which every job reads. Pin this one in the operator file (and set the
+# Whisper slot lazy) on a deployment that transcribes with Parakeet and wants it resident instead.
 residency = "lazy"
 # "scriptrs".
 backend = "scriptrs"

@@ -52,3 +52,29 @@ The `.en` builds' word starts are looser than the multilingual build of the same
 A class (`gpu.classes`, for example `light-small`) moves a light model into the main slot, which suits a small card or a CPU-only server. The engine then names the model it runs by its id (`whisper-small`) in each file's recorded model, its health report and its metrics. The class presets, including `vram-4g` for a 4 GB card (recognition only, no speaker detection on the same card), are described on the [Engine](../operations/engine-preview.md#classes-a-4-gb-budget-and-the-light-whisper-models) page; their lane and memory numbers are derived, not measured, and the engine logs a warning at start that names them.
 
 **CrisperWhisper** (`nyralabs/CrisperWhisper`, formerly `nyrahealth/CrisperWhisper`) is Large V3 fine-tuned by its authors for verbatim transcription: it keeps fillers (`[UM]`, `[UH]`), repetitions and false starts, and writes every space as a token of its own, so a pause between two words is timed and the next word starts where its speech starts. The engine runs it on the same runtime as the other Whisper models, timing words on the alignment heads its authors trained (its `generation_config.json`). Its licence is CC-BY-NC-4.0, **non-commercial use only**: it is offered on self-hosted deployments only (the hosted profile never lists it), its download asks you to acknowledge the licence, and the engine's set (`OT_ENGINE_OPTIONAL_SETS=whisper-crisperwhisper-native`) is pulled only after its licence is accepted (on a terminal, or with the token `models list --gated` prints in `OT_ACCEPT_LICENCES`). When you measure its word error rate, score with the Whisper text normaliser (`scripts/bench/score_asr_parity.py --normalizer whisper`), which drops bracketed fillers and hesitations on both sides; a plain comparison counts every verbatim filler and repetition as an error against references that leave them out.
+
+## Which model stays loaded
+
+One offline recognition model at most is pinned: loaded at start and never evicted. On the
+`a10g-24g`, `l4-24g` and `a6000-48g` profiles, and on a card the engine derives a profile for with
+22,000 MiB or more, it is the Whisper slot (`models.whisper-large-v3-turbo`, whichever model its
+`native.model` or a `light-*` class makes it serve). The smaller profiles pin none. Every other
+recognition model (Parakeet v3 and v2, and the Whisper models a job names on demand) is lazy: it
+loads on the first job that needs it, stays while jobs use it, and is given back once idle
+(`text.idle_evict_s`, 900 s) or when another model needs the room. The NVIDIA streaming model of
+live sessions keeps its own setting (`live.streaming.residency`, see
+[Live sessions](../operations/live-engine.md)).
+
+The Whisper slot is the pinned one because every file reads it: with the engine preference
+`auto`, Whisper identifies the language before a file goes to Parakeet, translates, and
+transcribes the languages Parakeet lacks. A lazy model costs its load on the first file after it
+was given back; on an RTX 3080 Ti (December 2026) `ot_engine_model_load_seconds` recorded 1.9 to
+2.5 s for large-v3-turbo (nine starts) and 1.0 and 4.3 s for Parakeet v3 (two starts).
+
+The pinned model is decided when the engine starts. A different model chosen in the settings
+applies from the next file without a restart, as a lazy model beside the slot. To make it the
+resident one, point the slot at it (a `light-*` class, or `native.model` and `native.dir` in the
+operator file) and restart the engine. To keep Parakeet resident instead, set
+`residency = "pinned"` under `[models.parakeet-tdt-0_6b-v3]` and `residency = "lazy"` under
+`[models.whisper-large-v3-turbo]` in the operator file (model tables cannot be set from the
+environment); `ot-engine config check` sums the pinned leases against the budget.

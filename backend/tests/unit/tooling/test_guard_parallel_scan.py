@@ -92,6 +92,12 @@ _CASES = [
         _ratchet_argv,
         ("_file_counts",),
     ),
+    _Case(
+        "check_status_writes.py",
+        _planted("backend/app", "def f(row):\n    row.status = 'done'\n"),
+        _ratchet_argv,
+        ("_file_writes",),
+    ),
 ]
 
 

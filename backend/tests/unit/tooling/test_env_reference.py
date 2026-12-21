@@ -91,7 +91,13 @@ def test_update_full_lists_admin_editable_env_lines_and_never_edits(tmp_path: Pa
     env = "LDAP_BIND_DN=cn=x\nPOSTGRES_PASSWORD=y\n"
     (tmp_path / ".env").write_text(env)
     func = extract_function(MANAGER, "update_report_admin_editable_env")
-    out = run_shell(f"BLUE= NC=\n{func}\nupdate_report_admin_editable_env", cwd=tmp_path)
+    # The manager runs under `set -e`, and .env lacks the last listed key: a report that ends on
+    # that key's failed test must not end the whole update.
+    out = run_shell(
+        f"set -e\nBLUE= NC=\n{func}\nupdate_report_admin_editable_env\necho update-continues",
+        cwd=tmp_path,
+    )
+    assert "update-continues" in out
     assert "LDAP_BIND_DN (Settings: authentication/ldap)" in out
     assert "POSTGRES_PASSWORD" not in out
     assert (tmp_path / ".env").read_text() == env

@@ -2219,7 +2219,9 @@ update_report_admin_editable_env() {
     local list=./scripts/lib/admin-editable-env.txt editable
     [ -f .env ] && [ -f "$list" ] || return 0
     editable=$(grep -v '^#' "$list" | while IFS=$'\t' read -r key page; do
-        [ -n "$key" ] && grep -qE "^${key}=" .env && echo "  • $key (Settings: $page)"
+        # `if`, not `&&`: the loop's status is its last command's, and under `set -e` a last key
+        # that .env does not set would end the whole update here, silently.
+        if [ -n "$key" ] && grep -qE "^${key}=" .env; then echo "  • $key (Settings: $page)"; fi
     done)
     if [ -n "$editable" ]; then
         echo ""

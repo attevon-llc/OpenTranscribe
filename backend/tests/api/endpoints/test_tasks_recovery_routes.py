@@ -439,3 +439,56 @@ def test_recovering_all_stuck_tasks_leaves_a_file_under_takedown_to_the_automati
     assert db_session.query(TaskModel).filter(TaskModel.id == task.id).one().status == (
         "in_progress"
     )
+
+
+def _trashed_stuck_transcription(db_session, normal_user) -> tuple[MediaFile, TaskModel]:
+    from datetime import UTC
+    from datetime import datetime
+    from datetime import timedelta
+
+    media_file = make_media_file(db_session, int(normal_user.id))
+    when = datetime.now(UTC) - timedelta(minutes=5)
+    media_file.deleted_at, media_file.purge_after = when, when + timedelta(days=30)
+    media_file.trash_origin = "user"
+    db_session.commit()
+    return media_file, _stuck_task(db_session, normal_user, media_file, task_type="transcription")
+
+
+def test_recovering_a_task_of_a_trashed_file_is_refused_and_changes_nothing(
+    client, db_session, admin_token_headers, normal_user
+):
+    """Owner ruling 2026-12-21: recovery skips trashed files; the restore puts them back."""
+    media_file, task = _trashed_stuck_transcription(db_session, normal_user)
+    dispatched, record = _record_dispatches()
+
+    with patch("app.tasks.transcription.dispatch_transcription_pipeline", record):
+        response = client.post(f"{RECOVER_TASK}/{task.id}", headers=admin_token_headers)
+
+    assert response.status_code == status.HTTP_409_CONFLICT
+    assert response.json()["detail"]["error"] == "file_in_trash"
+    assert dispatched == []
+    db_session.expire_all()
+    assert db_session.query(TaskModel).filter(TaskModel.id == task.id).one().status == (
+        "in_progress"
+    )
+
+
+def test_recovering_all_stuck_tasks_leaves_a_trashed_file_to_its_restore(
+    client, db_session, admin_token_headers, normal_user, monkeypatch
+):
+    from tests.unit.support._fake_liveness_redis import install_fake_redis
+
+    install_fake_redis(monkeypatch)
+    media_file, task = _trashed_stuck_transcription(db_session, normal_user)
+    dispatched, record = _record_dispatches()
+
+    with patch("app.tasks.transcription.dispatch_transcription_pipeline", record):
+        response = client.post("/api/tasks/recover-stuck-tasks", headers=admin_token_headers)
+
+    assert response.status_code == status.HTTP_200_OK
+    assert str(media_file.uuid) not in dispatched
+    assert response.json()["in_trash"] >= 1
+    db_session.expire_all()
+    assert db_session.query(TaskModel).filter(TaskModel.id == task.id).one().status == (
+        "in_progress"
+    )

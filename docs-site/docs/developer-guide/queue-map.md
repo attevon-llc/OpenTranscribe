@@ -15,7 +15,7 @@ the `small` row, the default written in its overlay.
 |---|---|---|---|---|---|---|---|---|
 | `gpu` | 2 | `celery-worker` | threads, 1 | `celery-worker-gpu-scaled` | none | `celery-worker` | threads, 1 | `detect_speaker_attributes_batch` 2100 s |
 | `download` | 7 | `celery-download-worker` | prefork, 5 | `celery-download-worker` | `celery-download-worker` | `celery-download-worker` | prefork, 8 | none of its own |
-| `cpu` | 45 | `celery-cpu-worker` | prefork, 8 | `celery-cpu-worker` | `celery-cpu-worker` | `celery-cpu-worker` | prefork, 4 | `detect_speaker_attributes` 660 s |
+| `cpu` | 46 | `celery-cpu-worker` | prefork, 8 | `celery-cpu-worker` | `celery-cpu-worker` | `celery-cpu-worker` | prefork, 4 | `detect_speaker_attributes` 660 s |
 | `nlp` | 8 | `celery-nlp-worker` | prefork, 4 | `celery-nlp-worker` | `celery-nlp-worker` | `celery-cpu-worker` | prefork, 4 | none of its own |
 | `embedding` | 3 | `celery-embedding-worker` | prefork, 1 | `celery-embedding-worker` | `celery-embedding-worker` | `celery-embedding-worker` | prefork, 1 | none of its own |
 | `utility` | 61 | `celery-cpu-worker` | prefork, 8 | `celery-cpu-worker` | `celery-cpu-worker` | `celery-cpu-worker` | prefork, 4 | `live.assemble_archive` 2100 s |
@@ -25,7 +25,7 @@ the `small` row, the default written in its overlay.
 | `voiceprint-upgrade` | 2 | `celery-cpu-worker` | prefork, 8 | `celery-cpu-worker` | `celery-cpu-worker` | `celery-cpu-worker` | prefork, 4 | none of its own |
 | `celery` | 0 | `celery-nlp-worker` | prefork, 4 | `celery-nlp-worker` | `celery-nlp-worker` | `celery-cpu-worker` | prefork, 4 | none of its own |
 
-133 routed tasks.
+134 routed tasks.
 
 ## `gpu`
 
@@ -88,6 +88,7 @@ the `small` row, the default written in its overlay.
 - `transcription.enrich_and_dispatch`
 - `transcription.postprocess`
 - `transcription.preprocess`
+- `transcription.restart_released_content`
 - `watch_source.stitch_and_import`
 
 ## `nlp`

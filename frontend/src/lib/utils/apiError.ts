@@ -71,9 +71,14 @@ function holdRefusalMessage(detail: unknown): string | null {
   return key ? get(t)(key) : null;
 }
 
-/** The translated sentence for a refusal whose ``detail.code`` the client knows, else null. */
+/**
+ * The translated sentence for a refusal whose stable code the client knows, else null. The code
+ * is `detail.code`, or `detail.error` for the refusals shaped like the legal-hold one (a file
+ * under takedown).
+ */
 function codedRefusalMessage(detail: unknown): string | null {
-  const code = (detail as { code?: unknown } | null | undefined)?.code;
+  const d = detail as { code?: unknown; error?: unknown } | null | undefined;
+  const code = d?.code ?? d?.error;
   if (typeof code !== 'string' || !Object.hasOwn(API_ERROR_CODE_KEYS, code)) return null;
   const key = API_ERROR_CODE_KEYS[code];
   return key ? get(t)(key) : null;

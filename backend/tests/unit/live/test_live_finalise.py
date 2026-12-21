@@ -5,6 +5,7 @@ no row carries a profile (issue #69). Real Postgres (``scripts/test/run-backend-
 from __future__ import annotations
 
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import select
@@ -135,6 +136,38 @@ def test_a_failed_hand_off_is_retried_by_the_next_session_ended(db_session, sess
     assert len(segments) == 2
 
 
+def test_a_legacy_archive_of_a_quarantined_file_is_tagged_and_starts_no_batch_pass(
+    db_session, session_row, monkeypatch
+) -> None:
+    """D-046: the engine wrote the object after the takedown tagged the file's objects, so it is
+    settled against the takedown, the session still ends with its draft, and the batch pass waits
+    for the release (the file records PENDING behind QUARANTINED)."""
+    from app.core.enums import FileStatus
+    from app.services.takedown import held_content
+
+    settled: list[str | None] = []
+
+    def _settle(snapshot: held_content.MediaSnapshot, read: object) -> SimpleNamespace:
+        settled.append(snapshot.storage_path)
+        return SimpleNamespace(complete=True)
+
+    monkeypatch.setattr(held_content, "settle_file", _settle)
+    media = db_session.get(MediaFile, session_row.media_file_id)
+    media.is_quarantined = True
+    media.pre_quarantine_status = FileStatus(media.status).value
+    media.status = FileStatus.QUARANTINED
+    db_session.commit()
+    rec = _Recorder()
+
+    assert finalise.finalise_session(db_session, session_row, _ended(), rec.ports()) is True
+
+    assert (rec.saved, rec.dispatched, settled) == (1, [], [KEY])
+    db_session.refresh(media)
+    assert (media.status, media.pre_quarantine_status) == (FileStatus.QUARANTINED, "pending")
+    db_session.refresh(session_row)
+    assert session_row.state == "ended"
+
+
 def test_no_archive_means_a_draft_and_no_batch_pass(db_session, session_row) -> None:
     rec = _Recorder()
     assert finalise.finalise_session(db_session, session_row, _ended(""), rec.ports()) is True
@@ -201,3 +234,39 @@ def test_a_failed_assembly_queue_is_retried_by_the_next_session_ended(
     assert session_row.state == "ending"
     assert finalise.finalise_session(db_session, session_row, _segmented(), ports) is True
     assert rec.assembled == [str(session_row.uuid)]
+
+
+def test_a_legacy_archive_of_a_trashed_file_waits_for_the_restore(
+    db_session, session_row, monkeypatch
+) -> None:
+    """Owner ruling 2026-12-21: recovery skips a trashed file, so its batch pass is not started;
+    the file records PENDING and the restore starts it. The trash keeps objects as they are."""
+    from datetime import UTC
+    from datetime import datetime
+    from datetime import timedelta
+
+    from app.core.enums import FileStatus
+    from app.services.takedown import held_content
+
+    settled: list[object] = []
+
+    def _settle(snapshot: object, read: object) -> SimpleNamespace:
+        settled.append(snapshot)
+        return SimpleNamespace(complete=True)
+
+    monkeypatch.setattr(held_content, "settle_file", _settle)
+    media = db_session.get(MediaFile, session_row.media_file_id)
+    when = datetime.now(UTC) - timedelta(minutes=5)
+    media.deleted_at, media.purge_after, media.trash_origin = (
+        when,
+        when + timedelta(days=30),
+        "user",
+    )
+    db_session.commit()
+    rec = _Recorder()
+
+    assert finalise.finalise_session(db_session, session_row, _ended(), rec.ports()) is True
+
+    assert (rec.saved, rec.dispatched, settled) == (1, [], [])
+    db_session.refresh(media)
+    assert media.status == FileStatus.PENDING

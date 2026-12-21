@@ -105,6 +105,29 @@ def enrich_and_dispatch(
         post_processing_status.report_plan(ref, plan, run_at=run_at)
 
 
+@celery_app.task(
+    name="transcription.restart_released_content",
+    base=OneShotTask,
+    priority=CPUPriority.SYSTEM,
+    ignore_result=True,
+)
+def restart_released_content(
+    file_id: int, file_uuid: str, user_id: int, media: bool = True
+) -> None:
+    """Queue again the per-file content work a takedown stood down, once its file is released.
+
+    Sent by ``takedown.release_restart`` for a released COMPLETED file (D-046). Redaction
+    detection (the owner's effective config decides, as after a transcript) and speaker
+    attribute detection (which hands on to LLM speaker identification under the owner's
+    switch) are queued here; the summary, topics with their auto-labels, speaker
+    identification, analytics and search indexing are the post-transcription sweep's, which
+    picks the file up again now that it is available.
+    """
+    _dispatch_redaction(file_id, user_id)
+    if media:
+        _dispatch_speaker_attributes(file_uuid, user_id, None)
+
+
 def _index_transcript(
     file_id: int, file_uuid: str, user_id: int, pipeline_task_id: str | None = None
 ) -> PostProcessingState:

@@ -20,11 +20,13 @@ from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.models.user import User
 from app.services.access.uuid_helpers import get_user_by_uuid
+from app.services.files.file_availability import is_unavailable
 from app.services.jobs.task_detection_service import task_detection_service
 from app.services.jobs.task_endpoint_queries import get_task
 from app.services.jobs.task_recovery_service import task_recovery_service
 from app.services.takedown.takedown_processing_hold import is_under_takedown
 from app.services.takedown.takedown_refusal import FileUnderTakedownError
+from app.services.trash.trash_refusal import FileInTrashError
 
 logger = logging.getLogger(__name__)
 
@@ -55,11 +57,16 @@ def recover_all_stuck_tasks(
         recovered_count = 0
         retried_count = 0
         under_takedown = 0
+        in_trash = 0
         retry_failures: list[dict[str, str]] = []
         for task in stuck_tasks:
             if is_under_takedown(task.media_file):
                 # Left to the health check, which parks it until release (D-046).
                 under_takedown += 1
+                continue
+            if task.media_file is not None and is_unavailable(task.media_file):
+                # In the trash: its restore puts it back in front of recovery.
+                in_trash += 1
                 continue
             # requeue=False: this endpoint dispatches the replacement itself, inline, so it
             # can report a failed dispatch (issue #906).
@@ -103,6 +110,7 @@ def recover_all_stuck_tasks(
             "total": len(stuck_tasks),
             "retried": retried_count,
             "under_takedown": under_takedown,
+            "in_trash": in_trash,
             "retry_failures": retry_failures,
             "message": (
                 f"Successfully recovered {recovered_count} of {len(stuck_tasks)} tasks"
@@ -266,6 +274,8 @@ def recover_task(
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
         if is_under_takedown(task.media_file):
             raise FileUnderTakedownError()
+        if task.media_file is not None and is_unavailable(task.media_file):
+            raise FileInTrashError()
 
         # Attempt recovery
         # requeue=False: the replacement is dispatched inline below, so the response can

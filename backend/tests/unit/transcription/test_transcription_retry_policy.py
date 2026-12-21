@@ -598,3 +598,69 @@ def test_an_overrun_run_of_a_quarantined_file_is_parked_not_retried(
     assert stored.status == FileStatus.QUARANTINED
     assert stored.pre_quarantine_status == FileStatus.PENDING.value
     assert int(stored.retry_count or 0) == 0
+
+
+# =============================================================================
+# A run of a trashed file is left alone until the restore (owner ruling 2026-12-21)
+# =============================================================================
+def _trashed_run(db, user):
+    when = datetime.now(UTC) - timedelta(minutes=5)
+    media_file = _file(
+        db, user, deleted_at=when, purge_after=when + timedelta(days=30), trash_origin="user"
+    )
+    return media_file, _run(db, user, media_file)
+
+
+def _restore(db, media_file: MediaFile) -> None:
+    media_file.deleted_at = media_file.purge_after = media_file.trash_origin = None
+    db.commit()
+
+
+def test_a_dead_run_of_a_trashed_file_is_recovered_only_after_its_restore(
+    db_session, normal_user, fake_redis, notifications, dispatched, monkeypatch
+):
+    """The trash-time cancel is best effort: a run it missed is not re-dispatched while the file
+    is in the trash, and is recovered as lost once the file is restored."""
+    from app.services.transcription.transcription_retry import RunOutcome
+    from app.services.transcription.transcription_retry import recover_lost_run
+
+    monkeypatch.setattr(
+        "app.services.transcription.transcription_retry.session_scope",
+        lambda: _bridged_scope(db_session),
+    )
+    media_file, run = _trashed_run(db_session, normal_user)
+
+    assert recover_lost_run(db_session, run) is None
+    assert dispatched == []
+    assert _reload(db_session, Task, run.id).status == "in_progress"
+
+    _restore(db_session, media_file)
+    assert recover_lost_run(db_session, run) == RunOutcome.RETRIED
+    assert [file_id for file_id, _ in dispatched] == [media_file.id]
+
+
+def test_an_overrun_run_of_a_trashed_file_is_left_until_its_restore(
+    db_session, normal_user, fake_redis, notifications, dispatched, policy_db
+):
+    from app.services.transcription.transcription_retry import recover_overrun_run
+
+    media_file, run = _trashed_run(db_session, normal_user)
+
+    assert recover_overrun_run(db_session, run) is None
+
+    assert dispatched == []
+    assert _reload(db_session, Task, run.id).status == "in_progress"
+    _restore(db_session, media_file)
+    assert recover_overrun_run(db_session, run) is not None
+
+
+def test_a_run_of_a_trashed_file_reads_as_trashed_to_the_broker_reaper(
+    db_session, normal_user, policy_db, fake_redis
+):
+    from app.services.transcription.transcription_retry import run_status
+
+    media_file, run = _trashed_run(db_session, normal_user)
+
+    assert run_status(run.id) == "trashed"
+    _restore(db_session, media_file)
+    assert run_status(run.id) == "current"

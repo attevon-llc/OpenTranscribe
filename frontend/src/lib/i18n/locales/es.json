@@ -847,6 +847,7 @@
   "trash.restoreFailed": "No se pudo restaurar el archivo.",
   "trash.notRestorable": "El tiempo de este archivo en la papelera ha terminado y se está eliminando.",
   "trash.takedownRefused": "Un archivo en revisión por retirada se conserva hasta que se levante la retirada.",
+  "files.takedownRefused": "Este archivo está sujeto a una retirada. No se puede procesar, recuperar ni reemplazar hasta que se levante la retirada.",
   "trash.deleteForeverTitle": "¿Eliminar para siempre?",
   "trash.deleteForeverMessage": "«{{name}}» se eliminará de forma permanente junto con su transcripción, sus resúmenes y sus datos de hablantes. No se puede deshacer.",
   "trash.purgeQueued": "El archivo se está eliminando para siempre.",

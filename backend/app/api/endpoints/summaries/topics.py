@@ -87,6 +87,7 @@ def batch_extract_topics(
     """
     # Import here to avoid circular imports
     from app.services.holds.hold_guard import hold_states
+    from app.services.takedown.takedown_processing_hold import refuse_if_under_takedown
     from app.tasks.summaries.topic_extraction import batch_extract_topics_task
 
     # Verify all files exist and belong to user
@@ -101,6 +102,8 @@ def batch_extract_topics(
                 organization_id=ctx.org_id,
                 min_permission="editor",
             )
+            # A file under takedown is not sent to the LLM (D-046): skipped like a missing one.
+            refuse_if_under_takedown(media_file)
             permitted.append((file_uuid, int(media_file.id)))
         except (HTTPException, DomainError) as e:
             logger.warning(f"Skipping file {file_uuid} - {e.detail}")

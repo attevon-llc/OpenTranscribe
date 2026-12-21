@@ -152,8 +152,16 @@ def dispatch_upload_pipeline_or_mark_error(
     instead of the row being deleted out from under an upload that actually landed.
     Re-raises unchanged so ``ASRConfigurationError`` still reaches ``main.py``'s 503
     handler with the real message.
+
+    A row taken down or trashed while its bytes moved is held back instead
+    (``takedown.held_content``): its new object is tagged for a takedown, the row records
+    PENDING and nothing is dispatched until the release or the restore. ``None`` then.
     """
+    from app.services.takedown.held_content import hold_stored_content
+
     file_id = int(db_file.id)
+    if hold_stored_content(db, file_id):
+        return None
     try:
         return dispatch_upload_pipeline(
             db_file,

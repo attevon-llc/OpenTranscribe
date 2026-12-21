@@ -620,9 +620,10 @@ def test_every_video_of_a_playlist_is_stamped_with_the_requested_options(
 def test_a_download_onto_a_quarantined_row_keeps_it_quarantined(
     monkeypatch, db_session, normal_user, yt_url_seams
 ):
-    """Both status writes go through the file-status state machine (issue #824, D-007).
+    """Nothing is downloaded into a row already under takedown (D-046, owner ruling 2026-12-21).
 
-    The task used to assign DOWNLOADING and then PENDING directly, replacing QUARANTINED.
+    The task used to assign DOWNLOADING and then PENDING directly, replacing QUARANTINED (issue
+    #824, D-007); it now stands down before either write, so the recorded status is untouched.
     """
     media_file = _make_media_file(db_session, normal_user)
     media_file.status = FileStatus.QUARANTINED
@@ -632,11 +633,66 @@ def test_a_download_onto_a_quarantined_row_keeps_it_quarantined(
     fake_service = _FakeMediaDownloadService()
     monkeypatch.setattr(youtube_processing, "MediaDownloadService", lambda: fake_service)
 
-    process_youtube_url_task.apply(
+    result = process_youtube_url_task.apply(
         args=("https://youtu.be/abc123", normal_user.id, str(media_file.uuid)),
     ).get()
 
-    assert len(fake_service.calls) == 1
+    assert result["status"] == "skipped"
+    assert fake_service.calls == []
+    db_session.refresh(media_file)
+    assert media_file.status == FileStatus.QUARANTINED
+    assert media_file.pre_quarantine_status == FileStatus.QUEUED.value
+
+
+def test_a_row_taken_down_while_it_downloads_is_tagged_and_starts_no_pipeline(
+    monkeypatch, db_session, normal_user, yt_url_seams
+):
+    """Both status writes go through the state machine, and the new object is held (D-046).
+
+    The takedown lands mid-download: the row keeps showing QUARANTINED, records PENDING for its
+    release to start, its new object is settled against the takedown, and no pipeline starts.
+    """
+    from app.services.takedown import held_content
+
+    media_file = _make_media_file(db_session, normal_user)
+    db_session.commit()
+
+    from sqlalchemy import text
+
+    class _TakenDownMidway(_FakeMediaDownloadService):
+        """The takedown commits from elsewhere: the task's loaded row never sees it."""
+
+        def process_media_url_sync(self, **kwargs):
+            db_session.connection().execute(
+                text(
+                    "UPDATE media_file SET is_quarantined = true, status = 'quarantined', "
+                    "pre_quarantine_status = 'downloading' WHERE id = :id"
+                ),
+                {"id": media_file.id},
+            )
+            return super().process_media_url_sync(**kwargs)
+
+    fake_service = _TakenDownMidway()
+    monkeypatch.setattr(youtube_processing, "MediaDownloadService", lambda: fake_service)
+    dispatched: list[dict[str, Any]] = []
+    settled: list[int] = []
+
+    def _dispatch(**kwargs: Any) -> None:
+        dispatched.append(kwargs)
+
+    def _settle(snapshot: Any, read: Any) -> SimpleNamespace:
+        settled.append(int(snapshot.id))
+        return SimpleNamespace(complete=True)
+
+    monkeypatch.setattr(youtube_processing, "dispatch_transcription_pipeline", _dispatch)
+    monkeypatch.setattr(held_content, "settle_file", _settle)
+
+    result = process_youtube_url_task.apply(
+        args=("https://youtu.be/abc123", normal_user.id, str(media_file.uuid)),
+    ).get()
+
+    assert result["status"] == "skipped"
+    assert (len(fake_service.calls), dispatched, settled) == (1, [], [media_file.id])
     db_session.refresh(media_file)
     assert media_file.status == FileStatus.QUARANTINED
     assert media_file.pre_quarantine_status == FileStatus.PENDING.value

@@ -238,16 +238,18 @@ def _class_claims(tree: ast.Module) -> dict[int, set[str]]:
     return class_claims
 
 
-def scan_source(source: str, rel: str) -> list[Finding]:
+def scan_source(source: str, rel: str, tree: ast.Module | None = None) -> list[Finding]:
     """Scan test source text. Helper functions are scanned for failure-masking too.
 
     Split out from ``scan_file`` so ``--selftest`` can drive every detector from in-memory
-    fixtures. Fixtures on disk would be collected by pytest and linted as real tests.
+    fixtures. Fixtures on disk would be collected by pytest and linted as real tests. ``tree``
+    is the parse of ``source`` when the caller already holds one.
     """
-    try:
-        tree = ast.parse(source)
-    except SyntaxError:
-        return []
+    if tree is None:
+        try:
+            tree = ast.parse(source)
+        except SyntaxError:
+            return []
     found: list[Finding] = []
     # Module-level tables (`EXPORT_FORMATS = [...]`) are as static as an inline literal.
     module_consts = single_assignments(

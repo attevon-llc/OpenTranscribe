@@ -61,4 +61,4 @@ def test_scan_tree_serial_equals_pool(tmp_path: Path, monkeypatch: pytest.Monkey
     paths = sorted(tmp_path.glob("*.py"))
     direct = [f for p in paths for f in scan_file(p, tmp_path)]
     monkeypatch.setenv("OT_AUDIT_WORKERS", "3")
-    assert cli.scan_tree(paths, tmp_path) == direct
+    assert cli.scan_tree_with_facts(paths, tmp_path)[0] == direct

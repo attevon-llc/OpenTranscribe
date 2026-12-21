@@ -22,8 +22,8 @@ from audit_tests.allowlist import (
     load_allowlist,
 )
 from audit_tests.findings import CATEGORIES, Finding
-from audit_tests.orphans import find_orphans
-from audit_tests.scan import scan_file
+from audit_tests.orphans import FileFacts, HelperStems, orphans_from_facts, summarise_source
+from audit_tests.scan import scan_source
 from audit_tests.selftest import run_selftest, selftest_main
 
 _ORIG_WALK = ast.walk
@@ -48,23 +48,41 @@ def install_memoized_walk() -> None:
     vars(ast)['walk'] = _memoized_walk
 
 
-def _scan_one(job: tuple[Path, Path]) -> list[Finding]:
-    return scan_file(*job)
+def _scan_one(job: tuple[Path, Path, HelperStems]) -> tuple[list[Finding], str, FileFacts]:
+    """Parse one file once; return its detector findings and its orphan facts."""
+    path, root, stems = job
+    source = path.read_text(encoding='utf-8')
+    rel = str(path.relative_to(root)) if path.is_relative_to(root) else str(path)
+    try:
+        tree: ast.Module | None = ast.parse(source)
+    except SyntaxError:
+        tree = None
+    found = scan_source(source, rel, tree) if tree is not None else []
+    key = path.relative_to(root).as_posix()
+    return found, key, summarise_source(key, source, stems, tree)
 
 
-def scan_tree(paths: list[Path], root: Path) -> list[Finding]:
-    """Return the findings for ``paths`` in input order.
+def scan_tree_with_facts(
+    paths: list[Path], root: Path
+) -> tuple[list[Finding], dict[str, FileFacts]]:
+    """Return the findings for ``paths`` in input order, and the orphan facts of every file.
 
     ``OT_AUDIT_WORKERS`` (default min(8, cpus)) caps the
     process pool (``concurrent.futures``); 1 scans serially. ``map`` preserves order, so the
     output is identical either way.
     """
     workers = int(os.environ.get('OT_AUDIT_WORKERS') or min(8, os.cpu_count() or 1))
-    jobs = [(p, root) for p in paths]
+    stems = HelperStems(p.relative_to(root).as_posix() for p in paths)
+    jobs = [(p, root, stems) for p in paths]
     if workers <= 1 or len(jobs) < 2:
-        return [f for job in jobs for f in _scan_one(job)]
-    with ProcessPoolExecutor(max_workers=workers, initializer=install_memoized_walk) as pool:
-        return [f for found in pool.map(_scan_one, jobs, chunksize=16) for f in found]
+        results = [_scan_one(job) for job in jobs]
+    else:
+        with ProcessPoolExecutor(max_workers=workers, initializer=install_memoized_walk) as pool:
+            results = list(pool.map(_scan_one, jobs, chunksize=16))
+    return (
+        [f for found, _, _ in results for f in found],
+        {key: facts for _, key, facts in results},
+    )
 
 
 # ----------------------------------------------------------------------------------- main
@@ -174,10 +192,8 @@ def main(description: str) -> int:
         for path in sorted(args.root.rglob('*.py'))
         if not (args.no_e2e and 'e2e' in path.parts)
     ]
-    findings = scan_tree(paths, args.root)
-    findings += find_orphans(
-        {p.relative_to(args.root).as_posix(): p.read_text(encoding='utf-8') for p in paths}
-    )
+    findings, facts = scan_tree_with_facts(paths, args.root)
+    findings += orphans_from_facts(facts)
 
     if args.category:
         findings = [f for f in findings if f.category == args.category]

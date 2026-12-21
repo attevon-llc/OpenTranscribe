@@ -33,6 +33,7 @@ from app.services.jobs.stuck_file_recovery import check_for_stuck_files
 from app.services.jobs.stuck_file_recovery import recover_stuck_file
 from app.services.jobs.task_cancel import cancel_active_task
 from app.services.jobs.task_endpoint_queries import file_uuids_by_id
+from app.services.takedown.takedown_refusal import FileUnderTakedownError
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -318,6 +319,9 @@ def recover_stuck_files_bulk(
                         errors_list = cleanup_results["errors"]
                         if isinstance(errors_list, list):
                             errors_list.append(f"Failed to recover file {uuids.get(file_id)}")
+                except FileUnderTakedownError:
+                    # Taken down after the scan read it: not an error, and not recovered.
+                    continue
                 except Exception:
                     # Per-file failure is recorded and the sweep continues; the
                     # caller reads cleanup_results["errors"].

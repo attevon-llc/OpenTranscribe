@@ -24,8 +24,41 @@ from app.core.task_replay import is_replayable
 from app.db.session_utils import session_scope
 from app.services.jobs import task_row_queries
 from app.services.jobs.task_status import update_task_status
+from app.services.takedown.quarantined_file_queries import quarantined_among
 
 logger = logging.getLogger(__name__)
+
+#: Replayable tasks that send a file's transcript to an LLM. Not replayed for a file under
+#: takedown (D-046): the post-transcription sweep produces their results after release. Every
+#: other replay still goes out; the access-index and availability rewrites carry the takedown.
+LLM_REPLAY_TASKS = frozenset({"ai.generate_summary", "ai.extract_topics", "ai.identify_speakers"})
+_UNDER_TAKEDOWN_MESSAGE = "Not replayed: the file is under a takedown"
+
+
+def _record_file_uuid(record: dict[str, Any]) -> str | None:
+    """The ``file_uuid`` a recorded LLM run was sent for (keyword, else first argument)."""
+    kwargs = record.get("kwargs") or {}
+    args = record.get("args") or []
+    value = kwargs.get("file_uuid") or (args[0] if args else None)
+    return str(value) if value else None
+
+
+def _llm_runs_under_takedown(decoded: dict[str | None, str | None]) -> set[str]:
+    """Ids of the recorded LLM runs whose file is quarantined, with one database read."""
+    files: dict[str, str] = {}
+    for task_id, raw in decoded.items():
+        try:
+            record = json.loads(raw or "{}")
+        except ValueError:
+            continue
+        file_uuid = _record_file_uuid(record) if record.get("name") in LLM_REPLAY_TASKS else None
+        if task_id and file_uuid:
+            files[task_id] = file_uuid
+    if not files:
+        return set()
+    with session_scope() as db:
+        held = quarantined_among(db, set(files.values()))
+    return {task_id for task_id, file_uuid in files.items() if file_uuid in held}
 
 
 def _mark_task_row(task_id: str, status: str, message: str | None) -> None:
@@ -56,7 +89,14 @@ def reclaim_lost_tasks(send_task: Callable[..., Any] | None = None) -> dict[str,
 
     ``send_task`` defaults to ``celery_app.send_task`` and is injectable for tests.
     """
-    summary = {"records": 0, "alive": 0, "replayed": 0, "exhausted": 0, "dropped": 0}
+    summary = {
+        "records": 0,
+        "alive": 0,
+        "replayed": 0,
+        "exhausted": 0,
+        "dropped": 0,
+        "under_takedown": 0,
+    }
     try:
         client = redis_core.get_request_redis()
         records = client.hgetall(REPLAY_HASH)
@@ -82,6 +122,7 @@ def reclaim_lost_tasks(send_task: Callable[..., Any] | None = None) -> dict[str,
         summary["error"] = 1
         return summary
 
+    under_takedown = _llm_runs_under_takedown(decoded)
     config = task_recovery_config
     now = time.time()
     for task_id, beat in zip(ids, beats, strict=True):
@@ -109,6 +150,11 @@ def reclaim_lost_tasks(send_task: Callable[..., Any] | None = None) -> dict[str,
         if not is_replayable(name) or too_old or _task_row_is_terminal(task_id):
             client.hdel(REPLAY_HASH, task_id)
             summary["dropped"] += 1
+            continue
+        if task_id in under_takedown:
+            client.hdel(REPLAY_HASH, task_id)
+            _mark_task_row(task_id, "failed", _UNDER_TAKEDOWN_MESSAGE)
+            summary["under_takedown"] += 1
             continue
         if attempt >= config.TASK_REPLAY_MAX_ATTEMPTS:
             client.hdel(REPLAY_HASH, task_id)

@@ -36,8 +36,14 @@ def waiting_rows_by_role(
     """The oldest ``per_role`` waiting rows of each ``(task type, role)``, in ONE statement.
 
     A row's role is the ``[<role>/`` tag its ``error_message`` ends with; rows are ordered
-    ``(updated_at, id)`` within a role.
+    ``(updated_at, id)`` within a role. A row of a file under takedown is not read (D-046): it
+    stays waiting, takes no slot of the batch, and is re-driven after release.
     """
+    under_takedown = (
+        select(MediaFile.id)
+        .where(MediaFile.id == Task.media_file_id, MediaFile.is_quarantined)
+        .exists()
+    )
     role_of = case(
         *[(Task.error_message.like(f"%[{role}/%]"), literal(role)) for role in roles],
         else_=None,
@@ -50,7 +56,11 @@ def waiting_rows_by_role(
             .over(partition_by=(Task.task_type, role_of), order_by=(Task.updated_at, Task.id))
             .label("rank"),
         )
-        .where(Task.status == TASK_STATUS_WAITING, Task.task_type.in_(list(task_types)))
+        .where(
+            Task.status == TASK_STATUS_WAITING,
+            Task.task_type.in_(list(task_types)),
+            ~under_takedown,
+        )
         .subquery()
     )
     rows = db.execute(

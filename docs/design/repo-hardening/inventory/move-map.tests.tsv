@@ -1264,6 +1264,7 @@ backend/tests/parity/ledger/commit-speed.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/ctr-3.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/ctr-4.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/d-007.tsv	keep	keep	-	-	-	keep	-
+backend/tests/parity/ledger/d-046.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/d-061.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/d009.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/d050-upgrade-harness.tsv	keep	keep	-	-	-	keep	-
@@ -1534,6 +1535,7 @@ backend/tests/unit/engine_client/test_engine_affinity.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/engine_client/test_media_redact_client.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/engine_roles/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/engine_roles/test_redrive_query_plans.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/engine_roles/test_redrive_skips_quarantined_files.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/erasure_receipt/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/erasure_receipt/test_erasure_receipt_reverify_task.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/files/__init__.py	keep	keep	-	-	-	keep	-
@@ -1574,6 +1576,8 @@ backend/tests/unit/jobs/test_file_retry_respects_quarantine.py	keep	keep	-	-	-	k
 backend/tests/unit/jobs/test_file_task_bodies.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_job_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_job_survives_worker_restart.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/jobs/test_lost_task_replay_takedown.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/jobs/test_quarantine_recovery_exclusion.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_queue_map.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_recover_user_files_requeue.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_recovery_sweep_bounds.py	keep	keep	-	-	-	keep	-
@@ -1582,6 +1586,7 @@ backend/tests/unit/jobs/test_retention_sweep_task_bodies.py	keep	keep	-	-	-	keep
 backend/tests/unit/jobs/test_session_utils_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_stuck_file_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_system_recovery_task_bodies.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/jobs/test_takedown_deferred_retry.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_task_row_settle_sites.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/legal/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/legal/test_legal_query_plans.py	keep	keep	-	-	-	keep	-
@@ -1725,6 +1730,8 @@ backend/tests/unit/tags/test_tag_scope_catalog_query_plans.py	keep	keep	-	-	-	ke
 backend/tests/unit/tags/test_tag_service_files_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tags/test_tag_tenant_repair_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/takedown/__init__.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/takedown/test_quarantine_status_repair.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/takedown/test_quarantine_status_repair_race.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/takedown/test_quarantined_file_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/test_668_nginx_hardening.py	backend/tests/unit/utils/test_668_nginx_hardening.py	move	TST-8	-	yes:parents	applied	rule: imports utils x2; self-paths: parents x1
 backend/tests/unit/test_a11y_allowlist_format.py	backend/tests/unit/tooling/test_a11y_allowlist_format.py	move	TST-8	-	yes:parents	applied	rule: imports nothing from app; self-paths: parents x1

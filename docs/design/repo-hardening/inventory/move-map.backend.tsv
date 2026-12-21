@@ -1606,6 +1606,7 @@ backend/app/services/tags/tag_tenant_repair_queries.py	keep	keep	-	-	-	keep	adde
 backend/app/services/takedown/__init__.py	keep	keep	-	-	-	keep	package marker of a domain folder BE-6 made	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/takedown/quarantine_status_repair.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 backend/app/services/takedown/quarantined_file_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+backend/app/services/takedown/release_restart.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 backend/app/services/takedown/takedown_record_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-4: checked against git log on hardening/phase-2
 backend/app/services/takedown/takedown_removal.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 backend/app/services/takedown_authority.py	backend/app/services/takedown/takedown_authority.py	move	BE-6	-	-	planned	flat module -> domain takedown	confirmed (old path tracked, once in the ledger; new path unique and free)

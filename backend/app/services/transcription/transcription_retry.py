@@ -201,7 +201,12 @@ def _retry_file(
     countdown: int | None,
     attempt_note: str,
 ) -> RunOutcome:
-    """Retire run ``task_id`` and dispatch a replacement at retry priority."""
+    """Retire run ``task_id`` and dispatch a replacement at retry priority.
+
+    A file under takedown is parked instead (:func:`_park_quarantined`): no replacement run.
+    """
+    if media_file.is_quarantined:
+        return _park_quarantined(db, media_file, task_id)
     file_id = int(media_file.id)
     file_uuid = str(media_file.uuid)
     _retire_run(db, task_id, file_uuid, task_message)
@@ -256,9 +261,9 @@ def _park_quarantined(db: Session, media_file: MediaFile, task_id: str) -> RunOu
     """Retire a sweep-recovered run of a file under takedown instead of re-dispatching it.
 
     The file goes back to PENDING, which ``apply_processing_status`` records in
-    ``pre_quarantine_status``: release restores PENDING and the stuck-file sweep starts it then.
-    No sweep dispatches work for a quarantined file (D-046); the run's own failure policy
-    (``finish_failed_run``) is not a sweep and is unchanged.
+    ``pre_quarantine_status``: release restores PENDING and starts it
+    (``takedown.release_restart``). No automatic retry dispatches work for a quarantined file
+    (D-046). ``PARKED`` tells a failing stage that no replacement run owns its temp audio.
     """
     file_id = int(media_file.id)
     _retire_run(db, task_id, str(media_file.uuid), _PARKED_MESSAGE)

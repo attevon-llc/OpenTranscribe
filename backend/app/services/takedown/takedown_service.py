@@ -606,4 +606,9 @@ def release_file(
         from app.tasks.privacy.erasure_reconciliation import notify_hold_released
 
         notify_hold_released(file)
+
+    # Work held back while the file was quarantined restarts now (D-046): see release_restart.
+    from app.services.takedown.release_restart import restart_if_left_pending
+
+    restart_if_left_pending(db, file)
     return file

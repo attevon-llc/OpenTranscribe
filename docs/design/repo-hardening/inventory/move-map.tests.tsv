@@ -1583,6 +1583,7 @@ backend/tests/unit/jobs/test_retention_sweep_task_bodies.py	keep	keep	-	-	-	keep
 backend/tests/unit/jobs/test_session_utils_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_stuck_file_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_system_recovery_task_bodies.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/jobs/test_takedown_deferred_retry.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_task_row_settle_sites.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/legal/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/legal/test_legal_query_plans.py	keep	keep	-	-	-	keep	-

@@ -566,7 +566,7 @@ def _quarantined_run(db, user):
 def test_the_health_check_parks_a_dead_run_of_a_quarantined_file(
     db_session, normal_user, fake_redis, notifications, dispatched, policy_db
 ):
-    """Retired and left PENDING for release to restore: the stuck-pending sweep restarts it then."""
+    """Retired and left PENDING: release restores it and starts it (takedown.release_restart)."""
     media_file, run = _quarantined_run(db_session, normal_user)
 
     assert TaskRecoveryService(config=CONFIG).recover_stuck_task(db_session, run) is True

@@ -19,6 +19,10 @@ before, and every bad-token state still gets one identical answer. Read `detail.
 translate from `detail.code` as the web app does. A password-policy refusal on accept is still a
 plain string.
 
+### Audit log paging is by cursor
+
+`GET /api/admin/audit-logs` and `GET /api/org-admin/audit-logs` take `cursor` instead of `offset`: pass each answer's `next_cursor` until it is `null`.
+
 ### File analytics can be null for a moment
 
 **Check this if...** a script reads `analytics` from `GET /api/files/{uuid}` or
@@ -159,9 +163,7 @@ a takedown).
 Before 0.7.0 a hold blocked deleting and reprocessing, but transcript, speakers, title and tags could
 still be edited, overwriting the only copy. From 0.7.0 every change to a held file's content is refused
 with `409` and `detail.error = "FILE_UNDER_LEGAL_HOLD"`, and each refusal is audited as
-`content.hold.refused`. `content.transcript.edit` is no longer written; earlier rows keep their label.
-
-For what a hold means for users and administrators, see [Legal holds](../user-guide/legal-holds.md).
+`content.hold.refused`. For what a hold means for users and administrators, see [Legal holds](../user-guide/legal-holds.md).
 
 Refused with `409`: transcript segment and speaker edits, creating, editing, merging, verifying and
 gender-confirming speakers, `PUT /api/files/{uuid}` (every field), AI features (summarize, retry-summary,

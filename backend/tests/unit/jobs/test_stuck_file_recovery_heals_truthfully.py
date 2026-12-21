@@ -84,13 +84,17 @@ def test_success_with_a_transcript_is_completed(db_session, normal_user):
     assert media.id not in stuck
 
 
-def test_a_quarantined_file_keeps_its_takedown_status(db_session, normal_user):
+def test_a_quarantined_file_is_left_exactly_as_the_scan_found_it(db_session, normal_user):
+    """A file under takedown is not a recovery candidate at all (D-046), so the scan neither
+    promotes it (not even into ``pre_quarantine_status``) nor lists it; release hands it back."""
     from app.services.jobs.stuck_file_recovery import check_for_stuck_files
 
     media = _processing_file(db_session, normal_user, segments=True, quarantined=True)
     with _celery_says("SUCCESS"):
-        check_for_stuck_files(db_session, stuck_threshold_hours=1)
+        stuck = check_for_stuck_files(db_session, stuck_threshold_hours=1)
 
     db_session.refresh(media)
     assert media.status == FileStatus.PROCESSING
-    assert media.pre_quarantine_status == FileStatus.COMPLETED.value
+    assert media.pre_quarantine_status is None
+    assert media.active_task_id == f"celery-{media.uuid}"
+    assert media.id not in stuck

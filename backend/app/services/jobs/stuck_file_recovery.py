@@ -246,6 +246,12 @@ def recover_stuck_file(db: Session, file_id: int) -> bool:
     media_file = get_refreshed_object(db, MediaFile, file_id)
     if not media_file:
         return False
+    if media_file.is_quarantined:
+        # Re-read here because the scan and this call are separate reads; a takedown in between
+        # must not dispatch the file or reset it (the ERROR branch deletes the transcript, the
+        # takedown's evidence). The sweeps pick it up again after release (D-046).
+        logger.warning(f"Not recovering file {file_id}: it is under takedown")
+        return False
 
     try:
         # Cancel any active task

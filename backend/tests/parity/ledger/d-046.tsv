@@ -1,0 +1,2 @@
+# D-046: the stuck-file scan no longer reads a file under takedown, so the old promotion-into-pre_quarantine_status assertion became the stricter "left exactly as found".
+backend/tests/unit/jobs/test_stuck_file_recovery_heals_truthfully.py::test_a_quarantined_file_keeps_its_takedown_status	renamed: backend/tests/unit/jobs/test_stuck_file_recovery_heals_truthfully.py::test_a_quarantined_file_is_left_exactly_as_the_scan_found_it (the scan no longer reads a quarantined file: status, pre_quarantine_status and active task all unchanged, not listed; D-046)

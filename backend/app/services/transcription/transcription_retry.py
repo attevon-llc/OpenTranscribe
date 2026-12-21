@@ -75,6 +75,8 @@ logger = logging.getLogger(__name__)
 
 #: What a worker-loss recovery stores on the run's Task row.
 WORKER_LOST_MESSAGE = "The worker running this file stopped; it was requeued automatically."
+#: What a recovery of a run of a file under takedown stores on the run's Task row.
+_PARKED_MESSAGE = "The file was taken down; this run was stopped and will restart on release."
 
 
 class RunOutcome(StrEnum):
@@ -83,6 +85,7 @@ class RunOutcome(StrEnum):
     RETRIED = "retried"  # a new run was dispatched at retry priority
     FAILED = "failed"  # the file is in ERROR with its reason
     CANCELLED = "cancelled"  # its cancel was requested: recorded as cancelled (issue #1163)
+    PARKED = "parked"  # retired; the file is under takedown and waits for release (D-046)
 
 
 def _error_budget_allows(db: Session, media_file: MediaFile, category: ErrorCategory) -> bool:
@@ -249,6 +252,25 @@ def _retry_file(
     return RunOutcome.RETRIED
 
 
+def _park_quarantined(db: Session, media_file: MediaFile, task_id: str) -> RunOutcome:
+    """Retire a sweep-recovered run of a file under takedown instead of re-dispatching it.
+
+    The file goes back to PENDING, which ``apply_processing_status`` records in
+    ``pre_quarantine_status``: release restores PENDING and the stuck-file sweep starts it then.
+    No sweep dispatches work for a quarantined file (D-046); the run's own failure policy
+    (``finish_failed_run``) is not a sweep and is unchanged.
+    """
+    file_id = int(media_file.id)
+    _retire_run(db, task_id, str(media_file.uuid), _PARKED_MESSAGE)
+    update_media_file_status(db, file_id, FileStatus.PENDING)
+    _release_reservation(media_file, task_id)
+    end_read_transaction(db, media_file)
+    logger.warning(
+        "Run %s of file %s retired, not requeued: the file is under takedown", task_id, file_id
+    )
+    return RunOutcome.PARKED
+
+
 def finish_failed_run(task_id: str, file_id: int, failure: FailureClassification) -> RunOutcome:
     """Decide the fate of a run whose stage raised: fail it, or requeue the file.
 
@@ -355,6 +377,8 @@ def recover_overrun_run(db: Session, task: Task) -> RunOutcome | None:
     media_file = get_file_by_id(db, task.media_file_id) if task.media_file_id is not None else None
     if media_file is None:
         return None
+    if media_file.is_quarantined:
+        return _park_quarantined(db, media_file, str(task.id))
     return _finish(
         db,
         media_file,
@@ -524,6 +548,8 @@ def recover_lost_run(db: Session, task: Task) -> RunOutcome | None:
     # Its message may still sit in the broker's unacked set, where it would inflate the
     # reserved metric and be redelivered when the visibility timeout ends.
     discard_run_deliveries(str(task.id))
+    if media_file.is_quarantined:
+        return _park_quarantined(db, media_file, str(task.id))
     allowed, count = allow_infra_requeue(str(media_file.uuid))
     if not allowed:
         logger.error(

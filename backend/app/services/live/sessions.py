@@ -114,6 +114,7 @@ def _issue_token(
         idp=claims_policy.identity_display_claim(db, voiceprints=voiceprints),
         txt=claims_policy.captions_claim(db, int(user.id), row.organization_id),
         fk=_fairness_hex(str(user.uuid)),
+        wm=claims_policy.whisper_model_claim(db),
     )
     try:
         return claims, mint_live_token(claims)

@@ -137,6 +137,18 @@ def test_the_claims_round_trip(signing):
     assert tokens.decode_live_token(tokens.mint_live_token(claims)) == claims
 
 
+def test_the_chosen_whisper_model_rides_in_wm_and_is_absent_when_none(signing):
+    named = _claims(wm="whisper-small")
+    payload = jwt.decode(tokens.mint_live_token(named), signing.key, algorithms=["EdDSA"]).claims
+
+    assert payload["wm"] == "whisper-small"
+    assert tokens.decode_live_token(tokens.mint_live_token(named)) == named
+    unnamed = jwt.decode(
+        tokens.mint_live_token(_claims()), signing.key, algorithms=["EdDSA"]
+    ).claims
+    assert "wm" not in unnamed
+
+
 def test_an_expired_token_still_decodes_because_exp_bounds_only_the_connect(signing):
     past = int(time.time()) - 3600
     token = tokens.mint_live_token(_claims(iat=past, nbf=past, exp=past + 60))

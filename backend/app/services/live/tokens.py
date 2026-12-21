@@ -79,9 +79,13 @@ class LiveTokenClaims:
     txt: str
     fk: str
     org: str | None = None
+    #: The deployment's chosen offline Whisper model as the engine names it (``whisper-small``):
+    #: live Whisper captions run on it and the streaming model loads only beside it. ``None``
+    #: (absent from the token): the engine's own model.
+    wm: str | None = None
 
     def to_payload(self) -> dict[str, Any]:
-        """The JSON object that is signed (``org`` absent when personal scope)."""
+        """The JSON object that is signed (``org`` absent when personal scope, ``wm`` when none)."""
         payload: dict[str, Any] = {
             "iss": ISSUER,
             "aud": AUDIENCE,
@@ -103,6 +107,8 @@ class LiveTokenClaims:
         }
         if self.org is not None:
             payload["org"] = self.org
+        if self.wm is not None:
+            payload["wm"] = self.wm
         return payload
 
     @classmethod
@@ -130,6 +136,7 @@ class LiveTokenClaims:
                 txt=str(payload["txt"]),
                 fk=str(payload["fk"]),
                 org=str(payload["org"]) if payload.get("org") is not None else None,
+                wm=str(payload["wm"]) if payload.get("wm") is not None else None,
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise LiveTokenError("live token claims are incomplete") from exc

@@ -5,7 +5,9 @@ carries: model, language, VAD, accuracy, speaker range and privacy switches.
 """
 
 import logging
+from contextlib import nullcontext
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 from typing import Any
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -14,6 +16,9 @@ from app.core.config import settings
 from app.core.env import env_bool
 from app.core.env import env_float
 from app.core.env import env_int
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
@@ -86,8 +91,11 @@ class TranscriptionConfig:
         return config
 
     @classmethod
-    def _resolve_model_name(cls) -> str:
+    def _resolve_model_name(cls, db: "Session | None" = None) -> str:
         """Resolve the deployment's Whisper model name: DB -> env -> default.
+
+        ``db`` is read when given (a request's own session, which sees its uncommitted writes);
+        otherwise a session of its own is opened.
 
         Resolution order:
         1. SystemSettings DB key ``asr.local_model`` (admin-set)
@@ -104,8 +112,8 @@ class TranscriptionConfig:
             from app.db.session_utils import session_scope
             from app.services.system.system_setting_queries import find_system_setting
 
-            with session_scope() as db:
-                setting = find_system_setting(db, "asr.local_model")
+            with nullcontext(db) if db is not None else session_scope() as session:
+                setting = find_system_setting(session, "asr.local_model")
                 if setting and setting.value:
                     raw = str(setting.value)
         except SQLAlchemyError:

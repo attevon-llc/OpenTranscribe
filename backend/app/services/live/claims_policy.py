@@ -1,4 +1,4 @@
-"""The policy claims of a live token: ``vp``, ``idp``, ``txt`` and ``max_s`` (plan section 3.3).
+"""The policy claims of a live token: ``vp``, ``idp``, ``txt``, ``max_s`` and ``wm`` (plan section 3.3).
 
 Each is decided from the layers the batch pipeline already honours and only ever RESTRICTS:
 
@@ -12,6 +12,9 @@ Each is decided from the layers the batch pipeline already honours and only ever
   engine sends text straight to the browser and cannot mask it, so a forced redaction withholds
   the live captions (plan section 19, DV-9); the saved draft is masked on read as usual.
 * ``max_s``: the user's recording limit.
+* ``wm``: the deployment's chosen offline Whisper model (``asr.local_model``, the one source of
+  truth), as the engine names it. Live Whisper captions run on it and the streaming model loads
+  only into room beside it (owner ruling 2026-12-21). A Parakeet choice names none.
 """
 
 from __future__ import annotations
@@ -19,8 +22,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import app.core.constants.live as live_constants
+from app.core import local_asr_catalog
 from app.core.constants.accounts import DEFAULT_RECORDING_MAX_DURATION
 from app.services.accounts.user_setting_queries import user_setting_values
+from app.services.local_models.model_choice import deployment_model_name
 from app.services.privacy.policy import voiceprint_decision_for_file
 from app.services.redaction.config import resolve_effective_config
 from app.services.system.system_settings_service import get_setting
@@ -64,3 +69,9 @@ def max_duration_s(db: Session, user_id: int) -> int:
     except ValueError:
         minutes = DEFAULT_RECORDING_MAX_DURATION
     return max(1, minutes) * 60
+
+
+def whisper_model_claim(db: Session) -> str | None:
+    """``wm``: the engine id of the deployment's chosen Whisper model, else ``None``."""
+    entry = local_asr_catalog.find(deployment_model_name(db))
+    return entry.engine_id if entry is not None and entry.family == "whisper" else None

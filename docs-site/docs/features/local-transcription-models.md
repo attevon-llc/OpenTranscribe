@@ -131,7 +131,7 @@ Some NVIDIA models are published under a licence that asks for acceptance. The t
 - **Opt out:** set `OT_ENGINE_STREAMING_MODELS=false` in `.env` or the environment, or pass `--no-streaming-models` to `download-models.sh` or `setup-opentranscribe.sh`. For the offline installer: `sudo OT_ENGINE_STREAMING_MODELS=false ./install.sh`. Opting out does not remove models already installed.
 - **CPU-only and lite deployments** skip them: the CPU engine has no streaming backend.
 - **Which one serves:** both, when both are installed. English sessions run on the English model, the default; choosing another language (or automatic detection) in the live view runs the session on the multilingual model, which loads on demand and gives the English one back when that is idle. The default live engine (**Auto**) picks NVIDIA streaming for the languages it covers, ahead of Parakeet and Whisper.
-- **GPU memory:** the model loads when the first live session opens and is given back when the last one ends, on every profile. On a card without room for it beside a file being transcribed, live captions run on the chosen Whisper model instead (see [Live sessions](../operations/live-engine.md#live-sessions)).
+- **GPU memory:** the model loads when the first live session opens and is given back when the last one ends, on every profile. It is used only when the card has room for it beside the chosen Whisper model, so file transcription never loses its model to it; without that room, live captions run on the chosen Whisper model instead (see [Live sessions](../operations/live-engine.md#live-sessions)).
 
 ### Installing another licensed model
 

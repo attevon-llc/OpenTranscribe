@@ -149,14 +149,20 @@ labels on time while a batch queue runs:
   while a session runs beside file jobs both models are loaded, and once captions stop the card
   goes back to the file model alone. An operator who wants it resident sets
   `OT_ENGINE__LIVE__STREAMING__RESIDENCY=pinned`; `ot-engine config check` then counts its weights
-  in the pinned sum.
-- **Live captions work without room for the streaming model.** The engine offers a streaming slot
-  only while the card has room for the model now: it is loaded, or idle models can give way to it.
-  On a 12 GB or smaller card the room is often taken by a file being transcribed; the engine then
-  offers no streaming slot and a session asking for NVIDIA streaming (or a deployment whose
-  default it is) runs on the offline Whisper model the app chose, re-decoding windows. The status
-  bar names the engine in use (Live: Whisper). Live Whisper decodes and identifies the language on
-  the same model files are transcribed with, so it never loads a second Whisper model.
+  in the pinned sum. Only the set the engine runs by default is pinned; with both sets installed
+  the other stays lazy, and a set whose pinned load fails is left out while the other serves.
+- **Live captions work without room for the streaming model.** The streaming model is used only
+  when the card has room for it beside the offline Whisper model chosen in the app: the chosen
+  model's room is never counted as free (whether it is loaded or not), and a streaming load never
+  unloads it, so file transcription keeps its model while live captions run. A session is placed on
+  the streaming model of its own language and lookahead only when that model has the room; without
+  it, or when the model does not load in time, the session runs on the chosen Whisper model,
+  re-decoding windows (`ready.engine_reason` is `streaming_no_room` or `streaming_load_failed`),
+  and the status bar names the engine in use (Live: Whisper). The session's token names the chosen
+  model (`wm`), so live Whisper decodes and identifies the language on it whatever the last file
+  ran on, and never loads a second Whisper model. On a 12 GB card with Large V3 Turbo chosen the two
+  never fit together (6967 MiB committed + 2852 + 2358 = 12177 MiB against an 11908 MiB budget), so
+  live captions run on Turbo there; with Small chosen (2191 MiB) both fit.
 - **Live memory is reserved, and batch work makes room.** The engine holds
   `live.reserved_streams` × `live.stream_vram_mb` of the card for live sessions from the moment it
   opens the card (4 × 15 = 60 MB shipped; `reserved_streams` is `max_streams` when unset, at most

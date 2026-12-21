@@ -4089,6 +4089,10 @@ backend/tests/unit/tooling/test_monitoring_tracing_chain.py	keep	keep	-	-	-	keep
 backend/tests/unit/tooling/test_no_integer_ids_on_wire.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_offline_build_model_cache_source.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_offline_install_parallel_load.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_offline_install_permissions.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_offline_package_images.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_offline_rehearsal_inputs.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_offline_scenario_selftest.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_opentr_help_snapshot.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_opentr_overlay_chain_from_table.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_operator_routes_page.py	keep	keep	-	-	-	keep	-

@@ -1,0 +1,203 @@
+"""Scenario O runs the release's own images, offline, and can log in (D-053, W2 to W4).
+
+The real ``test-offline-install.sh`` is sourced from a scratch tree whose package builder is a stub
+that logs the environment it was started with, against a fake ``docker`` that records each helper
+container's arguments and script. Nothing is built, loaded or started.
+
+* W2: nothing set ``OT_IMAGE_TAG``, so the package saved and ran ``:latest`` (a November backend), not
+  the images under test.
+* W3: ``INCLUDE_PASSWORD_BLOCKLIST`` defaults to true: about a million requests to the internet for
+  hours, beyond the leg's 7200 s timeout and against the no-internet-before-publish rule.
+* W4: the hardened offline install has an empty ``INITIAL_ADMIN_PASSWORD``, so the backend generated a
+  random admin password and the scenario's ``password`` login failed.
+"""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[4]
+
+#: The package builder stand-in: logs what the rehearsal hands it, builds nothing.
+_BUILD_STUB = """#!/bin/bash
+{ echo "blocklist=${INCLUDE_PASSWORD_BLOCKLIST:-<unset>}"; echo "tag=${OT_IMAGE_TAG:-<unset>}"; \
+  echo "args=$*"; } > "$BUILD_LOG"
+"""
+
+#: Records each `docker run`: its argv on one line, its `bash -c` script in run-<n>.sh and the
+#: INITIAL_ADMIN_PASSWORD its environment carried (what `-e INITIAL_ADMIN_PASSWORD` hands on).
+_DOCKER = """#!/bin/bash
+echo "$*" >> "$DOCKER_LOG"
+if [ "$1" = run ]; then
+  n=$(ls "$DOCKER_RUNS" | wc -l)
+  printf '%s' "${@: -1}" > "$DOCKER_RUNS/run-$n.sh"
+  printf '%s' "${INITIAL_ADMIN_PASSWORD:-}" > "$DOCKER_ENV/env-$n"
+fi
+exit 0
+"""
+
+
+def _scratch(tmp_path: Path) -> tuple[Path, dict[str, str]]:
+    repo = tmp_path / "repo"
+    tests_dir = repo / "scripts" / "release-tests"
+    tests_dir.mkdir(parents=True)
+    shutil.copy(REPO_ROOT / "scripts/release-tests/test-offline-install.sh", tests_dir)
+    (tests_dir / "lib").symlink_to(REPO_ROOT / "scripts/release-tests/lib")
+    (repo / "scripts" / "lib").symlink_to(REPO_ROOT / "scripts/lib")
+    build = repo / "scripts" / "build" / "build-offline-package.sh"
+    build.parent.mkdir()
+    build.write_text(_BUILD_STUB)
+    build.chmod(0o755)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "docker").write_text(_DOCKER)
+    (bin_dir / "docker").chmod(0o755)
+    runs = tmp_path / "runs"
+    test_root = runs / "ot-reltest-o-unit"
+    (test_root / "install").mkdir(parents=True)
+    (tmp_path / "docker-runs").mkdir()
+    (tmp_path / "docker-env").mkdir()
+    env = {
+        "PATH": f"{bin_dir}:/usr/bin:/bin",
+        "HOME": str(tmp_path),
+        "OT_TEST_RUNS_DIR": str(runs),
+        "TEST_ROOT": str(test_root),
+        "GR_OWNERS_DIR": str(tmp_path / "owners"),
+        "GR_OWNED_STAMP": str(tmp_path / "owned-stamp"),
+        "GR_REPO_ROOT": str(repo),
+        "OT_RELEASE_TEST_YES": "1",
+        "BUILD_LOG": str(tmp_path / "build.log"),
+        "DOCKER_LOG": str(tmp_path / "docker.log"),
+        "DOCKER_RUNS": str(tmp_path / "docker-runs"),
+        "DOCKER_ENV": str(tmp_path / "docker-env"),
+        "OFFLINE_MODEL_CACHE_SOURCE": str(tmp_path / "cache"),
+    }
+    return repo, env
+
+
+def _run(repo: Path, env: dict[str, str], body: str) -> subprocess.CompletedProcess[str]:
+    script = (
+        f'source "{repo}/scripts/release-tests/test-offline-install.sh"; '
+        "oi_compose_plugin() { echo /bin/true; }; "
+        f"{body}"
+    )
+    return subprocess.run(
+        ["bash", "-c", script],
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
+        timeout=120,
+    )
+
+
+@pytest.mark.unit
+def test_the_package_build_gets_the_release_tag(tmp_path: Path) -> None:
+    repo, env = _scratch(tmp_path)
+    proc = _run(repo, {**env, "OT_IMAGE_TAG": "v9.9.9"}, "DO_BUILD=1; phase_01_build_package")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    build = (tmp_path / "build.log").read_text().splitlines()
+    assert "tag=v9.9.9" in build, build
+
+
+@pytest.mark.unit
+def test_the_package_build_skips_the_breached_password_list(tmp_path: Path) -> None:
+    repo, env = _scratch(tmp_path)
+    env = {**env, "OT_IMAGE_TAG": "v9.9.9", "INCLUDE_PASSWORD_BLOCKLIST": "true"}
+    proc = _run(repo, env, "DO_BUILD=1; phase_01_build_package")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    build = (tmp_path / "build.log").read_text().splitlines()
+    assert "blocklist=false" in build, build
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("tag", ["", "latest"])
+def test_a_build_without_the_release_tag_is_refused_before_building(
+    tmp_path: Path, tag: str
+) -> None:
+    repo, env = _scratch(tmp_path)
+    proc = _run(repo, {**env, "OT_IMAGE_TAG": tag}, "DO_BUILD=1; phase_01_build_package")
+    assert proc.returncode != 0, proc.stdout
+    assert not (tmp_path / "build.log").exists(), "the package was built from :latest"
+    assert "OT_IMAGE_TAG" in proc.stdout + proc.stderr
+
+
+def _start_stack(tmp_path: Path, repo: Path, env: dict[str, str], body: str = "") -> str:
+    proc = _run(
+        repo,
+        {**env, "FRONTEND_PORT": "7473", "OT_IMAGE_TAG": "v9.9.9"},
+        f'{body} phase_04_start_internal_stack; echo "pw=$(oi_admin_password)"',
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    return proc.stdout.rsplit("pw=", 1)[1].strip()
+
+
+@pytest.mark.unit
+def test_the_offline_stack_is_seeded_with_a_generated_admin_password(tmp_path: Path) -> None:
+    repo, env = _scratch(tmp_path)
+    password = _start_stack(tmp_path, repo, env)
+    assert len(password) >= 24 and password != "password", "not a generated credential"
+    stored = Path(env["TEST_ROOT"]) / ".admin-password"
+    assert stored.read_text().strip() == password
+    assert oct(stored.stat().st_mode & 0o777) == "0o600"
+    assert password not in (tmp_path / "docker.log").read_text(), (
+        "the password was on a command line"
+    )
+    assert _start_stack(tmp_path, repo, env) == password, (
+        "a resumed run must log in with the same one"
+    )
+
+
+@pytest.mark.unit
+def test_the_helper_writes_the_bootstrap_admin_into_env_before_compose_up(tmp_path: Path) -> None:
+    repo, env = _scratch(tmp_path)
+    password = _start_stack(tmp_path, repo, env)
+    calls = (tmp_path / "docker.log").read_text().splitlines()
+    runs = sorted(
+        (tmp_path / "docker-runs").iterdir(), key=lambda r: int(r.stem.removeprefix("run-"))
+    )
+    admin = [i for i, r in enumerate(runs) if "INITIAL_ADMIN_PASSWORD" in r.read_text()]
+    up = [i for i, r in enumerate(runs) if "up -d --pull never" in r.read_text()]
+    assert admin and up and admin[0] < up[0], [r.read_text() for r in runs]
+    assert " -e INITIAL_ADMIN_PASSWORD " in f" {calls[admin[0]]} ", calls[admin[0]]
+    handed = (
+        tmp_path / "docker-env" / f"env-{runs[admin[0]].stem.removeprefix('run-')}"
+    ).read_text()
+    assert handed == password, "the helper did not get the password by name"
+    # Run the helper's script as the helper would, on an installed .env.
+    install = Path(env["TEST_ROOT"]) / "install"
+    (install / ".env").write_text(
+        "INITIAL_ADMIN_EMAIL=admin@example.com\nINITIAL_ADMIN_PASSWORD=\n"
+    )
+    subprocess.run(
+        ["bash", "-c", runs[admin[0]].read_text()],
+        check=True,
+        env={
+            "PATH": "/usr/bin:/bin",
+            "OT_INSTALL_DIR": str(install),
+            "INITIAL_ADMIN_EMAIL": "admin@example.com",
+            "INITIAL_ADMIN_PASSWORD": password,
+        },
+        timeout=30,
+    )
+    lines = (install / ".env").read_text().splitlines()
+    assert f"INITIAL_ADMIN_PASSWORD={password}" in lines, lines
+    assert lines.count("INITIAL_ADMIN_EMAIL=admin@example.com") == 1, lines
+
+
+@pytest.mark.unit
+def test_login_uses_the_seeded_password(tmp_path: Path) -> None:
+    repo, env = _scratch(tmp_path)
+    password = _start_stack(tmp_path, repo, env)
+    proc = _run(
+        repo,
+        env,
+        'ac_login() { printf "%s\\n" "$2" >> "$HOME/login.log"; return 1; }; '
+        "oi_use_stack_api() { :; }; phase_06_pipeline",
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert (tmp_path / "login.log").read_text().split() == [password]

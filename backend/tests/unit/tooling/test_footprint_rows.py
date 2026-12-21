@@ -172,3 +172,84 @@ def test_rehearsal_publishes_the_records_and_regenerates_the_page() -> None:
     stage = (REPO_ROOT / "scripts" / "release" / "65-rehearse.sh").read_text()
     assert "fpr_publish" in stage
     assert "generate-footprints-page.py" in stage
+
+
+# ── fpr_assert_docs: the docs service as deploy/footprints.tsv lays it out (D-053, W5) ──
+
+FOOTPRINT_LIB = REPO_ROOT / "scripts" / "lib" / "footprint.sh"
+ASSERTIONS_LIB = REPO_ROOT / "scripts" / "release-tests" / "lib" / "assertions.sh"
+DOCS_IMAGE = "davidamacey/opentranscribe-docs:v9.9.9"
+
+#: `docker inspect` answers the docs container's image only when FAKE_DOCS_IMAGE is set.
+_DOCS_DOCKER = """#!/bin/bash
+[ "$1" = inspect ] && [ -n "${FAKE_DOCS_IMAGE:-}" ] && [ "$2" = docs-ctr ] && { echo "$FAKE_DOCS_IMAGE"; exit 0; }
+exit 1
+"""
+_DOCS_CURL = """#!/bin/bash
+[ -n "${FAKE_DOCS_CODE:-}" ] || { printf '000'; exit 7; }
+printf '%s' "$FAKE_DOCS_CODE"
+"""
+
+
+def _assert_docs(
+    tmp_path: Path, footprint: str, *, running: str = "", code: str = ""
+) -> tuple[int, int, str]:
+    """Run fpr_assert_docs against a stub daemon; return (passes, failures, output)."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    for name, body in (("docker", _DOCS_DOCKER), ("curl", _DOCS_CURL)):
+        (bin_dir / name).write_text(body)
+        (bin_dir / name).chmod(0o755)
+    script = (
+        f'. "{FOOTPRINT_LIB}"; . "{ASSERTIONS_LIB}"; . "{ROW_LIB}"; '
+        'sc_container() { [ -n "${FAKE_DOCS_IMAGE:-}" ] && echo docs-ctr; return 0; }; '
+        f'fpr_assert_docs "{footprint}" "{DOCS_IMAGE}" 6175; echo "counts=$as_pass/$as_fail"'
+    )
+    proc = subprocess.run(
+        ["bash", "-c", script],
+        capture_output=True,
+        text=True,
+        check=True,
+        env={
+            "PATH": f"{bin_dir}:/usr/bin:/bin",
+            "FAKE_DOCS_IMAGE": running,
+            "FAKE_DOCS_CODE": code,
+        },
+    )
+    passes, fails = proc.stdout.rsplit("counts=", 1)[1].strip().split("/")
+    return int(passes), int(fails), proc.stdout
+
+
+def test_footprint_without_docs_passes_only_when_no_docs_container_runs(tmp_path: Path) -> None:
+    assert _assert_docs(tmp_path, "tiny")[:2] == (1, 0)
+    passes, fails, out = _assert_docs(tmp_path, "tiny", running=DOCS_IMAGE, code="200")
+    assert (passes, fails) == (0, 1), out
+
+
+@pytest.mark.parametrize("name", ["small", "standard"])
+def test_footprint_with_docs_still_fails_a_missing_or_broken_docs_service(
+    tmp_path: Path, name: str
+) -> None:
+    assert _assert_docs(tmp_path, name, running=DOCS_IMAGE, code="200")[:2] == (2, 0)
+    assert _assert_docs(tmp_path, name)[:2] == (0, 2)
+    assert _assert_docs(tmp_path, name, running=DOCS_IMAGE, code="502")[:2] == (1, 1)
+    assert _assert_docs(
+        tmp_path, name, running="davidamacey/opentranscribe-docs:latest", code="200"
+    )[:2] == (1, 1)
+
+
+def test_docs_check_reads_the_replica_count_from_the_data_file(tmp_path: Path) -> None:
+    """The footprint's docs column decides; an unknown footprint is a FAIL, never a skip."""
+    docs = {
+        line.split("\t")[0]: line.split("\t")[8]
+        for line in DATA.read_text().splitlines()
+        if line and not line.startswith(("#", "footprint\t"))
+    }
+    assert docs["tiny"] == "0" and docs["small"] != "0", docs
+    assert _assert_docs(tmp_path, "huge")[:2] == (0, 1)
+
+
+def test_fresh_install_asserts_docs_through_the_footprint_check() -> None:
+    body = (REPO_ROOT / "scripts" / "release-tests" / "test-fresh-install.sh").read_text()
+    assert 'fpr_assert_docs "${FOOTPRINT_ARG:-standard}"' in body
+    assert "sc_container docs" not in body, "a second, footprint-blind docs check came back"

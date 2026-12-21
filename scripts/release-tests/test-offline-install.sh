@@ -18,7 +18,9 @@
 #
 # Env: OT_SCENARIO_NS (default ot-reltest-o), TEST_ROOT, OT_TEST_RUNS_DIR,
 #      OT_OFFLINE_HELPER_IMAGE (default davidamacey/opentranscribe-backend:${OT_IMAGE_TAG:-latest}),
-#      OFFLINE_MODEL_CACHE_SOURCE (required by --build: nothing is downloaded), OT_OFFLINE_READY_TIMEOUT_S.
+#      OFFLINE_MODEL_CACHE_SOURCE (required by --build: nothing is downloaded), OT_OFFLINE_READY_TIMEOUT_S,
+#      OT_IMAGE_TAG (required by --build: the release's image tag, e.g. v0.7.0; never latest),
+#      TEST_ADMIN_PASSWORD (default: generated once per run, kept 0600 in TEST_ROOT, never printed).
 #
 # The helper image is a release image (no new image); the host's docker CLI and compose plugin are
 # mounted into it read-only because no release image ships them. Files the installer writes are
@@ -44,7 +46,7 @@ TEST_LABEL="com.opentranscribe.release-test=${TEST_SCENARIO}"
 # No host port is published (the network is internal), so there is no port block to guard.
 TEST_PORTS="${TEST_PORTS:-}"
 TEST_ADMIN_EMAIL="${TEST_ADMIN_EMAIL:-admin@example.com}"
-TEST_ADMIN_PASSWORD="${TEST_ADMIN_PASSWORD:-password}"
+TEST_ADMIN_PASSWORD="${TEST_ADMIN_PASSWORD:-}"
 OI_MEDIA_DIR="$REPO_ROOT/backend/tests/fixtures/media"
 OI_SAMPLE="$OI_MEDIA_DIR/fox_speech.wav" # "the quick brown fox jumps over the lazy dog"
 OI_SEARCH_TERM="fox"
@@ -104,7 +106,24 @@ oi_helper_run() {
         -v "$LIB_DIR:/ot-lib:ro" -v "$OI_OVERLAY:/ot-overlay.yml:ro" \
         -e OT_INSTALL_DIR="$INSTALL_DIR" -e OT_SCENARIO_NS="$OT_SCENARIO_NS" \
         -e COMPOSE_PROJECT_NAME="$OT_SCENARIO_NS" -e OT_GPU="$USE_GPU" "${port_env[@]}" \
+        -e INITIAL_ADMIN_EMAIL -e INITIAL_ADMIN_PASSWORD \
         --entrypoint bash "$image" -c "$1"
+}
+
+# oi_admin_password -- the bootstrap admin password of this run. The hardened offline install seeds
+#   no known credential (backend/app/initial_data.py generates one when INITIAL_ADMIN_PASSWORD is
+#   empty), so phase 04 writes this one into the install's .env before the first start. Generated
+#   once and kept 0600 under TEST_ROOT so a resumed phase logs in with the same one; never printed.
+oi_admin_password() {
+    local file="$TEST_ROOT/.admin-password"
+    if [[ -n "$TEST_ADMIN_PASSWORD" ]]; then
+        printf '%s\n' "$TEST_ADMIN_PASSWORD"
+        return 0
+    fi
+    if [[ ! -s "$file" ]]; then
+        (umask 077 && openssl rand -hex 16 >"$file") || gr_die "could not generate the test admin password"
+    fi
+    cat "$file"
 }
 
 # oi_remove_install_dir -- empty the install directory from INSIDE a helper (its files are root-owned).
@@ -213,6 +232,8 @@ oi_check_no_pulls() {
 
 # oi_package_images DIR -- "<tag> sha256:<config id>" for every image tar of the package, read from the
 #   manifest.json inside each tar (docker save format), so the expected ids come from the package itself.
+#   An image the archive names by no tag (`docker save` of a digest reference) is "<untagged:FILE> <id>":
+#   `docker load` restores nothing a compose file could ask for.
 oi_package_images() {
     python3 -I - "$1/docker-images" <<'PY'
 import json, sys, tarfile
@@ -223,9 +244,39 @@ for tar_path in sorted(Path(sys.argv[1]).glob("*.tar")):
         manifest = json.load(tar.extractfile("manifest.json"))
     for entry in manifest:
         config_id = entry["Config"].rsplit("/", 1)[-1].removesuffix(".json")
-        for tag in entry.get("RepoTags") or []:
+        for tag in entry.get("RepoTags") or [f"<untagged:{tar_path.name}>"]:
             print(f"{tag} sha256:{config_id}")
 PY
+}
+
+# oi_familiar -- stdin's image references in the short form `docker save` writes into RepoTags: no
+#   `docker.io/` and no `library/` prefix. Applied to both sides of a comparison.
+oi_familiar() {
+    sed -E 's#^docker\.io/##; s#^library/##'
+}
+
+# oi_check_compose_refs DIR -- every image the installed compose files name literally (the base file and
+#   the offline overlay; an interpolated line names nothing until compose resolves it) is a tag one of
+#   the package's archives carries. This daemon already holds every image, so a reference the package
+#   cannot satisfy on a clean machine (a digest-pinned name, which `docker load` never restores) would
+#   otherwise start here and fail only for a real air-gapped user.
+oi_check_compose_refs() {
+    local tags ref n=0 missing=()
+    tags="$(oi_package_images "$1" | awk '{print $1}' | oi_familiar)" || tags=""
+    while IFS= read -r ref; do
+        [[ -n "$ref" ]] || continue
+        n=$((n + 1))
+        grep -qxF -- "$(oi_familiar <<<"$ref")" <<<"$tags" || missing+=("$ref")
+    done < <(sed -n 's/^[[:space:]]*image:[[:space:]]*//p' "$INSTALL_DIR/docker-compose.yml" \
+        "$INSTALL_DIR/deploy/compose/docker-compose.offline.yml" 2>/dev/null |
+        sed -E "s/[\"']//g; s/[[:space:]]+\$//" | awk 'index($0, "$") == 0' | sort -u)
+    if ((n == 0)); then
+        as_record FAIL "every compose image is a tag the package loads" "no image: line read under $INSTALL_DIR"
+    elif ((${#missing[@]})); then
+        as_record FAIL "every compose image is a tag the package loads" "not in any archive: ${missing[*]}"
+    else
+        as_record PASS "every compose image is a tag the package loads" "$n images"
+    fi
 }
 
 # oi_containerd_store -- true when the daemon uses the containerd image store, where `docker image inspect`
@@ -249,6 +300,11 @@ oi_check_image_ids() {
     oi_containerd_store && containerd=1
     while read -r tag want; do
         n=$((n + 1))
+        if [[ "$tag" == "<untagged:"* ]]; then
+            bad=$((bad + 1))
+            as_record FAIL "every package image archive names a tag" "$tag ($want) loads as an image nothing can name"
+            continue
+        fi
         if ! grep -qE "^load .*(${tag//./\\.}|${want#sha256:})" "$log" 2>/dev/null; then
             bad=$((bad + 1))
             as_record FAIL "install.sh loaded the package image: $tag" "no load event for $tag or $want"
@@ -302,12 +358,18 @@ oi_path_without_nvidia_smi() {
 phase_01_build_package() {
     ((DO_BUILD == 1)) || return 0
     [[ -n "${OFFLINE_MODEL_CACHE_SOURCE:-}" ]] || gr_die "--build needs OFFLINE_MODEL_CACHE_SOURCE (a provisioned model cache): nothing is downloaded"
+    # Without the release's tag the package saves, and the stack runs, whatever :latest is on this host.
+    [[ -n "${OT_IMAGE_TAG:-}" && "$OT_IMAGE_TAG" != latest ]] ||
+        gr_die "--build needs OT_IMAGE_TAG set to the release's image tag (e.g. v0.7.0), not '${OT_IMAGE_TAG:-}': the package would carry :latest, not the images under test"
     # The build provisions a model cache: keep it inside this run (never the live ./models), and hide
-    # nvidia-smi so download-models.sh does not start its GPU tuning run on a card nobody booked.
+    # nvidia-smi so download-models.sh does not start its GPU tuning run on a card nobody booked. No
+    # breached-password list: building it is about a million requests to the internet over hours (the
+    # rehearsal uses no internet and the leg has 7200 s); the backend skips the check without it.
     local no_gpu_path
     no_gpu_path="$(oi_path_without_nvidia_smi)"
     (cd "$REPO_ROOT" && printf 'n\n' |
-        MODEL_CACHE_DIR="$TEST_ROOT/models" PATH="$no_gpu_path" scripts/build/build-offline-package.sh --local "${OI_VERSION:-offline-rehearsal}") ||
+        INCLUDE_PASSWORD_BLOCKLIST=false MODEL_CACHE_DIR="$TEST_ROOT/models" PATH="$no_gpu_path" \
+            scripts/build/build-offline-package.sh --local "${OI_VERSION:-offline-rehearsal}") ||
         gr_die "build-offline-package.sh failed"
     OI_PACKAGE="$REPO_ROOT/offline-package-build/linux/opentranscribe-offline-v${OI_VERSION:-offline-rehearsal}"
     printf '%s\n' "$OI_PACKAGE" >"$TEST_ROOT/package-path"
@@ -323,11 +385,21 @@ phase_02_install_no_network() {
 
 phase_03_image_ids() {
     oi_check_image_ids "$OI_PACKAGE"
+    oi_check_compose_refs "$OI_PACKAGE"
 }
 
 phase_04_start_internal_stack() {
     [[ -n "${FRONTEND_PORT:-}" ]] || sc_export_port_block "$(python3 "$REPO_ROOT/scripts/lib/port_blocks.py" offset rh-o)"
-    local files="-f docker-compose.yml -f deploy/compose/docker-compose.offline.yml"
+    local files="-f docker-compose.yml -f deploy/compose/docker-compose.offline.yml" password
+    password="$(oi_admin_password)"
+    # The bootstrap admin, in .env before the first start (the same documented path Scenarios A and C
+    # use). The values reach the helper by name only (-e NAME), never on a command line.
+    INITIAL_ADMIN_EMAIL="$TEST_ADMIN_EMAIL" INITIAL_ADMIN_PASSWORD="$password" oi_helper_run 'set -e; cd "$OT_INSTALL_DIR"
+for key in INITIAL_ADMIN_EMAIL INITIAL_ADMIN_PASSWORD; do
+    grep -v "^${key}=" .env >.env.next || true
+    printf "%s=%s\n" "$key" "${!key}" >>.env.next
+    cat .env.next >.env && rm -f .env.next
+done' || as_record FAIL "bootstrap admin written to the install's .env" "the helper failed"
     if ((USE_GPU == 1)); then files+=" -f deploy/compose/docker-compose.engine-gpu.yml"; fi
     files+=" -f deploy/compose/dev/docker-compose.offline-internal.yml"
     oi_helper_run "set -e; cd \"\$OT_INSTALL_DIR\"
@@ -359,12 +431,13 @@ phase_05_wait_healthy() {
 
 phase_06_pipeline() {
     oi_use_stack_api
-    local fid="" hits=0 segs=0 i
-    if ! (ac_login "$TEST_ADMIN_EMAIL" "$TEST_ADMIN_PASSWORD" >/dev/null 2>&1); then
+    local fid="" hits=0 segs=0 i password
+    password="$(oi_admin_password)"
+    if ! (ac_login "$TEST_ADMIN_EMAIL" "$password" >/dev/null 2>&1); then
         as_record FAIL "admin login" "login failed on the offline stack"
         return 0
     fi
-    ac_login "$TEST_ADMIN_EMAIL" "$TEST_ADMIN_PASSWORD" >/dev/null 2>&1
+    ac_login "$TEST_ADMIN_EMAIL" "$password" >/dev/null 2>&1
     if ! fid="$(ac_upload_file "$OI_SAMPLE")"; then
         as_record FAIL "upload accepted" "$(basename "$OI_SAMPLE")"
         return 0

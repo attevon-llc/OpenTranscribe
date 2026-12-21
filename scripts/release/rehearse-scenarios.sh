@@ -33,8 +33,11 @@ source "$REPO_ROOT/scripts/release-tests/lib/test-runs-dir.sh"
 
 rh_head() { git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo unknown; }
 
-# The Scenario B sources, newest first, as test-upgrade.sh derives them (cached for the run).
-rh_upgrade_sources() {
+# The Scenario B sources, newest first, as test-upgrade.sh derives them (cached for the run). The
+# cache keeps each line as listed, `<tag>[<TAB><substitution note>]`; only the tag is printed, since
+# it names the scenario (B-<tag>), its port block and FROM_VERSIONS (D-053: a note made B-v0.6.0
+# find no block). test-upgrade.sh's REPORT.md and hops.tsv carry the notes.
+rh_upgrade_sources_raw() {
     local file="$RH_STATE_DIR/upgrade-sources"
     if [[ ! -s "$file" ]]; then
         mkdir -p "$RH_STATE_DIR"
@@ -43,6 +46,7 @@ rh_upgrade_sources() {
     fi
     cat "$file"
 }
+rh_upgrade_sources() { rh_upgrade_sources_raw | cut -f1; }
 
 # Every scenario id of this release, in the serial order (the stock chain first, B-stock then A-std).
 rh_scenario_ids() {
@@ -309,6 +313,10 @@ rh_run_scenario() {
                 rh_enter_namespace O || exit $?
                 rh_seed_from_d
                 export TEST_USE_GPU=false
+                # The release's own images, never :latest (D-053): the package saves them, its compose
+                # asks for them, and download-models.sh and the install helper run them.
+                export OT_IMAGE_TAG="v${VERSION#v}"
+                export OT_ENGINE_IMAGE="davidamacey/opentranscribe-engine:${OT_IMAGE_TAG}"
                 export OFFLINE_MODEL_CACHE_SOURCE="${OFFLINE_MODEL_CACHE_SOURCE:-${OT_COLD_CACHE_SEED:-}}"
                 if [[ -z "$OFFLINE_MODEL_CACHE_SOURCE" ]]; then
                     echo -e "${RED}O: no provisioned model cache (Scenario D left none and OFFLINE_MODEL_CACHE_SOURCE is unset)${NC}" >&2
@@ -320,7 +328,7 @@ rh_run_scenario() {
                 fi
                 rehearse_timed "Scenario O" ./scripts/release-tests/test-offline-install.sh --build --yes ${oi_gpu[@]+"${oi_gpu[@]}"}
             ) || rc=$?
-            teardown_scenario "Scenario O" "$ns" env OT_SCENARIO_NS="$ns" ./scripts/release-tests/test-offline-install.sh || teardown_rc=$?
+            teardown_scenario "Scenario O" "$ns" env OT_SCENARIO_NS="$ns" OT_IMAGE_TAG="v${VERSION#v}" ./scripts/release-tests/test-offline-install.sh || teardown_rc=$?
             ;;
         C)
             (

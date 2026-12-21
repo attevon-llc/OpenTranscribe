@@ -103,29 +103,13 @@ preflight_checks() {
 # IMAGE EXTRACTION
 #######################
 
-extract_infrastructure_images() {
-    local compose_file="docker-compose.yml"
-
-    if [ ! -f "$compose_file" ]; then
-        print_error "docker-compose.yml not found!"
-        exit 1
-    fi
-
-    # Extract infrastructure service images (postgres, redis, minio, opensearch)
-    # These are the same in both dev and production
-    grep -E "^\s*image:\s*" "$compose_file" |
-        sed -E 's/^\s*image:\s*//; s/\s*$//' |
-        grep -v "^#" |
-        sort -u
-}
-
 extract_docker_images() {
     print_header "Extracting Docker Images from Configuration"
 
     print_info "Source: docker-compose.yml (single source of truth)"
 
     # Get infrastructure images from main docker-compose.yml
-    mapfile -t INFRASTRUCTURE_IMAGES < <(extract_infrastructure_images)
+    mapfile -t INFRASTRUCTURE_IMAGES < <(offline_infrastructure_images docker-compose.yml)
 
     # Add production application images (these use 'build:' in dev, pre-built images in prod)
     #
@@ -289,7 +273,7 @@ download_models() {
             --user "$(id -u):$(id -g)" \
             -e MODELS_DIR=/app/models \
             -v "${temp_model_cache}/password-blocklist:/app/models/password-blocklist" \
-            davidamacey/opentranscribe-backend:latest \
+            "davidamacey/opentranscribe-backend:${OT_IMAGE_TAG:-latest}" \
             python -m app.scripts.build_password_blocklist; then
             cp -R "${temp_model_cache}/password-blocklist"/*.txt \
                 "${temp_model_cache}/password-blocklist"/*.json \
@@ -320,6 +304,7 @@ copy_configuration() {
     # Copy base docker-compose.yml
     print_info "Copying base docker-compose.yml..."
     cp docker-compose.yml "${PACKAGE_DIR}/config/docker-compose.yml"
+    offline_strip_image_digests "${PACKAGE_DIR}/config/docker-compose.yml"
     # The package's config/ folder mirrors the repo and the install (decision D2): overlays
     # sit under deploy/compose/ beside the base file.
     mkdir -p "${PACKAGE_DIR}/config/deploy/compose"

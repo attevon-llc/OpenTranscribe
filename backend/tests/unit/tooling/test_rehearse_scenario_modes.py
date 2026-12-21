@@ -163,6 +163,31 @@ def test_scenario_o_runs_in_its_namespace_without_a_gpu_and_tears_down_only_it(
     assert teardown and all("ns=ot-reltest-o" in c for c in teardown), calls
 
 
+#: The offline scenario stand-in: logs the image tag and engine image it was handed.
+_OFFLINE_TAG_STUB = """#!/bin/bash
+echo "tag=${OT_IMAGE_TAG:-<unset>} engine=${OT_ENGINE_IMAGE:-<unset>} args=$*" >> "$STUB_LOG"
+exit 0
+"""
+
+
+@pytest.mark.unit
+def test_scenario_o_builds_and_tears_down_with_the_release_images(tmp_path: Path) -> None:
+    """D-053 (W2): O used to package and run whatever :latest was on the host."""
+    repo, _ = _repo(tmp_path)
+    log = tmp_path / "offline.log"
+    stub = repo / "scripts" / "release-tests" / "test-offline-install.sh"
+    stub.write_text(_OFFLINE_TAG_STUB)
+    proc = _stage(repo, "--scenario", "O", STUB_LOG=str(log))
+    assert proc.returncode == 0, proc.stderr
+    calls = log.read_text().splitlines()
+    run = [c for c in calls if "--build" in c]
+    assert run == [
+        "tag=v9.9.9 engine=davidamacey/opentranscribe-engine:v9.9.9 args=--build --yes"
+    ], calls
+    teardown = [c for c in calls if "--cleanup" in c]
+    assert teardown and all(c.startswith("tag=v9.9.9 ") for c in teardown), calls
+
+
 @pytest.mark.unit
 def test_scenario_o_without_a_model_cache_is_not_measured_and_builds_nothing(
     tmp_path: Path,
@@ -191,6 +216,33 @@ def test_an_older_hop_upgrades_from_its_own_source_in_its_namespace(tmp_path: Pa
     assert run == ["test-upgrade.sh ns=ot-reltest-b-v980 port=6273 gpu= from=v9.8.0 args=--yes"], (
         run
     )
+
+
+#: `test-upgrade.sh --list-sources` for a substituted hop: `<tag><TAB><note>` (lib/versions.sh).
+_NOTED_SOURCES_STUB = """#!/bin/bash
+echo "$(basename "$0") ns=${OT_SCENARIO_NS:-} from=${FROM_VERSIONS:-} args=$*" >> "$STUB_LOG"
+case " $* " in
+  *" --list-sources "*) printf 'v9.9.8\\nv9.8.0\\tsubstituted: no installable release in v9.8\\n'; exit 0 ;;
+esac
+exit 0
+"""
+
+
+@pytest.mark.unit
+def test_a_substituted_hop_keeps_its_id_block_and_source_without_the_note(
+    tmp_path: Path,
+) -> None:
+    """D-053 (W8): the substitution note after the tab is never part of a scenario id or source."""
+    repo, _ = _repo(tmp_path)
+    log = tmp_path / "noted.log"
+    stub = repo / "scripts" / "release-tests" / "test-upgrade.sh"
+    stub.write_text(_NOTED_SOURCES_STUB)
+    assert "B-v9.8.0|ot-reltest-b-v980|rh-b-1" in _ids(repo)
+    proc = _stage(repo, "--scenario", "B-v9.8.0", STUB_LOG=str(log))
+    assert proc.returncode == 0, proc.stderr
+    run = [c for c in log.read_text().splitlines() if "--cleanup" not in c and "--list" not in c]
+    assert run == ["test-upgrade.sh ns=ot-reltest-b-v980 from=v9.8.0 args=--yes"], run
+    assert (tmp_path / "state" / "B-v9.8.0.rc").read_text().startswith("0\t")
 
 
 @pytest.mark.unit

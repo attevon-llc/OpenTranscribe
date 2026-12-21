@@ -99,7 +99,7 @@ docker compose exec -T celery-worker python -m scripts.test_cloud_asr \
 
 **If the clips are missing** (e.g. fresh checkout, or the host copy was cleared), re-download the
 source with the folder's `download.sh`, or rebuild from a copy of the labeled file already stored
-in MinIO (substitute that file's object key):
+in the object store (substitute that file's object key):
 
 ```bash
 docker compose exec -T celery-worker python -c \

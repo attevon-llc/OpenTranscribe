@@ -17,7 +17,7 @@ Use this checklist before deploying to production.
 
 :::tip
 The installer (`setup-opentranscribe.sh`) generates all of these automatically on fresh
-install, including the MinIO encryption key. The items above only need manual attention if you
+install, including the object store encryption key. The items above only need manual attention if you
 created `.env` by hand from `.env.example` — the backend refuses to start in production mode
 if placeholder keys are detected.
 :::

@@ -110,7 +110,7 @@ another model is refused at load. The numbers a class sets are derived, not meas
 lists them under `classes.provisional` and the engine logs one WARN at start that names them
 (`gpu.class_sources`). Which recognition model stays loaded on the card: [Whisper models](../features/whisper-models.md#which-model-stays-loaded).
 
-The in-network MinIO is a private address, which the engine's URL fence refuses unless the
+The in-network object store (Silo) has a private address, which the engine's URL fence refuses unless the
 deployment opts in. The overlay sets `OT_ENGINE__DECODE__ALLOW_PRIVATE_NETWORKS=true` and allows
 exactly `minio:9000`; link-local addresses (the cloud metadata address) stay refused.
 

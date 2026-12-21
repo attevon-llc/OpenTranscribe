@@ -3,6 +3,10 @@
 Chromium cancels in-flight loads with ``net::ERR_NETWORK_CHANGED`` whenever a host interface
 appears or disappears (docker compose projects starting and stopping on a shared host). The
 helper retries ``page.goto`` / ``page.reload`` once for exactly that error and nothing else.
+
+The retry logic is driven with a stand-in error class, so this file runs in the gate's test image,
+which carries no playwright (D-055); the two checks against the real Playwright classes are
+``host_venv_only`` and skip inside the test where playwright is missing.
 """
 
 from __future__ import annotations
@@ -13,8 +17,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from playwright.sync_api import Error as PlaywrightError
-from playwright.sync_api import Page
+
+pytestmark = pytest.mark.unit
 
 E2E_DIR = Path(__file__).resolve().parents[2] / "e2e"
 
@@ -31,6 +35,11 @@ def _load_module() -> Any:
 
 
 nr = _load_module()
+
+
+class PlaywrightError(Exception):
+    """Stand-in for ``playwright.sync_api.Error``: install() is given the class to catch."""
+
 
 CHANGED = "Page.goto: net::ERR_NETWORK_CHANGED at http://localhost:5173/"
 
@@ -65,7 +74,7 @@ def sleeps(monkeypatch: pytest.MonkeyPatch) -> list[float]:
 @pytest.fixture
 def page_class(sleeps: list[float]) -> type[_FakePage]:
     cls = type("FakePageForInstall", (_FakePage,), {})
-    nr.install(cls)
+    nr.install(cls, PlaywrightError)
     return cls
 
 
@@ -117,21 +126,31 @@ def test_install_is_idempotent_and_does_not_stack_retries(
 ) -> None:
     monkeypatch.setattr(nr, "_sleep", lambda _s: None)
     cls = type("FakePageTwice", (_FakePage,), {})
-    nr.install(cls)
-    nr.install(cls)
+    nr.install(cls, PlaywrightError)
+    nr.install(cls, PlaywrightError)
     page = cls([PlaywrightError(CHANGED)] * 9)
     with pytest.raises(PlaywrightError):
         page.goto("http://x/")
     assert len(page.calls) == nr.MAX_ATTEMPTS
 
 
+def test_the_retry_module_loads_without_playwright() -> None:
+    """The gate image has no playwright: a module-level import would make this file uncollectable."""
+    assert "playwright" not in (E2E_DIR / "navigation_retry.py").read_text().split('"""', 2)[2]
+
+
+@pytest.mark.host_venv_only
 def test_the_real_playwright_page_methods_are_the_ones_patched() -> None:
     """The patch targets must exist on the real class, or install() would silently do nothing."""
+    sync_api = pytest.importorskip("playwright.sync_api", reason="the gate image has no playwright")
     assert nr.PATCHED_METHODS == ("goto", "reload")
-    assert callable(Page.goto)
-    assert callable(Page.reload)
+    assert callable(sync_api.Page.goto)
+    assert callable(sync_api.Page.reload)
+    assert issubclass(sync_api.Error, Exception)
 
 
 def test_conftest_installs_it_on_the_real_page_class() -> None:
     conftest = (E2E_DIR / "conftest.py").read_text()
-    assert "install_navigation_retry(Page)" in conftest
+    assert "install_navigation_retry(Page, PlaywrightError)" in conftest
+    assert "from playwright.sync_api import Error as PlaywrightError" in conftest
+    assert "from playwright.sync_api import Page" in conftest

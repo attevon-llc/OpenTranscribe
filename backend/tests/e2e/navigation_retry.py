@@ -19,6 +19,10 @@ only a Playwright ``Error`` whose message names ``net::ERR_NETWORK_CHANGED``, on
 ``reload`` (idempotent loads), at most ``MAX_ATTEMPTS`` calls in total. A refused connection, a
 DNS failure, a timeout or a persistent network change is raised on the spot, so a real network
 failure of the app still fails the test. Each retry is logged.
+
+The error class is passed in (``install(Page, playwright.sync_api.Error)`` in ``conftest.py``)
+rather than imported here, so the retry logic loads without playwright: its unit test runs in the
+gate's test image, which deliberately carries no playwright (D-055).
 """
 
 from __future__ import annotations
@@ -28,8 +32,6 @@ import logging
 import time
 from collections.abc import Callable
 from typing import Any
-
-from playwright.sync_api import Error as PlaywrightError
 
 NETWORK_CHANGED = "net::ERR_NETWORK_CHANGED"
 #: Total calls per navigation: the first try plus one retry.
@@ -43,20 +45,20 @@ _log = logging.getLogger(__name__)
 _sleep = time.sleep
 
 
-def is_network_changed(error: BaseException) -> bool:
-    """True only for a Playwright error that reports Chromium's ERR_NETWORK_CHANGED."""
-    return isinstance(error, PlaywrightError) and NETWORK_CHANGED in str(error)
+def is_network_changed(error: BaseException, error_class: type[BaseException]) -> bool:
+    """True only for an ``error_class`` error that reports Chromium's ERR_NETWORK_CHANGED."""
+    return isinstance(error, error_class) and NETWORK_CHANGED in str(error)
 
 
-def _with_retry(method: Callable[..., Any]) -> Callable[..., Any]:
+def _with_retry(method: Callable[..., Any], error_class: type[BaseException]) -> Callable[..., Any]:
     @functools.wraps(method)
     def wrapper(*args: Any, **kwargs: Any) -> Any:
         attempt = 1
         while True:
             try:
                 return method(*args, **kwargs)
-            except PlaywrightError as error:
-                if attempt >= MAX_ATTEMPTS or not is_network_changed(error):
+            except error_class as error:
+                if attempt >= MAX_ATTEMPTS or not is_network_changed(error, error_class):
                     raise
                 _log.warning(
                     "%s hit %s (attempt %d of %d), retrying once: %s",
@@ -73,9 +75,12 @@ def _with_retry(method: Callable[..., Any]) -> Callable[..., Any]:
     return wrapper
 
 
-def install(page_class: type) -> None:
-    """Wrap ``goto`` and ``reload`` on ``page_class`` once (a second call changes nothing)."""
+def install(page_class: type, error_class: type[BaseException]) -> None:
+    """Wrap ``goto`` and ``reload`` on ``page_class`` once (a second call changes nothing).
+
+    ``error_class`` is the type the page raises for a failed navigation (Playwright's ``Error``).
+    """
     for name in PATCHED_METHODS:
         method = getattr(page_class, name)
         if not getattr(method, _MARKER, False):
-            setattr(page_class, name, _with_retry(method))
+            setattr(page_class, name, _with_retry(method, error_class))

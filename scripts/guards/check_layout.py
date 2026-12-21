@@ -139,7 +139,9 @@ FRONTEND_SEAM_MODULES = {
     'frontend/src/stores': ('capabilities', 'locale', 'settingsModalStore', 'toast'),
 }
 #: L2 rule 2: files SvelteKit and the test set-up read from the top of ``src/``.
-FRONTEND_SRC_FILES = frozenset({'app.html', 'test-setup.ts', 'test-network-guard.ts', *GUIDES})
+FRONTEND_SRC_FILES = frozenset(
+    {'app.html', 'hooks.client.ts', 'test-setup.ts', 'test-network-guard.ts', *GUIDES}
+)
 FRONTEND_SRC_DIRS = frozenset(
     {
         'assets',

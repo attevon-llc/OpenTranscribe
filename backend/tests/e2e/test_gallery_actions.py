@@ -24,11 +24,11 @@ import time
 import uuid
 from typing import Any
 
-import pytest
-import requests
-
 # Absolute import — the e2e dir is not a package, so a relative import breaks
 # collection when invoked as `pytest backend/tests/e2e/` from the repo root.
+import mock_llm_actions
+import pytest
+import requests
 from conftest import COMMITTED_SAMPLE_MEDIA
 from conftest import E2E_STORAGE_STATE_PREFIX
 from conftest import OWNED_MEDIA_PREFIX
@@ -44,8 +44,6 @@ from playwright.sync_api import Page
 from playwright.sync_api import expect
 from timeouts import APP_SHELL_READY_MS
 from timeouts import LOGIN_FORM_READY_MS
-
-from tests.fixtures.mock_llm import HOST_PORT as MOCK_LLM_HOST_PORT
 
 # The `gallery` marker is REGISTERED in e2e/pytest.ini and root CLAUDE.md documents
 # `./scripts/test/e2e/run-e2e.sh -m gallery` as a supported selector — but nothing in the tree
@@ -1262,13 +1260,6 @@ def mock_speakers_llm(register_mock_llm_provider: Any, api_token: str, backend_u
     return _active_mock_llm(register_mock_llm_provider, api_token, backend_url, MOCK_SPEAKERS_MODEL)
 
 
-def _mock_llm_models_seen() -> list[str]:
-    """Models the mock container has been asked for, oldest first."""
-    resp = requests.get(f"http://127.0.0.1:{MOCK_LLM_HOST_PORT}/_mock/requests", timeout=10)
-    resp.raise_for_status()
-    return [str(call["model"]) for call in resp.json()["requests"]]
-
-
 class TestLLMActionsWithMockLLM:
     """Summarize and identify-speakers must leave their output behind, not merely be accepted."""
 
@@ -1300,7 +1291,7 @@ class TestLLMActionsWithMockLLM:
         assert isinstance(data.get("major_topics"), list) and data["major_topics"]
         assert data.get("mock_system_sha256"), "the reply did not come from the mock's scenario"
         assert data["metadata"]["provider"] == "custom"
-        assert MOCK_SUMMARY_MODEL in _mock_llm_models_seen(), "the mock was never asked"
+        assert MOCK_SUMMARY_MODEL in mock_llm_actions.models_seen(), "the mock was never asked"
 
     def test_identify_speakers_with_mock_llm_stores_unapplied_suggestions(
         self,
@@ -1325,13 +1316,15 @@ class TestLLMActionsWithMockLLM:
             f"identify-speakers refused with the mock active: {result}"
         )
 
-        suggested = self._wait_for_llm_suggestions(backend_url, api_token, file_uuid)
+        suggested = self._wait_for_llm_suggestions(
+            backend_url, api_token, file_uuid, dispatched=str(result.get("message"))
+        )
 
         for speaker in suggested:
             assert speaker["suggested_name"] in MOCK_SPEAKER_NAMES, speaker
             assert not speaker.get("display_name"), f"suggestion applied as the name: {speaker}"
             assert re.fullmatch(r"SPEAKER_\d+", str(speaker["name"])), speaker
-        assert MOCK_SPEAKERS_MODEL in _mock_llm_models_seen(), "the mock was never asked"
+        assert MOCK_SPEAKERS_MODEL in mock_llm_actions.models_seen(), "the mock was never asked"
 
     @staticmethod
     def _wait_for_mock_summary(backend_url: str, token: str, file_uuid: str) -> dict[str, Any]:
@@ -1357,9 +1350,13 @@ class TestLLMActionsWithMockLLM:
 
     @staticmethod
     def _wait_for_llm_suggestions(
-        backend_url: str, token: str, file_uuid: str
+        backend_url: str, token: str, file_uuid: str, *, dispatched: str
     ) -> list[dict[str, Any]]:
-        """Poll the file until at least one speaker carries an LLM suggestion; return those."""
+        """Poll the file until at least one speaker carries an LLM suggestion; return those.
+
+        On a timeout the failure names what the task did (D-068 c: one run stored nothing and
+        left no record of whether the task was queued, ran, failed or never asked the mock).
+        """
         deadline = time.time() + MOCK_RESULT_TIMEOUT_S
         speakers: list[dict[str, Any]] = []
         while time.time() < deadline:
@@ -1374,7 +1371,13 @@ class TestLLMActionsWithMockLLM:
             if suggested:
                 return suggested
             time.sleep(2)  # API polling: no page, so the sleep IS the poll interval
-        pytest.fail(f"no LLM suggestion stored within {MOCK_RESULT_TIMEOUT_S}s: {speakers}")
+        diagnosis = mock_llm_actions.speaker_id_diagnosis(
+            backend_url, token, file_uuid, MOCK_SPEAKERS_MODEL
+        )
+        pytest.fail(
+            f"no LLM suggestion stored within {MOCK_RESULT_TIMEOUT_S}s: {speakers}\n"
+            f"dispatch: {dispatched}\n{diagnosis}"
+        )
 
 
 # ---------------------------------------------------------------------------

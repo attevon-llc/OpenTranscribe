@@ -38,6 +38,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _ast_scan
 import _baseline
+import _verdict_cache
 
 APP_DIR = 'backend/app'
 _OWN_OBJECT = frozenset({'self', 'cls'})
@@ -178,7 +179,13 @@ def scan(root: Path) -> dict[str, int]:
         msg = f'{root / APP_DIR} is not a directory'
         raise _baseline.ScanError(msg)
     rels = _ast_scan.python_files(root, APP_DIR)
-    counts = _ast_scan.map_files(_file_writes, [(str(root), rel) for rel in rels])
+    counts = _verdict_cache.cached_map(
+        _file_writes,
+        [(str(root), rel) for rel in rels],
+        name='status-writes',
+        root=root,
+        files=[root / rel for rel in rels],
+    )
     return {rel: count for rel, count in zip(rels, counts, strict=True) if count}
 
 

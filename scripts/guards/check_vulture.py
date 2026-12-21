@@ -22,6 +22,10 @@ found when this check landed are in ``baselines/vulture_whitelist_stale.txt``.
 Findings that existed when the guard landed live in ``baselines/vulture.txt`` as
 ``path::kind::name``; the file can only shrink (see ``_baseline.py``). Any vulture failure,
 a version other than the pinned one, or an unparsable file fails closed (exit 2).
+
+Inside a commit hook the two scans come from per-file facts cached by content
+(``_vulture_facts.py``), so only changed files are parsed; see ``_verdict_cache.py`` for when the
+cache is off and the plain ``vulture`` command runs.
 """
 
 from __future__ import annotations
@@ -35,6 +39,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _baseline
+import _verdict_cache
+import _vulture_facts
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BASELINE_PATH = REPO_ROOT / 'scripts' / 'guards' / 'baselines' / 'vulture.txt'
@@ -125,8 +131,8 @@ def _tagged_reason(comment: str) -> str | None:
     return None
 
 
-def _scan(root: Path, *, whitelist: bool) -> list[tuple[str, str, str]]:
-    """Every vulture finding as (path, kind, name), with or without the whitelist counted."""
+def _run_scan(root: Path, *, whitelist: bool) -> str:
+    """The report of one ``vulture`` command, with or without the whitelist counted."""
     targets = [t for t in TARGETS if (root / t).is_dir()]
     if not targets:
         msg = f'none of the scan targets {TARGETS} exist under {root}'
@@ -149,8 +155,19 @@ def _scan(root: Path, *, whitelist: bool) -> list[tuple[str, str, str]]:
             f'vulture failed (exit {proc.returncode}): {proc.stderr.strip() or proc.stdout.strip()}'
         )
         raise _baseline.ScanError(msg)
+    return proc.stdout
+
+
+def _scan(
+    root: Path, *, whitelist: bool, reports: dict[bool, str] | None = None
+) -> list[tuple[str, str, str]]:
+    """Every vulture finding as (path, kind, name), with or without the whitelist counted.
+
+    ``reports`` holds both reports when they were built from the cache.
+    """
+    report = _run_scan(root, whitelist=whitelist) if reports is None else reports[whitelist]
     found: list[tuple[str, str, str]] = []
-    for raw in proc.stdout.splitlines():
+    for raw in report.splitlines():
         match = _FINDING.match(raw)
         if match is None:
             msg = f'unrecognised vulture output: {raw!r}'
@@ -159,10 +176,21 @@ def _scan(root: Path, *, whitelist: bool) -> list[tuple[str, str, str]]:
     return found
 
 
-def findings(root: Path) -> dict[str, int]:
+def scan_scope() -> _vulture_facts.Scope:
+    """What the cached scan takes from this guard: the same scope and flags as the command."""
+    return _vulture_facts.Scope(
+        targets=TARGETS,
+        exclude=EXCLUDE,
+        whitelist=WHITELIST,
+        ignore_decorators=IGNORE_DECORATORS,
+        min_confidence=int(MIN_CONFIDENCE),
+    )
+
+
+def findings(root: Path, reports: dict[bool, str] | None = None) -> dict[str, int]:
     """Map ``path::kind::name`` to its occurrence count, class-body fields excluded."""
     found: dict[str, int] = {}
-    for path, kind, name in _scan(root, whitelist=True):
+    for path, kind, name in _scan(root, whitelist=True, reports=reports):
         if path == WHITELIST or kind not in KINDS:
             continue
         key = f'{path}::{kind}::{name}'
@@ -170,7 +198,7 @@ def findings(root: Path) -> dict[str, int]:
     return found
 
 
-def stale_whitelist(root: Path) -> dict[str, int]:
+def stale_whitelist(root: Path, reports: dict[bool, str] | None = None) -> dict[str, int]:
     """Map ``<whitelist>::whitelist::<name>`` to 1 for each entry vulture no longer needs.
 
     An entry is needed while vulture, run without the whitelist, reports its name as unused
@@ -181,7 +209,7 @@ def stale_whitelist(root: Path) -> dict[str, int]:
         return {}
     lines = path.read_text(encoding='utf-8').splitlines()
     names = {match[1] for line in lines if (match := _ENTRY.match(line))}
-    reported = {name for _, _, name in _scan(root, whitelist=False)}
+    reported = {name for _, _, name in _scan(root, whitelist=False, reports=reports)}
     return {f'{WHITELIST}::{STALE_KIND}::{name}': 1 for name in sorted(names - reported)}
 
 
@@ -214,11 +242,14 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         check_vulture_version(args.root)
+        reports = None
+        if _verdict_cache.enabled():
+            reports = _vulture_facts.cached_scan(args.root, scan_scope())
         # Two vulture processes (with and without the whitelist) over the same tree: run them
         # side by side. ``result`` is read in this order, so the first scan's error wins.
         with ThreadPoolExecutor(max_workers=2) as pool:
-            with_whitelist = pool.submit(findings, args.root)
-            without_whitelist = pool.submit(stale_whitelist, args.root)
+            with_whitelist = pool.submit(findings, args.root, reports)
+            without_whitelist = pool.submit(stale_whitelist, args.root, reports)
             found = with_whitelist.result()
             stale = without_whitelist.result()
     except (_baseline.ScanError, SyntaxError, OSError) as exc:

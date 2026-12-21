@@ -36,11 +36,12 @@ from __future__ import annotations
 import argparse
 import ast
 import sys
-from dataclasses import dataclass
+from dataclasses import astuple, dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _ast_scan import install_memoized_walk, map_files
+from _ast_scan import install_memoized_walk
+from _verdict_cache import cached_map
 
 CATEGORIES = ('raw-error-read', 'prose-retry-rederivation')
 
@@ -200,9 +201,18 @@ def _scan_one(job: tuple[Path, Path]) -> list[Finding]:
 
 
 def scan_tree(paths: list[Path], root: Path) -> list[Finding]:
-    """Return the findings for ``paths`` in input order, over a process pool (see ``map_files``)."""
+    """Return the findings for ``paths`` in input order, over a process pool, unchanged files cached."""
     jobs = [(p, root) for p in paths]
-    results = map_files(_scan_one, jobs, initializer=install_memoized_walk)
+    results = cached_map(
+        _scan_one,
+        jobs,
+        name='error-disclosure',
+        root=Path.cwd(),
+        files=paths,
+        initializer=install_memoized_walk,
+        encode=lambda found: [astuple(f) for f in found],
+        decode=lambda value: [Finding(*fields) for fields in value],
+    )
     return [finding for found in results for finding in found]
 
 

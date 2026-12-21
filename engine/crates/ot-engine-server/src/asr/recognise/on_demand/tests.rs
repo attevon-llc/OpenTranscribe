@@ -161,7 +161,7 @@ async fn what_the_named_model_cannot_do_is_refused_and_an_unknown_model_is_not_s
     );
     let unknown = run(&rig, &named("whisper-huge", "", pb::AsrTask::Transcribe)).await;
     assert!(
-        matches!(unknown, Err(EngineError::FailedPrecondition(_))),
+        matches!(unknown, Err(EngineError::ModelNotServed(_))),
         "{unknown:?}"
     );
     assert!(rig.small.submitted().is_empty() && rig.slot.submitted().is_empty());
@@ -259,7 +259,7 @@ async fn a_chosen_whisper_that_is_not_served_fails_and_nothing_else_runs() -> Re
     let (routed_engine, v3) = routed_rig("ja")?;
     let refused = run(&routed_engine, &routed("whisper-medium")).await;
     assert!(
-        matches!(refused, Err(EngineError::FailedPrecondition(_))),
+        matches!(refused, Err(EngineError::ModelNotServed(_))),
         "{refused:?}"
     );
     assert!(routed_engine.slot.submitted().is_empty());

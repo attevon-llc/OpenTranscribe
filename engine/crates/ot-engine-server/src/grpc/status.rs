@@ -24,9 +24,9 @@ pub(crate) const fn code(e: &EngineError) -> Code {
         EngineError::ResourceExhausted { .. } => Code::ResourceExhausted,
         EngineError::Unavailable(_) => Code::Unavailable,
         EngineError::InvalidArgument(_) => Code::InvalidArgument,
-        EngineError::FailedPrecondition(_) | EngineError::ExceedsVramBudget(_) => {
-            Code::FailedPrecondition
-        }
+        EngineError::FailedPrecondition(_)
+        | EngineError::ExceedsVramBudget(_)
+        | EngineError::ModelNotServed(_) => Code::FailedPrecondition,
         EngineError::DeadlineExceeded => Code::DeadlineExceeded,
         EngineError::Cancelled => Code::Cancelled,
         EngineError::Internal(_) => Code::Internal,
@@ -52,6 +52,7 @@ pub(crate) const fn reason(e: &EngineError, state: &ReadyState) -> pb::ErrorReas
             ReadyState::Ready => pb::ErrorReason::Unspecified,
         },
         EngineError::ExceedsVramBudget(_) => pb::ErrorReason::ExceedsVramBudget,
+        EngineError::ModelNotServed(_) => pb::ErrorReason::ModelNotServed,
         EngineError::InvalidArgument(_)
         | EngineError::FailedPrecondition(_)
         | EngineError::DeadlineExceeded
@@ -137,6 +138,24 @@ mod tests {
         assert_eq!(je.retry_after_ms, 0);
         assert_eq!(je.code(), pb::ErrorCode::FailedPrecondition);
         assert_eq!(je.reason(), pb::ErrorReason::ExceedsVramBudget);
+    }
+
+    /// A model this engine does not serve: no retry serves it, installing it does. The reason
+    /// lets the API fail the file with its configuration sentence instead of retrying for hours.
+    #[test]
+    fn a_model_that_is_not_served_is_a_precondition_with_its_reason() {
+        let e = EngineError::ModelNotServed("Whisper model \"whisper-medium\"".into());
+        let s = to_status(&e, &ReadyState::Ready);
+        assert_eq!(s.code(), Code::FailedPrecondition);
+        assert_eq!(
+            s.get_details_error_info().unwrap().reason,
+            "ERROR_REASON_MODEL_NOT_SERVED"
+        );
+        assert!(s.get_details_retry_info().is_none());
+        let je = to_job_error(&e, &ReadyState::Ready);
+        assert!(!je.retryable);
+        assert_eq!(je.code(), pb::ErrorCode::FailedPrecondition);
+        assert_eq!(je.reason(), pb::ErrorReason::ModelNotServed);
     }
 
     #[test]

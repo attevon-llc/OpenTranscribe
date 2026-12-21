@@ -264,7 +264,7 @@ fn no_parakeet_loaded_is_whisper_for_auto_and_refused_for_parakeet() -> Res {
     };
     assert!(matches!(
         first(&fail, &s.turbo, &[], BOOST),
-        Err(EngineError::FailedPrecondition(_))
+        Err(EngineError::ModelNotServed(_))
     ));
     Ok(())
 }
@@ -287,7 +287,7 @@ fn another_whisper_model_or_a_family_mismatch_is_not_served_or_invalid() -> Res 
     };
     assert!(matches!(
         first(&fail, &s.turbo, &loaded, BOOST),
-        Err(EngineError::FailedPrecondition(_))
+        Err(EngineError::ModelNotServed(_))
     ));
     let mismatch = Want {
         model: "parakeet-tdt-0_6b-v3".into(),
@@ -432,7 +432,7 @@ fn the_deployments_whisper_is_chosen_only_where_no_model_is_named() -> Res {
     assert!(missing.reroute);
     assert!(matches!(
         whisper_choice(&missing, &s.turbo, None),
-        Err(EngineError::FailedPrecondition(_))
+        Err(EngineError::ModelNotServed(_))
     ));
     Ok(())
 }

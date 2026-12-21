@@ -233,3 +233,20 @@ def test_the_engine_message_is_kept_for_logs_and_never_becomes_the_user_message(
     exc = errors.engine_error_for("INTERNAL", message="panic at /models/engine/x")
     assert "panic" in str(exc)
     assert not isinstance(exc, errors.EngineMediaError)
+
+
+def test_a_model_the_engine_does_not_serve_fails_the_file_with_a_configuration_sentence():
+    """D-062 review R1: a chosen model that is not installed looped as an operator alert for hours."""
+    exc = errors.engine_error_for(
+        "FAILED_PRECONDITION", "MODEL_NOT_SERVED", 'Whisper model "whisper-medium" is not served'
+    )
+    assert isinstance(exc, errors.EngineModelNotServedError)
+    assert exc.outcome is errors.Outcome.FAIL_FILE
+    assert "whisper-medium" not in exc.user_message
+    failure = ErrorCategorizationService.classify_failure(exc.user_message)
+    assert failure.user_message == exc.user_message
+    assert failure.retry_category is ErrorCategory.CONFIGURATION_REQUIRED
+    event = pb.JobError(
+        code=pb.ERROR_CODE_FAILED_PRECONDITION, reason=pb.ERROR_REASON_MODEL_NOT_SERVED
+    )
+    assert type(errors.error_from_job_error(event)) is errors.EngineModelNotServedError

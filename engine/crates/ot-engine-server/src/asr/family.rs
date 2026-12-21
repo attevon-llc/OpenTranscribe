@@ -182,7 +182,7 @@ pub(super) fn not_served(
             ),
         )))
     } else {
-        Err(EngineError::FailedPrecondition(format!(
+        Err(EngineError::ModelNotServed(format!(
             "{what} is not served by this engine (it serves {})",
             whisper.engine_id
         )))
@@ -318,8 +318,8 @@ pub(super) fn on_demand(
 ///
 /// # Errors
 ///
-/// `FAILED_PRECONDITION` for a Whisper model this engine does not serve, whatever the request's
-/// `on_unsupported`: the deployment chose that model, and another one running in its place would
+/// `FAILED_PRECONDITION` (`MODEL_NOT_SERVED`) for a Whisper model this engine does not serve,
+/// whatever the request's `on_unsupported`: the deployment chose that model, and another one running in its place would
 /// hide that it is missing.
 pub(super) fn whisper_choice(
     want: &Want,
@@ -330,7 +330,7 @@ pub(super) fn whisper_choice(
         return Ok(None);
     }
     served.map(Some).ok_or_else(|| {
-        EngineError::FailedPrecondition(format!(
+        EngineError::ModelNotServed(format!(
             "Whisper model {:?} is not served by this engine (it serves {} and its installed \
              models)",
             want.whisper, slot.engine_id

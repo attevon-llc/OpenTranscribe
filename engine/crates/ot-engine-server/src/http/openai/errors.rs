@@ -121,7 +121,9 @@ impl From<EngineError> for Failure {
                 "unavailable",
                 Some(Duration::from_secs(1)),
             ),
-            EngineError::InvalidArgument(_) | EngineError::FailedPrecondition(_) => (
+            EngineError::InvalidArgument(_)
+            | EngineError::FailedPrecondition(_)
+            | EngineError::ModelNotServed(_) => (
                 StatusCode::BAD_REQUEST,
                 "invalid_request_error",
                 "invalid_request",

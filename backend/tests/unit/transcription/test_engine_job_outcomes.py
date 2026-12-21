@@ -126,6 +126,17 @@ def test_a_model_no_vram_budget_can_hold_fails_the_file_without_a_retry(ctx, sea
     assert not any("OPERATOR ALERT" in r.message for r in caplog.records)
 
 
+def test_a_model_the_engine_does_not_serve_fails_the_file_without_a_retry(ctx, seams, caplog):
+    task = _Task()
+    exc = errors.engine_error_for("FAILED_PRECONDITION", "MODEL_NOT_SERVED", "not served")
+    assert isinstance(exc, errors.EngineModelNotServedError)
+    with pytest.raises(errors.EngineModelNotServedError), caplog.at_level("ERROR"):
+        engine_task._on_engine_error(task, ctx, exc)
+    assert task.retried == []
+    assert seams["failures"] == [exc.user_message]
+    assert not any("OPERATOR ALERT" in r.message for r in caplog.records)
+
+
 def test_an_internal_error_spends_the_retry_budget(ctx, seams):
     with pytest.raises(errors.EngineInternalError):
         engine_task._on_engine_error(

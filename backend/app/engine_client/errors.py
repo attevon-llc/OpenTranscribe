@@ -21,6 +21,7 @@ from app.engine_client._gen import engine_pb2 as pb
 from app.services.transcription.error_categorization_service import CORRUPTED_MEDIA_MESSAGE
 from app.services.transcription.error_categorization_service import EXTRACT_AUDIO_FAILED_MESSAGE
 from app.services.transcription.error_categorization_service import MODEL_EXCEEDS_GPU_MESSAGE
+from app.services.transcription.error_categorization_service import MODEL_NOT_INSTALLED_MESSAGE
 from app.services.transcription.error_categorization_service import NO_AUDIO_TRACKS_MESSAGE
 
 logger = logging.getLogger(__name__)
@@ -123,6 +124,22 @@ class EngineCapacityError(EnginePreconditionError):
     user_message: str = MODEL_EXCEEDS_GPU_MESSAGE
 
 
+class EngineModelNotServedError(EnginePreconditionError):
+    """FAILED_PRECONDITION, ``MODEL_NOT_SERVED``: the engine does not serve the chosen model.
+
+    The per-file choice, the model chosen in the settings or ``WHISPER_MODEL`` names a model that
+    is not installed. No retry serves it (it used to loop as an operator alert for about two
+    hours): the file fails with a fixed sentence the retry policy reads as a configuration
+    problem, and the engine's text, which names the model, stays in the log.
+
+    Attributes:
+        user_message: The fixed sentence stored on the file.
+    """
+
+    outcome = Outcome.FAIL_FILE
+    user_message: str = MODEL_NOT_INSTALLED_MESSAGE
+
+
 class EngineFeatureMissingError(EnginePreconditionError):
     """The request needs a feature the engine did not advertise, so it was never sent."""
 
@@ -147,6 +164,8 @@ _BY_STATUS: Final[dict[str, type[EngineError]]] = {
 
 #: ``ErrorReason`` of a model no VRAM budget of the engine can hold (``EngineCapacityError``).
 _EXCEEDS_VRAM_BUDGET: Final = "EXCEEDS_VRAM_BUDGET"
+#: ``ErrorReason`` of a model the engine does not serve (``EngineModelNotServedError``).
+_MODEL_NOT_SERVED: Final = "MODEL_NOT_SERVED"
 
 #: ``ErrorReason`` (without its prefix) -> the sentence a media failure shows. Anything else
 #: gets the generic extraction failure. Engine text is never used: it can quote a path.
@@ -170,6 +189,8 @@ def engine_error_for(
     cls = _BY_STATUS.get(status, EngineInternalError)
     if status == "FAILED_PRECONDITION" and reason == _EXCEEDS_VRAM_BUDGET:
         cls = EngineCapacityError
+    elif status == "FAILED_PRECONDITION" and reason == _MODEL_NOT_SERVED:
+        cls = EngineModelNotServedError
     retry_after_s = retry_after_ms / 1000 if retry_after_ms else None
     if cls is EngineBusyError and retry_after_s is None:
         retry_after_s = DEFAULT_RETRY_AFTER_S

@@ -46,7 +46,9 @@ def _drive(
         #!/bin/bash
         case "$*" in
           *-X\\ POST*) printf '%s\\n%s' '{write_body}' '{write_code}' ;;
-          *) printf '{health}' ;;
+          */api/health) printf '404' ;;
+          */health) printf '{health}' ;;
+          *) printf '404' ;;
         esac
         """)
     )
@@ -138,7 +140,7 @@ def test_a_write_that_is_not_refused_with_the_demo_code_fails(tmp_path):
 
 def test_health_not_200_through_the_frontend_fails(tmp_path):
     out, verdict, _ = _drive(tmp_path, health="502", write_code="403", write_body=_REFUSED)
-    assert "REC FAIL demo leg: /api/health" in out
+    assert "REC FAIL demo leg: /health" in out
     assert verdict.startswith("fail\t")
 
 

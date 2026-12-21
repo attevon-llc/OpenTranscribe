@@ -278,9 +278,11 @@ FOOTPRINT_LIB = REPO_ROOT / "scripts" / "lib" / "footprint.sh"
 ASSERTIONS_LIB = REPO_ROOT / "scripts" / "release-tests" / "lib" / "assertions.sh"
 DOCS_IMAGE = "davidamacey/opentranscribe-docs:v9.9.9"
 
-#: `docker inspect` answers the docs container's image only when FAKE_DOCS_IMAGE is set.
+#: `docker inspect` answers the docs container's image only when FAKE_DOCS_IMAGE is set. For a
+#: missing container the real CLI still writes an empty line to stdout before it fails.
 _DOCS_DOCKER = """#!/bin/bash
 [ "$1" = inspect ] && [ -n "${FAKE_DOCS_IMAGE:-}" ] && [ "$2" = docs-ctr ] && { echo "$FAKE_DOCS_IMAGE"; exit 0; }
+echo
 exit 1
 """
 _DOCS_CURL = """#!/bin/bash

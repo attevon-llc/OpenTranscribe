@@ -68,6 +68,10 @@ struct Fake {
     unstall: Condvar,
     /// A `process` call is blocked on `stalled`.
     in_stall: AtomicBool,
+    /// Each room check beside a chosen model: the chunk of the model asked about, and the model.
+    beside: Mutex<Vec<(usize, Option<String>)>>,
+    /// While set, a session's wait for the model fails (the load failed).
+    load_fails: AtomicBool,
 }
 
 /// The fake as the engine holds it, at one lookahead; the test keeps another handle to read what
@@ -104,6 +108,23 @@ impl StreamingBackend for Model {
         }
         self.held.fetch_add(1, Ordering::SeqCst);
         Ok(Claim(Arc::clone(&self.held)))
+    }
+    fn has_room_beside(&self, chosen: Option<&str>) -> bool {
+        self.beside
+            .lock()
+            .unwrap()
+            .push((self.chunk, chosen.map(str::to_owned)));
+        true
+    }
+    fn loaded(&self, _hold: &Claim) -> ot_engine_live::asr::LoadWait {
+        let fails = self.load_fails.load(Ordering::SeqCst);
+        Box::pin(async move {
+            if fails {
+                Err(LiveError::Failed("the load failed".into()))
+            } else {
+                Ok(())
+            }
+        })
     }
     fn open_stream(&self, _hold: &Claim, prompt: Option<&str>) -> Result<FakeStream, LiveError> {
         if self
@@ -735,4 +756,27 @@ fn a_multilingual_model_opens_each_stream_in_the_prompt_its_language_resolves_to
         open_with(&rig, "ja", None, "ja").map(|_| ()),
         Err(LiveError::Failed(_))
     ));
+}
+
+/// A session is placed on the model of its own lookahead, beside the chosen offline model it
+/// names, and the session opener can wait for that model: a load that fails is reported so the
+/// session runs on Whisper instead.
+#[tokio::test]
+async fn the_room_asked_for_is_the_sessions_lookaheads_model_and_its_load_is_waited_for() {
+    let rig = rig(4);
+    let ask = ot_engine_live::asr::RoomAsk {
+        language: "en",
+        lookahead: Some(13),
+        whisper_model: Some("whisper-small"),
+    };
+    assert!(rig.engine.has_room_for(&ask));
+    assert_eq!(
+        *rig.fake.beside.lock().unwrap(),
+        [(2 * CHUNK, Some("whisper-small".to_owned()))]
+    );
+    let mut ok = open(&rig, "s1").unwrap();
+    assert!(ok.asr.loaded().await.is_ok());
+    rig.fake.load_fails.store(true, Ordering::SeqCst);
+    let mut failed = open(&rig, "s2").unwrap();
+    assert!(failed.asr.loaded().await.is_err());
 }

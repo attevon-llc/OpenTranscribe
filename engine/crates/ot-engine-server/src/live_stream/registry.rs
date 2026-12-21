@@ -16,9 +16,11 @@
 //!   there.
 //! - Once no session holds it, a lazy model is given back at once ([`Release`],
 //!   [`ModelRegistry::release_if_idle`]): live captions load it only while they are used.
-//! - It offers sessions only while it has room ([`ModelRegistry::has_room`]): with the card's room
-//!   taken by work in flight, the slot table refuses its kind and live captions run on the offline
-//!   model instead of waiting.
+//! - It offers sessions only while it has room ([`ModelRegistry::has_room`]) beside the chosen
+//!   offline Whisper model the session names (`has_room_beside`, owner ruling 2026-12-21): without
+//!   it the session runs on that Whisper model instead of waiting. A session waits for the model
+//!   to load before `ready` (`loaded`); one whose room was taken meanwhile, or whose load failed,
+//!   moves to Whisper too.
 
 use std::any::Any;
 use std::marker::PhantomData;
@@ -32,6 +34,7 @@ use ot_engine_gpu::{
     Group, IdleReaper, Keep, Lease, LoadError, LoadedModel, ModelHandle, ModelId, ModelLoader,
     ModelRegistry, ModelSpec, ModelState, RegistryError, Residency, WorkGuard,
 };
+use ot_engine_live::asr::LoadWait;
 use ot_engine_live::asr::streaming::StreamingBackend;
 use ot_engine_live::error::LiveError;
 use ot_engine_live::protocol::BusyReason;
@@ -236,21 +239,39 @@ impl<M> RegistryStreaming<M> {
             Arc::clone(&self.loading),
         );
         drop(runtime.spawn_blocking(move || {
-            match registry.acquire(&id, since) {
-                // A claim that ended while the model loaded released nothing (a loading model is
-                // not idle): with no claim left, the model goes now.
-                Ok(handle) => {
-                    drop(handle);
-                    if registry.release_if_idle(&id) {
-                        tracing::info!(model = %id, "the streaming model was given back: its sessions ended while it loaded");
-                    }
-                }
-                Err(e) => {
-                    tracing::warn!(model = %id, error = %e, "the streaming model did not load at the claim");
-                }
+            if let Err(e) = load(&registry, &id, since) {
+                tracing::warn!(model = %id, error = %e, "the streaming model did not load at the claim");
             }
             loading.store(false, Ordering::Release);
         }));
+    }
+}
+
+/// Loads `id` on the calling thread (blocking) unless it is on the card, waiting out a load or an
+/// unload of it that runs elsewhere. Fails at once when the card has no room for it now, so the
+/// session runs on the chosen offline model instead of waiting, and with the registry's answer
+/// for any other refusal. A load whose claims all ended meanwhile released nothing (a loading
+/// model is not idle), so with no claim left the model goes as soon as it is loaded.
+fn load(registry: &ModelRegistry, id: &ModelId, since: Instant) -> Result<(), LiveError> {
+    loop {
+        match registry.acquire(id, since) {
+            Ok(handle) => {
+                drop(handle);
+                if registry.release_if_idle(id) {
+                    tracing::info!(model = %id, "the streaming model was given back: its sessions ended while it loaded");
+                }
+                return Ok(());
+            }
+            Err(RegistryError::Wait { .. }) if registry.state(id) == Some(ModelState::Absent) => {
+                return Err(LiveError::Failed(format!(
+                    "{id} has no room beside the chosen offline model now"
+                )));
+            }
+            Err(RegistryError::Wait { retry_after, .. }) => {
+                std::thread::sleep(retry_after.min(PINNED_LOAD_POLL));
+            }
+            Err(e) => return Err(failed(&e)),
+        }
     }
 }
 
@@ -258,7 +279,7 @@ impl<M> RegistryStreaming<M>
 where
     M: StreamingBackend<Hold = ()> + Clone,
 {
-    fn loaded(&self, handle: &ModelHandle) -> Result<M, LiveError> {
+    fn model_of(&self, handle: &ModelHandle) -> Result<M, LiveError> {
         let model = handle
             .model()
             .as_any()
@@ -296,6 +317,28 @@ where
         self.registry.has_room(&self.id)
     }
 
+    /// The session names the deployment's chosen Whisper model: the card keeps it
+    /// ([`ModelRegistry::keep`]), and the streaming model has room only beside it.
+    fn has_room_beside(&self, chosen: Option<&str>) -> bool {
+        if let Some(chosen) = chosen {
+            self.registry.keep(&ModelId::new(chosen));
+        }
+        self.registry.has_room(&self.id)
+    }
+
+    /// Loads the model on the blocking pool (or waits for the claim's load), so the session's
+    /// `ready` names the engine that will run it.
+    fn loaded(&self, claim: &Claim) -> LoadWait {
+        let (registry, id, since) = (self.registry.clone(), self.id.clone(), claim.since);
+        Box::pin(async move {
+            tokio::task::spawn_blocking(move || load(&registry, &id, since))
+                .await
+                .map_err(|e| {
+                    LiveError::Failed(format!("the streaming model's load stopped: {e}"))
+                })?
+        })
+    }
+
     fn hold(&self) -> Result<Claim, LiveError> {
         self.registry.admit(&self.id).map_err(|e| match e {
             RegistryError::NoRoom { .. } => LiveError::Busy(BusyReason::Vram),
@@ -320,7 +363,7 @@ where
                 RegistryError::Wait { .. } => LiveError::Busy(BusyReason::ModelLoading),
                 e => failed(&e),
             })?;
-        let model = self.loaded(&handle)?;
+        let model = self.model_of(&handle)?;
         let stream = model.open_stream(&(), prompt)?;
         Ok(Held {
             stream,
@@ -647,6 +690,70 @@ mod tests {
             card.registry.state(&id)
         );
         assert_eq!(card.governor.snapshot().leased_weights_bytes, 0);
+    }
+
+    /// A Whisper model of `mib` registered as the engine registers it, in the chosen group.
+    fn whisper(card: &Card, mib: u64) -> ModelId {
+        let id = ModelId::new("whisper-small");
+        card.registry
+            .register_exclusive(
+                ModelSpec {
+                    id: id.clone(),
+                    residency: Residency::Lazy,
+                    loader: Arc::new(StreamingLoader {
+                        bytes: mib * MIB,
+                        load: Box::new(|| Ok(())),
+                    }),
+                },
+                Class::Interactive,
+                Group::new("whisper", Keep::Chosen),
+            )
+            .unwrap();
+        id
+    }
+
+    /// The session names the chosen Whisper model (`wm`): the streaming model has room only
+    /// beside it, whether it is on the card or not, and the session's wait for its model fails at
+    /// once when there is none, so the session runs on Whisper instead of waiting.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_streaming_model_has_room_only_beside_the_chosen_whisper() {
+        let card = card(4_000);
+        let small = whisper(&card, 2_000);
+        let s = streaming(&card, 6, 2_358);
+        assert!(
+            s.has_room_beside(None),
+            "no chosen model named: the card is free"
+        );
+        assert!(
+            !s.has_room_beside(Some("whisper-small")),
+            "2000 + 2358 > 4000"
+        );
+        drop(card.registry.acquire(&small, card.registry.now()).unwrap());
+        assert!(
+            !s.has_room_beside(Some("whisper-small")),
+            "loaded and idle, still kept"
+        );
+        let claim = s.hold().unwrap();
+        let err = s.loaded(&claim).await.unwrap_err();
+        assert!(err.to_string().contains("no room"), "{err}");
+        assert_eq!(card.registry.state(&small), Some(ModelState::Ready));
+    }
+
+    /// With room, the session's wait ends once the model is loaded, and the claim keeps it.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_session_waits_for_its_model_and_the_claim_keeps_it() {
+        let card = card(4_000);
+        let s = streaming(&card, 6, 2_358);
+        let claim = s.hold().unwrap();
+        s.loaded(&claim).await.unwrap();
+        let id = model_id("nemotron-speech-streaming-en-0_6b", 6);
+        assert_eq!(card.registry.state(&id), Some(ModelState::Ready));
+        assert!(card.registry.evict_idle(Duration::ZERO).is_empty());
+        assert_eq!(
+            card.loads.load(Ordering::SeqCst),
+            1,
+            "one load, claim and wait together"
+        );
     }
 
     #[test]

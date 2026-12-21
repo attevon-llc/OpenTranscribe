@@ -84,6 +84,16 @@ pub trait StreamingBackend: Send + Sync + 'static {
     fn has_room(&self) -> bool {
         true
     }
+    /// [`Self::has_room`] beside `chosen`, the deployment's chosen offline Whisper model (the
+    /// session's `wm`): its room is never counted as free.
+    fn has_room_beside(&self, _chosen: Option<&str>) -> bool {
+        self.has_room()
+    }
+    /// Resolves once the model `hold` claims is on the card, or with why it will not be (no room,
+    /// a failed load), so the session can run on another engine. Called from the session task.
+    fn loaded(&self, _hold: &Self::Hold) -> super::LoadWait {
+        Box::pin(std::future::ready(Ok(())))
+    }
     /// Opens a stream for a session holding `hold`, in the language prompt `prompt` (a
     /// multilingual model's locale tag or `auto`; `None` for a single-language model), loading
     /// the model first when it is not loaded. Called only from the tick thread, which may block
@@ -726,6 +736,12 @@ impl<B: StreamingBackend> LiveAsr for StreamingEngine<B> {
             .is_ok_and(|lane| lane.engine.backend.has_room())
     }
 
+    /// The model of the session's own lookahead, beside its chosen offline model.
+    fn has_room_for(&self, ask: &super::RoomAsk<'_>) -> bool {
+        self.lane(ask.lookahead)
+            .is_ok_and(|lane| lane.engine.backend.has_room_beside(ask.whisper_model))
+    }
+
     /// The default lookahead's.
     fn info(&self) -> AsrInfo {
         let lanes = lock(&self.lanes);
@@ -764,6 +780,7 @@ impl<B: StreamingBackend> LiveAsr for StreamingEngine<B> {
         let prompt = self.languages.prompt(&cfg.language)?;
         let lane = self.lane(cfg.lookahead)?;
         let hold = lane.engine.backend.hold()?;
+        let loaded = Some(lane.engine.backend.loaded(&hold));
         let speech = (self.speech)()?;
         let shared = Arc::new(SessionShared {
             uuid: cfg.session_uuid.clone(),
@@ -801,6 +818,7 @@ impl<B: StreamingBackend> LiveAsr for StreamingEngine<B> {
             link,
             deadline: lane.deadline,
             late: false,
+            loaded,
         }))
     }
 }
@@ -825,6 +843,8 @@ struct Session {
     deadline: Duration,
     /// This round of the thread was already reported late.
     late: bool,
+    /// The claimed model's load, waited for once ([`AsrSession::loaded`]).
+    loaded: Option<super::LoadWait>,
 }
 
 impl Session {
@@ -934,6 +954,12 @@ impl AsrSession for Session {
                 shared.flush_done.notified().await;
             }
         })
+    }
+
+    fn loaded(&mut self) -> super::LoadWait {
+        self.loaded
+            .take()
+            .unwrap_or_else(|| Box::pin(std::future::ready(Ok(()))))
     }
 }
 

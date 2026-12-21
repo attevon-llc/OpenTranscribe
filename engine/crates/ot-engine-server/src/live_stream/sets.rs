@@ -12,7 +12,7 @@
 use std::sync::{Arc, PoisonError, RwLock};
 
 use ot_engine_config::LiveStreamingSet;
-use ot_engine_live::asr::{AsrInfo, AsrSession, AsrSessionCfg, LiveAsr};
+use ot_engine_live::asr::{AsrInfo, AsrSession, AsrSessionCfg, LiveAsr, RoomAsk};
 use ot_engine_live::error::LiveError;
 use ot_engine_live::protocol::{CommitPolicy, LatencyClass, LiveEngineKind};
 use ot_engine_live::slots::SlotLease;
@@ -126,9 +126,18 @@ impl LiveAsr for StreamingSets {
             .any(|(_, e)| e.offers_lookahead(lookahead))
     }
 
-    /// No set served yet: no room, so the kind offers no slot until one is installed.
+    /// No set served yet: no room, so the kind offers no slot until one is installed. Any set's
+    /// room offers the kind's slots; a session is placed on it only with room for its own set
+    /// ([`Self::has_room_for`]).
     fn has_room(&self) -> bool {
         self.engines().iter().any(|(_, e)| e.has_room())
+    }
+
+    /// The room of the set and lookahead the session would open on, not any set's: a German
+    /// session is not placed on streaming because the English model has room.
+    fn has_room_for(&self, ask: &RoomAsk<'_>) -> bool {
+        self.pick(ask.language, ask.lookahead)
+            .is_some_and(|e| e.has_room_for(ask))
     }
 
     fn as_any(&self) -> Option<&dyn std::any::Any> {
@@ -195,6 +204,7 @@ mod tests {
         name: &'static str,
         languages: &'static [&'static str],
         lookaheads: &'static [u32],
+        room: bool,
     }
 
     impl LiveAsr for Set {
@@ -215,6 +225,9 @@ mod tests {
         fn offers_lookahead(&self, lookahead: u32) -> bool {
             self.lookaheads.contains(&lookahead)
         }
+        fn has_room(&self) -> bool {
+            self.room
+        }
         fn open(
             &self,
             _cfg: &AsrSessionCfg,
@@ -229,6 +242,7 @@ mod tests {
             name: "en",
             languages: &["en"],
             lookaheads: &[0, 1, 6, 13],
+            room: true,
         })
     }
 
@@ -237,6 +251,7 @@ mod tests {
             name: "multi",
             languages: &["en", "de", "auto"],
             lookaheads: &[0, 3, 6, 13],
+            room: true,
         })
     }
 
@@ -310,5 +325,38 @@ mod tests {
             .activate(Nemotron35.name())
             .unwrap();
         assert!(sets.has_room() && sets.serves("de"));
+    }
+
+    /// The kind's slots are offered while any set has room, but a session is placed on streaming
+    /// only when its own set (by language and lookahead) has room: a German session is not
+    /// admitted because the English model has room, and then left without captions.
+    #[test]
+    fn a_session_is_placed_on_the_room_of_its_own_set() {
+        let full = Arc::new(Set {
+            name: "multi",
+            languages: &["en", "de", "auto"],
+            lookaheads: &[0, 3, 6, 13],
+            room: false,
+        });
+        let sets = StreamingSets::new(vec![(NemotronEn, english()), (Nemotron35, full)], make());
+        let ask = |language, lookahead| super::RoomAsk {
+            language,
+            lookahead,
+            whisper_model: None,
+        };
+        assert!(
+            sets.has_room(),
+            "the English set's room offers the kind's slots"
+        );
+        assert!(sets.has_room_for(&ask("en", None)));
+        assert!(
+            !sets.has_room_for(&ask("de", None)),
+            "the multilingual set has none"
+        );
+        assert!(
+            !sets.has_room_for(&ask("en", Some(3))),
+            "only the multilingual set runs 3"
+        );
+        assert!(!sets.has_room_for(&ask("ja", None)), "no set serves it");
     }
 }

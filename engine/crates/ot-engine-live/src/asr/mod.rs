@@ -70,6 +70,17 @@ pub struct AsrSessionCfg {
     pub ring: Arc<PcmRing>,
 }
 
+/// What a session asks of an engine before it opens, for [`LiveAsr::has_room_for`].
+#[derive(Debug, Clone, Copy)]
+pub struct RoomAsk<'a> {
+    /// BCP-47 language or `auto`.
+    pub language: &'a str,
+    /// Encoder frames of lookahead (`start.lookahead`); `None` for the engine's default.
+    pub lookahead: Option<u32>,
+    /// The deployment's chosen offline Whisper model (the token's `wm`).
+    pub whisper_model: Option<&'a str>,
+}
+
 /// A live ASR engine kind.
 pub trait LiveAsr: Send + Sync {
     /// Which kind.
@@ -90,6 +101,13 @@ pub trait LiveAsr: Send + Sync {
     /// ([`crate::slots::SlotTable::gate`]); an engine on the shared offline models always has.
     fn has_room(&self) -> bool {
         true
+    }
+    /// Whether the model a session asking `ask` would open on has room on the card now: for the
+    /// streaming engine the model of the session's own set and lookahead, beside the chosen
+    /// offline model. A session is placed on the kind only then ([`Self::has_room`] is the
+    /// kind's room for any session, what its slots are offered on).
+    fn has_room_for(&self, _ask: &RoomAsk<'_>) -> bool {
+        self.has_room()
     }
     /// The engine as [`std::any::Any`], for a server that extends it while it runs (the streaming
     /// engine takes a model set installed after start); `None` for one that never changes.
@@ -126,10 +144,20 @@ pub trait AsrSession: Send {
     fn stopped(&mut self) -> StopFlush {
         Box::pin(std::future::ready(()))
     }
+    /// Resolves once the session's model is on the card, or with why it will not be: the session
+    /// opener waits for it before `ready`, and a session whose model did not load is moved to
+    /// another engine instead of dropping its audio. Immediate for a model that is always there.
+    /// Bounded by the model's load wait (`admission.load_wait_s`).
+    fn loaded(&mut self) -> LoadWait {
+        Box::pin(std::future::ready(Ok(())))
+    }
 }
 
 /// The wait [`AsrSession::stopped`] returns.
 pub(crate) type StopFlush = Pin<Box<dyn Future<Output = ()> + Send>>;
+
+/// The wait [`AsrSession::loaded`] returns.
+pub type LoadWait = Pin<Box<dyn Future<Output = Result<(), LiveError>> + Send>>;
 
 /// The languages an engine transcribes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -222,8 +250,10 @@ pub(crate) fn resolve_auto(
 
 /// Resolves the engine a session runs on: the one asked for, if the token allows it and it
 /// serves the language, else [`resolve_auto`] over the engines the token allows. `has_slot`
-/// says whether a slot of that kind is free. Returns the kind and the reason
-/// `ready.engine_reason` reports.
+/// says whether a slot of that kind is free and its model has room for the session. A session
+/// that asked for the streaming engine when it has none runs on Whisper (the chosen offline model)
+/// when the token allows it, as the API places it (`streaming_no_room`). Returns the kind and the
+/// reason `ready.engine_reason` reports.
 ///
 /// # Errors
 ///
@@ -239,6 +269,12 @@ pub(crate) fn resolve(
     match asked {
         Some(kind) if !allowed.contains(&kind) => Err(ResolveError::NotAllowed),
         Some(kind) if !serves(kind) => Err(ResolveError::EngineLanguage),
+        Some(LiveEngineKind::NvidiaStreaming) if !has_slot(LiveEngineKind::NvidiaStreaming) => {
+            let whisper = LiveEngineKind::Whisper;
+            (allowed.contains(&whisper) && serves(whisper) && has_slot(whisper))
+                .then_some((whisper, "streaming_no_room"))
+                .ok_or(ResolveError::NoSlot)
+        }
         Some(kind) if !has_slot(kind) => Err(ResolveError::NoSlot),
         Some(kind) => Ok((kind, "requested")),
         None => {
@@ -322,6 +358,38 @@ mod tests {
         assert_eq!(r.map(|r| r.0), Ok(Parakeet));
         let r = resolve(None, "auto", &ALL, |k| serves(k, "auto"), |_| false);
         assert_eq!(r, Err(ResolveError::NoSlot));
+    }
+
+    /// Owner ruling 2026-12-21: the streaming model only when it has room beside the chosen
+    /// offline model; a session that asked for it without that room runs on Whisper, not `busy`.
+    #[test]
+    fn a_requested_streaming_engine_without_room_runs_on_whisper_when_allowed() {
+        let serves = serves_with(true);
+        let no_streaming = |k| k != NvidiaStreaming;
+        let r = resolve(
+            Some(NvidiaStreaming),
+            "en",
+            &ALL,
+            |k| serves(k, "en"),
+            no_streaming,
+        );
+        assert_eq!(r, Ok((Whisper, "streaming_no_room")));
+        let r = resolve(
+            Some(NvidiaStreaming),
+            "en",
+            &[NvidiaStreaming],
+            |k| serves(k, "en"),
+            no_streaming,
+        );
+        assert_eq!(r, Err(ResolveError::NoSlot), "the token allows no Whisper");
+        let r = resolve(
+            Some(NvidiaStreaming),
+            "en",
+            &ALL,
+            |k| serves(k, "en"),
+            |_| false,
+        );
+        assert_eq!(r, Err(ResolveError::NoSlot), "Whisper has no slot either");
     }
 
     #[test]

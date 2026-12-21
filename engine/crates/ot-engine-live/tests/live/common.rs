@@ -134,6 +134,22 @@ pub(crate) async fn serve_with(
     refuse: bool,
     admission: Option<Arc<dyn SessionAdmission>>,
 ) -> Harness {
+    serve_kinds(
+        &[(LiveEngineKind::Parakeet, slots)],
+        parts,
+        settings,
+        (refuse, admission),
+    )
+    .await
+}
+
+/// [`serve_with`] with `slots` of each kind listed.
+pub(crate) async fn serve_kinds(
+    slots: &[(LiveEngineKind, u32)],
+    parts: LiveParts,
+    settings: LiveSettings,
+    (refuse, admission): (bool, Option<Arc<dyn SessionAdmission>>),
+) -> Harness {
     let key = TestKey::new("k1", 7);
     let dir = tempfile::tempdir().unwrap();
     key.write_public(dir.path()).unwrap();
@@ -149,7 +165,7 @@ pub(crate) async fn serve_with(
         settings: settings.clone(),
         keys: Arc::new(KeySet::load(dir.path()).unwrap()),
         jti: Arc::new(MemJti::default()),
-        slots: SlotTable::new([(LiveEngineKind::Parakeet, slots)], settings.idle),
+        slots: SlotTable::new(slots.iter().copied(), settings.idle),
         admission,
         parts,
         control: Arc::clone(&control) as Arc<dyn LiveControl>,

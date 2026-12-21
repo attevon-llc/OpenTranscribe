@@ -262,3 +262,28 @@ fn on_a_4_gb_like_card_an_idle_whisper_gives_way_to_a_detector_at_once() {
     w.load("pii").unwrap();
     assert_eq!(w.state("whisper"), Some(ModelState::Absent));
 }
+
+/// A Parakeet deployment's chosen model is the offline model a live session must leave room for
+/// (owner ruling 2026-12-21 covers any chosen primary model): on 12 GB with Parakeet chosen
+/// (3780 MiB resident) the streaming model has no room beside it, and its load never evicts it.
+#[test]
+fn on_12_gb_with_parakeet_chosen_the_streaming_model_never_takes_its_room() {
+    let w = card(11_908, PINNED_12G, TURBO);
+    recognition(&w, "parakeet", Class::Bulk, 3_780, Keep::Chosen);
+    assert!(w.reg.keep(&ModelId::new("parakeet")));
+    assert!(
+        !streaming_room(&w),
+        "Parakeet's room is set aside while it is off the card"
+    );
+    w.load("parakeet").unwrap();
+    w.clock.advance(3_600 * SECOND);
+    assert!(!streaming_room(&w), "idle and kept");
+    let asked = w.clock.now();
+    w.clock.advance(60 * SECOND);
+    assert!(w.reg.acquire(&ModelId::new("streaming"), asked).is_err());
+    assert_eq!(w.state("parakeet"), Some(ModelState::Ready));
+    assert!(
+        w.reg.evict_idle(900 * SECOND).is_empty(),
+        "the reaper keeps it too"
+    );
+}

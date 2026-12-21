@@ -329,11 +329,12 @@ where
         self.registry.has_room(&self.id)
     }
 
-    /// The session names the deployment's chosen Whisper model: the card keeps it
-    /// ([`ModelRegistry::keep`]), and the streaming model has room only beside it.
-    fn has_room_beside(&self, chosen: Option<&str>) -> bool {
-        if let Some(chosen) = chosen {
-            self.registry.keep(&ModelId::new(chosen));
+    /// The session names the deployment's chosen offline models (Whisper, and Parakeet on a
+    /// Parakeet deployment): the card keeps them ([`ModelRegistry::keep`]), and the streaming
+    /// model has room only beside them.
+    fn has_room_beside(&self, chosen: &[String]) -> bool {
+        for model in chosen {
+            self.registry.keep(&ModelId::new(model));
         }
         self.registry.has_room(&self.id)
     }
@@ -752,16 +753,16 @@ mod tests {
         let small = whisper(&card, 2_000);
         let s = streaming(&card, 6, 2_358);
         assert!(
-            s.has_room_beside(None),
+            s.has_room_beside(&[]),
             "no chosen model named: the card is free"
         );
         assert!(
-            !s.has_room_beside(Some("whisper-small")),
+            !s.has_room_beside(&["whisper-small".to_owned()]),
             "2000 + 2358 > 4000"
         );
         drop(card.registry.acquire(&small, card.registry.now()).unwrap());
         assert!(
-            !s.has_room_beside(Some("whisper-small")),
+            !s.has_room_beside(&["whisper-small".to_owned()]),
             "loaded and idle, still kept"
         );
         let claim = s.hold().unwrap();

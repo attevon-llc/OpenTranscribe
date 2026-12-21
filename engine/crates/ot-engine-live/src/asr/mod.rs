@@ -64,6 +64,10 @@ pub struct AsrSessionCfg {
     /// session decodes on and the one the streaming model leaves room for; `None` for the
     /// engine's slot model.
     pub whisper_model: Option<String>,
+    /// The deployment's chosen Parakeet model when files run on Parakeet (the token's `pm`; empty
+    /// for the engine's default one): a Parakeet session keeps it on the card. `None` when
+    /// Whisper is the only file model.
+    pub parakeet_model: Option<String>,
     /// Where events go.
     pub sink: EventSink,
     /// The session's ring.
@@ -77,8 +81,9 @@ pub struct RoomAsk<'a> {
     pub language: &'a str,
     /// Encoder frames of lookahead (`start.lookahead`); `None` for the engine's default.
     pub lookahead: Option<u32>,
-    /// The deployment's chosen offline Whisper model (the token's `wm`).
-    pub whisper_model: Option<&'a str>,
+    /// The deployment's chosen offline models (the token's `wm` and `pm`, as engine model ids):
+    /// the streaming model has room only beside them.
+    pub chosen: &'a [String],
 }
 
 /// A live ASR engine kind.
@@ -251,9 +256,10 @@ pub(crate) fn resolve_auto(
 /// Resolves the engine a session runs on: the one asked for, if the token allows it and it
 /// serves the language, else [`resolve_auto`] over the engines the token allows. `has_slot`
 /// says whether a slot of that kind is free and its model has room for the session. A session
-/// that asked for the streaming engine when it has none runs on Whisper (the chosen offline model)
-/// when the token allows it, as the API places it (`streaming_no_room`). Returns the kind and the
-/// reason `ready.engine_reason` reports.
+/// that asked for the streaming engine when it has none runs on the first of `fallback` (the
+/// chosen offline models' kinds: Parakeet then Whisper for a Parakeet deployment, Whisper else)
+/// that the token allows, serves the language and has a slot, as the API places it
+/// (`streaming_no_room`). Returns the kind and the reason `ready.engine_reason` reports.
 ///
 /// # Errors
 ///
@@ -262,7 +268,7 @@ pub(crate) fn resolve_auto(
 pub(crate) fn resolve(
     asked: Option<LiveEngineKind>,
     language: &str,
-    allowed: &[LiveEngineKind],
+    (allowed, fallback): (&[LiveEngineKind], &[LiveEngineKind]),
     serves: impl Fn(LiveEngineKind) -> bool,
     has_slot: impl Fn(LiveEngineKind) -> bool,
 ) -> Result<(LiveEngineKind, &'static str), ResolveError> {
@@ -270,9 +276,11 @@ pub(crate) fn resolve(
         Some(kind) if !allowed.contains(&kind) => Err(ResolveError::NotAllowed),
         Some(kind) if !serves(kind) => Err(ResolveError::EngineLanguage),
         Some(LiveEngineKind::NvidiaStreaming) if !has_slot(LiveEngineKind::NvidiaStreaming) => {
-            let whisper = LiveEngineKind::Whisper;
-            (allowed.contains(&whisper) && serves(whisper) && has_slot(whisper))
-                .then_some((whisper, "streaming_no_room"))
+            fallback
+                .iter()
+                .copied()
+                .find(|k| allowed.contains(k) && serves(*k) && has_slot(*k))
+                .map(|k| (k, "streaming_no_room"))
                 .ok_or(ResolveError::NoSlot)
         }
         Some(kind) if !has_slot(kind) => Err(ResolveError::NoSlot),
@@ -309,7 +317,13 @@ mod tests {
 
     fn pick(lang: &str, streaming: bool) -> Result<(LiveEngineKind, &'static str), ResolveError> {
         let serves = serves_with(streaming);
-        resolve(None, lang, &ALL, |k| serves(k, lang), |_| true)
+        resolve(
+            None,
+            lang,
+            (&ALL, &[Whisper]),
+            |k| serves(k, lang),
+            |_| true,
+        )
     }
 
     #[test]
@@ -326,27 +340,51 @@ mod tests {
     #[test]
     fn no_installed_engine_for_the_language_is_no_engine() {
         let serves = |k, lang: &str| k == Parakeet && parakeet_v3().covers(lang);
-        let r = resolve(None, "ja", &ALL, |k| serves(k, "ja"), |_| true);
+        let r = resolve(
+            None,
+            "ja",
+            (&ALL, &[Whisper]),
+            |k| serves(k, "ja"),
+            |_| true,
+        );
         assert_eq!(r, Err(ResolveError::NoEngine));
         // `auto` needs Whisper's identification; Parakeet alone cannot serve it.
-        let r = resolve(None, "auto", &ALL, |k| serves(k, "auto"), |_| true);
+        let r = resolve(
+            None,
+            "auto",
+            (&ALL, &[Whisper]),
+            |k| serves(k, "auto"),
+            |_| true,
+        );
         assert_eq!(r, Err(ResolveError::NoEngine));
     }
 
     #[test]
     fn an_explicit_engine_that_cannot_serve_the_language_is_refused_not_swapped() {
         let serves = serves_with(true);
-        let r = resolve(Some(Parakeet), "ja", &ALL, |k| serves(k, "ja"), |_| true);
+        let r = resolve(
+            Some(Parakeet),
+            "ja",
+            (&ALL, &[Whisper]),
+            |k| serves(k, "ja"),
+            |_| true,
+        );
         assert_eq!(r, Err(ResolveError::EngineLanguage));
         let r = resolve(
             Some(Whisper),
             "ja",
-            &[Parakeet],
+            (&[Parakeet], &[Whisper]),
             |k| serves(k, "ja"),
             |_| true,
         );
         assert_eq!(r, Err(ResolveError::NotAllowed));
-        let r = resolve(Some(Whisper), "ja", &ALL, |k| serves(k, "ja"), |_| true);
+        let r = resolve(
+            Some(Whisper),
+            "ja",
+            (&ALL, &[Whisper]),
+            |k| serves(k, "ja"),
+            |_| true,
+        );
         assert_eq!(r, Ok((Whisper, "requested")));
     }
 
@@ -354,9 +392,21 @@ mod tests {
     fn auto_falls_to_the_next_engine_with_a_free_slot_and_reports_a_full_one() {
         let serves = serves_with(true);
         let no_streaming_slot = |k| k != NvidiaStreaming;
-        let r = resolve(None, "en", &ALL, |k| serves(k, "en"), no_streaming_slot);
+        let r = resolve(
+            None,
+            "en",
+            (&ALL, &[Whisper]),
+            |k| serves(k, "en"),
+            no_streaming_slot,
+        );
         assert_eq!(r.map(|r| r.0), Ok(Parakeet));
-        let r = resolve(None, "auto", &ALL, |k| serves(k, "auto"), |_| false);
+        let r = resolve(
+            None,
+            "auto",
+            (&ALL, &[Whisper]),
+            |k| serves(k, "auto"),
+            |_| false,
+        );
         assert_eq!(r, Err(ResolveError::NoSlot));
     }
 
@@ -369,7 +419,7 @@ mod tests {
         let r = resolve(
             Some(NvidiaStreaming),
             "en",
-            &ALL,
+            (&ALL, &[Whisper]),
             |k| serves(k, "en"),
             no_streaming,
         );
@@ -377,7 +427,7 @@ mod tests {
         let r = resolve(
             Some(NvidiaStreaming),
             "en",
-            &[NvidiaStreaming],
+            (&[NvidiaStreaming], &[Whisper]),
             |k| serves(k, "en"),
             no_streaming,
         );
@@ -385,11 +435,37 @@ mod tests {
         let r = resolve(
             Some(NvidiaStreaming),
             "en",
-            &ALL,
+            (&ALL, &[Whisper]),
             |k| serves(k, "en"),
             |_| false,
         );
         assert_eq!(r, Err(ResolveError::NoSlot), "Whisper has no slot either");
+    }
+
+    /// On a Parakeet deployment the chosen offline model is Parakeet: a streaming session without
+    /// room re-decodes on it where it serves the language, and on Whisper where it does not.
+    #[test]
+    fn a_parakeet_deployment_falls_back_to_parakeet_first() {
+        let serves = serves_with(true);
+        let no_streaming = |k| k != NvidiaStreaming;
+        let parakeet_first = [Parakeet, Whisper];
+        let en = resolve(
+            Some(NvidiaStreaming),
+            "en",
+            (&ALL, &parakeet_first),
+            |k| serves(k, "en"),
+            no_streaming,
+        );
+        assert_eq!(en, Ok((Parakeet, "streaming_no_room")));
+        let serves_ja = |k| k == NvidiaStreaming || k == Whisper;
+        let ja = resolve(
+            Some(NvidiaStreaming),
+            "ja",
+            (&ALL, &parakeet_first),
+            serves_ja,
+            no_streaming,
+        );
+        assert_eq!(ja, Ok((Whisper, "streaming_no_room")));
     }
 
     #[test]

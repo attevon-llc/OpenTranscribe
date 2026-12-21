@@ -120,6 +120,7 @@ fn live_words(
         lookahead: None,
         captions: Captions::Live,
         whisper_model: None,
+        parakeet_model: None,
         sink: sink.clone(),
         ring: Arc::clone(&ring),
     };

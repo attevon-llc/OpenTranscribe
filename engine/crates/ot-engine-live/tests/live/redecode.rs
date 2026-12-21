@@ -96,6 +96,7 @@ fn cfg(captions: Captions, ring: &Arc<PcmRing>, sink: &EventSink) -> AsrSessionC
         lookahead: None,
         captions,
         whisper_model: None,
+        parakeet_model: None,
         sink: sink.clone(),
         ring: Arc::clone(ring),
     }

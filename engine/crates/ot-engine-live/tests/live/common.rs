@@ -51,6 +51,7 @@ pub(crate) fn claims() -> LiveClaims {
         txt: Captions::Live,
         fk: "fk".to_owned(),
         wm: None,
+        pm: None,
     }
 }
 

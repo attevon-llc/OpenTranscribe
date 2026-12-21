@@ -365,7 +365,7 @@ mod tests {
         let ask = |language, lookahead| super::RoomAsk {
             language,
             lookahead,
-            whisper_model: None,
+            chosen: &[],
         };
         assert!(
             sets.has_room(),

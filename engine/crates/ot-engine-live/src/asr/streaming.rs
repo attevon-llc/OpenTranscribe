@@ -84,9 +84,9 @@ pub trait StreamingBackend: Send + Sync + 'static {
     fn has_room(&self) -> bool {
         true
     }
-    /// [`Self::has_room`] beside `chosen`, the deployment's chosen offline Whisper model (the
-    /// session's `wm`): its room is never counted as free.
-    fn has_room_beside(&self, _chosen: Option<&str>) -> bool {
+    /// [`Self::has_room`] beside `chosen`, the deployment's chosen offline models (the session's
+    /// `wm` and `pm`): their room is never counted as free.
+    fn has_room_beside(&self, _chosen: &[String]) -> bool {
         self.has_room()
     }
     /// Resolves once the model `hold` claims is on the card, or with why it will not be (no room,
@@ -739,7 +739,7 @@ impl<B: StreamingBackend> LiveAsr for StreamingEngine<B> {
     /// The model of the session's own lookahead, beside its chosen offline model.
     fn has_room_for(&self, ask: &super::RoomAsk<'_>) -> bool {
         self.lane(ask.lookahead)
-            .is_ok_and(|lane| lane.engine.backend.has_room_beside(ask.whisper_model))
+            .is_ok_and(|lane| lane.engine.backend.has_room_beside(ask.chosen))
     }
 
     /// The default lookahead's.

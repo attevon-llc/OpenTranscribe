@@ -333,6 +333,16 @@ impl RedecodeEngine {
         self
     }
 
+    /// The model of this engine's family the session names: the token's `wm` for Whisper, `pm`
+    /// for Parakeet.
+    fn named_model<'a>(&self, cfg: &'a AsrSessionCfg) -> Option<&'a str> {
+        match self.engine.decoder.kind() {
+            LiveEngineKind::Whisper => cfg.whisper_model.as_deref(),
+            LiveEngineKind::Parakeet => cfg.parakeet_model.as_deref(),
+            LiveEngineKind::NvidiaStreaming => None,
+        }
+    }
+
     /// Windows decoded so far.
     #[must_use]
     pub fn windows_decoded(&self) -> u64 {
@@ -375,10 +385,7 @@ impl LiveAsr for RedecodeEngine {
     /// The model that decodes the session: for Whisper, the model the session names.
     fn session_info(&self, cfg: &AsrSessionCfg) -> AsrInfo {
         AsrInfo {
-            model: self
-                .engine
-                .decoder
-                .session_model(cfg.whisper_model.as_deref()),
+            model: self.engine.decoder.session_model(self.named_model(cfg)),
             ..self.info()
         }
     }
@@ -398,7 +405,7 @@ impl LiveAsr for RedecodeEngine {
         let model = self
             .engine
             .decoder
-            .open_session(&cfg.session_uuid, cfg.whisper_model.as_deref())?;
+            .open_session(&cfg.session_uuid, self.named_model(cfg))?;
         let shared = Arc::new(Shared {
             id: self.engine.next_session.fetch_add(1, Ordering::Relaxed),
             uuid: cfg.session_uuid.clone(),

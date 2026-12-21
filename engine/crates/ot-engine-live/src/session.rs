@@ -264,6 +264,7 @@ fn asr_cfg(
         lookahead: start.lookahead,
         captions: claims.txt,
         whisper_model: claims.wm.clone(),
+        parakeet_model: claims.pm.clone(),
         sink: sink.clone(),
         ring: Arc::clone(ring),
     }

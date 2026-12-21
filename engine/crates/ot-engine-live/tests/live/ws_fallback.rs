@@ -184,3 +184,116 @@ impl LiveAsr for NoLoad {
         self.0.open(cfg, lease)
     }
 }
+
+/// A Parakeet re-decode engine that serves English.
+struct Parakeet;
+
+impl LiveAsr for Parakeet {
+    fn kind(&self) -> LiveEngineKind {
+        LiveEngineKind::Parakeet
+    }
+    fn info(&self) -> AsrInfo {
+        AsrInfo {
+            model: "parakeet-default".into(),
+            tick_ms: 500,
+            commit_policy: CommitPolicy::LocalAgreement2,
+            latency_class: LatencyClass::Medium,
+        }
+    }
+    fn serves(&self, language: &str) -> bool {
+        language == "en"
+    }
+    fn open(
+        &self,
+        _cfg: &AsrSessionCfg,
+        _lease: &SlotLease<LiveEngineKind>,
+    ) -> Result<Box<dyn AsrSession>, LiveError> {
+        Ok(Box::new(Quiet))
+    }
+}
+
+/// A streaming engine with no room that records the chosen models it was asked to leave room for.
+#[derive(Default)]
+struct Recording(std::sync::Mutex<Vec<Vec<String>>>);
+
+impl LiveAsr for Recording {
+    fn kind(&self) -> LiveEngineKind {
+        LiveEngineKind::NvidiaStreaming
+    }
+    fn info(&self) -> AsrInfo {
+        Streaming { loads: false }.info()
+    }
+    fn serves(&self, _language: &str) -> bool {
+        true
+    }
+    fn has_room_for(&self, ask: &RoomAsk<'_>) -> bool {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(ask.chosen.to_vec());
+        false
+    }
+    fn open(
+        &self,
+        _cfg: &AsrSessionCfg,
+        _lease: &SlotLease<LiveEngineKind>,
+    ) -> Result<Box<dyn AsrSession>, LiveError> {
+        Err(LiveError::Failed("no room".into()))
+    }
+}
+
+/// On a Parakeet deployment (`pm` in the token, empty for the engine's default Parakeet model) a
+/// streaming session without room re-decodes on Parakeet where it serves the language, Whisper
+/// otherwise; the streaming model was asked for room beside both chosen models, the default
+/// Parakeet one by its id.
+#[tokio::test]
+async fn a_parakeet_deployment_falls_back_to_parakeet_and_keeps_room_for_it() {
+    let streaming = Arc::new(Recording::default());
+    let parts = LiveParts {
+        asr: vec![
+            Arc::clone(&streaming) as Arc<dyn LiveAsr>,
+            Arc::new(Parakeet),
+            Arc::new(Whisper),
+        ],
+        ..LiveParts::default()
+    };
+    let slots = [
+        (LiveEngineKind::NvidiaStreaming, 1),
+        (LiveEngineKind::Parakeet, 1),
+        (LiveEngineKind::Whisper, 1),
+    ];
+    let h = serve_kinds(&slots, parts, settings(), (false, None)).await;
+    let token = LiveClaims {
+        engs: vec![
+            LiveEngineKind::NvidiaStreaming,
+            LiveEngineKind::Parakeet,
+            LiveEngineKind::Whisper,
+        ],
+        wm: Some("whisper-small".into()),
+        pm: Some(String::new()),
+        ..claims()
+    };
+    for (language, engine) in [("en", "parakeet"), ("de", "whisper")] {
+        let token = LiveClaims {
+            jti: format!("jti-{language}"),
+            sid: format!("sid-{language}"),
+            ..token.clone()
+        };
+        let mut ws = connect(&h, &token).await;
+        let start = START.replace(r#""language":"de""#, &format!(r#""language":"{language}""#));
+        ws.send(Message::Text(start.into())).await.unwrap();
+        let ready = next(&mut ws).await.unwrap();
+        assert_eq!(ready["engine"], engine, "{language}: {ready}");
+        assert_eq!(ready["engine_reason"], "streaming_no_room");
+    }
+    let asked = streaming
+        .0
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    assert!(
+        asked
+            .iter()
+            .all(|c| *c == ["whisper-small".to_owned(), "parakeet-default".to_owned()]),
+        "{asked:?}"
+    );
+}

@@ -68,8 +68,8 @@ struct Fake {
     unstall: Condvar,
     /// A `process` call is blocked on `stalled`.
     in_stall: AtomicBool,
-    /// Each room check beside a chosen model: the chunk of the model asked about, and the model.
-    beside: Mutex<Vec<(usize, Option<String>)>>,
+    /// Each room check beside the chosen models: the chunk of the model asked about, and them.
+    beside: Mutex<Vec<(usize, Vec<String>)>>,
     /// While set, a session's wait for the model fails (the load failed).
     load_fails: AtomicBool,
 }
@@ -109,11 +109,11 @@ impl StreamingBackend for Model {
         self.held.fetch_add(1, Ordering::SeqCst);
         Ok(Claim(Arc::clone(&self.held)))
     }
-    fn has_room_beside(&self, chosen: Option<&str>) -> bool {
+    fn has_room_beside(&self, chosen: &[String]) -> bool {
         self.beside
             .lock()
             .unwrap()
-            .push((self.chunk, chosen.map(str::to_owned)));
+            .push((self.chunk, chosen.to_vec()));
         true
     }
     fn loaded(&self, _hold: &Claim) -> ot_engine_live::asr::LoadWait {
@@ -311,6 +311,7 @@ fn open_with(
         lookahead,
         captions: Captions::Live,
         whisper_model: None,
+        parakeet_model: None,
         sink: sink.clone(),
         ring: Arc::clone(&ring),
     };
@@ -691,6 +692,7 @@ fn a_session_runs_at_the_lookahead_it_asks_for_on_a_model_made_for_it() {
         lookahead,
         captions: Captions::Live,
         whisper_model: None,
+        parakeet_model: None,
         sink: EventSink::new(),
         ring: Arc::new(PcmRing::new(16_000)),
     };
@@ -764,15 +766,16 @@ fn a_multilingual_model_opens_each_stream_in_the_prompt_its_language_resolves_to
 #[tokio::test]
 async fn the_room_asked_for_is_the_sessions_lookaheads_model_and_its_load_is_waited_for() {
     let rig = rig(4);
+    let chosen = ["whisper-small".to_owned()];
     let ask = ot_engine_live::asr::RoomAsk {
         language: "en",
         lookahead: Some(13),
-        whisper_model: Some("whisper-small"),
+        chosen: &chosen,
     };
     assert!(rig.engine.has_room_for(&ask));
     assert_eq!(
         *rig.fake.beside.lock().unwrap(),
-        [(2 * CHUNK, Some("whisper-small".to_owned()))]
+        [(2 * CHUNK, chosen.to_vec())]
     );
     let mut ok = open(&rig, "s1").unwrap();
     assert!(ok.asr.loaded().await.is_ok());

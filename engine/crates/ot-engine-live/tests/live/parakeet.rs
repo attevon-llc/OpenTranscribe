@@ -42,6 +42,9 @@ impl AsrBackend for AsParakeet {
     fn planner(&self, opts: &AsrOptions) -> Box<dyn WindowPlanner> {
         self.inner.planner(opts)
     }
+    fn keep(&self) {
+        self.inner.keep();
+    }
     fn hold(&self) -> Result<Option<ModelHold>, AsrError> {
         self.held.fetch_add(1, Ordering::SeqCst);
         Ok(Some(Box::new(Held(Arc::clone(&self.held)))))
@@ -112,6 +115,26 @@ fn the_decoder_holds_the_backend_model() {
     assert_eq!(backend.held.load(Ordering::SeqCst), 1);
     drop(hold);
     assert_eq!(backend.held.load(Ordering::SeqCst), 0);
+}
+
+/// On a Parakeet deployment the token names the chosen Parakeet model (`pm`: its id, or empty for
+/// the engine's default): a session that names this one has the card keep it; one that names
+/// none, or another model, does not.
+#[test]
+fn a_session_naming_this_parakeet_model_keeps_it() {
+    let backend = backend(Family::Parakeet);
+    let decoder = ParakeetDecoder::new(Arc::clone(&backend) as _, live_jobs(), 4).unwrap();
+    let id = decoder.model().to_owned();
+    drop(decoder.open_session("none", None).unwrap());
+    drop(
+        decoder
+            .open_session("other", Some("parakeet-tdt-0_6b-v2-other"))
+            .unwrap(),
+    );
+    assert_eq!(backend.inner.kept(), 0);
+    drop(decoder.open_session("default", Some("")).unwrap());
+    drop(decoder.open_session("named", Some(&id)).unwrap());
+    assert_eq!(backend.inner.kept(), 2);
 }
 
 #[test]

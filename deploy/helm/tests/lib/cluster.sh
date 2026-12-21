@@ -257,7 +257,9 @@ ht_admin_password() {
 }
 
 # ht_smoke_checks FILE_UUID: the transcript has segments and a speaker, and a search for one of its
-# words returns the file. Indexing is a follow-on task, so search is polled 20 x 3 s as the other
+# words returns the file. A speaker is a segment's speaker_id: the API fills speaker_label with
+# "Unknown Speaker" on a segment no speaker was attributed to, so a label proves nothing.
+# Indexing is a follow-on task, so search is polled 20 x 3 s as the other
 # scenarios do (scripts/release-tests/test-fresh-install.sh); an empty index still fails, with the
 # last answer.
 ht_smoke_checks() {
@@ -267,7 +269,7 @@ ht_smoke_checks() {
 import json, re, sys
 d = json.load(sys.stdin)
 segs = d if isinstance(d, list) else d.get("transcript_segments") or d.get("segments") or []
-speakers = {s.get("speaker_id") or s.get("speaker_label") for s in segs} - {None}
+speakers = {s.get("speaker_id") for s in segs} - {None}
 words = [w for s in segs for w in re.findall(r"[A-Za-z]{5,}", s.get("text") or "")]
 print(len(segs), len(speakers), words[0] if words else "")' <<<"$segments")" ||
         ht_die 1 "the segments of $fid are not JSON: ${segments:0:300}"

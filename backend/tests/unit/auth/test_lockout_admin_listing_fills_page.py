@@ -123,3 +123,36 @@ def test_redis_listing_keeps_every_key_a_scan_window_returned_beyond_the_limit(m
 
     assert [a["identifier"] for a in page.accounts] == [f"z{i:05d}@x" for i in range(3)]
     assert page.next_cursor is None
+
+
+@pytest.mark.parametrize(("budget", "cursor"), [(20, "20"), (21, "30")])
+def test_the_scan_budget_stops_at_exactly_the_records_examined(monkeypatch, budget, cursor):
+    # Windows of 10 unlocked records: a budget of 20 is met by the second window, 21 needs a third.
+    store = InMemoryLockoutStore()
+    _fill(store._data, unlocked=100, locked=0)
+    _use(monkeypatch, store)
+    monkeypatch.setattr(lockout_admin, "_LISTING_SCAN_BUDGET", budget)
+
+    page = lockout_admin.list_locked_accounts(None, 10)
+
+    assert page.accounts == []
+    assert page.next_cursor == cursor
+
+
+def test_unreadable_records_count_toward_the_budget_and_add_up_across_windows(monkeypatch):
+    # Each window of 10 holds 5 unreadable and 5 unlocked records; the budget of 20 is met by the
+    # second window, and the page reports the unreadable records of BOTH windows.
+    store = InMemoryLockoutStore()
+    for window in range(4):
+        for i in range(5):
+            store._data[f"{LOCKOUT_PREFIX}w{window}-bad{i}@x"] = "{}"
+            store._data[f"{LOCKOUT_PREFIX}w{window}-ok{i}@x"] = _record(
+                f"w{window}-ok{i}@x", locked=False
+            )
+    _use(monkeypatch, store)
+    monkeypatch.setattr(lockout_admin, "_LISTING_SCAN_BUDGET", 20)
+
+    page = lockout_admin.list_locked_accounts(None, 10)
+
+    assert page.next_cursor == "20"
+    assert page.malformed == 10

@@ -143,3 +143,40 @@ def test_a_clean_keyspace_reports_zero_malformed(store) -> None:
 
     assert [a["identifier"] for a in page.accounts] == ["a@x"]
     assert page.malformed == 0
+
+
+@pytest.mark.parametrize(
+    ("identifier", "reason"),
+    [("list@x", "a JSON list, not an object"), ("text@x", "JSONDecodeError: ")],
+    ids=["not-an-object", "not-json"],
+)
+def test_each_skip_says_why_the_record_could_not_be_read(store, caplog, identifier, reason) -> None:
+    """The warning is the operator's only clue to WHAT wrote the bad value, so it names the shape."""
+    store.set(f"{LOCKOUT_PREFIX}{identifier}", MALFORMED[identifier])
+
+    with caplog.at_level(logging.WARNING, logger=lockout_admin.logger.name):
+        lockout_admin.iter_lockout_records(None, 10)
+
+    warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(warnings) == 1
+    assert reason in warnings[0]
+
+
+class _ShortMgetRedis(_ScanRedis):
+    """An MGET reply one value short of the keys it was asked for."""
+
+    def mget(self, keys: list[str]) -> list[Any]:
+        return super().mget(keys)[:-1]
+
+
+def test_an_mget_reply_that_does_not_match_its_keys_is_an_error_not_a_short_page(
+    monkeypatch,
+) -> None:
+    """Pairing keys with a short reply would drop a record and still read as a complete page."""
+    short = _ShortMgetRedis()
+    monkeypatch.setattr(lockout_admin, "_get_store", lambda **_kw: short)
+    short.set(f"{LOCKOUT_PREFIX}a@x", _locked("a@x"))
+    short.set(f"{LOCKOUT_PREFIX}z@x", _locked("z@x"))
+
+    with pytest.raises(ValueError, match="zip"):
+        lockout_admin.iter_lockout_records(None, 10)

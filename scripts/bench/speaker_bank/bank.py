@@ -178,7 +178,11 @@ def build_parser() -> argparse.ArgumentParser:
     exp.add_argument('--set', default='small')
     exp.add_argument('--producers', default='reference', help=f'comma list of {PRODUCER_NAMES}')
     exp.add_argument('--labels-only', action='store_true')
-    exp.add_argument('--device', default='cpu', help='cpu or cuda (pyannote producers)')
+    exp.add_argument(
+        '--device',
+        default='cpu',
+        help="cpu or cuda: the pyannote producers' device, rust-embed's engine device (checked)",
+    )
     exp.add_argument('--sidecar-url', help='v0.7.0 diar-native sidecar (v070-native)')
     exp.add_argument(
         '--native-models-dir', type=Path, help='the sidecar /models export (its *.onnx are hashed)'
@@ -201,6 +205,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     exp.add_argument(
         '--embed-revision', help="rust-embed: the Embed reply's model revision (checked per call)"
+    )
+    exp.add_argument(
+        '--embed-math',
+        choices=('fp32', 'tf32'),
+        help="rust-embed: the engine's embedding math (the reply's, checked per call)",
     )
     exp.add_argument('--embed-key-template', default='speaker-bank/{dataset}/{recording_id}.wav')
     exp.set_defaults(func=cmd_export)

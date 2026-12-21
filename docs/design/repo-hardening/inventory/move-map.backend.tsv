@@ -1086,6 +1086,7 @@ backend/app/services/jobs/lease_metrics.py	keep	keep	-	-	-	keep	added after the 
 backend/app/services/jobs/lost_task_reclaim.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/services/jobs/recovery_task_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-4: checked against git log on hardening/phase-2
 backend/app/services/jobs/stuck_file_listing.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+backend/app/services/jobs/stuck_file_queries.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 backend/app/services/jobs/task_row_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/services/jobs/task_row_supersede_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/services/jobs/task_status.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
@@ -1435,6 +1436,7 @@ backend/app/services/search/ml_model_registration.py	keep	keep	-	-	-	keep	-	conf
 backend/app/services/search/ml_model_service.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/search/model_switch.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/search/neural_bootstrap.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/services/search/neural_bootstrap_gate.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 backend/app/services/search/notes/assistance.md	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/search/notes/embedding-models.md	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/search/notes/fusion.md	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1740,6 +1742,7 @@ backend/app/services/watch_source_queries.py	backend/app/services/watch_sources/
 backend/app/services/watch_sources/CLAUDE.md	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/watch_sources/__init__.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/watch_sources/base.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/services/watch_sources/file_row_status.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 backend/app/services/watch_sources/folder_browser.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/watch_sources/fs_events/__init__.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/watch_sources/fs_events/detection.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)

@@ -28,6 +28,7 @@ from app.db.session_utils import get_refreshed_object
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
 from app.services.accounts.user_queries import get_user_by_id
+from app.services.files.file_status import set_media_file_status
 from app.services.files.file_status import update_media_file_status
 from app.services.files.formatting_service import FormattingService
 from app.services.media_sources import youtube_policy
@@ -372,7 +373,7 @@ def process_youtube_url_task(
                 }
 
             # Update database status to DOWNLOADING (was QUEUED for playlist placeholders)
-            media_file.status = FileStatus.DOWNLOADING
+            set_media_file_status(media_file, FileStatus.DOWNLOADING)
             db.commit()
 
             media_service = MediaDownloadService()
@@ -402,7 +403,7 @@ def process_youtube_url_task(
                 )
 
                 # Update status to pending for transcription
-                updated_media_file.status = FileStatus.PENDING
+                set_media_file_status(updated_media_file, FileStatus.PENDING)
                 with benchmark_timing.stage(task_id, "db_commit"):
                     db.commit()
 

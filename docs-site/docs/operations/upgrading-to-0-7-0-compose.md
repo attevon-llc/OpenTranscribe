@@ -58,8 +58,8 @@ ordinary roles. If your `.env` was copied from an older `.env.example`, it still
 
 **Check this if...** your host has less than 8 GB of memory, or you saw 503 answers under load.
 
-The API now runs `UVICORN_WORKERS` processes (default 2; each loads its own models, roughly
-1 to 1.8 GB). Set `UVICORN_WORKERS=1` on a small host. An overloaded API answers 503 rather than
+The API now runs `UVICORN_WORKERS` processes (default 2; each is a full copy of the API
+process). Set `UVICORN_WORKERS=1` on a small host. An overloaded API answers 503 rather than
 stalling: it waits at most 5 s for a database connection (`DB_POOL_TIMEOUT_SECONDS`), bounds each
 statement to 30 s (`DB_STATEMENT_TIMEOUT_MS`), gives up on a request after 55 s of work
 (`REQUEST_DEADLINE_SECONDS`, 0 turns it off), and accepts at most `UVICORN_LIMIT_CONCURRENCY`

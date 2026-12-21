@@ -5,8 +5,6 @@ separated from other utility tasks for better organization.
 """
 
 import logging
-from datetime import UTC
-from datetime import datetime
 from typing import Any
 
 from opensearchpy.exceptions import OpenSearchException
@@ -28,8 +26,10 @@ from app.services.jobs.recovery_task_queries import tasks_by_ids
 from app.services.jobs.task_detection_service import task_detection_service
 from app.services.jobs.task_recovery_service import task_recovery_service
 from app.services.jobs.task_row_supersede import resolve_superseded_task_rows
+from app.services.jobs.task_status import settle_task_row
 from app.utils.task_lock import task_lock_manager
 from app.utils.task_lock import with_task_lock
+from app.utils.task_utils import TASK_STATUS_FAILED
 
 logger = logging.getLogger(__name__)
 
@@ -80,9 +80,9 @@ def startup_recovery_task(self: Any) -> dict[str, Any]:
                 # beside the retry dispatched below.
                 if task.task_type == TRANSCRIPTION_TASK_TYPE:
                     supersede_run(str(task.id))
-                task.status = "failed"
-                task.error_message = "Celery task lost after system restart"
-                task.completed_at = datetime.now(UTC)
+                settle_task_row(
+                    task, TASK_STATUS_FAILED, error_message="Celery task lost after system restart"
+                )
             if stale_task_ids:
                 db.flush()
 

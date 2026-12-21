@@ -1,0 +1,2 @@
+# stuck-list (2026-12-21): the parity test needs support_world, which only tests/api sees
+backend/tests/unit/jobs/test_stuck_file_readability_parity.py::test_the_statement_and_the_per_file_rule_agree_for_every_caller	backend/tests/api/test_stuck_file_readability_parity.py::test_the_statement_and_the_per_file_rule_agree_for_every_caller (same check over real support-access grants)

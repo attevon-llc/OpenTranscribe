@@ -627,6 +627,50 @@ def test_regenerate_supersedes_the_previous_answer(client, auth_headers, stub_ll
     assert statuses[-1] == "complete"
 
 
+def test_regenerate_retires_the_question_through_the_message_query(
+    client, auth_headers, stub_llm, monkeypatch
+):
+    """The original question is superseded by ``supersede_message_range`` (D-007).
+
+    The handler used to assign ``last_user.status`` itself; every message status write now
+    goes through the repository functions in ``conversation_queries``.
+    """
+    from app.api.endpoints.chat import messages as messages_module
+
+    real = messages_module.supersede_message_range
+    calls: list[tuple[int, int | None]] = []
+
+    def spy(db, conversation_id, *, first_id, last_id):
+        calls.append((first_id, last_id))
+        real(db, conversation_id, first_id=first_id, last_id=last_id)
+
+    monkeypatch.setattr(messages_module, "supersede_message_range", spy)
+    conversation = _create(client, auth_headers)
+    with client.stream(
+        "POST",
+        f"/api/chat/conversations/{conversation['uuid']}/messages",
+        json={"content": "First question"},
+        headers=auth_headers,
+    ) as stream:
+        b"".join(stream.iter_bytes())
+
+    with client.stream(
+        "POST",
+        f"/api/chat/conversations/{conversation['uuid']}/regenerate",
+        headers=auth_headers,
+    ) as stream:
+        assert stream.status_code == 200
+        b"".join(stream.iter_bytes())
+
+    assert len(calls) == 1
+    first_id, last_id = calls[0]
+    assert first_id == last_id
+    messages = client.get(
+        f"/api/chat/conversations/{conversation['uuid']}/messages", headers=auth_headers
+    ).json()["messages"]
+    assert [m["status"] for m in messages].count("superseded") >= 2
+
+
 def test_regenerate_with_nothing_to_regenerate_is_400(client, auth_headers, stub_llm):
     conversation = _create(client, auth_headers)
     response = client.post(

@@ -2,6 +2,7 @@
 
 import contextlib
 import logging
+from collections.abc import Callable
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
@@ -16,6 +17,7 @@ from app.core.enums import FileStatus
 from app.core.env import env_bool
 from app.db.session_utils import get_refreshed_object
 from app.models.media import MediaFile
+from app.services.files.file_status import set_media_file_status
 from app.services.jobs import file_job_queries
 from app.services.jobs.file_retry import reset_file_for_retry
 from app.services.jobs.task_cancel import cancel_active_task
@@ -41,7 +43,7 @@ def _candidates(
     )
 
 
-def _celery_state(file: MediaFile) -> str | None:
+def celery_task_state(file: MediaFile) -> str | None:
     """Celery's state of the file's active task; None when there is no task or no answer."""
     active_task_id = file.active_task_id
     if not active_task_id:
@@ -56,6 +58,23 @@ def _celery_state(file: MediaFile) -> str | None:
 
 def _has_transcript(db: Session, file_id: int) -> bool:
     return file_has_transcript(db, file_id)
+
+
+def is_stuck_state(
+    file: MediaFile, state: str | None, transcribed: Callable[[MediaFile], bool]
+) -> bool:
+    """Whether a retry-eligible candidate is stuck, given Celery's ``state`` of its active task.
+
+    The single rule the recovery scan and the paged listing share. ``transcribed`` is asked only
+    when the task SUCCEEDED, so a caller pays for that read (or its repair) only then.
+    """
+    if not file.active_task_id:
+        return True
+    if state is None or state in _STUCK_STATES:
+        return True
+    # SUCCESS of whatever task last made a row is not a transcript: several return a plain dict
+    # on cancel, supersede or error. Recovery takes it.
+    return state == "SUCCESS" and not transcribed(file)
 
 
 def _retry_exhausted(db: Session, file: MediaFile) -> bool:
@@ -83,21 +102,15 @@ def check_for_stuck_files(
     Returns:
         List of file IDs that appear stuck
     """
+
+    def finished(file: MediaFile) -> bool:
+        return _promoted(db, file) if repair else _has_transcript(db, int(file.id))
+
     stuck_file_ids: list[int] = []
     for file in _candidates(db, stuck_threshold_hours):
         if _retry_exhausted(db, file):
             continue
-        if not file.active_task_id:
-            stuck_file_ids.append(int(file.id))
-            continue
-        state = _celery_state(file)
-        if state is None or state in _STUCK_STATES:
-            stuck_file_ids.append(int(file.id))
-        elif state == "SUCCESS" and not (
-            _promoted(db, file) if repair else _has_transcript(db, int(file.id))
-        ):
-            # SUCCESS of whatever task last made a row is not a transcript: several
-            # return a plain dict on cancel, supersede or error. Recovery takes it.
+        if is_stuck_state(file, celery_task_state(file), finished):
             stuck_file_ids.append(int(file.id))
 
     return stuck_file_ids
@@ -194,7 +207,7 @@ def _recover_orphaned_file(db: Session, media_file: MediaFile) -> bool:
     logger.info(f"File {media_file.id} orphaned, attempting recovery restart")
 
     # Reset status to pending and try again
-    media_file.status = FileStatus.PENDING
+    set_media_file_status(media_file, FileStatus.PENDING)
     media_file.active_task_id = None
     media_file.task_started_at = None
     db.commit()
@@ -264,7 +277,7 @@ def recover_stuck_file(db: Session, file_id: int) -> bool:
             stamp_completion_time(media_file, datetime.now(UTC))
         else:
             # No transcript data, mark as orphaned for potential retry
-            media_file.status = FileStatus.ORPHANED
+            set_media_file_status(media_file, FileStatus.ORPHANED)
             media_file.force_delete_eligible = True
 
         # Update recovery tracking

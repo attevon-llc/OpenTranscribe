@@ -32,6 +32,13 @@ _CACHE_TTL_S = 30.0
 PARITY_OK = "ok"
 PARITY_REFUSED = "refused"
 PARITY_NOT_APPLICABLE = "not_applicable"
+#: The provider could not answer (the engine still loading, unreachable): no verdict on its
+#: vectors yet. Not accepted, and unlike ``refused`` it is re-checked before a write gives up.
+PARITY_UNAVAILABLE = "unavailable"
+
+#: ``EmbeddingProviderError.reason`` of a write that waits for the check to settle
+#: (``engine_roles.unavailable`` reads it as the embedder not being ready).
+PARITY_PENDING_REASON = "parity_pending"
 
 
 @dataclass(frozen=True)
@@ -88,6 +95,38 @@ def accepted(spec: EmbeddingSpec) -> bool:
             ok = False
     with _lock:
         _cache[key] = (now, ok)
+    return ok
+
+
+def settled_verdict(spec: EmbeddingSpec) -> bool | None:
+    """The settled verdict for ``spec``, read from Redis: None while it is pending.
+
+    Pending is no verdict recorded yet, or one that found the provider unavailable. Read past
+    the cache, because this is asked only before a write would go without vectors, where a
+    verdict another process recorded seconds ago must count; a settled answer refreshes the
+    cache, so the write that asked embeds with it at once. An unreadable Redis is pending (fail
+    closed: the write waits rather than going text-only).
+
+    Returns:
+        True accepted, False refused, None pending.
+    """
+    from app.core.redis import get_request_redis
+
+    key = _key(spec)
+    try:
+        raw = get_request_redis().get(key)
+    except RedisError:
+        logger.warning("Embedding parity verdict unreadable; treating it as pending", exc_info=True)
+        return None
+    try:
+        verdict = json.loads(raw) if raw else None
+    except ValueError:
+        verdict = None
+    if not isinstance(verdict, dict) or verdict.get("state") in (None, PARITY_UNAVAILABLE):
+        return None
+    ok = bool(verdict.get("ok"))
+    with _lock:
+        _cache[key] = (time.monotonic(), ok)
     return ok
 
 

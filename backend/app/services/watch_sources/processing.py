@@ -28,6 +28,7 @@ from app.db.session_utils import session_scope
 from app.models.media import MediaFile
 from app.models.watch_source import WatchSource
 from app.models.watch_source import WatchSourceFile
+from app.schemas.watch_source import WatchFileStatus
 from app.services.files.file_hash import check_duplicate_by_imohash
 from app.services.files.imohash_service import compute_from_path
 from app.services.notifications.file_created_event import (
@@ -35,6 +36,8 @@ from app.services.notifications.file_created_event import (
 )
 from app.services.organizations.tenant_limits import effective_upload_ceiling
 from app.services.watch_sources.base import RemoteFileInfo
+from app.services.watch_sources.file_row_status import set_watch_file_status
+from app.services.watch_sources.file_row_status import skip_status_for
 from app.services.watch_sources.local_client import LocalWatchClient
 from app.services.watch_sources.watch_source_queries import find_imported_duplicate
 from app.services.watch_sources.watch_source_queries import find_source_by_id
@@ -127,12 +130,7 @@ def disable_if_owner_left_org(db: Session, source: WatchSource) -> bool:
 def _mark_skipped(
     db: Session, row: WatchSourceFile, reason: str, media_file_id: int | None = None
 ) -> None:
-    row.status = "skipped_duplicate" if reason.startswith("duplicate") else f"skipped_{reason}"
-    # Normalize: too_old → skipped_old, invalid → skipped_invalid
-    if reason == "too_old":
-        row.status = "skipped_old"
-    elif reason in ("invalid_type", "validation_failed", "too_large"):
-        row.status = "skipped_invalid"
+    set_watch_file_status(row, skip_status_for(reason))
     row.skip_reason = reason
     if media_file_id:
         row.media_file_id = media_file_id
@@ -163,7 +161,7 @@ def ingest_prepared_file(
 
     # 0. The owner must still belong to the tenant this source imports into.
     if disable_if_owner_left_org(db, source):
-        row.status = "error"
+        set_watch_file_status(row, WatchFileStatus.ERROR)
         row.error_message = OWNER_LEFT_ORG_MESSAGE
         row.processed_at = datetime.now(UTC)
         db.commit()
@@ -324,7 +322,7 @@ def _finalize_media_ingest(
         _add_tags(db, int(db_file.id), source.tag_names, owner_id)
 
     # 7. Finalize tracking row.
-    row.status = "imported"
+    set_watch_file_status(row, WatchFileStatus.IMPORTED)
     row.media_file_id = int(db_file.id)
     row.processed_at = datetime.now(UTC)
     source.total_files_imported = (source.total_files_imported or 0) + 1
@@ -387,7 +385,7 @@ def _claim_import(
         if source_type != "local":
             # Surfaces "downloading" in the UI for the whole transfer, which is
             # exactly the window this session must NOT stay open for.
-            row.status = "downloading"
+            set_watch_file_status(row, WatchFileStatus.DOWNLOADING)
         db.flush()
         org_id = int(source.organization_id) if source.organization_id else None
         return (
@@ -535,7 +533,7 @@ def _record_error(source_id: int, remote_path: str, message: str) -> None:
         with session_scope() as db:
             row = find_tracked_file_by_path(db, source_id, remote_path)
             if row:
-                row.status = "error"
+                set_watch_file_status(row, WatchFileStatus.ERROR)
                 row.error_message = message[:2000]
                 row.retry_count = (row.retry_count or 0) + 1
                 row.processed_at = datetime.now(UTC)

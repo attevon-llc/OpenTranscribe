@@ -245,6 +245,8 @@ def run_manifest(args: argparse.Namespace) -> int:
         return 2
     os.environ.setdefault('APP_URL', 'http://localhost:5173')
     for group, members in groups.items():
+        # A GIF is assembled from captured scenes by capture-gif.sh; a screenshot of its route is not it.
+        members = [shot for shot in members if not shot.file.endswith('.gif')]
         print(f'== group {group}: {len(members)} shot(s)')
         if args.dry_run:
             for shot in members:

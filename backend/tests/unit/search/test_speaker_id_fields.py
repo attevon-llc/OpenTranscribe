@@ -339,7 +339,7 @@ def test_survey_speaker_id_coverage_computes_the_ratio():
 
 
 def test_survey_speaker_id_coverage_uses_a_filter_agg_never_a_terms_agg_on_file_uuid():
-    """Guards against inheriting `_get_indexed_uuids`'s 50,000-bucket ceiling.
+    """Guards against the 50,000-bucket ceiling `_get_indexed_uuids` once had.
 
     A `filter` aggregation returns one bounded doc_count at any corpus size; a
     `terms` aggregation on `file_uuid` (the shape that ceiling belongs to) would

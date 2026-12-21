@@ -46,6 +46,7 @@ from app.legal.processing_gate import refusal_error
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services.files.file_route_queries import get_owned_file_by_uuid
+from app.services.files.file_status import set_media_file_status
 from app.services.local_models.model_choice import require_servable_whisper_model
 from app.services.privacy import file_consent
 from app.utils import benchmark_timing
@@ -398,7 +399,7 @@ def complete_upload(
     db_file.file_size = minio_size
     if request.skip_summary:
         db_file.summary_status = "disabled"
-    db_file.status = FileStatus.PENDING
+    set_media_file_status(db_file, FileStatus.PENDING)
     # Snapshot the per-file model BEFORE commit so resolving it doesn't trigger
     # an expire-on-commit refetch (we deliberately skip db.refresh() here).
     db.commit()

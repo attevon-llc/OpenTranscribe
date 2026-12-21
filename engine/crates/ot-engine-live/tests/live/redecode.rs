@@ -95,6 +95,7 @@ fn cfg(captions: Captions, ring: &Arc<PcmRing>, sink: &EventSink) -> AsrSessionC
         lookahead_ms: 160,
         lookahead: None,
         captions,
+        whisper_model: None,
         sink: sink.clone(),
         ring: Arc::clone(ring),
     }
@@ -574,4 +575,64 @@ fn a_window_queued_behind_a_slow_batch_reports_its_wait_apart_from_its_decode() 
     for (mut session, ..) in sessions {
         session.on_stop();
     }
+}
+
+/// A decoder whose sessions run on the model they name, and which records the sessions it opened.
+#[derive(Default)]
+struct Named(Mutex<Vec<(String, Option<String>)>>);
+
+impl FamilyDecoder for Named {
+    fn kind(&self) -> LiveEngineKind {
+        LiveEngineKind::Whisper
+    }
+    fn model(&self) -> &str {
+        "slot"
+    }
+    fn word_separator(&self) -> &'static str {
+        ""
+    }
+    fn max_batch(&self) -> usize {
+        1
+    }
+    fn decode(&self, batch: &[DecodeRequest<'_>]) -> Vec<Result<Decoded, LiveError>> {
+        batch.iter().map(|_| Ok(Decoded::default())).collect()
+    }
+    fn open_session(
+        &self,
+        session_uuid: &str,
+        model: Option<&str>,
+    ) -> Result<Option<ot_engine_asr::ModelHold>, LiveError> {
+        self.0
+            .lock()
+            .unwrap()
+            .push((session_uuid.to_owned(), model.map(str::to_owned)));
+        Ok(None)
+    }
+    fn session_model(&self, model: Option<&str>) -> String {
+        model.unwrap_or("slot").to_owned()
+    }
+}
+
+/// A session opens on the model its token names (`AsrSessionCfg::whisper_model`), and `ready`
+/// reports that model, the one that decodes it, not the engine's own.
+#[test]
+fn a_session_opens_on_and_reports_the_model_it_names() {
+    let decoder = Arc::new(Named::default());
+    let r = rig_on(Arc::clone(&decoder) as Arc<dyn FamilyDecoder>);
+    let (ring, sink) = (ring_with(16_000), EventSink::new());
+    let cfg = AsrSessionCfg {
+        whisper_model: Some("whisper-small".into()),
+        ..cfg(Captions::Live, &ring, &sink)
+    };
+    assert_eq!(r.engine.session_info(&cfg).model, "whisper-small");
+    assert_eq!(r.engine.info().model, "slot");
+    let slots = SlotTable::new([(LiveEngineKind::Whisper, 1)], Duration::from_secs(30));
+    let lease = slots
+        .reserve(LiveEngineKind::Whisper, "s1", Instant::now())
+        .unwrap();
+    drop(r.engine.open(&cfg, &lease).unwrap());
+    assert_eq!(
+        *decoder.0.lock().unwrap(),
+        [("s1".to_owned(), Some("whisper-small".to_owned()))]
+    );
 }

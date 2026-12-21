@@ -81,6 +81,11 @@ pub struct LiveClaims {
     pub txt: Captions,
     /// Fairness key (opaque).
     pub fk: String,
+    /// The deployment's chosen offline Whisper model (an engine model id such as
+    /// `whisper-small`): live Whisper decodes and identifies on it, and the streaming model loads
+    /// only into room beside it. Absent: the engine's slot model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wm: Option<String>,
 }
 
 /// Why a token was refused (the socket closes 4003).

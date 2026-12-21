@@ -289,6 +289,7 @@ fn open_with(
         lookahead_ms: 560,
         lookahead,
         captions: Captions::Live,
+        whisper_model: None,
         sink: sink.clone(),
         ring: Arc::clone(&ring),
     };
@@ -668,6 +669,7 @@ fn a_session_runs_at_the_lookahead_it_asks_for_on_a_model_made_for_it() {
         lookahead_ms: 560,
         lookahead,
         captions: Captions::Live,
+        whisper_model: None,
         sink: EventSink::new(),
         ring: Arc::new(PcmRing::new(16_000)),
     };

@@ -91,4 +91,23 @@ pub trait FamilyDecoder: Send + Sync {
     fn hold(&self) -> Result<Option<ModelHold>, LiveError> {
         Ok(None)
     }
+    /// A session opens on the model `model` names (the deployment's chosen offline model; `None`
+    /// for the decoder's own): it decodes every window on it and keeps it on the card with the
+    /// returned guard ([`Self::hold`]) until it is released. A family with one model holds it.
+    ///
+    /// # Errors
+    ///
+    /// [`LiveError::Failed`] when the model cannot be held.
+    fn open_session(
+        &self,
+        _session_uuid: &str,
+        _model: Option<&str>,
+    ) -> Result<Option<ModelHold>, LiveError> {
+        self.hold()
+    }
+    /// The model id a session opened on `model` reports in `ready` and in its provenance: the
+    /// model that decodes it. A family with one model reports [`Self::model`].
+    fn session_model(&self, _model: Option<&str>) -> String {
+        self.model().to_owned()
+    }
 }

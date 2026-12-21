@@ -60,6 +60,10 @@ pub struct AsrSessionCfg {
     pub lookahead: Option<u32>,
     /// When `after_session`, no `partial` or `final` is emitted.
     pub captions: Captions,
+    /// The deployment's chosen offline Whisper model (the token's `wm`): the model a Whisper
+    /// session decodes on and the one the streaming model leaves room for; `None` for the
+    /// engine's slot model.
+    pub whisper_model: Option<String>,
     /// Where events go.
     pub sink: EventSink,
     /// The session's ring.

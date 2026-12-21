@@ -50,6 +50,7 @@ pub(crate) fn claims() -> LiveClaims {
         idp: IdentityDisplay::SuggestionOnly,
         txt: Captions::Live,
         fk: "fk".to_owned(),
+        wm: None,
     }
 }
 

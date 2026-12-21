@@ -277,31 +277,40 @@ async fn a_chosen_whisper_that_is_not_served_fails_and_nothing_else_runs() -> Re
     Ok(())
 }
 
-/// Live Whisper follows the model the app chose: after a job on the on-demand model, the live
-/// picker names that model and its language identification; after a job on the slot's model, the
-/// slot's. So a live session never holds a second Whisper model beside the file model.
+/// Live Whisper runs on the model the session names (the deployment's chosen model, the token's
+/// `wm`), with that model's language identification, whatever model the last job ran on: a file
+/// that asks for another model by name does not move a live session. A session that names none, or
+/// a model the engine does not serve, runs on the slot's model.
 #[test]
-fn live_whisper_follows_the_model_the_last_job_ran_on() -> Res {
+fn live_whisper_runs_the_model_the_session_names_not_the_last_jobs() -> Res {
     let rig = rig()?;
     let pick = rig.recogniser.live_whisper();
-    let ids = || {
-        let (backend, _) = pick();
-        backend.descriptor().engine_id.clone()
-    };
-    assert_eq!(ids(), "whisper-large-v3-turbo", "before any job: the slot");
-    rig.recogniser
-        .accept(&named("whisper-small", "en", pb::AsrTask::Transcribe))?;
-    assert_eq!(ids(), "whisper-small");
-    let (_, lid) = pick();
+    let id = |name: Option<&str>| pick(name).0.descriptor().engine_id.clone();
+    assert_eq!(id(None), "whisper-large-v3-turbo", "none named: the slot");
+    assert_eq!(id(Some("whisper-small")), "whisper-small");
+    let (_, lid) = pick(Some("whisper-small"));
     assert!(Arc::ptr_eq(
         &lid,
         &(rig.small_lid.clone() as Arc<dyn ot_engine_asr::LanguageIdentifier>)
     ));
+    rig.recogniser
+        .accept(&named("whisper-small", "en", pb::AsrTask::Transcribe))?;
+    assert_eq!(
+        id(None),
+        "whisper-large-v3-turbo",
+        "a job does not move a session"
+    );
+    assert_eq!(id(Some("whisper-large-v3-turbo")), "whisper-large-v3-turbo");
     rig.recogniser.accept(&named(
         "whisper-large-v3-turbo",
         "en",
         pb::AsrTask::Transcribe,
     ))?;
-    assert_eq!(ids(), "whisper-large-v3-turbo");
+    assert_eq!(id(Some("whisper-small")), "whisper-small");
+    assert_eq!(
+        id(Some("whisper-medium")),
+        "whisper-large-v3-turbo",
+        "a model the engine does not serve: the slot"
+    );
     Ok(())
 }

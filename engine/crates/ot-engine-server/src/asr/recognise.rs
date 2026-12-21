@@ -197,9 +197,6 @@ pub struct Recogniser {
     parakeet: Arc<HotList<ParakeetModel>>,
     on_demand: Arc<HotList<WhisperModel>>,
     settings: LidSettings,
-    /// The on-demand Whisper model the last job ran or identified on (`None`: the slot's), the
-    /// model the app chose: live Whisper follows it ([`Self::live_whisper`]).
-    chosen: Arc<std::sync::Mutex<Option<String>>>,
 }
 
 impl std::fmt::Debug for Recogniser {
@@ -267,7 +264,6 @@ impl Recogniser {
             parakeet: Arc::default(),
             on_demand: Arc::default(),
             settings: LidSettings::default(),
-            chosen: Arc::default(),
         }
     }
 
@@ -309,37 +305,32 @@ impl Recogniser {
             .collect()
     }
 
-    /// The Whisper model live sessions decode and identify on, asked at each decode: the model
-    /// the last job used, which is the model the app chose (every job names it), else the slot's.
-    /// Live captions so follow the choice with no restart and never hold a second Whisper model
-    /// beside the file model.
+    /// The Whisper model a live session decodes and identifies on, for the model it names (the
+    /// deployment's chosen offline model, the token's `wm`): that model, the slot's or one served
+    /// on demand; the slot's for a session that names none or a model the engine does not serve
+    /// (logged). Live captions so run on the model the app chose, with no restart, and a file that
+    /// asks for another model by name does not move them.
     #[must_use]
     pub(crate) fn live_whisper(&self) -> ot_engine_live::asr::whisper::WhisperPick {
-        let (slot, lid) = (Arc::clone(&self.backend), Arc::clone(&self.lid));
-        let (on_demand, chosen) = (Arc::clone(&self.on_demand), Arc::clone(&self.chosen));
-        Arc::new(move || {
-            let name = chosen
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .clone();
-            name.and_then(|name| on_demand.position(|m| m.engine_id() == name))
-                .and_then(|i| on_demand.get(i))
-                .map_or_else(
-                    || (Arc::clone(&slot), Arc::clone(&lid)),
-                    |m| (Arc::clone(&m.backend), Arc::clone(m.identifier())),
-                )
+        let (slot, lid, on_demand) = (
+            Arc::clone(&self.backend),
+            Arc::clone(&self.lid),
+            Arc::clone(&self.on_demand),
+        );
+        Arc::new(move |name: Option<&str>| {
+            let named = name.filter(|n| *n != slot.descriptor().engine_id);
+            let served = named
+                .and_then(|n| on_demand.position(|m| m.engine_id() == n))
+                .and_then(|i| on_demand.get(i));
+            match (named, served) {
+                (_, Some(m)) => (Arc::clone(&m.backend), Arc::clone(m.identifier())),
+                (Some(n), None) => {
+                    tracing::warn!(model = n, slot = %slot.descriptor().engine_id, "a live session names a Whisper model the engine does not serve; it runs on the slot's");
+                    (Arc::clone(&slot), Arc::clone(&lid))
+                }
+                (None, None) => (Arc::clone(&slot), Arc::clone(&lid)),
+            }
         })
-    }
-
-    /// Records the Whisper model a job runs on (`None`: the slot's) for [`Self::live_whisper`].
-    fn choose(&self, on_demand: Option<usize>) {
-        let name = on_demand
-            .and_then(|i| self.on_demand_model(i).ok())
-            .map(|m| m.engine_id().to_owned());
-        *self
-            .chosen
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = name;
     }
 
     /// The Whisper model.
@@ -400,9 +391,7 @@ impl Recogniser {
             Some(index) => {
                 let model = self.on_demand_model(index)?;
                 model.backend.admit()?;
-                let first = family::on_demand(&want, model.backend.descriptor(), index)?;
-                self.choose(Some(index));
-                first
+                family::on_demand(&want, model.backend.descriptor(), index)?
             }
             None if self.parakeet.is_withdrawn(|m| m.engine_id() == want.model) => {
                 family::not_served(
@@ -423,9 +412,7 @@ impl Recogniser {
                     whisper: whisper.capabilities().vocabulary_boost,
                     parakeet: &parakeet_boost,
                 };
-                let first = family::first(&want, whisper.descriptor(), &parakeet, boost)?;
-                self.choose(whisper_on);
-                first
+                family::first(&want, whisper.descriptor(), &parakeet, boost)?
             }
         };
         Ok(Accepted {

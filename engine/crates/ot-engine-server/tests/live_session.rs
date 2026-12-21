@@ -166,6 +166,7 @@ fn claims(engine_name: &str) -> LiveClaims {
         idp: IdentityDisplay::SuggestionOnly,
         txt: Captions::Live,
         fk: "fk".to_owned(),
+        wm: None,
     }
 }
 

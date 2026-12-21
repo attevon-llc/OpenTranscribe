@@ -287,6 +287,7 @@ async fn open_session(
         lookahead_ms: start.lookahead_ms,
         lookahead: start.lookahead,
         captions: claims.txt,
+        whisper_model: claims.wm.clone(),
         sink: sink.clone(),
         ring: Arc::clone(&ring),
     };

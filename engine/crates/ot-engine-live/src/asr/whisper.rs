@@ -18,6 +18,10 @@
 //!   a window with too little speech ([`LanguageLock`]) is used for that window only: a moment of
 //!   speech, or none, is a poor basis for a language the whole session then keeps.
 //!   [`FamilyDecoder::end_session`] drops the lock.
+//! - **Model.** A session runs on the model it names when it opens
+//!   ([`FamilyDecoder::open_session`]: the deployment's chosen offline model, the token's `wm`), the
+//!   one it holds on the card, identifies its language on and reports in `ready`; one batch may
+//!   hold windows of sessions on different models, each decoded on its own.
 //!
 //! A window that carries AlignAtt state ([`DecodeRequest::alignatt`], `[live.redecode.whisper]
 //! commit_policy = "align_att"`) is decoded greedily under that policy instead
@@ -66,11 +70,20 @@ impl LanguageLock {
     }
 }
 
-/// The Whisper model a decode runs on and its language identification, asked at every decode
-/// and identification: the engine's chosen offline model, so live captions follow the model
-/// choice of the app without a restart and never hold a second Whisper model.
+/// The Whisper model and its language identification for the model a session names (the
+/// deployment's chosen offline model, the token's `wm`): that model when the engine serves it, else
+/// the engine's slot model, which `None` names. Asked once per session, when it opens, so live
+/// captions run on the model the app chose without a restart and never on a second Whisper model.
 pub type WhisperPick =
-    Arc<dyn Fn() -> (Arc<dyn AsrBackend>, Arc<dyn LanguageIdentifier>) + Send + Sync>;
+    Arc<dyn Fn(Option<&str>) -> (Arc<dyn AsrBackend>, Arc<dyn LanguageIdentifier>) + Send + Sync>;
+
+/// The model one session runs on and the language it locked.
+#[derive(Clone)]
+struct Session {
+    backend: Arc<dyn AsrBackend>,
+    identifier: Arc<dyn LanguageIdentifier>,
+    language: Option<String>,
+}
 
 /// Whisper on the engine's Whisper backend.
 pub struct WhisperDecoder {
@@ -79,7 +92,7 @@ pub struct WhisperDecoder {
     model: String,
     max_batch: usize,
     lock: LanguageLock,
-    locked: Mutex<HashMap<String, String>>,
+    sessions: Mutex<HashMap<String, Session>>,
 }
 
 impl std::fmt::Debug for WhisperDecoder {
@@ -106,22 +119,22 @@ impl WhisperDecoder {
         max_batch: usize,
         lock: LanguageLock,
     ) -> Result<Self, LiveError> {
-        let pick: WhisperPick = Arc::new(move || (Arc::clone(&backend), Arc::clone(&identifier)));
+        let pick: WhisperPick = Arc::new(move |_| (Arc::clone(&backend), Arc::clone(&identifier)));
         Self::following(pick, jobs, max_batch, lock)
     }
 
-    /// As [`Self::new`] on the model `pick` names at each decode (the engine's chosen model).
+    /// As [`Self::new`], each session on the model `pick` gives for the model it names.
     ///
     /// # Errors
     ///
-    /// [`LiveError::Failed`] when the model `pick` names now is not a Whisper model.
+    /// [`LiveError::Failed`] when the engine's own model (`pick(None)`) is not a Whisper model.
     pub fn following(
         pick: WhisperPick,
         jobs: JobSource,
         max_batch: usize,
         lock: LanguageLock,
     ) -> Result<Self, LiveError> {
-        let (backend, _) = pick();
+        let (backend, _) = pick(None);
         let d = backend.descriptor();
         if d.family != Family::Whisper {
             return Err(LiveError::Failed(format!(
@@ -136,28 +149,56 @@ impl WhisperDecoder {
             model,
             max_batch: max_batch.max(1),
             lock,
-            locked: Mutex::default(),
+            sessions: Mutex::default(),
         })
     }
 
-    fn locked(&self) -> MutexGuard<'_, HashMap<String, String>> {
-        self.locked.lock().unwrap_or_else(PoisonError::into_inner)
+    fn sessions(&self) -> MutexGuard<'_, HashMap<String, Session>> {
+        self.sessions.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The model `model` names, refused when it is not a Whisper model.
+    fn picked(&self, model: Option<&str>) -> Result<Session, LiveError> {
+        let (backend, identifier) = (self.pick)(model);
+        let d = backend.descriptor();
+        if d.family != Family::Whisper {
+            return Err(LiveError::Failed(format!(
+                "{} is not a Whisper model",
+                d.engine_id
+            )));
+        }
+        Ok(Session {
+            backend,
+            identifier,
+            language: None,
+        })
+    }
+
+    /// The session `uuid` as it opened; a window of a session that never opened runs on the
+    /// engine's own model.
+    fn session(&self, uuid: &str) -> Result<Session, LiveError> {
+        if let Some(s) = self.sessions().get(uuid) {
+            return Ok(s.clone());
+        }
+        let s = self.picked(None)?;
+        Ok(self.sessions().entry(uuid.to_owned()).or_insert(s).clone())
     }
 
     /// The language the session decodes in: the one it asked for, or for `auto` the one locked
     /// by an earlier identification, else a fresh one (locked only if the window had enough
     /// speech).
-    fn language(&self, req: &DecodeRequest<'_>) -> Result<String, LiveError> {
+    fn language(&self, req: &DecodeRequest<'_>, session: &Session) -> Result<String, LiveError> {
         if req.language != "auto" {
             return Ok(primary_language(req.language));
         }
-        if let Some(code) = self.locked().get(req.session_uuid) {
+        if let Some(code) = &session.language {
             return Ok(code.clone());
         }
-        let code = self.identify(req.samples)?;
-        if self.lock.keeps(req.voiced_s) {
-            self.locked()
-                .insert(req.session_uuid.to_owned(), code.clone());
+        let code = self.identify(&*session.identifier, req.samples)?;
+        if self.lock.keeps(req.voiced_s)
+            && let Some(s) = self.sessions().get_mut(req.session_uuid)
+        {
+            s.language = Some(code.clone());
         }
         Ok(code)
     }
@@ -166,11 +207,14 @@ impl WhisperDecoder {
     /// as a decode is: the identifier answers by the job's deadline ([`LanguageIdentifier`]), and
     /// once it has returned the job is cancelled, so a detection still queued on the card when the
     /// identifier gave up is dropped instead of run for nobody.
-    fn identify(&self, samples: &[i16]) -> Result<String, LiveError> {
+    fn identify(
+        &self,
+        identifier: &dyn LanguageIdentifier,
+        samples: &[i16],
+    ) -> Result<String, LiveError> {
         let ctx = (self.jobs)(seconds_of(samples))?;
         let pcm = WindowPcm::new(samples);
         let spec = pcm.spec();
-        let (_, identifier) = (self.pick)();
         let detected = identifier.detect(&ctx, PcmSource::Host(&pcm), &[spec]);
         ctx.cancel.cancel();
         let scores = detected.map_err(|e| failed(&e))?;
@@ -211,6 +255,20 @@ impl WhisperDecoder {
     }
 }
 
+/// The windows of one batch that one model decodes, in batch order, and their places in it.
+struct ModelRun<'a> {
+    backend: Arc<dyn AsrBackend>,
+    windows: Vec<WindowJob<'a>>,
+    at: Vec<usize>,
+}
+
+/// Keeps `backend`'s model on the card while the guard lives.
+fn held(backend: &dyn AsrBackend) -> Result<Option<ModelHold>, LiveError> {
+    backend
+        .hold()
+        .map_err(|e| LiveError::Failed(format!("the Whisper model cannot be held: {e}")))
+}
+
 /// The newest [`MAX_PROMPT_CHARS`] characters of `prompt`. The cut may fall inside a word: a
 /// language written without spaces has no word boundary to cut at, and the model reads a partial
 /// first token as it reads any other.
@@ -245,39 +303,75 @@ impl FamilyDecoder for WhisperDecoder {
             .iter()
             .map(|_| Err(LiveError::Failed("the window was not decoded".to_owned())))
             .collect();
-        let mut windows = Vec::with_capacity(batch.len());
-        let mut at = Vec::with_capacity(batch.len());
+        let mut runs: Vec<ModelRun<'_>> = Vec::new();
         for (i, req) in batch.iter().enumerate() {
-            match self.language(req) {
-                Ok(language) => {
-                    windows.push(WindowJob {
-                        samples: req.samples,
-                        opts: Self::options(language, req.prompt, req.alignatt),
-                    });
-                    at.push(i);
+            let session = match self.session(req.session_uuid) {
+                Ok(s) => s,
+                Err(e) => {
+                    answers[i] = Err(e);
+                    continue;
                 }
-                Err(e) => answers[i] = Err(e),
+            };
+            let language = match self.language(req, &session) {
+                Ok(language) => language,
+                Err(e) => {
+                    answers[i] = Err(e);
+                    continue;
+                }
+            };
+            let window = WindowJob {
+                samples: req.samples,
+                opts: Self::options(language, req.prompt, req.alignatt),
+            };
+            let id = &session.backend.descriptor().engine_id;
+            match runs
+                .iter_mut()
+                .find(|r| r.backend.descriptor().engine_id == *id)
+            {
+                Some(run) => {
+                    run.windows.push(window);
+                    run.at.push(i);
+                }
+                None => runs.push(ModelRun {
+                    backend: session.backend,
+                    windows: vec![window],
+                    at: vec![i],
+                }),
             }
         }
-        let (backend, _) = (self.pick)();
-        let results = run_windows(&*backend, &self.jobs, &windows);
-        for (i, result) in at.into_iter().zip(results) {
-            answers[i] = result.map(|r| Decoded {
-                alignatt: r.alignatt,
-                ..decoded(r.segments.as_slice(), str::to_owned)
-            });
+        for run in runs {
+            let results = run_windows(&*run.backend, &self.jobs, &run.windows);
+            for (i, result) in run.at.into_iter().zip(results) {
+                answers[i] = result.map(|r| Decoded {
+                    alignatt: r.alignatt,
+                    ..decoded(r.segments.as_slice(), str::to_owned)
+                });
+            }
         }
         answers
     }
 
     fn end_session(&self, session_uuid: &str) {
-        self.locked().remove(session_uuid);
+        self.sessions().remove(session_uuid);
     }
 
+    /// The engine's own model ([`FamilyDecoder::open_session`] holds a session's).
     fn hold(&self) -> Result<Option<ModelHold>, LiveError> {
-        (self.pick)()
-            .0
-            .hold()
-            .map_err(|e| LiveError::Failed(format!("the Whisper model cannot be held: {e}")))
+        held(&*self.picked(None)?.backend)
+    }
+
+    fn open_session(
+        &self,
+        session_uuid: &str,
+        model: Option<&str>,
+    ) -> Result<Option<ModelHold>, LiveError> {
+        let session = self.picked(model)?;
+        let hold = held(&*session.backend)?;
+        self.sessions().insert(session_uuid.to_owned(), session);
+        Ok(hold)
+    }
+
+    fn session_model(&self, model: Option<&str>) -> String {
+        (self.pick)(model).0.descriptor().engine_id.clone()
     }
 }

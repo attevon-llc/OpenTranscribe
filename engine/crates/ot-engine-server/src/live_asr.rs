@@ -41,9 +41,9 @@ pub struct LiveAsrSource {
     pub identifier: Arc<dyn LanguageIdentifier>,
     /// The VAD models the sessions' endpointers lease.
     pub vad: Arc<VadPool>,
-    /// For the Whisper source, the model live Whisper decodes and identifies on, asked at each
-    /// decode: the engine's chosen offline model (`Recogniser::live_whisper`).
-    /// `None`: `backend` and `identifier`.
+    /// For the Whisper source, the model a live Whisper session decodes and identifies on, asked
+    /// when it opens for the model it names: the deployment's chosen offline model
+    /// (`Recogniser::live_whisper`). `None`: `backend` and `identifier`.
     pub whisper: Option<WhisperPick>,
 }
 
@@ -251,7 +251,7 @@ fn start(
             let pick = source.whisper.clone().unwrap_or_else(|| {
                 let (backend, identifier) =
                     (Arc::clone(&source.backend), Arc::clone(&source.identifier));
-                Arc::new(move || (Arc::clone(&backend), Arc::clone(&identifier)))
+                Arc::new(move |_| (Arc::clone(&backend), Arc::clone(&identifier)))
             });
             let d = WhisperDecoder::following(pick, jobs, max as usize, lock)?;
             (Arc::new(d), LanguageCover::every())

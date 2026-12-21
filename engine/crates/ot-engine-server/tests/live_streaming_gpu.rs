@@ -119,6 +119,7 @@ fn live_words(
         lookahead_ms: 560,
         lookahead: None,
         captions: Captions::Live,
+        whisper_model: None,
         sink: sink.clone(),
         ring: Arc::clone(&ring),
     };

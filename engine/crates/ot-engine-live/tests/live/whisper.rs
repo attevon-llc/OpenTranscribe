@@ -331,3 +331,79 @@ fn a_batch_comes_back_in_order_one_answer_per_window() {
     assert!(langs.contains(&"en".to_owned()) && langs.contains(&"de".to_owned()));
     assert_eq!(r.decoder.max_batch(), 4);
 }
+
+/// A session decodes and identifies on the model it names (the token's `wm`, the deployment's
+/// chosen offline model), holds that model, and reports it; a session that names none runs on
+/// the decoder's own. Two sessions in one batch each run on their own model.
+#[test]
+fn a_session_runs_on_the_model_it_names_and_reports_it() {
+    let slot = rig();
+    let other = Arc::new(Recording {
+        inner: FakeBackend::new(Arc::new(word_per_second), 8, Duration::ZERO),
+        descriptor: ModelDescriptor {
+            engine_id: "whisper-other".into(),
+            ..fake_descriptor()
+        },
+        seen: Mutex::default(),
+    });
+    let other_lid = Arc::new(Identifier::default());
+    let (b, l) = (Arc::clone(&slot.backend), Arc::clone(&slot.identifier));
+    let (ob, ol) = (Arc::clone(&other), Arc::clone(&other_lid));
+    let pick: ot_engine_live::asr::whisper::WhisperPick = Arc::new(
+        move |name: Option<&str>| -> (Arc<dyn AsrBackend>, Arc<dyn LanguageIdentifier>) {
+            if name == Some("whisper-other") {
+                (ob.clone(), ol.clone())
+            } else {
+                (b.clone(), l.clone())
+            }
+        },
+    );
+    let next = AtomicU64::new(1);
+    let jobs: JobSource = Arc::new(move |_seconds| {
+        let id = u128::from(next.fetch_add(1, Ordering::Relaxed));
+        job_ctx_for(
+            id,
+            Class::Live,
+            FairnessKey::default(),
+            CancellationToken::new(),
+        )
+        .map(|(ctx, _permit)| ctx)
+        .map_err(|e| LiveError::Failed(format!("{e:?}")))
+    });
+    let decoder =
+        WhisperDecoder::following(pick, jobs, 4, LanguageLock::after_voiced(1.0)).unwrap();
+    let slot_id = fake_descriptor().engine_id;
+    assert_eq!(
+        decoder.session_model(Some("whisper-other")),
+        "whisper-other"
+    );
+    assert_eq!(decoder.session_model(None), slot_id);
+    drop(
+        decoder
+            .open_session("chosen", Some("whisper-other"))
+            .unwrap(),
+    );
+    drop(decoder.open_session("plain", None).unwrap());
+    let audio = vec![0_i16; 32_000];
+    let out = decoder.decode(&[
+        request("chosen", "auto", &audio, ""),
+        request("plain", "en", &audio, ""),
+    ]);
+    assert!(out.iter().all(Result::is_ok), "{out:?}");
+    assert_eq!(
+        other.seen.lock().unwrap().len(),
+        1,
+        "the named model decoded its window"
+    );
+    assert_eq!(
+        slot.seen().len(),
+        1,
+        "the session that named none ran on the decoder's own"
+    );
+    assert_eq!(
+        other_lid.asked.lock().unwrap().len(),
+        1,
+        "identified on the named model"
+    );
+    assert_eq!(slot.identified(), 0);
+}

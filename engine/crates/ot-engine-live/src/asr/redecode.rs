@@ -372,6 +372,17 @@ impl LiveAsr for RedecodeEngine {
         }
     }
 
+    /// The model that decodes the session: for Whisper, the model the session names.
+    fn session_info(&self, cfg: &AsrSessionCfg) -> AsrInfo {
+        AsrInfo {
+            model: self
+                .engine
+                .decoder
+                .session_model(cfg.whisper_model.as_deref()),
+            ..self.info()
+        }
+    }
+
     fn serves(&self, language: &str) -> bool {
         self.languages.covers(language)
     }
@@ -384,7 +395,10 @@ impl LiveAsr for RedecodeEngine {
         if cfg.captions == Captions::AfterSession {
             return Ok(Box::new(Silent));
         }
-        let model = self.engine.decoder.hold()?;
+        let model = self
+            .engine
+            .decoder
+            .open_session(&cfg.session_uuid, cfg.whisper_model.as_deref())?;
         let shared = Arc::new(Shared {
             id: self.engine.next_session.fetch_add(1, Ordering::Relaxed),
             uuid: cfg.session_uuid.clone(),

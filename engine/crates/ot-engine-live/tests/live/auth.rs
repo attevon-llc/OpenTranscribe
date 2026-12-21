@@ -30,6 +30,21 @@ fn a_valid_token_is_accepted() {
     assert_eq!(check(&keys, &k.sign(&c).unwrap()), Ok(c));
 }
 
+/// The token names the deployment's chosen offline Whisper model (`wm`); a token without it (a
+/// tool's mint) is still accepted, the session then runs on the engine's own model.
+#[test]
+fn the_chosen_whisper_model_is_read_from_the_token_and_may_be_absent() {
+    let k = TestKey::new("k1", 1);
+    let (keys, _d) = keys_with(&[&k]);
+    let named = LiveClaims {
+        wm: Some("whisper-small".into()),
+        ..claims()
+    };
+    let read = check(&keys, &k.sign(&named).unwrap()).unwrap();
+    assert_eq!(read.wm.as_deref(), Some("whisper-small"));
+    assert_eq!(check(&keys, &k.sign(&claims()).unwrap()).unwrap().wm, None);
+}
+
 #[test]
 fn expired_and_not_yet_valid_tokens_are_refused() {
     let k = TestKey::new("k1", 1);

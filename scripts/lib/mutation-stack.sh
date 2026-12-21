@@ -92,6 +92,7 @@ _mut_worktree_path() {
 
 # mutation_parallel_worktree KEY SHA -> prints the path; sparse to avoid 3 GB each: backend, scripts, and the
 # generated env reference page that a password_policy module test reads.
+_MUT_SPARSE=(backend scripts docs-site/docs/configuration)
 mutation_parallel_worktree() {
     local key=$1 sha=$2 wt
     wt="$(_mut_worktree_path "$key")"
@@ -99,10 +100,11 @@ mutation_parallel_worktree() {
         [[ -z "$(git -C "$wt" status --porcelain)" ]] || {
             echo "dirty worktree $wt: refusing (remove it yourself)" >&2; return 3
         }
+        git -C "$wt" sparse-checkout set --cone "${_MUT_SPARSE[@]}" || return 3
         git -C "$wt" checkout -q --detach "$sha" || return 3
     else
         git -C "$REPO_ROOT" worktree add -q --detach --no-checkout "$wt" "$sha" || return 3
-        git -C "$wt" sparse-checkout set --cone backend scripts docs-site/docs/configuration || return 3
+        git -C "$wt" sparse-checkout set --cone "${_MUT_SPARSE[@]}" || return 3
         git -C "$wt" checkout -q --detach "$sha" || return 3
     fi
     printf '%s\n' "$wt"

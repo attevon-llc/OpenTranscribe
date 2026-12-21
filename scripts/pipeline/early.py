@@ -148,6 +148,21 @@ _SCANNERS: dict[str, tuple[tuple[str, ...], re.Pattern[str]]] = {
 }
 
 
+#: The repo's own pinned scanners (git-ignored). ot-pipeline puts this dir first on every leg's PATH,
+#: so a newer grype or syft elsewhere on PATH (/usr/local/bin) cannot fail the scan leg or this check.
+PINNED_SCANNERS = '.claude/tmp/scan-tools/bin'
+
+
+def with_pinned_scanners(env: Mapping[str, str], repo: Path = REPO) -> dict[str, str]:
+    """``env`` with the repo's pinned scanner dir first on PATH when that dir exists."""
+    out = dict(env)
+    pinned = str(repo / PINNED_SCANNERS)
+    dirs = [d for d in out.get('PATH', '').split(os.pathsep) if d]
+    if Path(pinned).is_dir() and dirs[:1] != [pinned]:
+        out['PATH'] = os.pathsep.join([pinned, *(d for d in dirs if d != pinned)])
+    return out
+
+
 def _probe_version(tool: str, binary: Path) -> str | None:
     """The version ``binary`` reports, or None when it cannot be run."""
     args, pattern = _SCANNERS[tool]
@@ -172,18 +187,22 @@ def check_scanner_pins(
     pin_file: Path | None = None,
     env: Mapping[str, str] | None = None,
     probe: Callable[[str, Path], str | None] = _probe_version,
+    repo: Path = REPO,
 ) -> Finding:
     """Each scanner the scan stage uses is the one version ``scan-tools.pin`` names.
 
     ``scan-tools.sh`` refuses a tool on PATH at another version, so a stale ``grype`` on
     ``/usr/local/bin`` fails the scan leg after the whole build. The fix names a directory that
-    already holds the pinned version (``PATH=<dir>:$PATH``) or the exact install line.
+    already holds the pinned version (``PATH=<dir>:$PATH``) or the exact install line, which
+    installs into the repo's :data:`PINNED_SCANNERS` dir that ot-pipeline puts first on PATH.
     """
     env = os.environ if env is None else env
     pins = _pins((pin_file or REPO / 'scripts/lib/scan-tools.pin').read_text('utf-8'))
     path_dirs = [d for d in env.get('PATH', '').split(os.pathsep) if d]
     home = Path(env.get('HOME', str(Path.home())))
+    pinned = str(repo / PINNED_SCANNERS)
     extra = [
+        pinned,
         env.get('SCAN_TOOLS_BIN', ''),
         str(home / '.local/bin'),
         '/usr/local/bin',
@@ -209,13 +228,12 @@ def check_scanner_pins(
             fixes.append(f'PATH={holder}:$PATH')
             continue
         wrong = str(Path(on_path).parent) if on_path else ''
-        target = str(home / '.local/bin')
         strip = (
             f'PATH="$(echo "$PATH" | tr : "\\n" | grep -vx {wrong} | paste -sd:)" ' if wrong else ''
         )
         fixes.append(
-            f'{strip}SCAN_TOOLS_BIN={target} scripts/security/security-scan.sh install'
-            f' (installs the pins into {target}, which PATH lists ahead of {wrong or "the rest"})'
+            f'mkdir -p {pinned} && {strip}SCAN_TOOLS_BIN={pinned} scripts/security/security-scan.sh'
+            f' install (installs the pins into {pinned}; ot-pipeline puts it first on PATH)'
         )
     if problems:
         return Finding('scanners', False, '; '.join(problems), ' | '.join(dict.fromkeys(fixes)))

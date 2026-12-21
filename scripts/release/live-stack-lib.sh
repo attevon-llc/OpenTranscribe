@@ -28,11 +28,25 @@ export LSL_FAIL_REASON LSL_FAIL_FIX
 # install as `opentranscribe`. A git worktree's stack is a third live name (STACK_TARGETING_PLAN
 # L8/R1), found by the `project.working_dir` LABEL equal to this checkout, not by guessing a project
 # name from a directory. Captured, not piped into `grep -q` (SIGPIPE under pipefail).
+#
+# A fresh stack of the SAME pipeline run (its claim holds OT_PIPELINE_RUN_ID; the smoke, PKI and
+# test legs claim theirs) is a sibling, not the live stack: it runs on its own port block and never
+# uses the stock names, so a stock scenario may run beside it (pre-review 2026-12-21 F2). Any other
+# fresh stack started from this checkout, claimed by another run or by nothing, still counts.
+# shellcheck source=scripts/lib/fresh-stack-claim.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/fresh-stack-claim.sh"
 lsl_live_stack_names() {
+    local row name project
     {
         docker ps --filter "label=com.docker.compose.project=${OPENTR_STOP_PROJECT_LABEL:-opentranscribe}" --format '{{.Names}}'
         docker ps --filter "label=com.docker.compose.project=${OPENTR_STOP_PROJECT_LABEL_ALT:-transcribe-app}" --format '{{.Names}}'
-        docker ps --filter "label=com.docker.compose.project.working_dir=${REPO_ROOT}" --format '{{.Names}}'
+        while IFS= read -r row; do
+            name="${row%%|*}" project="${row#*|}"
+            [[ -n "$name" ]] || continue
+            [[ "$project" == otfresh-* ]] && fresh_stack_is_sibling "$project" && continue
+            echo "$name"
+        done < <(docker ps --filter "label=com.docker.compose.project.working_dir=${REPO_ROOT}" \
+            --format '{{.Names}}|{{.Label "com.docker.compose.project"}}')
     } | sort -u
 }
 

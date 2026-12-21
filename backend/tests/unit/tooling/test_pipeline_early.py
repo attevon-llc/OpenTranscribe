@@ -132,6 +132,70 @@ def test_a_scanner_that_is_not_installed_fails(tmp_path: Path) -> None:
     assert not found.ok and "hadolint not found" in found.detail
 
 
+def test_the_install_line_targets_the_dir_the_pipeline_puts_first(tmp_path: Path) -> None:
+    """Pre-review 2026-12-21 F11: newer grype and syft in /usr/local/bin made early-check fail and
+    the whole round NOT-RUN; the pins held only through a hand-set PATH prefix. ot-pipeline now
+    prepends the repo's pinned scanner dir itself, so that dir is the install target."""
+    wrong = _bins(
+        tmp_path, {"trivy": "1.0.0", "grype": "9.9.9", "syft": "3.0.0", "hadolint": "4.0.0"}, "old"
+    )
+    repo = tmp_path / "repo"
+    pin = tmp_path / "scan-tools.pin"
+    pin.write_text(PIN)
+    found = early.check_scanner_pins(
+        pin,
+        {"PATH": str(tmp_path / "old"), "HOME": str(tmp_path / "home")},
+        probe=lambda _tool, binary: wrong.get(binary),
+        repo=repo,
+    )
+    assert not found.ok
+    assert f"SCAN_TOOLS_BIN={repo / early.PINNED_SCANNERS}" in found.fix, found.fix
+    assert "ot-pipeline puts it first on PATH" in found.fix, found.fix
+
+
+def test_a_pin_in_the_repo_dir_off_path_names_that_dir(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    wrong = _bins(
+        tmp_path, {"trivy": "1.0.0", "grype": "9.9.9", "syft": "3.0.0", "hadolint": "4.0.0"}, "old"
+    )
+    right = _bins(repo, {"grype": "2.0.0"}, early.PINNED_SCANNERS)
+    pin = tmp_path / "scan-tools.pin"
+    pin.write_text(PIN)
+    found = early.check_scanner_pins(
+        pin,
+        {"PATH": str(tmp_path / "old"), "HOME": str(tmp_path / "home")},
+        probe=lambda _tool, binary: {**wrong, **right}.get(binary),
+        repo=repo,
+    )
+    assert found.fix == f"PATH={repo / early.PINNED_SCANNERS}:$PATH", found.fix
+
+
+def test_the_pipeline_puts_the_repo_pinned_scanners_first_on_path(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    env = {"PATH": "/usr/local/bin:/usr/bin"}
+    assert early.with_pinned_scanners(env, repo) == env, "no dir, no change"
+    pinned = repo / early.PINNED_SCANNERS
+    pinned.mkdir(parents=True)
+    got = early.with_pinned_scanners(env, repo)
+    assert got["PATH"] == f"{pinned}:/usr/local/bin:/usr/bin"
+    assert early.with_pinned_scanners(got, repo)["PATH"] == got["PATH"], "never twice"
+    assert env["PATH"] == "/usr/local/bin:/usr/bin", "the input is not changed"
+
+
+def test_every_leg_inherits_the_pinned_scanner_path(monkeypatch: pytest.MonkeyPatch) -> None:
+    cli = load("cli")
+    monkeypatch.setenv("PATH", "/usr/local/bin:/usr/bin")
+    seen: dict[str, str] = {}
+
+    def fake(env: dict[str, str], repo: Path | None = None) -> dict[str, str]:
+        seen.update(env)
+        return {**env, "PATH": "X"}
+
+    monkeypatch.setattr(early, "with_pinned_scanners", fake)
+    env = cli._leg_env(type("Args", (), {"store_durations": False})())
+    assert env["PATH"] == "X" and seen["PATH"] == "/usr/local/bin:/usr/bin"
+
+
 def test_the_pin_file_parser_reads_the_real_pin() -> None:
     pins = early._pins((ROOT / "scripts/lib/scan-tools.pin").read_text())
     assert set(pins) == {"trivy", "grype", "syft", "hadolint"}

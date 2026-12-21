@@ -412,7 +412,10 @@ def test_the_label_selections_read_one_owners_in_tenant_speakers(seed_session, s
     excluded = int(suggested[0].id)
     rows = slab.candidate_speaker_rows(db, me, excluded, org)
     assert excluded not in {r.id for r in rows}
-    assert len(rows) == pw.SMALL_FILES * 9 // 10 * pw.SPEAKERS_PER_FILE - 1
+    # The owner's in-tenant files (9 in 10) less the trashed ones (n % 100 = 7: one in 100, all
+    # in the tenant), which are no longer matching candidates (owner ruling 2026-12-21).
+    in_tenant_available = pw.SMALL_FILES * 9 // 10 - pw.SMALL_FILES // 100
+    assert len(rows) == in_tenant_available * pw.SPEAKERS_PER_FILE - 1
     plan = plan_of(db, lambda: slab.candidate_speaker_rows(db, me, excluded, org))
     assert_scope_in_index_cond(plan, "speaker", "user_id")
 

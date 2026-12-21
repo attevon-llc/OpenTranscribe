@@ -847,6 +847,7 @@
   "trash.restoreFailed": "Impossible de restaurer le fichier.",
   "trash.notRestorable": "Le délai de ce fichier dans la corbeille est écoulé ; il est en cours de suppression.",
   "trash.takedownRefused": "Un fichier visé par une demande de retrait est conservé jusqu'à la levée du retrait.",
+  "files.takedownRefused": "Ce fichier fait l'objet d'un retrait. Il ne peut être ni traité, ni récupéré, ni remplacé avant la levée du retrait.",
   "trash.deleteForeverTitle": "Supprimer définitivement ?",
   "trash.deleteForeverMessage": "« {{name}} » sera supprimé définitivement avec sa transcription, ses résumés et ses données de locuteurs. Cette action est irréversible.",
   "trash.purgeQueued": "Le fichier est en cours de suppression définitive.",

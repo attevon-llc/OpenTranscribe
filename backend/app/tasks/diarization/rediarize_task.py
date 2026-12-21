@@ -560,6 +560,30 @@ def _record_failure(file_uuid: str, task_id: str, error: Exception) -> str:
     return error_msg
 
 
+def _held_back_for_takedown(file_uuid: str) -> dict | None:
+    """A pipeline post stage whose file was taken down while it waited stands down (D-046).
+
+    Nothing is sent to a speaker detector. The file records PENDING (it keeps showing
+    QUARANTINED) and its objects are settled against the takedown, so the release starts the
+    whole run again (``takedown.release_restart``).
+    """
+    from app.db.session_utils import session_scope
+    from app.legal.processing_gate import skipped_result
+    from app.legal.processing_gate import takedown_refusal_for_file
+    from app.services.files.file_task_queries import file_id_for_uuid
+    from app.services.takedown.held_content import hold_stored_content
+
+    refusal = takedown_refusal_for_file(file_uuid=file_uuid)
+    if refusal is None:
+        return None
+    with session_scope() as db:
+        file_id = file_id_for_uuid(db, file_uuid)
+        if file_id is not None:
+            hold_stored_content(db, file_id)
+    logger.info("Speaker detection of %s held back: the file is under takedown", file_uuid)
+    return skipped_result(refusal)
+
+
 @celery_app.task(bind=True, name="rediarize", base=OneShotTask, priority=GPUPriority.USER_REDIARIZ)
 def rediarize_task(
     self: Any,
@@ -610,6 +634,10 @@ def rediarize_task(
         # Backstop: every entry point refuses a held file first (reprocess, 409).
         if file_is_held(file_uuid=file_uuid):
             return skipped_for_hold("rediarize_task", file_uuid=file_uuid)
+    else:
+        held_back = _held_back_for_takedown(file_uuid)
+        if held_back is not None:
+            return held_back
 
     try:
         meta = _start(file_uuid, task_id, engine)

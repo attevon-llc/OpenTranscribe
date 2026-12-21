@@ -2188,6 +2188,7 @@
   "trash.restoreFailed": "ファイルを復元できませんでした。",
   "trash.notRestorable": "このファイルのゴミ箱での保管期間は終了しており、削除中です。",
   "trash.takedownRefused": "削除要請の審査中のファイルは、要請が解除されるまで保持されます。",
+  "files.takedownRefused": "このファイルは削除要請の対象です。要請が解除されるまで、処理、復旧、置き換えはできません。",
   "trash.deleteForeverTitle": "完全に削除しますか？",
   "trash.deleteForeverMessage": "「{{name}}」とその文字起こし、要約、話者データが完全に削除されます。元に戻すことはできません。",
   "trash.purgeQueued": "ファイルを完全に削除しています。",

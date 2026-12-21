@@ -2196,6 +2196,7 @@
   "trash.restoreFailed": "无法恢复该文件。",
   "trash.notRestorable": "此文件在回收站的保留期已结束，正在删除。",
   "trash.takedownRefused": "处于下架审查中的文件会一直保留，直到下架被解除。",
+  "files.takedownRefused": "此文件处于下架状态。在下架解除之前，无法处理、恢复或替换此文件。",
   "trash.deleteForeverTitle": "要永久删除吗？",
   "trash.deleteForeverMessage": "“{{name}}”及其转录、摘要和说话人数据将被永久删除。此操作无法撤销。",
   "trash.purgeQueued": "正在永久删除该文件。",

@@ -524,9 +524,12 @@ compose_down_for_upgrade "-f docker-compose.yml"
 def test_postgres_is_stopped_with_its_own_grace_before_a_teardown(tmp_path: Path, command: str):
     """A container made before the base file gave postgres a ``stop_grace_period`` keeps Docker's
     10 s through ``down``: the v0.7.0 upgrade rehearsal killed it mid-checkpoint and the next
-    start's crash recovery failed the upgrade."""
+    start's crash recovery failed the upgrade. Every application container stops first, so no task
+    in flight loses the database under it."""
     grace = re.search(r"^OT_STOP_GRACE_DB=.*$", script_text(MANAGER), re.MULTILINE)
     assert grace
+    gpu_grace = re.search(r'^: "\$\{OT_STOP_GRACE_GPU:=\d+\}"$', script_text(MANAGER), re.MULTILINE)
+    assert gpu_grace
     snippet = f"""
 YELLOW=''; GREEN=''; RED=''; BLUE=''; NC=''
 cd {tmp_path}
@@ -540,18 +543,27 @@ migrate_install_layout() {{ :; }}
 fix_model_cache_permissions() {{ :; }}
 up_wait_and_tidy() {{ :; }}
 show_access_info() {{ :; }}
-docker() {{ echo "DOCKER $*"; }}
+docker() {{
+  case "$*" in
+    *"ps --format"*) printf '%s\\n' "backend b1" "postgres p1" "redis r1" "minio m1" \
+      "opensearch s1" "celery-nlp-worker n1" "retired-worker o1" ;;
+    *) echo "DOCKER $*" >> docker.calls ;;
+  esac
+}}
+{gpu_grace.group(0)}
 {grace.group(0)}
 {extract_function(MANAGER, "ot_stop_database")}
 {extract_function(MANAGER, command)}
 {command} "-f docker-compose.yml"
 """
-    calls = [line for line in run_shell(snippet).splitlines() if line.startswith("DOCKER ")]
+    run_shell(snippet)
+    calls = (tmp_path / "docker.calls").read_text().splitlines()
 
+    apps = "DOCKER stop -t 30 b1 n1 o1"
     stop = "DOCKER compose -f docker-compose.yml stop -t 120 postgres"
     downs = [i for i, line in enumerate(calls) if " down" in line]
-    assert downs and stop in calls, calls
-    assert calls.index(stop) < downs[0], calls
+    assert downs and apps in calls and stop in calls, calls
+    assert calls.index(apps) < calls.index(stop) < downs[0], calls
 
 
 def test_upgrade_refuses_before_teardown_when_secrets_are_missing():

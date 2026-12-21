@@ -26,6 +26,7 @@ from app.services.files.file_route_queries import get_owned_file_by_uuid
 from app.services.files.file_status import set_media_file_status
 from app.services.files.upload_dispatch import dispatch_upload_pipeline_or_mark_error
 from app.services.storage.objects import upload_file_tuned
+from app.services.takedown.takedown_processing_hold import refuse_if_under_takedown
 from app.utils import benchmark_timing
 from app.utils.file_validation import HEADER_READ_SIZE
 from app.utils.file_validation import validate_uploaded_file
@@ -248,6 +249,8 @@ def _get_or_create_file_record(
         )
         return create_media_file_record(db, file, current_user, file_size, organization_id)
 
+    # The bytes would replace a quarantined file's recording (D-046): refused before any is read.
+    refuse_if_under_takedown(db_file_result)
     logger.info(f"Using existing file record with UUID={existing_file_uuid}")
     set_media_file_status(db_file_result, FileStatus.PENDING)
     # Commit deferred to the outer transaction (Phase 2 PR #7, item E18).

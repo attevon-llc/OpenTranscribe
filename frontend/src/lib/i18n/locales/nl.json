@@ -2261,6 +2261,7 @@
   "trash.restoreFailed": "Het bestand kon niet worden hersteld.",
   "trash.notRestorable": "De tijd van dit bestand in de prullenbak is voorbij en het wordt nu verwijderd.",
   "trash.takedownRefused": "Een bestand waarvoor een verwijderverzoek loopt, blijft bewaard tot het verzoek is ingetrokken.",
+  "files.takedownRefused": "Voor dit bestand loopt een verwijderverzoek. Het kan pas worden verwerkt, hersteld of vervangen als het verzoek is ingetrokken.",
   "trash.deleteForeverTitle": "Definitief verwijderen?",
   "trash.deleteForeverMessage": "‘{{name}}’ wordt met transcript, samenvattingen en sprekergegevens permanent verwijderd. Dit kan niet ongedaan worden gemaakt.",
   "trash.purgeQueued": "Het bestand wordt definitief verwijderd.",

@@ -15,13 +15,18 @@ ot_is_streaming_set() { [[ " $OT_STREAMING_OPTIN_SETS" == *" $1:"* ]]; }
 # ot_streaming_covered NAME TOKEN: the automatic acceptance covers this licence of this set.
 ot_streaming_covered() { [[ " $OT_STREAMING_OPTIN_SETS " == *" $1:${2%@*} "* ]]; }
 
-# ot_streaming_missing_sets ENGINE_DIR: the streaming sets that have no converted weights under
-# ENGINE_DIR (<set>/<revision>/model.safetensors, the layout `models pull` and `convert` write).
+# ot_streaming_missing_sets ENGINE_DIR MANIFEST: the streaming sets that have no converted weights
+# under ENGINE_DIR at the revision the model manifest pins (<set>/<revision>/model.safetensors, the
+# layout `models pull` and `convert` write). A set with no readable pin counts as missing.
 ot_streaming_missing_sets() {
-    local entry weights
+    local entry name revision
     for entry in $OT_STREAMING_OPTIN_SETS; do
-        weights=("$1/${entry%%:*}"/*/model.safetensors)
-        [[ -s ${weights[0]} ]] || printf '%s\n' "${entry%%:*}"
+        name=${entry%%:*}
+        revision=$(awk -v header="[sets.$name]" '
+            /^\[/ { in_set = ($0 == header) }
+            in_set && $1 == "revision" { gsub(/"/, "", $3); print $3 }
+        ' "$2")
+        [[ -n $revision && -s $1/$name/$revision/model.safetensors ]] || printf '%s\n' "$name"
     done
 }
 

@@ -352,7 +352,7 @@ def scan_source(source: str, rel: str) -> list[Finding]:
 def scan_file(path: Path, root: Path) -> list[Finding]:
     """Scan one file, skipping any that is not valid UTF-8."""
     try:
-        source = path.read_text()
+        source = path.read_text(encoding='utf-8')
     except UnicodeDecodeError:
         return []
     rel = str(path.relative_to(root)) if path.is_relative_to(root) else str(path)

@@ -51,12 +51,15 @@ from app.db.session_utils import end_read_transaction
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
 from app.models.task import Task
+from app.services.files.file_availability import is_unavailable
 from app.services.files.file_route_queries import get_file_by_id
 from app.services.files.file_status import update_media_file_status
 from app.services.jobs.task_status import settle_task_row
 from app.services.jobs.task_status import update_task_status
 from app.services.system import system_settings_service
 from app.services.takedown.takedown_processing_hold import is_under_takedown
+from app.services.takedown.takedown_record_queries import lock_file_row
+from app.services.takedown.takedown_service import apply_processing_status
 from app.services.transcription.error_categorization_service import ErrorCategorizationService
 from app.services.transcription.error_categorization_service import FailureClassification
 from app.services.transcription.transcription_task_queries import find_task
@@ -207,7 +210,9 @@ def _retry_file(
     A file under takedown is parked instead (:func:`_park_quarantined`): no replacement run.
     """
     if is_under_takedown(media_file):
-        return _park_quarantined(db, media_file, task_id)
+        parked = _park_quarantined(db, media_file, task_id)
+        if parked is not None:
+            return parked
     file_id = int(media_file.id)
     file_uuid = str(media_file.uuid)
     _retire_run(db, task_id, file_uuid, task_message)
@@ -258,19 +263,28 @@ def _retry_file(
     return RunOutcome.RETRIED
 
 
-def _park_quarantined(db: Session, media_file: MediaFile, task_id: str) -> RunOutcome:
+def _park_quarantined(db: Session, media_file: MediaFile, task_id: str) -> RunOutcome | None:
     """Retire a sweep-recovered run of a file under takedown instead of re-dispatching it.
 
     The file goes back to PENDING, which ``apply_processing_status`` records in
     ``pre_quarantine_status``: release restores PENDING and starts it
     (``takedown.release_restart``). No automatic retry dispatches work for a quarantined file
     (D-046). ``PARKED`` tells a failing stage that no replacement run owns its temp audio.
+
+    The takedown is re-checked under the file's row lock (the one release takes), held until the
+    run and the PENDING status are committed together. None when a release landed first: nothing
+    is parked and the run is current again.
     """
     file_id = int(media_file.id)
-    _retire_run(db, task_id, str(media_file.uuid), _PARKED_MESSAGE)
-    update_media_file_status(db, file_id, FileStatus.PENDING)
-    _release_reservation(media_file, task_id)
-    end_read_transaction(db, media_file)
+    db.flush()  # the lock re-reads the row over the session's copy (autoflush is off)
+    locked = lock_file_row(db, file_id)
+    if not is_under_takedown(locked):
+        db.commit()
+        return None
+    apply_processing_status(locked, FileStatus.PENDING)
+    _retire_run(db, task_id, str(locked.uuid), _PARKED_MESSAGE)  # commits, releasing the lock
+    _release_reservation(locked, task_id)
+    end_read_transaction(db, locked)
     logger.warning(
         "Run %s of file %s retired, not requeued: the file is under takedown", task_id, file_id
     )
@@ -385,6 +399,9 @@ def recover_overrun_run(db: Session, task: Task) -> RunOutcome | None:
         return None
     if is_under_takedown(media_file):
         return _park_quarantined(db, media_file, str(task.id))
+    if is_unavailable(media_file):
+        # In the trash: left as it is; the next pass after the restore stops it.
+        return None
     return _finish(
         db,
         media_file,
@@ -418,11 +435,12 @@ def _cancel_requested(media_file: MediaFile | None, run_id: str) -> bool:
 
 
 def run_status(run_id: str) -> str:
-    """Classify a run as current, finished, cancelled, parked or unknown.
+    """Classify a run as current, finished, cancelled, parked, trashed or unknown.
 
     ``"current"``, ``"finished"`` (terminal, or replaced by a newer run), ``"cancelled"`` (its file
     is being cancelled), ``"parked"`` (its file is under takedown: :func:`park_quarantined_run`,
-    never requeued, D-046) or ``"unknown"``.
+    never requeued, D-046), ``"trashed"`` (its file is in the trash: never requeued, the run is
+    left for the lost-run recovery after a restore) or ``"unknown"``.
 
     ``unknown`` covers a missing Task row and an unreadable database alike: the broker reaper
     leaves such a message alone rather than act on a guess. ``cancelled`` must never be run
@@ -448,6 +466,8 @@ def run_status(run_id: str) -> str:
                 return "finished"
             if is_under_takedown(media_file):
                 return "parked"
+            if media_file is not None and is_unavailable(media_file):
+                return "trashed"
             return "current"
     except SQLAlchemyError as e:  # see docstring
         logger.warning("Could not read the state of run %s: %s", run_id, e, exc_info=True)
@@ -467,9 +487,11 @@ def allow_infra_requeue(file_uuid: str) -> tuple[bool, int]:
 
 
 def park_quarantined_run(task_id: str) -> RunOutcome | None:
-    """Park a run of a file under takedown whose message a dead worker left (the broker reaper).
+    """Park a run of a file under takedown, its run left by a dead worker or not started yet.
 
-    None when the run or its file is unknown, or the file is no longer quarantined.
+    Called by the broker reaper and by a stage that starts after the takedown landed
+    (``run_ownership.superseded_result``). None when the run or its file is unknown, or the file
+    is not (or no longer) quarantined.
     """
     with session_scope() as db:
         task = find_task(db, task_id)
@@ -574,6 +596,10 @@ def recover_lost_run(db: Session, task: Task) -> RunOutcome | None:
     discard_run_deliveries(str(task.id))
     if is_under_takedown(media_file):
         return _park_quarantined(db, media_file, str(task.id))
+    if is_unavailable(media_file):
+        # In the trash (the trash-time cancel is best effort): not re-dispatched. The run stays
+        # as it is, and the first pass after the restore recovers it as lost.
+        return None
     allowed, count = allow_infra_requeue(str(media_file.uuid))
     if not allowed:
         logger.error(

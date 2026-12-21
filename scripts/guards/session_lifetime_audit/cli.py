@@ -6,10 +6,12 @@ import argparse
 import json
 import sys
 from collections import Counter
+from dataclasses import astuple
 from pathlib import Path
 
-from _ast_scan import install_memoized_walk, map_files
+from _ast_scan import install_memoized_walk
 from _audit_report import print_category_table
+from _verdict_cache import cached_map
 
 from session_lifetime_audit.allowlist import (
     ALLOWLIST_PATH,
@@ -114,8 +116,17 @@ def _scan_one(job: tuple[Path, Path]) -> list[Finding]:
 
 
 def scan_tree(paths: list[Path], root: Path) -> list[Finding]:
-    """Return the findings for ``paths`` in input order, over a process pool (see ``map_files``)."""
-    results = map_files(_scan_one, [(p, root) for p in paths], initializer=install_memoized_walk)
+    """Return the findings for ``paths`` in input order, over a process pool, unchanged files cached."""
+    results = cached_map(
+        _scan_one,
+        [(p, root) for p in paths],
+        name='session-lifetime',
+        root=Path.cwd(),
+        files=paths,
+        initializer=install_memoized_walk,
+        encode=lambda found: [astuple(f) for f in found],
+        decode=lambda value: [Finding(*fields) for fields in value],
+    )
     return [finding for found in results for finding in found]
 
 

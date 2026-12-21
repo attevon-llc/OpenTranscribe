@@ -158,6 +158,7 @@ Volumes are named after their claim kind; volumesFor emits each volume once.
   "synonyms" (dict "volume" "models" "path" "/search-synonyms" "subPath" "opensearch-synonyms")
   "blocklist" (dict "volume" "models" "path" "/app/models/password-blocklist" "subPath" "password-blocklist" "readOnly" true)
   "licences" (dict "volume" "models" "path" "/model-licences" "subPath" "engine/licences")
+  "engineModels" (dict "volume" "models" "path" "/models/engine" "subPath" "engine" "readOnly" true)
   "scratch" (dict "volume" "scratch" "path" "/scratch/opentranscribe")
   "appData" (dict "volume" "app-data" "path" "/app/data")
   "auditLogs" (dict "volume" "audit-logs" "path" "/var/log/opentranscribe")
@@ -193,6 +194,29 @@ Volumes are named after their claim kind; volumesFor emits each volume once.
   persistentVolumeClaim:
     claimName: {{ include "opentranscribe.claimName" (dict "root" $.root "volume" $vol) }}
 {{- end }}
+{{- end }}
+{{- end -}}
+
+{{/*
+The engine's read-only shared model claim, beside "engineModels", for a pod that embeds search text:
+with engine.models.sharedExistingClaim set, the engine's set directories are links into
+/models/engine-shared (link-models), so the search embedder's tokenizer.json resolves only where
+that claim is mounted at the same path. Context: dict "root" . "keys" list. Emits nothing otherwise.
+*/}}
+{{- define "opentranscribe.engineSharedMount" -}}
+{{- if and (has "engineModels" .keys) .root.Values.engine.models.sharedExistingClaim }}
+- name: models-shared
+  mountPath: /models/engine-shared
+  readOnly: true
+{{- end }}
+{{- end -}}
+
+{{- define "opentranscribe.engineSharedVolume" -}}
+{{- if and (has "engineModels" .keys) .root.Values.engine.models.sharedExistingClaim }}
+- name: models-shared
+  persistentVolumeClaim:
+    claimName: {{ .root.Values.engine.models.sharedExistingClaim | quote }}
+    readOnly: true
 {{- end }}
 {{- end -}}
 
@@ -297,11 +321,11 @@ nice, overflow (DB_MAX_OVERFLOW), extraEnv.
 {{- list
   (dict "key" "workerGpu" "name" "worker-gpu" "queues" "gpu" "hostname" "gpu-transcription" "startSeconds" 120 "pool" "threads" "maxTasks" "100000" "mounts" (list "hf" "scratch") "overflow" "3")
   (dict "key" "workerDownload" "name" "worker-download" "queues" "download" "hostname" "media-downloader" "startSeconds" 120 "maxTasks" "10" "mounts" (list "hf") "overflow" "0")
-  (dict "key" "workerCpu" "name" "worker-cpu" "queues" "cpu,utility,voiceprint-upgrade" "hostname" "cpu-processor" "startSeconds" 120 "maxTasks" "20" "mounts" (list "hf" "scratch" "appData" "auditLogs") "overflow" "0")
+  (dict "key" "workerCpu" "name" "worker-cpu" "queues" "cpu,utility,voiceprint-upgrade" "hostname" "cpu-processor" "startSeconds" 120 "maxTasks" "20" "mounts" (list "hf" "scratch" "appData" "auditLogs" "engineModels") "overflow" "0")
   (dict "key" "workerRedaction" "name" "worker-redaction" "queues" "redaction" "hostname" "redaction" "startSeconds" 120 "pool" "threads" "maxTasks" "200" "mounts" (list) "nice" "10" "overflow" "3" "extraEnv" (dict "PRELOAD_REDACTION_MODELS" "true"))
   (dict "key" "workerCloudAsr" "name" "worker-cloud-asr" "queues" "cloud-asr,engine" "hostname" "cloud-asr" "startSeconds" 120 "maxTasks" "50" "mounts" (list "scratch") "overflow" "0")
-  (dict "key" "workerNlp" "name" "worker-nlp" "queues" "nlp,celery" "hostname" "ai-nlp" "startSeconds" 120 "maxTasks" "50" "mounts" (list) "overflow" "0")
-  (dict "key" "workerEmbedding" "name" "worker-embedding" "queues" "embedding" "hostname" "search-indexer" "startSeconds" 120 "concurrency" "1" "maxTasks" "500" "mounts" (list "hf" "scratch") "overflow" "0")
+  (dict "key" "workerNlp" "name" "worker-nlp" "queues" "nlp,celery" "hostname" "ai-nlp" "startSeconds" 120 "maxTasks" "50" "mounts" (list "engineModels") "overflow" "0")
+  (dict "key" "workerEmbedding" "name" "worker-embedding" "queues" "embedding" "hostname" "search-indexer" "startSeconds" 120 "concurrency" "1" "maxTasks" "500" "mounts" (list "hf" "scratch" "engineModels") "overflow" "0")
   | toJson -}}
 {{- end -}}
 

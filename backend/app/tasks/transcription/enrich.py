@@ -105,6 +105,53 @@ def enrich_and_dispatch(
         post_processing_status.report_plan(ref, plan, run_at=run_at)
 
 
+@celery_app.task(
+    name="transcription.restart_released_content",
+    base=OneShotTask,
+    priority=CPUPriority.SYSTEM,
+    ignore_result=True,
+)
+def restart_released_content(
+    file_id: int, file_uuid: str, user_id: int, media: bool = True
+) -> None:
+    """Queue again the per-file content work a takedown stood down, once its file is released.
+
+    Sent by ``takedown.release_restart`` for a released COMPLETED file (D-046). Only what has no
+    result is queued: a redaction scan that is not current (the owner's effective config
+    decides, as after a transcript; a full re-scan would withhold the transcript meanwhile) and
+    the speaker step of :func:`_speaker_results_missing`. The summary, topics with their
+    auto-labels, analytics and search indexing are the post-transcription sweep's, which picks
+    the file up again now that it is available.
+    """
+    _dispatch_redaction(file_id, user_id, only_stale=True)
+    if media and _speaker_results_missing(file_id, file_uuid, user_id):
+        _dispatch_speaker_attributes(file_uuid, user_id, None)
+
+
+def _speaker_results_missing(file_id: int, file_uuid: str, user_id: int) -> bool:
+    """Whether attribute detection, with the LLM speaker ID it hands on to, still has work.
+
+    Under the owner's automatic speaker ID this is "not identified", as the post-transcription
+    sweep defines it: identification follows attribute detection, so an identified file has had
+    both. With it switched off only the attributes count.
+    """
+    from app.db.session_utils import session_scope
+    from app.services.jobs import file_job_queries
+    from app.services.jobs import task_row_queries
+    from app.services.llm.auto_llm_settings import resolve_auto_llm_flags
+    from app.tasks.speakers.speaker_attribute_task import attributes_already_predicted
+
+    with session_scope() as db:
+        if resolve_auto_llm_flags(db, user_id).speaker_identification:
+            identified = file_job_queries.file_ids_with_llm_speaker_suggestion(
+                db, [file_id]
+            ) | task_row_queries.file_ids_with_completed_task(
+                db, [file_id], "speaker_identification"
+            )
+            return file_id not in identified
+    return not attributes_already_predicted(file_uuid)
+
+
 def _index_transcript(
     file_id: int, file_uuid: str, user_id: int, pipeline_task_id: str | None = None
 ) -> PostProcessingState:
@@ -133,7 +180,7 @@ def _index_transcript(
 
 
 def _dispatch_redaction(
-    file_id: int, user_id: int, pipeline_task_id: str | None = None
+    file_id: int, user_id: int, pipeline_task_id: str | None = None, *, only_stale: bool = False
 ) -> PostProcessingState:
     """Dispatch content-redaction detection, only when redaction is enabled.
 
@@ -163,6 +210,7 @@ def _dispatch_redaction(
             file_id=file_id,
             user_id=user_id,
             pipeline_task_id=pipeline_task_id,
+            only_stale=only_stale,
         )
         logger.info(f"Dispatched redaction detection for file {file_id}")
         return PostProcessingState.QUEUED

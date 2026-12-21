@@ -8,7 +8,7 @@ use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use super::resident::{Device, Exit, Resident};
+use super::resident::{Device, Exit, Progress, Resident};
 
 /// The longest a held build waits for the test to let it go.
 const HOLD_LIMIT: Duration = Duration::from_secs(60);
@@ -72,6 +72,7 @@ impl<D: Device> Device for Probed<D> {
     fn with_resident(
         &mut self,
         budget: Option<u64>,
+        progress: &Progress,
         serve: &mut dyn FnMut(&mut dyn Resident) -> Exit,
     ) -> Result<Exit, String> {
         let hold = lock(&self.probe.0.holds).pop_front();
@@ -84,7 +85,7 @@ impl<D: Device> Device for Probed<D> {
             return Err(reason);
         }
         let seams = Arc::clone(&self.probe.0);
-        let exit = self.device.with_resident(budget, &mut |exec| {
+        let exit = self.device.with_resident(budget, progress, &mut |exec| {
             seams.builds.fetch_add(1, Ordering::SeqCst);
             serve(exec)
         })?;

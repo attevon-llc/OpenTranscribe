@@ -21,6 +21,7 @@ from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.transcript_segment import TranscriptSegment
 from app.services.access.permission_service import file_ids_in_scope
+from app.services.files.file_availability import file_is_available
 from app.services.holds.hold_guard import unheld_file_ids
 from app.utils.speaker_labels import DEFAULT_SUGGESTION_CONFIDENCE_THRESHOLD
 from app.utils.speaker_name_rules import EMBEDDING_SUGGESTION_SOURCES
@@ -53,7 +54,8 @@ def candidate_speaker_rows(
     """Id, uuid, name, display name and verified flag of the user's other in-tenant speakers.
 
     Speakers on a held file are left out: they keep the identity they had when held (no
-    auto-applied name, no new suggestion).
+    auto-applied name, no new suggestion). So are speakers on a file under takedown or in the
+    trash: nothing processes such a file.
     """
     return (
         db.query(
@@ -68,6 +70,8 @@ def candidate_speaker_rows(
             Speaker.id != excluding_speaker_id,
             Speaker.media_file_id.in_(file_ids_in_scope(organization_id)),
             Speaker.media_file_id.in_(unheld_file_ids()),
+            # No new suggestion on a file under takedown (D-046) or in the trash.
+            file_is_available(Speaker.media_file_id),
         )
         .all()
     )

@@ -207,7 +207,24 @@ def restore_files(
     audit_outbox.deliver_staged(db)
     if restored:
         _after_state_change(db, restored, actor, NOTIFICATION_TYPE_FILE_RESTORED)
+        _restart_held_back_work(db, restored)
     return restored, [f for i, f in sorted(by_id.items()) if i not in restored_ids]
+
+
+def _restart_held_back_work(db: Session, restored: Sequence[MediaFile]) -> None:
+    """Start the work recovery skipped while the files were in the trash (best effort).
+
+    Recovery leaves a trashed file alone (owner ruling 2026-12-21), so a file left PENDING with
+    no run, or a live recording whose assembly was held back, would otherwise wait for nothing.
+    One bad file never stops the others; the restore is committed either way.
+    """
+    from app.services.takedown.release_restart import restart_if_left_pending
+
+    for f in restored:
+        try:
+            restart_if_left_pending(db, f)
+        except (SQLAlchemyError, KombuError, RedisError, OSError):
+            logger.warning("restore: could not restart the work of file %s", f.uuid, exc_info=True)
 
 
 def _mark_due(

@@ -165,7 +165,7 @@ def stubbed_task(monkeypatch):
     statuses: list[str] = []
     monkeypatch.setattr("app.tasks.holds.hold_skip.file_is_frozen", lambda **kw: False)
     monkeypatch.setattr(sat, "_resolve_file_id_for_tracking", lambda uuid: None)
-    monkeypatch.setattr(sat, "_attributes_already_predicted", lambda uuid: False)
+    monkeypatch.setattr(sat, "attributes_already_predicted", lambda uuid: False)
     monkeypatch.setattr(sat, "_is_speaker_attribute_detection_enabled", lambda uid: True)
     monkeypatch.setattr(sat, "_gender_gate", lambda uid, uuid: None)
     monkeypatch.setattr(sat, "_dispatch_llm_speaker_identification", lambda uuid: None)

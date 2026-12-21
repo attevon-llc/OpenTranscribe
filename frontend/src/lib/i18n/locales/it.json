@@ -2297,6 +2297,7 @@
   "trash.restoreFailed": "Impossibile ripristinare il file.",
   "trash.notRestorable": "Il tempo di questo file nel cestino è scaduto e lo si sta eliminando.",
   "trash.takedownRefused": "Un file sottoposto a richiesta di rimozione viene conservato finché la rimozione non viene revocata.",
+  "files.takedownRefused": "Questo file è soggetto a una richiesta di rimozione. Non può essere elaborato, recuperato o sostituito finché la rimozione non viene revocata.",
   "trash.deleteForeverTitle": "Eliminare definitivamente?",
   "trash.deleteForeverMessage": "«{{name}}» verrà eliminato definitivamente insieme a trascrizione, riepiloghi e dati dei parlanti. L'operazione non può essere annullata.",
   "trash.purgeQueued": "Il file è in fase di eliminazione definitiva.",

@@ -2261,6 +2261,7 @@
   "trash.restoreFailed": "Could not restore the file.",
   "trash.notRestorable": "This file's time in the trash has ended and it is being deleted.",
   "trash.takedownRefused": "A file under takedown review is kept until the takedown is released.",
+  "files.takedownRefused": "This file is under a takedown. It cannot be processed, recovered or replaced until the takedown is released.",
   "trash.deleteForeverTitle": "Delete forever?",
   "trash.deleteForeverMessage": "\"{{name}}\" and its transcript, summaries and speaker data will be deleted permanently. This cannot be undone.",
   "trash.purgeQueued": "The file is being deleted forever.",

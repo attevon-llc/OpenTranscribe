@@ -20,11 +20,13 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.support._engine_models import provision_search_tokenizer
 from tests.unit.support._shell_extract import REPO_ROOT
 from tests.unit.support._shell_extract import extract_function
 
 INSTALLER = REPO_ROOT / "scripts" / "ops" / "install-offline-package.sh"
 FUNCTIONS = (
+    "require_search_tokenizer",
     "accept_engine_licences",
     "own_model_cache",
     "own_engine_secret",
@@ -55,7 +57,7 @@ def _install(tmp_path: Path, *, package_models: bool = True) -> tuple[Path, list
     if package_models:
         engine = package / "models" / "engine"
         engine.mkdir(parents=True)
-        (engine / "engine-provision.json").write_text("{}")
+        provision_search_tokenizer(engine)
         (package / "models" / "nltk_data").mkdir()
     else:
         package.mkdir()
@@ -76,6 +78,7 @@ set -euo pipefail
 print_header() {{ :; }}; print_info() {{ :; }}; print_success() {{ :; }}
 print_warning() {{ :; }}; print_error() {{ :; }}
 . "{REPO_ROOT / "scripts" / "lib" / "streaming-optin.sh"}"
+. "{REPO_ROOT / "scripts" / "lib" / "search-tokenizer.sh"}"
 SCRIPT_DIR="{package}"; INSTALL_DIR="{install}"; CONTAINER_UID_GID=1000:999
 {funcs}
 install_models

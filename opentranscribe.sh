@@ -760,12 +760,25 @@ migrate_install_layout() {
 # Seconds postgres gets to finish its shutdown checkpoint: its stop_grace_period in docker-compose.yml.
 OT_STOP_GRACE_DB=120
 
-# ot_stop_database CHAIN -- stop postgres with that grace before a `down`. A container created before
-# the base file declared it keeps Docker's 10 s, and `down` and a recreate use the container's value,
-# not the file's; a SIGKILL mid-checkpoint costs the next start a full crash recovery.
+# ot_stop_database CHAIN -- before a `down`: stop every application container (with the GPU grace,
+# for a retired CUDA service the drain does not name; none declares more), then postgres with its
+# grace, so no task in flight loses the database. `compose
+# stop postgres` stops no dependents (github.com/docker/compose/blob/main/pkg/compose/stop.go). The
+# grace is for a container created before the base file declared it: it keeps Docker's 10 s, which
+# `down` and a recreate use too, and a SIGKILL mid-checkpoint costs the next start a crash recovery.
 ot_stop_database() {
-    local -a chain
+    local -a chain apps=()
+    local id
     read -r -a chain <<<"$1"
+    # `ps` also lists the services a release dropped (--orphans defaults to true). The other data
+    # stores stay up until `down`: the applications still use them while they stop.
+    while read -r id; do
+        apps+=("$id")
+    done < <(docker compose "${chain[@]}" ps --format '{{.Service}} {{.ID}}' 2>/dev/null |
+        awk '$1 !~ /^(postgres|redis|minio|opensearch)$/ {print $2}')
+    if [ "${#apps[@]}" -gt 0 ]; then
+        docker stop -t "$OT_STOP_GRACE_GPU" "${apps[@]}" >/dev/null || true
+    fi
     docker compose "${chain[@]}" stop -t "$OT_STOP_GRACE_DB" postgres 2>/dev/null || true
 }
 # --- END layout-migration ---

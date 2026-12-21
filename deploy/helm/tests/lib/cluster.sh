@@ -354,6 +354,7 @@ ht_run() {
     ht_model_claims
     ht_import_images "$values" "${HT_IMAGES[@]}"
     ht_install "$values"
+    [[ -z "${HT_AFTER_INSTALL:-}" ]] || "$HT_AFTER_INSTALL"
     ht_port_forward
     ht_smoke "$HT_PORT" >/dev/null
     [[ -z "${HT_DURING_SMOKE:-}" ]] || "$HT_DURING_SMOKE"

@@ -817,6 +817,7 @@
   "trash.restoreFailed": "Die Datei konnte nicht wiederhergestellt werden.",
   "trash.notRestorable": "Die Zeit dieser Datei im Papierkorb ist abgelaufen; sie wird gerade gelöscht.",
   "trash.takedownRefused": "Eine Datei in einer Takedown-Prüfung bleibt erhalten, bis der Takedown aufgehoben wird.",
+  "files.takedownRefused": "Für diese Datei gilt ein Takedown. Sie kann erst verarbeitet, wiederhergestellt oder ersetzt werden, wenn der Takedown aufgehoben ist.",
   "trash.deleteForeverTitle": "Endgültig löschen?",
   "trash.deleteForeverMessage": "„{{name}}“ wird mit Transkript, Zusammenfassungen und Sprecherdaten dauerhaft gelöscht. Dies kann nicht rückgängig gemacht werden.",
   "trash.purgeQueued": "Die Datei wird endgültig gelöscht.",

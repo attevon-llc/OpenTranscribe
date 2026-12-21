@@ -1,6 +1,7 @@
 #!/bin/bash
 # Step 3 of the chart test leg: as install-cpu.sh, on a k3d node built from k3s-gpu/Dockerfile with
-# the NVIDIA runtime and device plugin, and exactly one GPU chosen by UUID and asserted inside the node.
+# the NVIDIA runtime and device plugin, and exactly one GPU chosen by UUID: the node keeps only that
+# card's device node (k3s-gpu/isolate-gpu.sh), asserted in the node and in the engine pod.
 #
 # Usage: OT_HELM_GPU_UUID=GPU-... deploy/helm/tests/install-gpu.sh --yes IMAGE...
 #   OT_HELM_GPU_UUID  required: one UUID from `nvidia-smi --query-gpu=index,uuid --format=csv,noheader`;
@@ -14,5 +15,6 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/gpu.sh"
 ht_parse_args "$@"
 hg_require_uuid
 hg_refuse_busy
+HT_AFTER_INSTALL=hg_assert_engine_pod_gpu
 HT_DURING_SMOKE=hg_assert_engine_on_gpu
 ht_run gpu "$HT_CHART/ci/gpu-values.yaml" hg_build_node_image hg_assert_node_gpu

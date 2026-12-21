@@ -8,22 +8,21 @@
 An ``own`` slot runs the engine profile the card picks at start (engine/config/profiles/,
 profile ``auto``). ``slot_mib(card)`` is what that profile needs, by the card's class:
 
-    20 GiB or more  16384 MiB. The 24 and 48 GB profiles pin the Whisper slot, the streaming
-                    model, speakrs, the gender classifier and the live diarizer's copy, and load
-                    Parakeet v3 lazily (owner ruling D-061, one offline recognition model resident).
-                    The slot holds that set with Parakeet v3 loaded: the engine's own validator
-                    reported it at 15966 MB on the A6000 on 2026-12-20 when Parakeet was pinned
-                    (14466 MB of pinned weights and workspaces, plus 512 MB for the PCM arena,
-                    928 MB of headroom and 60 MB of live reserve); the pinned set alone now commits
-                    12186 MB and Parakeet's 3780 MB lease comes on top. Rounded up to a whole GiB.
+    20 GiB or more  16384 MiB. The 24 and 48 GB profiles pin speakrs, the gender classifier and
+                    the live diarizer's copy and load every recognition model lazily (owner ruling
+                    2026-12-21: no model held for nobody): `config check` commits 6976 MB on the
+                    A6000. A large card's budget lets the Whisper model (2852 MB), Parakeet v3
+                    (3780 MB) and the streaming model (2358 MB) be loaded at once, which is the
+                    15966 MB the validator reported on 2026-12-20 when they were pinned. Rounded up
+                    to a whole GiB.
     smaller         12720 MiB. Models load lazily. The measured peak was 10,602 MiB (M-1,
                     2026-12-19, one stack: idle 6.8 GiB, ~10.4 GiB after the first
                     transcription), plus 20 % headroom.
 
 A ``lazy`` slot (owner decision 2026-12-20) is what is left on a large card after its own slots,
 sized like the small class: its stack runs the shipped lazy profile ``rtx3080ti-12g`` (the
-measured 3080 Ti profile: no model pinned, kernel tier sm86 like the A6000) instead of the card's
-pinned one. On the 48 GB A6000 (49140 MiB): 49140 - 1024 = 48116; two own slots take 32768 and
+measured 3080 Ti profile: no recognition model pinned, kernel tier sm86 like the A6000) instead
+of the card's own one. On the 48 GB A6000 (49140 MiB): 49140 - 1024 = 48116; two own slots take 32768 and
 leave 15348, which holds one 12720 MiB lazy slot, so the card holds three stacks
 (2 x 16384 + 12720 + 1024 = 46512 <= 49140). The 12 GB 3080 Ti holds one own slot and no lazy one.
 ``foreign_used_mib`` is the memory of GPU processes that do not belong to an OpenTranscribe
@@ -42,15 +41,15 @@ every stack cannot be right on two classes of card. On 2026-12-20, 12720 was ove
 of the card is wrong as well: the governor deducts the neighbours on top of it.
 
 A lazy slot is the one exception, and ``slot_env`` names it. The lazy profile's own budget (11908)
-beside two pinned stacks (about 32 GB) would leave its governor nothing to lease, so the slot
+beside two own stacks (up to 32 GB) would leave its governor nothing to lease, so the slot
 reserves its neighbours with the documented ENGINE_RESERVED_EXTERNAL_MB and raises the budget by
 the same amount (OT_ENGINE__GPU__VRAM_BUDGET_MB):
     reserved = foreign_used_mib + the card's other slots (2 x 16384 = 32768 on the A6000)
     budget   = 11908 + reserved (44676 on the A6000, under its 49140 total)
     usable   = 44676 - 928 - 32768 - 512 = 10468, what the engine leases on the 3080 Ti itself.
 Neighbours inside their slots take nothing off it; a neighbour past its slot shrinks it, never
-the other way. ``engine config check`` on the v0.7.0 engine image: a6000-48g commits 15966 of
-47620 MB; rtx3080ti-12g with this override commits 39735 of 44676 MB (6967 of its own plus the
+the other way. ``engine config check``: a6000-48g commits 6976 of 47620 MB (15966 with every
+recognition model loaded); rtx3080ti-12g with this override commits 39735 of 44676 MB (6967 of its own plus the
 32768 reserved), 42587 with the lazy Whisper loaded.
 
 Only booked cards are usable. ``OT_GPU_BOOKED`` lists them by index or UUID (default ``1``). GPU 0
@@ -87,10 +86,11 @@ import tomllib
 from collections.abc import Mapping
 from pathlib import Path
 
-#: A card at least this large runs a profile that pins the Whisper slot (the 24 and 48 GB classes).
+#: A card at least this large runs a 24 or 48 GB profile, whose budget lets every recognition model
+#: be loaded at once.
 PINNED_CLASS_MIN_MIB = 20480
-#: The pinned profile's 15966 MB with Parakeet v3 loaded (the engine's validator), rounded up to a
-#: whole GiB.
+#: Such a profile's 15966 MB with Whisper, Parakeet v3 and the streaming model all loaded (the
+#: engine's validator), rounded up to a whole GiB.
 PINNED_CLASS_SLOT_MIB = 16384
 #: The lazy-loading profile's measured peak (M-1) plus 20 %.
 LAZY_CLASS_SLOT_MIB = 12720

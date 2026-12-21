@@ -29,7 +29,7 @@ use std::time::{Duration, Instant};
 use native_support::{Res, audio, batcher, collect, descriptor, model, run, submit, windows};
 use ot_engine_asr::whisper::native::{
     Budget, DeviceProbe, LaneSizes, NativeConfig, NativeDevice, NativeResidence, NativeWhisper,
-    OnFault, slot_lease,
+    OnFault, WHISPER_GROUP, slot_lease,
 };
 use ot_engine_asr::{AsrError, WindowResult};
 use ot_engine_core::Class;
@@ -356,7 +356,7 @@ fn a_model_with_work_queued_or_in_flight_is_never_evicted() -> Res {
 }
 
 #[test]
-fn the_backfill_model_is_evicted_before_whisper() -> Res {
+fn whisper_yields_before_a_backfill_model() -> Res {
     bounded(|| {
         let w = World::new(Plan::new(STAND_IN_MIB), DeviceProbe::default())?;
         w.stand_in("toxic", Class::Backfill, STAND_IN_MIB)?;
@@ -368,13 +368,21 @@ fn the_backfill_model_is_evicted_before_whisper() -> Res {
                 .acquire_waiting(&ModelId::new("toxic"), w.reg.now(), POLL)?,
         );
         assert_eq!(w.state("toxic"), Some(ModelState::Ready));
+        // A recognition model yields first (owner ruling 2026-12-21): the idle Whisper model
+        // gives its room to the new load and the backfill model keeps its place. Its last
+        // results are delivered off this thread, so wait until its work is counted done.
+        let give_up = Instant::now() + Duration::from_secs(10);
+        while !w.reg.is_idle(&ModelId::new(WHISPER)) {
+            assert!(Instant::now() < give_up, "Whisper never went idle");
+            std::thread::sleep(POLL);
+        }
         drop(
             w.reg
                 .acquire_waiting(&ModelId::new("new"), w.reg.now(), POLL)?,
         );
-        assert_eq!(w.state("toxic"), Some(ModelState::Absent));
-        assert_eq!(w.state(WHISPER), Some(ModelState::Ready));
-        assert_eq!(w.probe.drops(), 0);
+        assert_eq!(w.state("toxic"), Some(ModelState::Ready));
+        assert_eq!(w.state(WHISPER), Some(ModelState::Absent));
+        assert_eq!(w.probe.drops(), 1);
         w.finish()
     })
 }
@@ -417,6 +425,17 @@ fn jobs_and_evictions_churning_from_two_threads_never_deadlock() -> Res {
         };
         let w = World::new(plan, DeviceProbe::default())?;
         w.stand_in("diar", Class::Bulk, STAND_IN_MIB)?;
+        // Another Whisper model (the app's choice moving back and forth): each request for it
+        // gives Whisper back when idle, and makes Whisper one the idle reaper may unload.
+        w.reg.register_exclusive(
+            ModelSpec {
+                id: ModelId::new("whisper-other"),
+                residency: Residency::Lazy,
+                loader: Arc::new(StandIn { mib: 1 }),
+            },
+            Class::Interactive,
+            WHISPER_GROUP,
+        )?;
         let (pcm, chunks) = audio()?;
         let one = windows(&chunks[..1], 1);
         let stop = AtomicBool::new(false);
@@ -424,12 +443,15 @@ fn jobs_and_evictions_churning_from_two_threads_never_deadlock() -> Res {
         std::thread::scope(|s| -> Res {
             let churn = s.spawn(|| -> Result<(), String> {
                 let diar = ModelId::new("diar");
+                let other = ModelId::new("whisper-other");
                 while !stop.load(Ordering::SeqCst) {
-                    let handle = w
-                        .reg
-                        .acquire_waiting(&diar, w.reg.now(), POLL)
-                        .map_err(|e| e.to_string())?;
-                    drop(handle);
+                    for id in [&diar, &other] {
+                        let handle = w
+                            .reg
+                            .acquire_waiting(id, w.reg.now(), POLL)
+                            .map_err(|e| e.to_string())?;
+                        drop(handle);
+                    }
                     let evicted = w.reg.evict_idle(Duration::ZERO);
                     evictions.fetch_add(evicted.len(), Ordering::SeqCst);
                 }

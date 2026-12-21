@@ -1,22 +1,24 @@
 //! The start handshake of a live session: the `start` message read and validated, the engine
 //! resolved, and the refusals a session gets before it takes a slot.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use axum::extract::ws::{Message, WebSocket};
 use futures_util::StreamExt;
 use futures_util::stream::SplitStream;
 
 use super::Ending;
-use crate::asr;
+use crate::asr::{self, AsrSession, AsrSessionCfg};
 use crate::auth::LiveClaims;
 use crate::clock::SessionTime;
+use crate::error::LiveError;
 use crate::protocol::{
-    AudioFormat, ClientMsg, CloseCode, EndReason, LiveEngineKind, SAMPLE_RATE,
+    AudioFormat, BusyReason, ClientMsg, CloseCode, EndReason, LiveEngineKind, SAMPLE_RATE,
     STREAMING_LOOKAHEADS, ServerEvent, VERSION,
 };
 use crate::service::LiveService;
 use crate::sink::EventSink;
+use crate::slots::SlotLease;
 use crate::ws::MAX_FRAME_MS;
 
 /// The validated `start` message.
@@ -80,7 +82,10 @@ fn parse_start(text: &str) -> Option<Start> {
     })
 }
 
-/// The engine the session runs on: the one asked for, or the `auto` table's pick.
+/// The engine the session runs on: the one asked for, or the `auto` table's pick. A kind has a
+/// slot for the session when one is free and its model has room for this session's language,
+/// lookahead and chosen offline model ([`asr::LiveAsr::has_room_for`]): the kind's slots are
+/// offered when any of its models has room, which need not be this session's.
 pub(super) fn resolve_engine(
     svc: &LiveService,
     claims: &LiveClaims,
@@ -92,11 +97,25 @@ pub(super) fn resolve_engine(
             .iter()
             .any(|a| a.kind() == k && a.serves(&start.language))
     };
-    let has_slot = |k: LiveEngineKind| svc.slots.free(k) > 0;
+    let chosen = chosen_models(svc, claims);
+    let ask = asr::RoomAsk {
+        language: &start.language,
+        lookahead: start.lookahead,
+        chosen: &chosen,
+    };
+    let has_slot = |k: LiveEngineKind| {
+        svc.slots.free(k) > 0
+            && svc
+                .parts
+                .asr
+                .iter()
+                .filter(|a| a.kind() == k)
+                .all(|a| a.has_room_for(&ask))
+    };
     match asr::resolve(
         start.engine,
         &start.language,
-        &claims.engs,
+        (&claims.engs, fallback_kinds(claims)),
         serves,
         has_slot,
     ) {
@@ -111,6 +130,136 @@ pub(super) fn resolve_engine(
             .ok_or(asr::ResolveError::NoSlot),
         resolved => resolved,
     }
+}
+
+/// The kinds of the deployment's chosen offline models, in the order a streaming session without
+/// room or a model falls back to them: Parakeet then Whisper when the token names a Parakeet
+/// model (`pm`), Whisper alone otherwise.
+fn fallback_kinds(claims: &LiveClaims) -> &'static [LiveEngineKind] {
+    if claims.pm.is_some() {
+        &[LiveEngineKind::Parakeet, LiveEngineKind::Whisper]
+    } else {
+        &[LiveEngineKind::Whisper]
+    }
+}
+
+/// The engine model ids of the deployment's chosen offline models the token names (`wm`, `pm`),
+/// the streaming model has room only beside. An empty `pm` is the engine's default Parakeet
+/// model, the one its Parakeet live engine runs.
+fn chosen_models(svc: &LiveService, claims: &LiveClaims) -> Vec<String> {
+    let parakeet = claims.pm.as_ref().and_then(|pm| {
+        if !pm.is_empty() {
+            return Some(pm.clone());
+        }
+        svc.parts
+            .asr
+            .iter()
+            .find(|a| a.kind() == LiveEngineKind::Parakeet)
+            .map(|a| a.info().model)
+    });
+    claims.wm.iter().cloned().chain(parakeet).collect()
+}
+
+/// The session's ASR as it opened: the engine and reason `ready` reports, what it reports of the
+/// model, and the slot the session holds.
+pub(super) struct OpenedAsr {
+    pub(super) asr: Option<Box<dyn AsrSession>>,
+    pub(super) kind: LiveEngineKind,
+    pub(super) why: &'static str,
+    pub(super) info: Option<asr::AsrInfo>,
+    pub(super) lease: SlotLease<LiveEngineKind>,
+}
+
+/// Opens the session's ASR on `kind` (the slot `lease`) and waits for its model, which `ready`
+/// follows. A model that does not load (its room taken since the placement, a failed load) is not
+/// waited on further: a streaming session moves to the chosen offline model ([`offline_fallback`]);
+/// any other runs diarization only, as one whose engine failed to open.
+///
+/// # Errors
+///
+/// The engine's `busy` reason.
+pub(super) async fn open_asr(
+    svc: &LiveService,
+    claims: &LiveClaims,
+    cfg: &AsrSessionCfg,
+    (kind, why): (LiveEngineKind, &'static str),
+    lease: SlotLease<LiveEngineKind>,
+) -> Result<OpenedAsr, BusyReason> {
+    let engine = svc.parts.asr.iter().find(|a| a.kind() == kind);
+    let info = engine.map(|e| e.session_info(cfg));
+    let asr = match engine.map(|e| e.open(cfg, &lease)).transpose() {
+        Ok(a) => a,
+        Err(LiveError::Busy(r)) => return Err(r),
+        Err(LiveError::Failed(m)) => {
+            tracing::warn!(error = %m, "live ASR failed to open; diarization only");
+            None
+        }
+    };
+    let mut opened = OpenedAsr {
+        asr,
+        kind,
+        why,
+        info,
+        lease,
+    };
+    if let Some(a) = opened.asr.as_mut()
+        && let Err(e) = a.loaded().await
+    {
+        tracing::warn!(error = %e, sid = %claims.sid, ?kind, "the live model did not load");
+        opened.asr = None;
+        if kind == LiveEngineKind::NvidiaStreaming
+            && let Some((a, fell_to, lease, info)) = offline_fallback(svc, claims, cfg)
+        {
+            opened = OpenedAsr {
+                asr: Some(a),
+                kind: fell_to,
+                why: "streaming_load_failed",
+                info: Some(info),
+                lease,
+            };
+            svc.publish_slots();
+        }
+    }
+    Ok(opened)
+}
+
+/// A session on the streaming engine that falls back.
+type Fallback = (
+    Box<dyn AsrSession>,
+    LiveEngineKind,
+    SlotLease<LiveEngineKind>,
+    asr::AsrInfo,
+);
+
+/// The re-decode engine a streaming session moves to when its model did not load (its room was
+/// taken between the placement and the load, or the load failed): the first of the chosen offline
+/// models' kinds ([`fallback_kinds`]) the token allows, that serves the language and has a free
+/// slot, so the session's audio is re-decoded on the chosen offline model instead of dropped.
+/// `None` when none can take it.
+fn offline_fallback(
+    svc: &LiveService,
+    claims: &LiveClaims,
+    cfg: &AsrSessionCfg,
+) -> Option<Fallback> {
+    fallback_kinds(claims).iter().copied().find_map(|kind| {
+        if !claims.engs.contains(&kind) {
+            return None;
+        }
+        let engine = svc
+            .parts
+            .asr
+            .iter()
+            .find(|a| a.kind() == kind && a.serves(&cfg.language))?;
+        let lease = svc.slots.reserve(kind, &claims.sid, Instant::now()).ok()?;
+        let info = engine.session_info(cfg);
+        match engine.open(cfg, &lease) {
+            Ok(asr) => Some((asr, kind, lease, info)),
+            Err(e) => {
+                tracing::warn!(error = %e, sid = %claims.sid, ?kind, "the live fallback did not open");
+                None
+            }
+        }
+    })
 }
 
 /// An engine asked for that cannot serve the language is refused, never swapped for another.

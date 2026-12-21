@@ -51,21 +51,34 @@ const job = (over: Partial<LocalModelInstallState> = {}): LocalModelInstallState
 });
 
 describe('rowView', () => {
-  it('offers Install and a disabled Set active for a model the engine has not installed', () => {
+  it('offers Install and Download and use for a Whisper model the engine has not installed', () => {
     const v = rowView(entry(), null);
     expect(v.status).toBe('notInstalled');
     expect(v.showInstall).toBe(true);
     expect(v.installDisabled).toBe(false);
     expect(v.showActivate).toBe(true);
-    expect(v.activateDisabled).toBe(true);
+    expect(v.activateInstalls).toBe(true);
+    expect(v.activateDisabled).toBe(false);
     expect(v.showCancel).toBe(false);
     expect(v.showRestartHint).toBe(false);
+  });
+
+  it('disables Download and use while another model installs or the engine cannot be asked', () => {
+    expect(rowView(entry(), 'tiny').activateDisabled).toBe(true);
+    expect(rowView(entry(), null, { engineReachable: false }).activateDisabled).toBe(true);
+  });
+
+  it('offers no Download and use before the licence is accepted', () => {
+    const v = rowView(entry({ licence_acceptance_required: true, licence_accepted: false }), null);
+    expect(v.activateInstalls).toBe(false);
+    expect(v.activateDisabled).toBe(true);
   });
 
   it('enables Set active only for a model the engine serves', () => {
     const v = rowView(entry({ installed: true, served: true }), null);
     expect(v.status).toBe('installed');
     expect(v.showInstall).toBe(false);
+    expect(v.activateInstalls).toBe(false);
     expect(v.activateDisabled).toBe(false);
   });
 

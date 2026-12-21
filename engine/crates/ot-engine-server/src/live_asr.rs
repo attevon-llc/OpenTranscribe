@@ -23,7 +23,7 @@ use ot_engine_live::asr::parakeet::ParakeetDecoder;
 use ot_engine_live::asr::redecode::{RedecodeEngine, SpeechFactory, WindowTimesObserver};
 use ot_engine_live::asr::speech::EndpointSpeech;
 use ot_engine_live::asr::streaming::TickObserver;
-use ot_engine_live::asr::whisper::{LanguageLock, WhisperDecoder};
+use ot_engine_live::asr::whisper::{LanguageLock, WhisperDecoder, WhisperPick};
 use ot_engine_live::asr::window::{Policy, RedecodeConfig};
 use ot_engine_live::asr::{LanguageCover, LiveAsr};
 use ot_engine_live::error::LiveError;
@@ -41,6 +41,10 @@ pub struct LiveAsrSource {
     pub identifier: Arc<dyn LanguageIdentifier>,
     /// The VAD models the sessions' endpointers lease.
     pub vad: Arc<VadPool>,
+    /// For the Whisper source, the model a live Whisper session decodes and identifies on, asked
+    /// when it opens for the model it names: the deployment's chosen offline model
+    /// (`Recogniser::live_whisper`). `None`: `backend` and `identifier`.
+    pub whisper: Option<WhisperPick>,
 }
 
 impl std::fmt::Debug for LiveAsrSource {
@@ -132,31 +136,10 @@ fn streaming(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAs
     let registry = deps
         .registry
         .ok_or("the process has no card, so there is no registry to load the model through")?;
-    let settings = live_stream::served(cfg)?;
     let reaper = (cfg.text.idle_evict_s > 0)
         .then(|| registry.idle_reaper(Duration::from_secs(cfg.text.idle_evict_s)))
         .transpose()
         .map_err(|e| format!("the idle reaper cannot start: {e}"))?;
-    let lookaheads = Lookaheads {
-        default: u32::try_from(settings.lookahead).unwrap_or(cfg.live.streaming.lookahead),
-        offered: settings.set.lookaheads().to_vec(),
-        timing_offsets_ms: settings
-            .set
-            .lookaheads()
-            .iter()
-            .map(|&l| (l, settings.set.timing_offset_ms(l)))
-            .collect(),
-    };
-    let languages = live_stream::languages(settings.set);
-    let registry = registry.clone();
-    let make: BackendFactory<_> = Box::new(move |lookahead| {
-        let at = settings.for_lookahead(usize::try_from(lookahead).unwrap_or(usize::MAX));
-        let load = at.clone();
-        live_stream::register(&registry, &at, reaper.clone(), move || {
-            ScriptrsStreaming::load(&load).map_err(|e| LoadError::Failed(e.to_string()))
-        })
-        .map_err(LiveError::Failed)
-    });
     let histogram = deps
         .metrics
         .live
@@ -177,15 +160,58 @@ fn streaming(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAs
         },
         observe: Some(tick_times(deps.metrics, latency)),
     };
-    let engine = StreamingEngine::start(
-        make,
-        lookaheads,
-        languages,
-        speech_factory(&cfg.live, source),
-        ticks,
-    )
-    .map_err(|e| e.to_string())?;
-    Ok(Arc::new(engine))
+    let speech = speech_factory(&cfg.live, source);
+    let (owned, registry) = (Arc::new(cfg.clone()), registry.clone());
+    // The engine of one installed set; also how a set installed while the engine runs is served
+    // (`live_stream::StreamingHook`, the installer's activation path).
+    let build = move |set: ot_engine_config::LiveStreamingSet| -> Result<Arc<dyn LiveAsr>, String> {
+        let settings = live_stream::served_all(&owned)?
+            .into_iter()
+            .find(|s| s.set == set)
+            .ok_or_else(|| format!("the streaming set {} is not installed", set.name()))?;
+        let lookaheads = Lookaheads {
+            default: u32::try_from(settings.lookahead).unwrap_or(owned.live.streaming.lookahead),
+            offered: settings.set.lookaheads().to_vec(),
+            timing_offsets_ms: settings
+                .set
+                .lookaheads()
+                .iter()
+                .map(|&l| (l, settings.set.timing_offset_ms(l)))
+                .collect(),
+        };
+        let languages = live_stream::languages(settings.set);
+        let (registry, reaper) = (registry.clone(), reaper.clone());
+        let make: BackendFactory<_> = Box::new(move |lookahead| {
+            let at = settings.for_lookahead(usize::try_from(lookahead).unwrap_or(usize::MAX));
+            let load = at.clone();
+            live_stream::register(&registry, &at, reaper.clone(), move || {
+                ScriptrsStreaming::load(&load).map_err(|e| LoadError::Failed(e.to_string()))
+            })
+            .map_err(LiveError::Failed)
+        });
+        let engine = StreamingEngine::start(
+            make,
+            lookaheads,
+            languages,
+            Arc::clone(&speech),
+            ticks.clone(),
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(Arc::new(engine))
+    };
+    // Every installed set, the configured one (English by default) first: a session runs on the
+    // first that serves its language. None installed yet still mounts the kind, with no room (no
+    // slot offered) until the model library installs one; a set that does not start (a pinned
+    // model that did not load) is left out and the others still serve.
+    let sets = live_stream::served_all(cfg)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|s| s.set)
+        .collect();
+    Ok(Arc::new(live_stream::StreamingSets::start(
+        sets,
+        Box::new(build),
+    )))
 }
 
 /// A build without scriptrs (the CPU image) has no streaming backend.
@@ -224,13 +250,12 @@ fn start(
                 .batching
                 .live_open_max_batch;
             let lock = LanguageLock::after_voiced(live.redecode.language_lock_voiced_s);
-            let d = WhisperDecoder::new(
-                Arc::clone(&source.backend),
-                Arc::clone(&source.identifier),
-                jobs,
-                max as usize,
-                lock,
-            )?;
+            let pick = source.whisper.clone().unwrap_or_else(|| {
+                let (backend, identifier) =
+                    (Arc::clone(&source.backend), Arc::clone(&source.identifier));
+                Arc::new(move |_| (Arc::clone(&backend), Arc::clone(&identifier)))
+            });
+            let d = WhisperDecoder::following(pick, jobs, max as usize, lock)?;
             (Arc::new(d), LanguageCover::every())
         }
     };
@@ -469,6 +494,7 @@ mod tests {
                 )
                 .unwrap(),
             ),
+            whisper: None,
         }
     }
 

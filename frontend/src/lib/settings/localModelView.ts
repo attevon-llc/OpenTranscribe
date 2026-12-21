@@ -162,6 +162,11 @@ export interface RowView {
   showCancel: boolean;
   showActivate: boolean;
   activateDisabled: boolean;
+  /**
+   * The Whisper model is not installed but can be: its activate button downloads it and makes it
+   * the active model once the engine has verified and serves it ("Download and use").
+   */
+  activateInstalls: boolean;
   /** Installed but not served (the engine could not add it): it serves the model after a restart. */
   showRestartHint: boolean;
   /** An installed model that is neither the active nor the default one can be removed. */
@@ -198,17 +203,21 @@ export function rowView(
   const job = entry.install ?? null;
   const inFlight = isInstallActive(job);
   const askable = installing === null && (options.engineReachable ?? true);
+  const gate = licenceGate(entry, inFlight);
+  // Only a Whisper model can be the active model; Parakeet is chosen by ASR family.
+  const whisper = !entry.is_active && entry.family === 'whisper';
+  const activateInstalls = whisper && gate.showInstall;
 
   return {
     ...progressOf(entry, job, inFlight),
     inFlight,
-    ...licenceGate(entry, inFlight),
+    ...gate,
     acknowledgeBeforeInstall: entry.restricted,
     installDisabled: !askable,
     showCancel: inFlight,
-    // Only a Whisper model can be the active model; Parakeet is chosen by ASR family.
-    showActivate: !entry.is_active && entry.family === 'whisper',
-    activateDisabled: !entry.served || inFlight,
+    showActivate: whisper,
+    activateDisabled: activateInstalls ? !askable : !entry.served || inFlight,
+    activateInstalls,
     showRestartHint: entry.installed && !entry.served && !inFlight,
     showUninstall: entry.installed && !entry.is_active && !entry.is_default && !inFlight,
     uninstallDisabled: !askable,

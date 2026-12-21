@@ -30,6 +30,7 @@ mod voiceprint_sync;
 mod whisper;
 mod ws;
 mod ws_diar;
+mod ws_fallback;
 mod ws_identity;
 mod ws_refused;
 mod ws_revoke;

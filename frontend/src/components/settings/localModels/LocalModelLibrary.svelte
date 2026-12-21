@@ -43,6 +43,8 @@
 
   let switching = false;
   let activatedModel = '';
+  /** The model "Download and use" installs: it becomes the active one once the engine serves it. */
+  let useWhenInstalled: string | null = null;
   /** The model whose removal waits for the administrator's confirmation, or null. */
   let removing: string | null = null;
 
@@ -74,6 +76,7 @@
     if (!was || next.installing === was) return;
     const model = nameOf(was);
     const ended = installOf(next, was)?.status;
+    if (useWhenInstalled === was) switchAfterInstall(next, was);
     if (ended === 'installed')
       toastStore.success($t('settings.localModels.toast.installed', { model }));
     else if (ended === 'failed')
@@ -105,6 +108,23 @@
       rowErrors = { ...rowErrors, [modelId]: sentenceFor(err) };
     }
     await load(true);
+  }
+
+  // "Download and use": the install runs as any other; the switch waits for the engine to serve it.
+  async function installAndUse(modelId: string) {
+    useWhenInstalled = modelId;
+    await startInstall(modelId);
+    if (rowErrors[modelId]) useWhenInstalled = null;
+    // An install that ended before the catalog was read again is not seen ending by `adopt`.
+    else if (catalog && catalog.installing !== modelId) switchAfterInstall(catalog, modelId);
+  }
+
+  // The active model changes only once the new one is served, so a failed or cancelled install
+  // leaves the model that was active working, and the notice says so.
+  function switchAfterInstall(next: LocalModelCatalog, id: string) {
+    useWhenInstalled = null;
+    if (next.models.find((m) => m.id === id)?.served) void activate(id);
+    else notice = $t('settings.localModels.switchKept', { model: nameOf(id) });
   }
 
   async function cancelInstall(modelId: string) {
@@ -142,7 +162,8 @@
     await load(true);
   }
 
-  // The engine loads the model for each job, so setting it is the whole switch: no restart.
+  // Every job names the active model and the engine swaps the model it holds for it, so setting it
+  // is the whole switch: nothing restarts.
   async function activate(modelId: string) {
     notice = '';
     activatedModel = '';
@@ -206,6 +227,7 @@
             {switching}
             errorText={rowErrors[entry.id] ?? ''}
             on:install={(e) => startInstall(e.detail)}
+            on:installAndUse={(e) => installAndUse(e.detail)}
             on:cancel={(e) => cancelInstall(e.detail)}
             on:activate={(e) => activate(e.detail)}
             on:uninstall={(e) => (removing = e.detail)}

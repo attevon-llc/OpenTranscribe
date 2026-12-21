@@ -84,6 +84,7 @@ pub use probe::DeviceProbe;
 
 use device::WhisperDevice;
 use feed::Feed;
+pub use launch::WHISPER_GROUP;
 use launch::{Launched, launch};
 use layout::Layout;
 use resident::{Device, DeviceLink, DeviceThread};
@@ -448,6 +449,12 @@ impl AsrBackend for NativeWhisper {
     /// hold between its windows); `None` for a model loaded once outside the registry.
     fn hold(&self) -> Result<Option<ModelHold>, AsrError> {
         Ok(self.work()?.map(|work| Box::new(work) as ModelHold))
+    }
+
+    fn keep(&self) {
+        if let Some((registry, id)) = &self.registry {
+            registry.keep(id);
+        }
     }
 
     fn planner(&self, opts: &AsrOptions) -> Box<dyn WindowPlanner> {

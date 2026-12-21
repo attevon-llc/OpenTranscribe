@@ -49,6 +49,9 @@ from app.services.live.errors import NoFreeSlotError
 
 FEATURE_PREFIX = "live."
 MULTILINGUAL_STREAMING_FEATURE = "live.nvidia_streaming.multilingual"
+#: Beside ``live.nvidia_streaming`` while the engine serves the English set, alone or with the
+#: multilingual one (English sessions then run on the English model, the rest on the other).
+ENGLISH_STREAMING_FEATURE = "live.nvidia_streaming.english"
 #: Lowest latency first: what ``auto`` picks when the operator named no default.
 PREFERENCE: tuple[str, ...] = ENGINES
 RETRY_AFTER_S = 5
@@ -67,6 +70,9 @@ class LiveCapacity:
     free_by_kind: Mapping[str, int] = field(default_factory=dict)
     #: The streaming engine serves the multilingual model set.
     streaming_multilingual: bool = False
+    #: The streaming engine serves the English model set (an engine that predates the feature and
+    #: serves streaming without the multilingual set serves the English one).
+    streaming_english: bool = False
 
     def free(self, kind: str) -> int:
         """Free slots of one kind; the shared count when the engine reports no per-kind one."""
@@ -103,6 +109,7 @@ def read_live_capacity() -> LiveCapacity:
         offered=_offered(reply.features),
         free_by_kind=dict(reply.live_slots_free_by_kind),
         streaming_multilingual=MULTILINGUAL_STREAMING_FEATURE in reply.features,
+        streaming_english=ENGLISH_STREAMING_FEATURE in reply.features,
     )
 
 
@@ -113,6 +120,7 @@ def _from_record(record: EngineRecord) -> LiveCapacity:
         offered=_offered(record.features),
         free_by_kind=dict(record.live_slots_free_by_kind),
         streaming_multilingual=MULTILINGUAL_STREAMING_FEATURE in record.features,
+        streaming_english=ENGLISH_STREAMING_FEATURE in record.features,
     )
 
 
@@ -173,12 +181,25 @@ def merged(engines: Iterable[LiveCapacity]) -> LiveCapacity:
     )
 
 
+#: The live kind whose model is loaded only while it has room on the card: the engine reads its
+#: free slots as 0 while the card's room is taken by work in flight.
+STREAMING = "nvidia_streaming"
+#: Where a streaming session runs when the streaming model has no room: re-decode on the offline
+#: Whisper model the app chose, which the engine already holds for file transcription.
+OFFLINE_FALLBACK = "whisper"
+
 #: The kinds that can identify the language themselves: ``auto`` language resolves to Whisper
 #: only in the engine's table (``ot-engine-live`` ``asr::resolve_auto``).
 AUTO_LANGUAGE_KINDS: tuple[str, ...] = ("whisper",)
 
 
-def choose_engine(requested: str, default: str, capacity: LiveCapacity, language: str) -> str:
+def choose_engine(
+    requested: str,
+    default: str,
+    capacity: LiveCapacity,
+    language: str,
+    fallbacks: tuple[str, ...] = (OFFLINE_FALLBACK,),
+) -> str:
     """The kind a session runs on.
 
     Args:
@@ -186,6 +207,13 @@ def choose_engine(requested: str, default: str, capacity: LiveCapacity, language
         default: ``live.default_engine``: ``auto`` or a kind; used when ``requested`` is ``auto``.
         capacity: What the engine reported.
         language: The session language, ``auto`` for "detect automatically".
+        fallbacks: The kinds of the chosen offline models, in order: Parakeet then Whisper when
+            the user's files run on Parakeet, Whisper alone otherwise.
+
+    A streaming request (named, or the operator's default) whose slots read 0 (no free slot, or no
+    room on the card for the model) runs on the first of ``fallbacks`` with a free slot instead
+    (only Whisper when the language is left to be detected), so live captions work on a small
+    card; the session's resolved engine says which one runs.
 
     Raises:
         EngineNotOfferedError: A named kind is not offered, or cannot serve the language.
@@ -199,9 +227,19 @@ def choose_engine(requested: str, default: str, capacity: LiveCapacity, language
                 f"The engine '{requested}' cannot detect the language by itself."
             )
     open_kinds = tuple(kind for kind in capacity.offered if capacity.free(kind) >= 1)
+    fallback = next(
+        (
+            kind
+            for kind in fallbacks
+            if kind in open_kinds and (language != "auto" or kind in AUTO_LANGUAGE_KINDS)
+        ),
+        None,
+    )
     if requested != "auto":
         if requested in open_kinds:
             return requested
+        if requested == STREAMING and fallback:
+            return fallback
         raise NoFreeSlotError(
             "No live transcription slot is free. Try again shortly.",
             retry_after_s=RETRY_AFTER_S,
@@ -213,10 +251,17 @@ def choose_engine(requested: str, default: str, capacity: LiveCapacity, language
         )
     if default in open_kinds:
         return default
+    if default == STREAMING and fallback:
+        return fallback
     return open_kinds[0]
 
 
-def place(requested: str, default: str, language: str) -> tuple[LiveCapacity, str]:
+def place(
+    requested: str,
+    default: str,
+    language: str,
+    fallbacks: tuple[str, ...] = (OFFLINE_FALLBACK,),
+) -> tuple[LiveCapacity, str]:
     """The engine and the kind a new session runs on.
 
     The kind is chosen over every engine's slots of each kind (:func:`choose_engine`); the engine
@@ -226,6 +271,7 @@ def place(requested: str, default: str, language: str) -> tuple[LiveCapacity, st
         requested: ``auto`` or a kind, from the request.
         default: ``live.default_engine``.
         language: The session language, ``auto`` for "detect automatically".
+        fallbacks: The chosen offline models' kinds a streaming session without room runs on.
 
     Raises:
         EngineNotOfferedError: A named kind is offered by no engine, or cannot serve the language.
@@ -233,7 +279,7 @@ def place(requested: str, default: str, language: str) -> tuple[LiveCapacity, st
             engine cannot be asked.
     """
     engines = read_live_capacities()
-    kind = choose_engine(requested, default, merged(engines), language)
+    kind = choose_engine(requested, default, merged(engines), language, fallbacks)
     best = min(
         (e for e in engines if kind in e.offered and e.free(kind) >= 1),
         key=lambda e: (-e.free(kind), e.engine_id),

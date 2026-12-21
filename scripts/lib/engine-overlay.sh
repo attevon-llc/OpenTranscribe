@@ -169,9 +169,10 @@ engine_configure() {
 # it (engine/config/classes/light-*.toml) and its set is verified (engine-provision.json, in the
 # models directory or, for a --fresh stack, the shared cache it links), so the chosen model is the
 # one that stays loaded, and the only one a CPU engine runs. An operator's own gpu.classes win; a
-# class list that leaves the chosen model out is named. Any other model runs on demand beside the
-# slot's large-v3-turbo, and so does a model chosen in the settings: the slot follows WHISPER_MODEL
-# only. A model that is not downloaded is named with its remedy (files fail until it is). Identical
+# class list that leaves the chosen model out is named. Any other model, and a model chosen in the
+# settings, runs on demand: the engine holds one Whisper model at a time and gives the slot's back
+# while another is in use, so this mapping only decides the model the engine starts with (which a
+# 4 GB card and a CPU engine need). A model that is not downloaded is named with its remedy. Identical
 # in scripts/lib/engine-overlay.sh and opentranscribe.sh (test_engine_whisper_slot_class.py).
 # Usage: engine_whisper_slot_class <host engine models dir> [<host shared models dir>]
 engine_whisper_slot_class() {

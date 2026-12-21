@@ -125,4 +125,17 @@ impl FamilyDecoder for ParakeetDecoder {
             .hold()
             .map_err(|e| LiveError::Failed(format!("the Parakeet model cannot be held: {e}")))
     }
+
+    /// A session whose token names this model as the deployment's choice (`pm`: its id, or empty
+    /// for the engine's default, this one) has the card keep it.
+    fn open_session(
+        &self,
+        _session_uuid: &str,
+        model: Option<&str>,
+    ) -> Result<Option<ModelHold>, LiveError> {
+        if model.is_some_and(|m| m.is_empty() || m == self.model()) {
+            self.backend.keep();
+        }
+        self.hold()
+    }
 }

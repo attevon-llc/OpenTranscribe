@@ -6111,6 +6111,8 @@
   "settings.localModels.error.precision_unsupported": "Die Engine kann dieses Modell nicht mit dieser Genauigkeit ausführen.",
   "settings.localModels.status.verifying": "Dateien werden geprüft",
   "settings.localModels.activate": "Als aktiv festlegen",
+  "settings.localModels.downloadAndUse": "Herunterladen und verwenden",
+  "settings.localModels.switchKept": "{{model}} wurde nicht installiert, daher bleibt das aktive Modell unverändert.",
   "settings.localModels.progressAria": "Installationsfortschritt für {{model}}",
   "settings.localModels.ofBytes": "{{done}} von {{total}}",
   "settings.localModels.oneAtATime": "Es wird immer nur ein Modell installiert. Starten Sie das nächste, wenn dieses fertig ist, oder brechen Sie es ab.",

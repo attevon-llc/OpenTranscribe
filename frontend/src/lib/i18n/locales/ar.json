@@ -6455,6 +6455,8 @@
   "settings.localModels.error.precision_unsupported": "لا يستطيع المحرك تشغيل هذا النموذج بهذه الدقة.",
   "settings.localModels.status.verifying": "جارٍ فحص الملفات",
   "settings.localModels.activate": "تعيين كنموذج نشط",
+  "settings.localModels.downloadAndUse": "تنزيل واستخدام",
+  "settings.localModels.switchKept": "لم يُثبَّت {{model}}، لذلك لم يتغير النموذج النشط.",
   "settings.localModels.progressAria": "تقدّم تثبيت {{model}}",
   "settings.localModels.ofBytes": "{{done}} من {{total}}",
   "settings.localModels.oneAtATime": "يُثبَّت نموذج واحد في كل مرة. ابدأ التالي عند انتهاء هذا، أو ألغِه.",

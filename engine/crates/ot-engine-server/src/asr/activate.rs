@@ -7,8 +7,8 @@
 //! `load_on_demand::start`): registered lazily with the card's model registry, so its weights load
 //! on its first job under the VRAM budget, evicting idle models for the room or refusing the job
 //! with `device_bytes`, and the registry evicts it once idle. The hooks exist only on the card: the
-//! CPU backend serves the slot's model alone. A live streaming set has no hook: its slots and the
-//! live engine kinds are fixed when the live route mounts, so it is served from the next start.
+//! CPU backend serves the slot's model alone. A live streaming set has its own hook
+//! (`live_stream::StreamingHook`), added when the live route mounts.
 //!
 //! Removing a set runs the other way ([`withdraw`]): its entry is withdrawn from the list so no new
 //! job finds it, then the registry forgets the model, unloading it if it sits idle on the card. A

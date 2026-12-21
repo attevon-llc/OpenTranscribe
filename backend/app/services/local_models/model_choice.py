@@ -21,9 +21,12 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
 
-def deployment_model_name() -> str:
-    """The deployment's default local model (admin setting, then env, then built-in default)."""
-    return TranscriptionConfig._resolve_model_name()
+def deployment_model_name(db: Session | None = None) -> str:
+    """The deployment's default local model (admin setting, then env, then built-in default).
+
+    ``db`` is the caller's session when it has one; otherwise one is opened.
+    """
+    return TranscriptionConfig._resolve_model_name(db)
 
 
 def _catalog_entry(model: str) -> local_asr_catalog.LocalAsrModel:

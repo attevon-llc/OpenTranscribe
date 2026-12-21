@@ -81,6 +81,17 @@ pub struct LiveClaims {
     pub txt: Captions,
     /// Fairness key (opaque).
     pub fk: String,
+    /// The deployment's chosen offline Whisper model (an engine model id such as
+    /// `whisper-small`): live Whisper decodes and identifies on it, and the streaming model loads
+    /// only into room beside it. Absent: the engine's slot model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wm: Option<String>,
+    /// The deployment's chosen Parakeet model when the files of this session's user run on
+    /// Parakeet (ASR family `parakeet` or `auto`): its engine model id, or empty for the engine's
+    /// default Parakeet model. Like `wm` it is kept on the card beside a streaming model, and a
+    /// streaming session without room runs on it first. Absent: Whisper is the only file model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pm: Option<String>,
 }
 
 /// Why a token was refused (the socket closes 4003).

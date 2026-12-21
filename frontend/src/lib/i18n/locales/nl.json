@@ -6111,6 +6111,8 @@
   "settings.localModels.error.precision_unsupported": "De engine kan dit model niet met die precisie gebruiken.",
   "settings.localModels.status.verifying": "Bestanden controleren",
   "settings.localModels.activate": "Als actief instellen",
+  "settings.localModels.downloadAndUse": "Downloaden en gebruiken",
+  "settings.localModels.switchKept": "{{model}} is niet geïnstalleerd, dus het actieve model is niet gewijzigd.",
   "settings.localModels.progressAria": "Installatievoortgang van {{model}}",
   "settings.localModels.ofBytes": "{{done}} van {{total}}",
   "settings.localModels.oneAtATime": "Er wordt één model tegelijk geïnstalleerd. Start het volgende als dit klaar is, of annuleer het.",

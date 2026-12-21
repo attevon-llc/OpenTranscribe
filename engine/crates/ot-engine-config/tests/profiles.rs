@@ -101,53 +101,46 @@ fn an_rtx_4090_starts_on_a_derived_provisional_profile() {
 }
 
 /// The derived rule's optional leases (review plan R6): the 512 MiB PCM arena where the budget
-/// holds it beside the pinned speakrs lease and the smallest lazy Whisper lane, and the Whisper
-/// slot and the live streaming model pinned on a 24 GB class card whose budget holds every pinned
-/// lease, headroom, the arena, the live copy and the lazy Parakeet v3 once it loads. Parakeet v3
-/// stays lazy (owner ruling D-061: one offline recognition model resident). All typed provisional.
+/// holds it beside the pinned speakrs lease and the smallest lazy Whisper lane, typed provisional.
+/// No recognition model is pinned, however large the card (owner ruling 2026-12-21: the model the
+/// app chose is the one loaded, and nothing is held for nobody).
 #[test]
-fn a_derived_24_gb_card_takes_the_arena_and_pins_only_the_whisper_slot() {
+fn a_derived_24_gb_card_takes_the_arena_and_pins_no_recognition_model() {
     use ot_engine_config::Residency;
     let loaded = load_on(gpu("NVIDIA GeForce RTX 4090", 24_564, (8, 9), 128), "[]").unwrap();
     let c = &loaded.config;
     assert_eq!(c.gpu.pcm_arena_mb, 512);
     assert_eq!(c.models.parakeet_tdt_0_6b_v3.residency, Residency::Lazy);
-    assert_eq!(c.models.whisper_large_v3_turbo.residency, Residency::Pinned);
+    assert_eq!(c.models.whisper_large_v3_turbo.residency, Residency::Lazy);
     assert_eq!(c.models.parakeet_tdt_0_6b_v2.residency, Residency::Lazy);
     assert_eq!(c.live.diar.workspace_mb, 870, "the live copy fits");
-    assert_eq!(c.live.streaming.residency, Residency::Pinned);
+    assert_eq!(c.live.streaming.residency, Residency::Lazy);
+    assert_eq!(
+        c.gpu.class_sources.get("gpu.pcm_arena_mb"),
+        Some(&ValueSource::Provisional)
+    );
     for key in [
-        "gpu.pcm_arena_mb",
         "live.streaming.residency",
         "models.whisper-large-v3-turbo.residency",
+        "models.parakeet-tdt-0_6b-v3.residency",
     ] {
-        assert_eq!(
-            c.gpu.class_sources.get(key),
-            Some(&ValueSource::Provisional),
-            "{key}"
-        );
+        assert!(!c.gpu.class_sources.contains_key(key), "{key}");
     }
-    assert!(
-        !c.gpu
-            .class_sources
-            .contains_key("models.parakeet-tdt-0_6b-v3.residency")
-    );
-    // 928 headroom + 512 arena + (33 + 3791) speakrs + (181 + 559) gender + 903 live copy + 2852
-    // Whisper + 60 live reserve (4 sessions x 15 MiB) + 2358 streaming model. The lazy Parakeet
-    // v3 (1200 + 2580 MiB) is not committed.
+    // 928 headroom + 512 arena + (33 + 3791) speakrs + (181 + 559) gender + 903 live copy + 60
+    // live reserve (4 sessions x 15 MiB). Whisper, Parakeet and the streaming model are lazy.
     assert_eq!(
         loaded.budget.committed_mb,
-        Some(928 + 512 + 3824 + 740 + 903 + 2852 + 60 + 2358)
+        Some(928 + 512 + 3824 + 740 + 903 + 60)
     );
 }
 
-/// Owner ruling D-061 (2026-12-21): only one offline recognition model is resident. Every shipped
-/// profile and the profile derived for a 24 GB and an 80 GB card pin at most one of them, and
-/// where one is pinned it is the Whisper slot: every job reads it (language identification
-/// before a Parakeet route, translation, the languages Parakeet lacks), Parakeet only some. The
-/// other models load on their first job and are evicted when idle.
+/// Owner ruling 2026-12-21 (replaces D-061's pinned Whisper slot): no recognition model is
+/// pinned on any shipped profile or on the profile derived for a 24 GB and an 80 GB card. The
+/// Whisper model the app chose loads on its first job and stays while it is chosen (the registry's
+/// exclusive Whisper group); Parakeet and the streaming model load on use and are evicted when
+/// idle. Only the diarization and gender models are pinned.
 #[test]
-fn every_profile_pins_at_most_one_offline_asr_model_and_it_is_the_whisper_slot() {
+fn no_profile_pins_a_recognition_model() {
     use ot_engine_config::Residency;
     let mut configs: Vec<(String, ot_engine_config::EngineConfig)> = known_profiles()
         .into_iter()
@@ -161,7 +154,6 @@ fn every_profile_pins_at_most_one_offline_asr_model_and_it_is_the_whisper_slot()
         configs.push((loaded.profile, loaded.config));
     }
     for (name, c) in configs {
-        let whisper = c.models.whisper_large_v3_turbo.native.model.as_str();
         let pinned: Vec<&str> = c
             .models
             .placements()
@@ -171,10 +163,8 @@ fn every_profile_pins_at_most_one_offline_asr_model_and_it_is_the_whisper_slot()
             })
             .map(|(id, _, _)| id)
             .collect();
-        assert!(
-            pinned.is_empty() || pinned == [whisper],
-            "{name} pins {pinned:?}: only the Whisper slot may be resident"
-        );
+        assert!(pinned.is_empty(), "{name} pins {pinned:?}");
+        assert_eq!(c.live.streaming.residency, Residency::Lazy, "{name}");
     }
 }
 
@@ -459,35 +449,35 @@ fn every_shipped_profile_starts_with_nothing_pending() {
     }
 }
 
-/// The owner's rule (2026-12-13): the live streaming model (2358 MiB) is pinned resident on the
-/// profiles of 24 GB and up and lazy below, so a first session on a big card never waits for the
-/// load. Each profile's committed sum is asserted, so a lease moving shows here. On the 24 GB and
-/// up profiles the sum is the small cards' 6967 plus the pinned Whisper slot (2852 MiB; the
-/// A6000's speakrs workspace is 9 MiB larger), then the streaming model; Parakeet v3 is lazy
-/// (owner ruling D-061), so its 3780 MiB is not committed.
+/// The owner's rule (2026-12-21, which replaces the 2026-12-13 pin): two recognition models are
+/// never held for nobody, so the live streaming model (2358 MiB) is lazy on every profile. It
+/// loads on the first live session (about 1.1 s on the 3080 Ti) and is given back once idle; while
+/// a session runs beside file jobs both are loaded. Each profile's committed sum is asserted, so a
+/// lease moving shows here: the pinned speakrs lease, the gender classifier, headroom, the arena,
+/// the live diarizer's copy and the live reserve, the same 6967 MiB on every card (the A6000's
+/// speakrs workspace is 9 MiB larger). No Whisper, Parakeet or streaming lease is committed.
 #[test]
-fn the_streaming_model_is_pinned_from_24_gb_up_and_lazy_below() {
-    use ot_engine_config::Residency::{Lazy, Pinned};
-    // (profile, residency, committed MiB, budget MiB)
-    for (name, want, committed, budget) in [
-        ("rtx3080ti-12g", Lazy, 6967, 11_908),
-        ("t4-16g", Lazy, 6967, 14_885),
-        ("a10g-24g", Pinned, 9_819 + 2358, 22_028),
-        ("l4-24g", Pinned, 9_819 + 2358, 22_321),
-        ("a6000-48g", Pinned, 9_828 + 2358, 47_620),
+fn the_streaming_model_is_lazy_on_every_profile() {
+    use ot_engine_config::Residency::Lazy;
+    // (profile, committed MiB, budget MiB)
+    for (name, committed, budget) in [
+        ("rtx3080ti-12g", 6967, 11_908),
+        ("t4-16g", 6967, 14_885),
+        ("a10g-24g", 6967, 22_028),
+        ("l4-24g", 6967, 22_321),
+        ("a6000-48g", 6976, 47_620),
     ] {
         let loaded = shipped(name).unwrap();
-        assert_eq!(loaded.config.live.streaming.residency, want, "{name}");
+        assert_eq!(loaded.config.live.streaming.residency, Lazy, "{name}");
         assert_eq!(loaded.config.live.streaming.weights_mb, 2358, "{name}");
         assert_eq!(loaded.budget.committed_mb, Some(committed), "{name}");
         assert_eq!(loaded.budget.budget_mb, Some(budget), "{name}");
-        assert_eq!(
-            loaded
+        assert!(
+            !loaded
                 .config
                 .gpu
                 .class_sources
                 .contains_key("live.streaming.residency"),
-            want == Pinned,
             "{name}"
         );
     }

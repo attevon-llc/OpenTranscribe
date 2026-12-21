@@ -118,8 +118,8 @@ pub(crate) struct LiveMount {
     /// Keeps the voiceprint indexes true to the API; `None` when no diarization model is loaded
     /// (without its embedding space there is nothing to match against).
     voiceprints: Option<Arc<IndexSync>>,
-    /// The model set the streaming engine serves, when it runs.
-    streaming_set: LiveStreamingSet,
+    /// The streaming engine's sets, when it runs: they grow when the model library installs one.
+    streaming: Option<crate::live_stream::StreamingSets>,
 }
 
 /// What a live mount reads from the rest of the server.
@@ -215,12 +215,19 @@ fn build(
             ident: voiceprints.as_ref().map(|(_, matcher)| Arc::clone(matcher)),
         },
     );
-    let streaming = parts
-        .asr
-        .iter()
-        .any(|a| a.kind() == LiveEngineKind::NvidiaStreaming);
-    let counts = slot_counts(cfg, streaming);
+    let streaming = parts.asr.iter().find_map(|a| {
+        a.as_any()
+            .and_then(|any| any.downcast_ref::<crate::live_stream::StreamingSets>())
+            .cloned()
+    });
+    let counts = slot_counts(cfg, streaming.is_some());
     let slots = SlotTable::new(counts, idle);
+    // A kind whose model has no room now offers no slot, so the API places the session on the
+    // offline model (re-decode) instead of making it wait for room.
+    for asr in &parts.asr {
+        let asr = Arc::clone(asr);
+        slots.gate(asr.kind(), move || asr.has_room());
+    }
     let cap = card.map(|c| {
         // The card opened with the configured reserve; the slots served may be fewer.
         c.governor
@@ -261,9 +268,7 @@ fn build(
         redis,
         cap,
         voiceprints: voiceprints.map(|(sync, _)| sync),
-        // The set the streaming engine runs on: the configured one, or the one installed instead.
-        streaming_set: crate::live_stream::served(config)
-            .map_or(config.live.streaming.set, |s| s.set),
+        streaming,
     })
 }
 
@@ -289,19 +294,27 @@ const fn feature(kind: LiveEngineKind) -> &'static str {
 }
 
 /// Advertised beside `live.nvidia_streaming` while the streaming engine serves the multilingual
-/// set (`live.streaming.set`): the API lists that engine's languages from it.
+/// set: the API lists that engine's languages from it.
 const MULTILINGUAL_STREAMING: &str = "live.nvidia_streaming.multilingual";
+/// Advertised beside `live.nvidia_streaming` while the streaming engine serves the English set,
+/// with or without the multilingual one: the model library says which models serve.
+const ENGLISH_STREAMING: &str = "live.nvidia_streaming.english";
 
-/// The features of the live engine `kinds` served, with the streaming one on `set`.
+/// The features of the live engine `kinds` served, with the streaming one on `sets`.
 fn advertised(
     kinds: impl IntoIterator<Item = LiveEngineKind>,
-    set: LiveStreamingSet,
+    sets: &[LiveStreamingSet],
 ) -> Vec<&'static str> {
     let mut features = Vec::new();
     for kind in kinds {
         features.push(feature(kind));
-        if kind == LiveEngineKind::NvidiaStreaming && set == LiveStreamingSet::Nemotron35 {
-            features.push(MULTILINGUAL_STREAMING);
+        if kind == LiveEngineKind::NvidiaStreaming {
+            if sets.contains(&LiveStreamingSet::Nemotron35) {
+                features.push(MULTILINGUAL_STREAMING);
+            }
+            if sets.contains(&LiveStreamingSet::NemotronEn) {
+                features.push(ENGLISH_STREAMING);
+            }
         }
     }
     features
@@ -312,14 +325,36 @@ impl LiveMount {
     /// [`MULTILINGUAL_STREAMING`] with a streaming engine on the multilingual set. The API offers
     /// only these, so it never mints a token for a kind this engine cannot serve.
     pub(crate) fn features(&self) -> Vec<&'static str> {
-        let kinds = self
-            .svc
-            .parts
-            .asr
-            .iter()
-            .map(|a| a.kind())
-            .filter(|k| self.svc.slots.capacity(*k) > 0);
-        advertised(kinds, self.streaming_set)
+        self.feature_source()()
+    }
+
+    /// [`Self::features`] as the engine asks it at every capacity read: a streaming set installed
+    /// while the engine runs is advertised at once, and the streaming kind only while a set is
+    /// served.
+    pub(crate) fn feature_source(&self) -> crate::state::LiveFeatures {
+        let (svc, streaming) = (Arc::clone(&self.svc), self.streaming.clone());
+        Arc::new(move || {
+            let sets = streaming
+                .as_ref()
+                .map(crate::live_stream::StreamingSets::sets)
+                .unwrap_or_default();
+            let kinds = svc
+                .parts
+                .asr
+                .iter()
+                .map(|a| a.kind())
+                .filter(|k| svc.slots.capacity(*k) > 0)
+                .filter(|k| *k != LiveEngineKind::NvidiaStreaming || !sets.is_empty());
+            advertised(kinds, &sets)
+        })
+    }
+
+    /// The installer's hook that serves a streaming set installed while the engine runs.
+    pub(crate) fn streaming_hook(&self) -> Option<Arc<dyn crate::models::install::Activate>> {
+        self.streaming.clone().map(|s| {
+            Arc::new(crate::live_stream::StreamingHook(s))
+                as Arc<dyn crate::models::install::Activate>
+        })
     }
 
     /// Runs the background work until `stop`: the revocation subscriber, key reloads every
@@ -567,6 +602,7 @@ mod tests {
             );
         }
         assert!(ot_engine_proto::FEATURES.contains(&MULTILINGUAL_STREAMING));
+        assert!(ot_engine_proto::FEATURES.contains(&ENGLISH_STREAMING));
     }
 
     /// The API lists the streaming engine's languages from what the engine advertises: the
@@ -578,7 +614,7 @@ mod tests {
         use ot_engine_config::LiveStreamingSet::{Nemotron35, NemotronEn};
 
         assert_eq!(
-            advertised([NvidiaStreaming, Parakeet], Nemotron35),
+            advertised([NvidiaStreaming, Parakeet], &[Nemotron35]),
             [
                 "live.nvidia_streaming",
                 MULTILINGUAL_STREAMING,
@@ -586,10 +622,19 @@ mod tests {
             ]
         );
         assert_eq!(
-            advertised([NvidiaStreaming, Parakeet], NemotronEn),
-            ["live.nvidia_streaming", "live.parakeet"]
+            advertised([NvidiaStreaming, Parakeet], &[NemotronEn]),
+            ["live.nvidia_streaming", ENGLISH_STREAMING, "live.parakeet"]
         );
-        assert_eq!(advertised([Parakeet], Nemotron35), ["live.parakeet"]);
+        // Both installed: English by default, the multilingual set for the other languages.
+        assert_eq!(
+            advertised([NvidiaStreaming], &[NemotronEn, Nemotron35]),
+            [
+                "live.nvidia_streaming",
+                MULTILINGUAL_STREAMING,
+                ENGLISH_STREAMING
+            ]
+        );
+        assert_eq!(advertised([Parakeet], &[Nemotron35]), ["live.parakeet"]);
     }
 
     #[test]

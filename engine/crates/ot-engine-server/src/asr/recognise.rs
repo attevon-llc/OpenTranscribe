@@ -151,6 +151,9 @@ pub(crate) struct Accepted {
     whisper_on: Option<usize>,
     /// `AsrOptions.align_languages`: the languages whose words are re-timed when served.
     align_languages: Vec<String>,
+    /// `AsrOptions.deployment_choice`: the model the route settles on is the deployment's
+    /// choice, which the card keeps when idle.
+    deployment_choice: bool,
     /// The VAD scan the ingest started while the recording was decoding, when it did.
     pub(crate) scan: Option<PlannedScan>,
 }
@@ -294,20 +297,60 @@ impl Recogniser {
     #[must_use]
     pub(crate) fn live_sources(&self) -> Vec<crate::live_asr::LiveAsrSource> {
         let parakeet = self.parakeet.first().map(|m| Arc::clone(&m.backend));
-        std::iter::once(Arc::clone(&self.backend))
-            .chain(parakeet)
-            .map(|backend| crate::live_asr::LiveAsrSource {
+        std::iter::once((Arc::clone(&self.backend), Some(self.live_whisper())))
+            .chain(parakeet.map(|p| (p, None)))
+            .map(|(backend, whisper)| crate::live_asr::LiveAsrSource {
                 backend,
                 identifier: Arc::clone(&self.lid),
                 vad: Arc::clone(&self.vad),
+                whisper,
             })
             .collect()
+    }
+
+    /// The Whisper model a live session decodes and identifies on, for the model it names (the
+    /// deployment's chosen offline model, the token's `wm`): that model, the slot's or one served
+    /// on demand; the slot's for a session that names none or a model the engine does not serve
+    /// (logged). Live captions so run on the model the app chose, with no restart, and a file that
+    /// asks for another model by name does not move them.
+    #[must_use]
+    pub(crate) fn live_whisper(&self) -> ot_engine_live::asr::whisper::WhisperPick {
+        let (slot, lid, on_demand) = (
+            Arc::clone(&self.backend),
+            Arc::clone(&self.lid),
+            Arc::clone(&self.on_demand),
+        );
+        Arc::new(move |name: Option<&str>| {
+            let named = name.filter(|n| *n != slot.descriptor().engine_id);
+            let served = named
+                .and_then(|n| on_demand.position(|m| m.engine_id() == n))
+                .and_then(|i| on_demand.get(i));
+            match (named, served) {
+                (_, Some(m)) => (Arc::clone(&m.backend), Arc::clone(m.identifier())),
+                (Some(n), None) => {
+                    tracing::warn!(model = n, slot = %slot.descriptor().engine_id, "a live session names a Whisper model the engine does not serve; it runs on the slot's");
+                    (Arc::clone(&slot), Arc::clone(&lid))
+                }
+                (None, None) => (Arc::clone(&slot), Arc::clone(&lid)),
+            }
+        })
     }
 
     /// The Whisper model.
     #[must_use]
     pub(crate) fn descriptor(&self) -> &ModelDescriptor {
         self.backend.descriptor()
+    }
+
+    /// The model a route settled on is the deployment's choice: the card keeps it when idle
+    /// (`AsrBackend::keep`), one per family; a model a file named never reaches here.
+    fn keep(&self, target: Target) -> Result<(), EngineError> {
+        match target {
+            Target::Whisper => self.backend.keep(),
+            Target::WhisperOn(index) => self.on_demand_model(index)?.backend.keep(),
+            Target::Parakeet(index) => self.parakeet_model(index)?.backend.keep(),
+        }
+        Ok(())
     }
 
     /// Whether the model a route settled on biases decoding with hotwords.
@@ -392,6 +435,7 @@ impl Recogniser {
             first,
             whisper_on,
             align_languages: req.align_languages.clone(),
+            deployment_choice: req.deployment_choice,
             scan: None,
         })
     }
@@ -431,6 +475,7 @@ impl Recogniser {
             first,
             whisper_on,
             scan,
+            deployment_choice,
             ..
         } = job;
         let mut plan = match scan {
@@ -444,7 +489,7 @@ impl Recogniser {
             decoding,
         };
         match self
-            .recognise(run, want, (first, whisper_on), &mut plan)
+            .recognise(run, want, (first, whisper_on, deployment_choice), &mut plan)
             .await
         {
             Ok(transcript) => {
@@ -464,12 +509,13 @@ impl Recogniser {
     }
 
     /// The route, then the transcript of the model it settled on: a route to Whisper runs the
-    /// on-demand model the request chose (`whisper_on`) when it chose one.
+    /// on-demand model the request chose (`whisper_on`) when it chose one. For a job that runs the
+    /// deployment's choice (`deployment_choice`) that model is the one the card keeps.
     async fn recognise(
         &self,
         run: Run,
         want: Want,
-        (first, whisper_on): (First, Option<usize>),
+        (first, whisper_on, deployment_choice): (First, Option<usize>, bool),
         plan: &mut PlanStream,
     ) -> Result<Transcript, EngineError> {
         let hotwords = want.hotwords;
@@ -496,6 +542,9 @@ impl Recogniser {
             },
             _ => run,
         };
+        if deployment_choice {
+            self.keep(target)?;
+        }
         let boosts = self.boosts_vocabulary(target)?;
         let mut transcript = match target {
             Target::Whisper => self.whisper(run, plan, verdict).await?,

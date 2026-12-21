@@ -6,7 +6,9 @@ use std::sync::Arc;
 
 use ot_engine_gpu::batcher::BatcherCore;
 use ot_engine_gpu::runner::ModelRunner;
-use ot_engine_gpu::{ClassCap, ModelId, ModelRegistry, ModelSpec, Residency, SystemClock};
+use ot_engine_gpu::{
+    ClassCap, Group, Keep, ModelId, ModelRegistry, ModelSpec, Residency, SystemClock,
+};
 
 use super::device::{self, Setup, WhisperDevice};
 use super::exec::{Kind, OnFault, Work};
@@ -15,6 +17,10 @@ use super::proxy::{Proxy, Residence};
 use super::resident::{Device, DeviceLink, DeviceThread, LOAD_POLL, LOAD_TIMEOUT};
 use super::{NativeConfig, NativeResidence};
 use crate::error::AsrError;
+
+/// The registry's exclusive group of the Whisper models ([`ModelRegistry::register_exclusive`]):
+/// the deployment's chosen model is the one the idle reaper keeps ([`Keep::Chosen`]).
+pub const WHISPER_GROUP: Group = Group::new("whisper", Keep::Chosen);
 
 /// A started backend's threads.
 pub(super) struct Launched {
@@ -106,8 +112,11 @@ fn place(
         residency: *residency,
         loader: Arc::new(WhisperLoader::new(Arc::clone(link), sizing)),
     };
+    // Every Whisper model on the card is one exclusive group: the model a job asks for is the
+    // one that stays loaded, and the one before is given back once idle (the app's model choice
+    // takes effect without a restart).
     registry
-        .register_as(spec, *class)
+        .register_exclusive(spec, *class, WHISPER_GROUP)
         .map_err(|e| AsrError::Backend(e.to_string()))?;
     let mut room = 1;
     if *residency == Residency::Pinned {

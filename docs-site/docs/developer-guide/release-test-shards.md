@@ -13,17 +13,17 @@ its slot count (`scripts/lib/gpu-slots.sh`), or an explicit `OT_TEST_SHARD_CARDS
 `OT_TEST_SHARD_KINDS`, below). Too few slots is exit 3.
 
 A slot is what one engine needs on that card's class (header of `scripts/lib/gpu_slots.py`). An
-`own` slot runs the engine profile the card picks: 16384 MiB on a card of 20 GiB or more (the
-pinned profile commits 12186 MB, 15966 MB once its lazy Parakeet v3 loads), 12720 MiB on a smaller
+`own` slot runs the engine profile the card picks: 16384 MiB on a card of 20 GiB or more (its
+profile commits 6976 MB at start, 15966 MB with Whisper, Parakeet v3 and the streaming model loaded), 12720 MiB on a smaller
 one. A 48 GB card also has a `lazy` slot in what its own slots leave: 49140 - 1024 reserved - 2 x
-16384 = 15348 MiB holds one 12720 MiB stack. So the A6000 holds two pinned stacks and a lazy third, the 12 GB card one, and one card of
+16384 = 15348 MiB holds one 12720 MiB stack. So the A6000 holds two own stacks and a lazy third, the 12 GB card one, and one card of
 each gives four slots: `OT_TEST_SHARDS=4` runs, and the pipeline's sharded leg runs 4 shards (2 when
 only three slots are free of foreign use; the 2-shard plan still runs every test).
 
 An own slot's stack gets no engine VRAM budget from its caller. Each engine takes the budget of its
 card's profile, and its governor takes off what the other stacks on that card hold. The lazy slot's
 stack runs the shipped `rtx3080ti-12g` profile (nothing pinned, kernel tier sm86 like the A6000),
-and `gpu_slots.py slot-env` gives it two overrides, so its governor does not count its two pinned
+and `gpu_slots.py slot-env` gives it two overrides, so its governor does not count its two own
 neighbours against its 12 GB budget:
 
 | Variable | A6000 value | Why |

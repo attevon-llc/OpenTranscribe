@@ -6,8 +6,10 @@ through ``licence_acceptance``, whose record file the engine reads), whether tha
 record, whether the engine has the set installed, and which model the engine serves live sessions
 on now. An engine
 advertises ``live.nvidia_streaming`` only for a set that is accepted, pulled, converted and
-verified, with ``live.nvidia_streaming.multilingual`` when the set is the multilingual one
-(``engine_pick``), so "serving" is read from there and never guessed.
+verified, with ``live.nvidia_streaming.multilingual`` and ``live.nvidia_streaming.english`` for the
+sets it serves (both when both are installed: English sessions on the English model, the other
+languages on the multilingual one; ``engine_pick``), so "serving" is read from there and never
+guessed.
 """
 
 from __future__ import annotations
@@ -31,7 +33,7 @@ def _served_sets() -> tuple[bool, bool] | None:
         return None
     streaming = [e for e in engines if "nvidia_streaming" in e.offered]
     return (
-        any(not e.streaming_multilingual for e in streaming),
+        any(e.streaming_english or not e.streaming_multilingual for e in streaming),
         any(e.streaming_multilingual for e in streaming),
     )
 

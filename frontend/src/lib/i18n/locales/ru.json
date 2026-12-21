@@ -6276,6 +6276,8 @@
   "settings.localModels.error.precision_unsupported": "Движок не может запускать эту модель с такой точностью.",
   "settings.localModels.status.verifying": "Проверка файлов",
   "settings.localModels.activate": "Сделать активной",
+  "settings.localModels.downloadAndUse": "Скачать и использовать",
+  "settings.localModels.switchKept": "{{model}} не был установлен, поэтому активная модель не изменилась.",
   "settings.localModels.progressAria": "Ход установки {{model}}",
   "settings.localModels.ofBytes": "{{done}} из {{total}}",
   "settings.localModels.oneAtATime": "Модели устанавливаются по одной. Запустите следующую, когда эта завершится, или отмените её.",

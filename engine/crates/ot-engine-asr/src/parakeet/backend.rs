@@ -28,8 +28,8 @@ use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_gpu::batcher::{BatcherConfig, BatcherCore};
 use ot_engine_gpu::runner::ModelRunner;
 use ot_engine_gpu::{
-    ClassCap, Lease, LoadError, LoadedModel, ModelId, ModelLoader, ModelRegistry, ModelSpec,
-    Residency, SystemClock,
+    ClassCap, Group, Keep, Lease, LoadError, LoadedModel, ModelId, ModelLoader, ModelRegistry,
+    ModelSpec, Residency, SystemClock,
 };
 
 use crate::PcmRead;
@@ -164,12 +164,21 @@ impl ParakeetBackend {
             factory,
             resident_bytes: (config.weights_mb + u64::from(config.scheduler.cache_budget_mb)) * MIB,
         };
+        // The Parakeet models are one exclusive group of recognition models: one on the card at a
+        // time, and they yield first to every other model. On a Parakeet deployment the chosen one
+        // is kept when idle and a streaming model never takes its room; until the deployment names
+        // it (a job on its choice, a live token), the idle reaper gives it back like any lazy model
+        // (`ModelRegistry::register_exclusive`, `Keep::Chosen`).
         registry
-            .register(ModelSpec {
-                id: model.clone(),
-                residency,
-                loader: Arc::new(loader),
-            })
+            .register_exclusive(
+                ModelSpec {
+                    id: model.clone(),
+                    residency,
+                    loader: Arc::new(loader),
+                },
+                ot_engine_core::Class::Bulk,
+                Group::new("parakeet", Keep::Chosen),
+            )
             .map_err(|e| AsrError::Backend(e.to_string()))?;
         let feed = Arc::new(Feed::new(
             registry.clone(),
@@ -345,6 +354,11 @@ impl AsrBackend for ParakeetBackend {
             .work(model)
             .map_err(|e| AsrError::Backend(e.to_string()))?;
         Ok(Some(Box::new(work)))
+    }
+
+    fn keep(&self) {
+        let (registry, model) = &self.place;
+        registry.keep(model);
     }
 
     fn planner(&self, opts: &AsrOptions) -> Box<dyn WindowPlanner> {

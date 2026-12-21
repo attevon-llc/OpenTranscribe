@@ -2,21 +2,20 @@
 //! Whisper model): the options each window's job carries (language, prompt), the language lock
 //! per session, and how a batch maps back to its windows.
 
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use ot_engine_asr::testing::{FakeBackend, fake_descriptor, job_ctx_for, word_per_second};
+use ot_engine_asr::testing::{FakeBackend, fake_descriptor, word_per_second};
 use ot_engine_asr::{
     AlignAttRequest, AsrBackend, AsrCapabilities, AsrError, AsrOptions, Family, LanguageIdentifier,
     LanguageScore, ModelDescriptor, PcmSource, Submission, WindowPlanner, WindowSpec,
 };
-use ot_engine_core::{Class, FairnessKey, JobCtx};
-use ot_engine_live::asr::backend_windows::JobSource;
+use ot_engine_core::JobCtx;
 use ot_engine_live::asr::decoder::{DecodeRequest, FamilyDecoder};
 use ot_engine_live::asr::whisper::{LanguageLock, MAX_PROMPT_CHARS, WhisperDecoder};
 use ot_engine_live::error::LiveError;
-use tokio_util::sync::CancellationToken;
+
+use crate::common::live_jobs;
 
 /// The fake backend, remembering the options of every job it was given.
 struct Recording {
@@ -34,6 +33,9 @@ impl AsrBackend for Recording {
     }
     fn planner(&self, opts: &AsrOptions) -> Box<dyn WindowPlanner> {
         self.inner.planner(opts)
+    }
+    fn keep(&self) {
+        self.inner.keep();
     }
     fn submit(
         &self,
@@ -83,32 +85,25 @@ struct Rig {
     identifier: Arc<Identifier>,
 }
 
-fn rig_of(family: Family) -> Result<Rig, LiveError> {
-    let backend = Arc::new(Recording {
+/// A recording fake backend described by `descriptor`.
+fn recording(descriptor: ModelDescriptor) -> Arc<Recording> {
+    Arc::new(Recording {
         inner: FakeBackend::new(Arc::new(word_per_second), 8, Duration::ZERO),
-        descriptor: ModelDescriptor {
-            family,
-            ..fake_descriptor()
-        },
+        descriptor,
         seen: Mutex::default(),
+    })
+}
+
+fn rig_of(family: Family) -> Result<Rig, LiveError> {
+    let backend = recording(ModelDescriptor {
+        family,
+        ..fake_descriptor()
     });
     let identifier = Arc::new(Identifier::default());
-    let next = AtomicU64::new(1);
-    let jobs: JobSource = Arc::new(move |_seconds| {
-        let id = u128::from(next.fetch_add(1, Ordering::Relaxed));
-        job_ctx_for(
-            id,
-            Class::Live,
-            FairnessKey::default(),
-            CancellationToken::new(),
-        )
-        .map(|(ctx, _permit)| ctx)
-        .map_err(|e| LiveError::Failed(format!("{e:?}")))
-    });
     let decoder = WhisperDecoder::new(
         Arc::clone(&backend) as Arc<dyn AsrBackend>,
         Arc::clone(&identifier) as Arc<dyn LanguageIdentifier>,
-        jobs,
+        live_jobs(),
         4,
         LanguageLock::after_voiced(1.0),
     )?;
@@ -330,4 +325,67 @@ fn a_batch_comes_back_in_order_one_answer_per_window() {
     assert_eq!(langs.len(), 3);
     assert!(langs.contains(&"en".to_owned()) && langs.contains(&"de".to_owned()));
     assert_eq!(r.decoder.max_batch(), 4);
+}
+
+/// A session decodes and identifies on the model it names (the token's `wm`, the deployment's
+/// chosen offline model), holds that model, and reports it; a session that names none runs on
+/// the decoder's own. Two sessions in one batch each run on their own model.
+#[test]
+fn a_session_runs_on_the_model_it_names_and_reports_it() {
+    let slot = rig();
+    let other = recording(ModelDescriptor {
+        engine_id: "whisper-other".into(),
+        ..fake_descriptor()
+    });
+    let other_lid = Arc::new(Identifier::default());
+    let (b, l) = (Arc::clone(&slot.backend), Arc::clone(&slot.identifier));
+    let (ob, ol) = (Arc::clone(&other), Arc::clone(&other_lid));
+    let pick: ot_engine_live::asr::whisper::WhisperPick = Arc::new(
+        move |name: Option<&str>| -> (Arc<dyn AsrBackend>, Arc<dyn LanguageIdentifier>) {
+            if name == Some("whisper-other") {
+                (ob.clone(), ol.clone())
+            } else {
+                (b.clone(), l.clone())
+            }
+        },
+    );
+    let decoder =
+        WhisperDecoder::following(pick, live_jobs(), 4, LanguageLock::after_voiced(1.0)).unwrap();
+    let slot_id = fake_descriptor().engine_id;
+    assert_eq!(
+        decoder.session_model(Some("whisper-other")),
+        "whisper-other"
+    );
+    assert_eq!(decoder.session_model(None), slot_id);
+    drop(
+        decoder
+            .open_session("chosen", Some("whisper-other"))
+            .unwrap(),
+    );
+    drop(decoder.open_session("plain", None).unwrap());
+    let audio = vec![0_i16; 32_000];
+    let out = decoder.decode(&[
+        request("chosen", "auto", &audio, ""),
+        request("plain", "en", &audio, ""),
+    ]);
+    assert!(out.iter().all(Result::is_ok), "{out:?}");
+    assert_eq!(
+        other.seen.lock().unwrap().len(),
+        1,
+        "the named model decoded its window"
+    );
+    assert_eq!(
+        slot.seen().len(),
+        1,
+        "the session that named none ran on the decoder's own"
+    );
+    assert_eq!(
+        other_lid.asked.lock().unwrap().len(),
+        1,
+        "identified on the named model"
+    );
+    assert_eq!(slot.identified(), 0);
+    // The token names the deployment's choice: the card keeps that model, not the one a session
+    // that names none runs on.
+    assert_eq!((other.inner.kept(), slot.backend.inner.kept()), (1, 0));
 }

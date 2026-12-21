@@ -122,6 +122,7 @@ async fn serve_live_with(
         )),
         identifier: Arc::new(NoIdentification),
         vad: Arc::new(VadPool::new(Box::new(Silero(AtomicUsize::new(vad_models))), 4).unwrap()),
+        whisper: None,
     };
     let engine = common::start_with(s, move |c: &mut Components| {
         c.live_asr.push(source);
@@ -165,6 +166,8 @@ fn claims(engine_name: &str) -> LiveClaims {
         idp: IdentityDisplay::SuggestionOnly,
         txt: Captions::Live,
         fk: "fk".to_owned(),
+        wm: None,
+        pm: None,
     }
 }
 

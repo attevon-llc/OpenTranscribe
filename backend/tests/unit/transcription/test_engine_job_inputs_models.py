@@ -75,3 +75,14 @@ def test_the_request_carries_what_asr_models_decides(no_database, family):
 def test_a_whisper_job_never_reroutes_its_chosen_size(no_database):
     inputs = engine_task._job_inputs(CTX, {}, EngineRoute(family="whisper"))
     assert (inputs.model, inputs.allow_reroute) == ("whisper-small", False)
+
+
+def test_only_a_job_on_the_deployments_choice_says_so(no_database):
+    """``deployment_choice`` marks the model the engine keeps loaded: a job that runs the
+    deployment's model says so, a model named for the file never does."""
+    default = engine_task._job_inputs(CTX, {}, EngineRoute(family="whisper"))
+    named = engine_task._job_inputs(
+        CTX, {"whisper_model": "medium"}, EngineRoute(family="whisper", explicit_model=True)
+    )
+    assert default.deployment_choice is True
+    assert named.deployment_choice is False

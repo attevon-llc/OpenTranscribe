@@ -6,6 +6,7 @@ carries: model, language, VAD, accuracy, speaker range and privacy switches.
 
 import logging
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 from typing import Any
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -14,6 +15,9 @@ from app.core.config import settings
 from app.core.env import env_bool
 from app.core.env import env_float
 from app.core.env import env_int
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
@@ -86,8 +90,12 @@ class TranscriptionConfig:
         return config
 
     @classmethod
-    def _resolve_model_name(cls) -> str:
+    def _resolve_model_name(cls, db: "Session | None" = None) -> str:
         """Resolve the deployment's Whisper model name: DB -> env -> default.
+
+        ``db`` is read when given (a request's own session, which sees its uncommitted writes), in
+        a savepoint so a failed read leaves its transaction usable; otherwise a session of its own
+        is opened.
 
         Resolution order:
         1. SystemSettings DB key ``asr.local_model`` (admin-set)
@@ -104,10 +112,18 @@ class TranscriptionConfig:
             from app.db.session_utils import session_scope
             from app.services.system.system_setting_queries import find_system_setting
 
-            with session_scope() as db:
-                setting = find_system_setting(db, "asr.local_model")
-                if setting and setting.value:
-                    raw = str(setting.value)
+            # On the caller's session the read runs in a savepoint: a failed read rolls back to it,
+            # not the caller's transaction, which a later commit (the live token's) still needs.
+            if db is not None:
+                with db.begin_nested():
+                    setting = find_system_setting(db, "asr.local_model")
+                    stored = setting.value if setting else None
+            else:
+                with session_scope() as session:
+                    setting = find_system_setting(session, "asr.local_model")
+                    stored = setting.value if setting else None
+            if stored:
+                raw = str(stored)
         except SQLAlchemyError:
             # DB not available (e.g., during testing) — fall back to env
             logger.debug("Could not read asr.local_model from DB, using env var", exc_info=True)

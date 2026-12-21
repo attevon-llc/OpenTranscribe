@@ -6025,6 +6025,8 @@
   "settings.localModels.error.precision_unsupported": "引擎无法以该精度运行此模型。",
   "settings.localModels.status.verifying": "正在检查文件",
   "settings.localModels.activate": "设为当前",
+  "settings.localModels.downloadAndUse": "下载并使用",
+  "settings.localModels.switchKept": "{{model}} 未能安装，因此当前使用的模型没有改变。",
   "settings.localModels.progressAria": "{{model}} 的安装进度",
   "settings.localModels.ofBytes": "{{done}} / {{total}}",
   "settings.localModels.oneAtATime": "一次只安装一个模型。请等当前安装完成后再开始下一个，或将其取消。",

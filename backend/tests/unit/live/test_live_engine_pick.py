@@ -76,6 +76,47 @@ def test_auto_skips_a_full_kind_even_when_it_is_the_operator_default(monkeypatch
     assert engine_pick.choose_engine("auto", "parakeet", capacity, "en") == "whisper"
 
 
+def test_streaming_without_room_runs_on_the_offline_whisper_model(monkeypatch) -> None:
+    """No room for the streaming model (its slots read 0): captions re-decode on Whisper.
+
+    Whether the operator's default or the user's own choice named streaming, the session runs on
+    the offline model the app chose rather than failing or going to Parakeet first.
+    """
+    capacity = _capacity(monkeypatch, nvidia_streaming=0, parakeet=1, whisper=1)
+
+    assert engine_pick.choose_engine("auto", "nvidia_streaming", capacity, "en") == "whisper"
+    assert engine_pick.choose_engine("nvidia_streaming", "auto", capacity, "en") == "whisper"
+
+
+def test_on_a_parakeet_deployment_streaming_without_room_runs_on_parakeet(monkeypatch) -> None:
+    """The chosen offline model is Parakeet: captions re-decode on it, on Whisper when Parakeet
+    has no slot or the language is left to be detected (only Whisper detects it)."""
+    capacity = _capacity(monkeypatch, nvidia_streaming=0, parakeet=1, whisper=1)
+    parakeet_first = ("parakeet", "whisper")
+
+    assert (
+        engine_pick.choose_engine("nvidia_streaming", "auto", capacity, "en", parakeet_first)
+        == "parakeet"
+    )
+    assert (
+        engine_pick.choose_engine("auto", "nvidia_streaming", capacity, "en", parakeet_first)
+        == "parakeet"
+    )
+    no_parakeet = _capacity(monkeypatch, nvidia_streaming=0, parakeet=0, whisper=1)
+    assert (
+        engine_pick.choose_engine("nvidia_streaming", "auto", no_parakeet, "en", parakeet_first)
+        == "whisper"
+    )
+
+
+def test_streaming_without_room_and_no_whisper_slot_is_no_free_slot(monkeypatch) -> None:
+    capacity = _capacity(monkeypatch, nvidia_streaming=0, parakeet=1, whisper=0)
+
+    with pytest.raises(NoFreeSlotError):
+        engine_pick.choose_engine("nvidia_streaming", "auto", capacity, "en")
+    assert engine_pick.choose_engine("auto", "nvidia_streaming", capacity, "en") == "parakeet"
+
+
 def test_every_kind_full_is_no_free_slot_for_auto(monkeypatch) -> None:
     capacity = _capacity(monkeypatch, parakeet=0, whisper=0)
 
@@ -290,3 +331,25 @@ def test_the_selector_lists_the_multilingual_set_only_when_every_streaming_engin
     fleet([_rec("ot-engine", 1, features=multi), _rec("ot-engine-b", 1, features=multi)])
     rows = {row.engine: row for row in engine_catalog.list_engines()}
     assert "de" in rows["nvidia_streaming"].languages
+
+
+class _BothSetsEngine:
+    def capacity_reply(self) -> pb.CapacityResponse:
+        return pb.CapacityResponse(
+            engine_id="9b2e6c1e-process-uuid",
+            live_slots_free=2,
+            features=[
+                "live.nvidia_streaming",
+                "live.nvidia_streaming.multilingual",
+                "live.nvidia_streaming.english",
+            ],
+        )
+
+
+def test_an_engine_serving_both_streaming_sets_says_so(monkeypatch) -> None:
+    monkeypatch.setenv("OT_ENGINE_URL", "http://ot-engine:8710")
+    monkeypatch.setattr(engine_pick, "get_client", _BothSetsEngine)
+
+    capacity = engine_pick.read_live_capacity()
+
+    assert (capacity.streaming_english, capacity.streaming_multilingual) == (True, True)

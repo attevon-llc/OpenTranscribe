@@ -6111,6 +6111,8 @@
   "settings.localModels.error.precision_unsupported": "The engine cannot serve this model at that precision.",
   "settings.localModels.status.verifying": "Checking files",
   "settings.localModels.activate": "Set active",
+  "settings.localModels.downloadAndUse": "Download and use",
+  "settings.localModels.switchKept": "{{model}} was not installed, so the active model did not change.",
   "settings.localModels.progressAria": "Install progress for {{model}}",
   "settings.localModels.ofBytes": "{{done}} of {{total}}",
   "settings.localModels.oneAtATime": "One model installs at a time. Start the next one when this one finishes, or cancel it.",

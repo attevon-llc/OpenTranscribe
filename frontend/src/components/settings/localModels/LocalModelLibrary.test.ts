@@ -100,10 +100,13 @@ describe('LocalModelLibrary', () => {
     expect(
       within(large).getByRole('button', { name: /settings.localModels.install/ })
     ).toBeEnabled();
-    // A model the engine does not serve cannot be set active.
+    // A Whisper model that is not installed offers to download it and switch to it.
     expect(
-      within(large).getByRole('button', { name: /settings.localModels.activate/ })
-    ).toBeDisabled();
+      within(large).getByRole('button', { name: /settings.localModels.downloadAndUse/ })
+    ).toBeEnabled();
+    expect(
+      within(large).queryByRole('button', { name: /settings.localModels.activate/ })
+    ).toBeNull();
     const tiny = screen.getByTestId('local-model-tiny');
     expect(within(tiny).getAllByText('settings.localModels.status.installed')).not.toHaveLength(0);
     expect(within(tiny).queryByRole('button', { name: /settings.localModels.install/ })).toBeNull();
@@ -326,6 +329,59 @@ describe('LocalModelLibrary precision', () => {
       'settings.localModels.error.precision_unsupported'
     );
     expect(screen.queryByText('server text')).toBeNull();
+  });
+});
+
+describe('LocalModelLibrary download and use', () => {
+  const served = () =>
+    catalog({
+      models: [
+        model('large-v3', { installed: true, served: true }),
+        model('small', { installed: true, served: true, is_active: true }),
+      ],
+    });
+
+  async function downloadAndUse() {
+    api.installLocalModel.mockResolvedValue(job({ percent: 0, bytes_done: 0 }));
+    render(LocalModelLibrary);
+    const row = await screen.findByTestId('local-model-large-v3');
+    api.getLocalModelCatalog.mockResolvedValue(installing());
+    await fireEvent.click(
+      within(row).getByRole('button', { name: /settings.localModels.downloadAndUse/ })
+    );
+    expect(api.installLocalModel).toHaveBeenCalledWith('large-v3');
+    await within(row).findByRole('progressbar');
+    expect(asr.setLocalModel).not.toHaveBeenCalled();
+  }
+
+  it('installs the model, then makes it the active one once the engine serves it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    asr.setLocalModel.mockResolvedValue({ model_name: 'large-v3', message: 'ok' });
+    await downloadAndUse();
+    api.getLocalModelCatalog.mockResolvedValue(served());
+    await vi.advanceTimersByTimeAsync(3000);
+    await waitFor(() => expect(asr.setLocalModel).toHaveBeenCalledWith('large-v3'));
+    expect(
+      await screen.findByText('settings.localModels.activated:{"model":"large-v3"}')
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the active model and says so when the install fails', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await downloadAndUse();
+    api.getLocalModelCatalog.mockResolvedValue(
+      catalog({
+        models: [
+          model('large-v3', { install: job({ status: 'failed', error_code: 'disk_full' }) }),
+          model('small', { installed: true, served: true, is_active: true }),
+        ],
+      })
+    );
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(
+      await screen.findByText('settings.localModels.switchKept:{"model":"large-v3"}')
+    ).toBeInTheDocument();
+    expect(asr.setLocalModel).not.toHaveBeenCalled();
   });
 });
 

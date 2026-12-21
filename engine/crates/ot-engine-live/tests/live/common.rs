@@ -50,6 +50,8 @@ pub(crate) fn claims() -> LiveClaims {
         idp: IdentityDisplay::SuggestionOnly,
         txt: Captions::Live,
         fk: "fk".to_owned(),
+        wm: None,
+        pm: None,
     }
 }
 
@@ -133,6 +135,22 @@ pub(crate) async fn serve_with(
     refuse: bool,
     admission: Option<Arc<dyn SessionAdmission>>,
 ) -> Harness {
+    serve_kinds(
+        &[(LiveEngineKind::Parakeet, slots)],
+        parts,
+        settings,
+        (refuse, admission),
+    )
+    .await
+}
+
+/// [`serve_with`] with `slots` of each kind listed.
+pub(crate) async fn serve_kinds(
+    slots: &[(LiveEngineKind, u32)],
+    parts: LiveParts,
+    settings: LiveSettings,
+    (refuse, admission): (bool, Option<Arc<dyn SessionAdmission>>),
+) -> Harness {
     let key = TestKey::new("k1", 7);
     let dir = tempfile::tempdir().unwrap();
     key.write_public(dir.path()).unwrap();
@@ -148,7 +166,7 @@ pub(crate) async fn serve_with(
         settings: settings.clone(),
         keys: Arc::new(KeySet::load(dir.path()).unwrap()),
         jti: Arc::new(MemJti::default()),
-        slots: SlotTable::new([(LiveEngineKind::Parakeet, slots)], settings.idle),
+        slots: SlotTable::new(slots.iter().copied(), settings.idle),
         admission,
         parts,
         control: Arc::clone(&control) as Arc<dyn LiveControl>,
@@ -183,4 +201,20 @@ pub(crate) fn collect_until(
         std::thread::sleep(Duration::from_millis(5));
     }
     got
+}
+
+/// Each live window's job, of class `Live`, numbered from 1.
+pub(crate) fn live_jobs() -> ot_engine_live::asr::backend_windows::JobSource {
+    let next = std::sync::atomic::AtomicU64::new(1);
+    Arc::new(move |_seconds| {
+        let id = u128::from(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
+        ot_engine_asr::testing::job_ctx_for(
+            id,
+            ot_engine_core::Class::Live,
+            ot_engine_core::FairnessKey::default(),
+            CancellationToken::new(),
+        )
+        .map(|(ctx, _permit)| ctx)
+        .map_err(|e| ot_engine_live::error::LiveError::Failed(format!("{e:?}")))
+    })
 }

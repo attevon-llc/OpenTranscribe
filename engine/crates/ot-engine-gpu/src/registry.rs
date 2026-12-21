@@ -17,6 +17,10 @@
 //!   A model registered without one is `bulk`.
 //! - **Idle eviction** ([`ModelRegistry::evict_idle`]): a lazy model unused for longer than the
 //!   caller's idle limit gives its memory back without waiting for another load to need it.
+//! - **One model of an exclusive group** ([`ModelRegistry::register_exclusive`], `exclusive`):
+//!   the member a request asks for stays and its idle siblings are given back first, so choosing
+//!   another Whisper model swaps the one on the card while the engine runs. Only the kept member
+//!   of a [`Keep::Chosen`] group (the deployment's chosen Whisper model) stays when idle.
 //! - **Room for the whole load.** An adapter that leases more than its weights on its load (the
 //!   shared encoder arena a card's first text model opens) says so ([`ModelLoader::load_bytes`]),
 //!   and the registry makes room for weights and that together before it loads. A load the
@@ -63,11 +67,13 @@
 //! policy here is the engine's own.
 
 mod error;
+mod exclusive;
 mod health;
 mod live_yield;
 mod policy;
 mod reaper;
 mod regrow;
+mod room;
 mod wait_log;
 
 use std::any::Any;
@@ -86,6 +92,7 @@ use crate::governor::{
 };
 
 pub use error::{RegistryError, RunError, UnitError};
+pub use exclusive::{Group, Keep};
 pub use health::{FailureReason, LoadFailure, ModelHealth};
 pub use reaper::IdleReaper;
 
@@ -244,6 +251,10 @@ struct Entry {
     /// Items in the model's last unit: what a live session halves its batch cap below
     /// (`registry/live_yield.rs`). 0 before its first unit.
     unit_class: u32,
+    /// The exclusive group the model belongs to, if any (`exclusive`).
+    group: Option<Group>,
+    /// The deployment's chosen member of its group ([`ModelRegistry::keep`]).
+    chosen: bool,
 }
 
 type Entries = BTreeMap<ModelId, Entry>;
@@ -380,6 +391,32 @@ impl ModelRegistry {
     ///
     /// [`RegistryError::Duplicate`] when the id is already registered.
     pub fn register_as(&self, spec: ModelSpec, class: Class) -> Result<(), RegistryError> {
+        self.register_entry(spec, class, None)
+    }
+
+    /// [`Self::register_as`] in the exclusive group `group`: models that do the same job, of
+    /// which the card holds one. A request for one gives its idle siblings back first, past their
+    /// hold and never with work in flight, even when the card has room for both; what the idle
+    /// reaper keeps is the group's [`Keep`].
+    ///
+    /// # Errors
+    ///
+    /// [`RegistryError::Duplicate`] when the id is already registered.
+    pub fn register_exclusive(
+        &self,
+        spec: ModelSpec,
+        class: Class,
+        group: Group,
+    ) -> Result<(), RegistryError> {
+        self.register_entry(spec, class, Some(group))
+    }
+
+    fn register_entry(
+        &self,
+        spec: ModelSpec,
+        class: Class,
+        group: Option<Group>,
+    ) -> Result<(), RegistryError> {
         let order = self
             .0
             .settings
@@ -409,6 +446,8 @@ impl ModelRegistry {
                 waiting: None,
                 regrown_at: None,
                 unit_class: 0,
+                group,
+                chosen: false,
             },
         );
         Ok(())
@@ -581,6 +620,10 @@ impl ModelRegistry {
         let shared = &self.0;
         let now = shared.clock.now();
         let mut entries = shared.lock();
+        let siblings = exclusive::siblings_to_release(shared, &mut entries, id, now);
+        if !siblings.is_empty() {
+            return Ok(Attempt::Unload(siblings));
+        }
         let e = entries
             .get_mut(id)
             .ok_or_else(|| RegistryError::Unknown(id.clone()))?;
@@ -743,8 +786,9 @@ impl ModelRegistry {
     }
 
     /// Unload every lazy model with no queued or running work that has not been used for
-    /// `idle` (and is past `registry.min_residency_s`); returns the ids unloaded, in eviction
-    /// order. Blocking: the adapters free their memory on the calling thread.
+    /// `idle` (and is past `registry.min_residency_s`), but the kept member of a [`Keep::Chosen`]
+    /// group (the deployment's chosen Whisper model); returns the ids unloaded, in eviction order. Blocking: the adapters free
+    /// their memory on the calling thread.
     pub fn evict_idle(&self, idle: Duration) -> Vec<ModelId> {
         let shared = &self.0;
         let now = shared.clock.now();
@@ -756,6 +800,7 @@ impl ModelRegistry {
                 entries
                     .get(id)
                     .is_some_and(|e| now.saturating_duration_since(e.last_used) >= limit)
+                    && !exclusive::is_kept(&entries, id)
             })
             .collect::<Vec<_>>();
         let unloading = ids

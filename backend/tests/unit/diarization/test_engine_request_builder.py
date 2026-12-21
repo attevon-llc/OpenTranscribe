@@ -186,6 +186,20 @@ def test_the_routed_whisper_needs_its_feature_so_an_older_engine_cannot_ignore_i
     assert "jobs.asr.whisper_model" not in _build().required_features
 
 
+CHOICE = FEATURES | {"jobs.asr.deployment_choice"}
+
+
+def test_a_job_on_the_deployments_choice_says_so_to_an_engine_that_reads_it():
+    """The engine keeps the deployment's chosen model loaded; an engine without the feature is
+    not told (the field is advisory, so it never refuses the job), and a per-file model never."""
+    chosen = _inputs(deployment_choice=True)
+    request = _build(chosen, features=CHOICE)
+    assert request.asr.deployment_choice is True
+    assert "jobs.asr.deployment_choice" in request.required_features
+    assert _build(chosen).asr.deployment_choice is False
+    assert _build(_inputs(), features=CHOICE).asr.deployment_choice is False
+
+
 def test_an_unknown_model_is_left_for_the_engine_to_judge():
     inputs = _inputs(snapshot=TRANSLATE, model="whisper-from-the-future")
     assert rb.translation_available(inputs)

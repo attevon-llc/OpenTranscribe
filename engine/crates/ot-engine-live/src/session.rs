@@ -237,12 +237,37 @@ fn ready_event(
 /// The session's ring, with the sink measuring its events against the ring's arrival stamps.
 fn measured_ring(svc: &LiveService, sink: &EventSink, kind: LiveEngineKind) -> Arc<PcmRing> {
     let ring = Arc::new(PcmRing::new(svc.settings.ring_samples));
+    measure(svc, sink, &ring, kind);
+    ring
+}
+
+/// The sink measures its events against `ring`'s arrival stamps, under `kind`'s label.
+fn measure(svc: &LiveService, sink: &EventSink, ring: &Arc<PcmRing>, kind: LiveEngineKind) {
     sink.measure(LatencyProbe::new(
-        Arc::clone(&ring),
+        Arc::clone(ring),
         &svc.metrics.live,
         Some(crate::service::engine_label(kind)),
     ));
-    ring
+}
+
+/// What the session's ASR is opened with.
+fn asr_cfg(
+    claims: &LiveClaims,
+    start: &Start,
+    sink: &EventSink,
+    ring: &Arc<PcmRing>,
+) -> AsrSessionCfg {
+    AsrSessionCfg {
+        session_uuid: claims.sid.clone(),
+        language: start.language.clone(),
+        lookahead_ms: start.lookahead_ms,
+        lookahead: start.lookahead,
+        captions: claims.txt,
+        whisper_model: claims.wm.clone(),
+        parakeet_model: claims.pm.clone(),
+        sink: sink.clone(),
+        ring: Arc::clone(ring),
+    }
 }
 
 /// Resolves the engine, reserves its slot, opens the parts and sends `ready`.
@@ -281,25 +306,20 @@ async fn open_session(
         None => None,
     };
     let ring = measured_ring(svc, sink, kind);
-    let cfg = AsrSessionCfg {
-        session_uuid: claims.sid.clone(),
-        language: start.language.clone(),
-        lookahead_ms: start.lookahead_ms,
-        lookahead: start.lookahead,
-        captions: claims.txt,
-        sink: sink.clone(),
-        ring: Arc::clone(&ring),
-    };
-    let engine = svc.parts.asr.iter().find(|a| a.kind() == kind);
-    let info = engine.map(|e| e.session_info(&cfg));
-    let asr = match engine.map(|e| e.open(&cfg, &lease)).transpose() {
-        Ok(a) => a,
-        Err(crate::error::LiveError::Busy(r)) => return Err(busy(r)),
-        Err(crate::error::LiveError::Failed(m)) => {
-            tracing::warn!(error = %m, "live ASR failed to open; diarization only");
-            None
-        }
-    };
+    let cfg = asr_cfg(claims, start, sink, &ring);
+    let start::OpenedAsr {
+        asr,
+        kind: opened_on,
+        why,
+        info,
+        lease,
+    } = start::open_asr(svc, claims, &cfg, (kind, why), lease)
+        .await
+        .map_err(&busy)?;
+    if opened_on != kind {
+        measure(svc, sink, &ring, opened_on);
+    }
+    let kind = opened_on;
     let (feed, centroids) = CentroidFeed::channel();
     let diar = svc.parts.diar.as_ref().map(|d| {
         d.open(&DiarSessionCfg {

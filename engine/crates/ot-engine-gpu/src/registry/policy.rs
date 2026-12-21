@@ -26,7 +26,7 @@ use ot_engine_core::Class;
 
 use super::{
     Entries, Entry, FailureReason, LoadFailure, LoadedModel, ModelLoader, ModelState,
-    RegistryError, Shared, can_evict_for, lease_fitting,
+    RegistryError, Shared, can_evict_for, exclusive, lease_fitting,
 };
 use crate::governor::{EvictReason, Governor, Lease, MIB, ModelId, Residency};
 
@@ -99,7 +99,7 @@ fn retry_hint(
         .max(MIN_RETRY)
 }
 
-fn is_idle_lazy(e: &Entry) -> bool {
+pub(super) fn is_idle_lazy(e: &Entry) -> bool {
     e.state == ModelState::Ready && e.residency == Residency::Lazy && e.work == 0
 }
 
@@ -110,9 +110,9 @@ pub(super) fn hold(shared: &Shared, e: &Entry) -> Duration {
     e.load_time.map_or(cap, |t| t.saturating_mul(2).min(cap))
 }
 
-/// Whether the waiter `waiter` serves a higher class than the idle model `idle`.
+/// Whether the waiter `waiter` ranks above the idle model `idle` ([`rank`]).
 fn outranks(waiter: Option<&Entry>, idle: &Entry) -> bool {
-    waiter.is_some_and(|w| eviction_rank(w.class) > eviction_rank(idle.class))
+    waiter.is_some_and(|w| rank(w) > rank(idle))
 }
 
 /// Whether the idle model `idle` may be evicted now for `waiter`.
@@ -292,7 +292,8 @@ pub(super) fn evict_after_oom(
 /// Bytes [`evict`] could give back for the waiter `id` now: every cached workspace, and the
 /// weights of each idle lazy model that gives way to it (past its hold, of a lower class, or any
 /// when `waived`). A model with work in flight is not counted, nor its weights: the registry never
-/// evicts it, though the governor's [`crate::Room::evictable_bytes`] counts them.
+/// evicts it, though the governor's [`crate::Room::evictable_bytes`] counts them. Nor is the kept
+/// member of a chosen group for a model loaded only while used ([`super::exclusive::shielded`]).
 pub(super) fn reclaimable(
     shared: &Shared,
     entries: &Entries,
@@ -304,8 +305,11 @@ pub(super) fn reclaimable(
     entries
         .iter()
         .filter(|(k, _)| *k != id)
-        .map(|(_, e)| {
-            let weights = if is_idle_lazy(e) && gives_way(shared, waiter, e, waived, now) {
+        .map(|(k, e)| {
+            let weights = if is_idle_lazy(e)
+                && gives_way(shared, waiter, e, waived, now)
+                && !exclusive::shielded(entries, waiter, k)
+            {
                 lease_bytes(e.weights.as_ref())
             } else {
                 0
@@ -418,7 +422,8 @@ pub(super) fn workspace_or_room(
 /// Rule 3: give back idle cached workspaces (least recently used first), then take off the books
 /// the idle lazy models that give way to `waiter` (past their hold, of a lower class, or any when
 /// `waived`) until `needed` bytes would be available once they are unloaded. Never touches
-/// `waiter`, a pinned model or a model with work. Returns the models to unload; `reason` is what
+/// `waiter`, a pinned model, a model with work, or the kept member of a chosen group when `waiter`
+/// is loaded only while used ([`super::exclusive::shielded`]). Returns the models to unload; `reason` is what
 /// the room is for, as the eviction counter records it.
 pub(super) fn evict(
     shared: &Shared,
@@ -449,6 +454,7 @@ pub(super) fn evict(
             entries
                 .get(k)
                 .is_some_and(|e| gives_way(shared, waiter_entry, e, waived, now))
+                && !exclusive::shielded(entries, waiter_entry, k)
         })
         .collect();
     let mut freed = 0u64;
@@ -467,19 +473,31 @@ pub(super) fn evict(
     victims
 }
 
-/// The idle lazy models other than `exclude`, in eviction order: the lowest
-/// class first (backfill, bulk, interactive, live), the least recently used first within it.
+/// The idle lazy models other than `exclude`, in eviction order ([`rank`]): the recognition
+/// models first, then the lowest class first (backfill, bulk, interactive, live), the least
+/// recently used first within it.
 pub(super) fn idle_lazy_in_order(entries: &Entries, exclude: Option<&ModelId>) -> Vec<ModelId> {
     let mut lazy: Vec<(usize, Instant, ModelId)> = entries
         .iter()
         .filter(|(k, e)| Some(*k) != exclude && is_idle_lazy(e))
-        .map(|(k, e)| (eviction_rank(e.class), e.last_used, k.clone()))
+        .map(|(k, e)| (rank(e), e.last_used, k.clone()))
         .collect();
     lazy.sort();
     lazy.into_iter().map(|(_, _, k)| k).collect()
 }
 
-/// Evicted first at 0: backfill, then bulk, interactive and live.
+/// A model's place in the eviction order, evicted first at 0. The recognition models (the members
+/// of an exclusive group: the Whisper models, the live streaming model) yield first, owner ruling
+/// 2026-12-21: every other model (search embeddings, rerankers, PII and redaction detectors,
+/// alignment) ranks above all of them, so an idle recognition model gives way at once to any of
+/// their loads and a recognition load never evicts one of them inside its hold. Within each tier
+/// the class orders them ([`eviction_rank`]): the streaming model still outranks Whisper.
+fn rank(e: &Entry) -> usize {
+    let tier = if e.group.is_some() { 0 } else { 4 };
+    tier + eviction_rank(e.class)
+}
+
+/// Evicted first at 0 within a tier: backfill, then bulk, interactive and live.
 const fn eviction_rank(class: Class) -> usize {
     match class {
         Class::Backfill => 0,

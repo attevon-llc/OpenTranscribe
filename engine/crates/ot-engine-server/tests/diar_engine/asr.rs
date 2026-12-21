@@ -399,6 +399,7 @@ async fn capacity_advertises_recognition_and_both_assembly_modes() {
     for feature in [
         "jobs.asr",
         "jobs.asr.whisper_model",
+        "jobs.asr.deployment_choice",
         "jobs.assembly",
         "jobs.assembly.assigned",
         "jobs.diarize",

@@ -65,16 +65,6 @@ max_windows_per_unit = 1
 # PROVISIONAL, derived: copied from the 3080 Ti (no delay buys throughput).
 max_queue_delay_us = 0
 
-[models.whisper-large-v3-turbo]
-# PROVISIONAL, derived: pinned because this is a 24 GB class card whose budget holds every pinned
-# lease (the Whisper slot 1545 + 1307 MiB, its full lane), headroom, the arena, the live diarizer's
-# copy and the lazy Parakeet v3 (1200 + 2580 MiB) once it loads. The one offline recognition model
-# pinned (owner ruling D-061, 2026-12-21): every job reads the slot (language identification before
-# a Parakeet route, translation, the languages Parakeet lacks); Parakeet loads on its first job and
-# is evicted when idle. Committed: 12186 of the 47620 MiB budget, 15966 with Parakeet v3
-# loaded. Awaits a measurement of what pinning buys on this card.
-residency = "pinned"
-
 [models.whisper-large-v3-turbo.vram]
 # PROVISIONAL, derived: copied from the 3080 Ti (the FP16 weights).
 weights_mb = 1545
@@ -133,13 +123,6 @@ max_redecode_sessions = { parakeet = 2, whisper = 1 }
 # The two re-decode counts above are marked measured in `[gpu.class_sources]`.
 capacity_source = "provisional"
 
-[live.streaming]
-# PROVISIONAL, derived: pinned because this is a 24 GB class card whose budget holds every pinned
-# lease, headroom, the arena, the live diarizer's copy and the streaming model's 2358 MiB. Owner
-# decision 2026-12-13: a cold first session on the 3080 Ti waits about 1.1 s for the load plus about
-# 1.2 s for room under batch load; pinning removes that wait.
-residency = "pinned"
-
 [gpu.class_sources]
 # Typed provenance of the derived values above (see the header).
 "decode.concurrency" = "provisional"
@@ -149,7 +132,6 @@ residency = "pinned"
 "gpu.vram_budget_mb" = "provisional"
 "live.max_redecode_sessions.parakeet" = "measured"
 "live.max_redecode_sessions.whisper" = "measured"
-"live.streaming.residency" = "provisional"
 "models.parakeet-tdt-0_6b-v2.batching.max_batch" = "provisional"
 "models.parakeet-tdt-0_6b-v2.batching.max_queue_delay_us" = "provisional"
 "models.parakeet-tdt-0_6b-v2.batching.preferred_batch_sizes" = "provisional"
@@ -171,6 +153,5 @@ residency = "pinned"
 "models.whisper-large-v3-turbo.batching.max_batch" = "provisional"
 "models.whisper-large-v3-turbo.batching.max_queue_delay_us" = "provisional"
 "models.whisper-large-v3-turbo.batching.preferred_batch_sizes" = "provisional"
-"models.whisper-large-v3-turbo.residency" = "provisional"
 "models.whisper-large-v3-turbo.vram.weights_mb" = "provisional"
 "models.whisper-large-v3-turbo.vram.workspace_mb" = "provisional"

@@ -225,7 +225,7 @@ pub async fn bind(
         metrics,
         admission,
         jobs,
-        features: Features::new(served)?,
+        features: with_live_features(Features::new(served)?, live.as_ref()),
         info: engine_info(&settings),
         result_chunk_bytes: settings.result_chunk_bytes,
         loaded_models,
@@ -325,7 +325,7 @@ fn mount_live(
     admission: &Admission,
     components: &mut Components,
 ) -> Option<crate::live::LiveMount> {
-    crate::live::mount(
+    let live = crate::live::mount(
         &settings.config,
         metrics,
         secret,
@@ -337,7 +337,24 @@ fn mount_live(
             speaker_model: components.speaker_model.take(),
             diar_runner: components.live_diar.take(),
         },
-    )
+    );
+    // A streaming set installed from the model library is served by the activation path the
+    // offline models take.
+    if let Some(hook) = live
+        .as_ref()
+        .and_then(crate::live::LiveMount::streaming_hook)
+    {
+        components.activators.push(hook);
+    }
+    live
+}
+
+/// `features` and, with live mounted, the live ones asked at every read.
+fn with_live_features(features: Features, live: Option<&crate::live::LiveMount>) -> Features {
+    match live {
+        Some(m) => features.with_live(m.feature_source()),
+        None => features,
+    }
 }
 
 /// The features this process advertises: the always-on ones, chunked results when jobs run, what

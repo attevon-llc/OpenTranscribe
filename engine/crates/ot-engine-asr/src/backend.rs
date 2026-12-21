@@ -191,6 +191,12 @@ pub trait AsrBackend: Send + Sync {
         Ok(None)
     }
 
+    /// The deployment chose this model: a job that runs the deployment's choice (not a model a
+    /// file named), or a live session naming it. The card keeps it when it is idle, and only it
+    /// of its group (`ModelRegistry::keep`). Nothing for a backend outside a card's model
+    /// registry, which nothing evicts.
+    fn keep(&self) {}
+
     /// A planner that turns newly final speech into windows for this backend. Pure and
     /// incremental; it never touches a device.
     fn planner(&self, opts: &AsrOptions) -> Box<dyn WindowPlanner>;

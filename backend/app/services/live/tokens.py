@@ -79,9 +79,17 @@ class LiveTokenClaims:
     txt: str
     fk: str
     org: str | None = None
+    #: The deployment's chosen offline Whisper model as the engine names it (``whisper-small``):
+    #: live Whisper captions run on it and the streaming model loads only beside it. ``None``
+    #: (absent from the token): the engine's own model.
+    wm: str | None = None
+    #: The chosen Parakeet model when the user's files run on Parakeet (family ``parakeet`` or
+    #: ``auto``), as the engine names it; empty for the engine's default Parakeet model. ``None``
+    #: (absent): Whisper is the only file model.
+    pm: str | None = None
 
     def to_payload(self) -> dict[str, Any]:
-        """The JSON object that is signed (``org`` absent when personal scope)."""
+        """The JSON object that is signed (``org``, ``wm``, ``pm`` absent when ``None``)."""
         payload: dict[str, Any] = {
             "iss": ISSUER,
             "aud": AUDIENCE,
@@ -103,6 +111,10 @@ class LiveTokenClaims:
         }
         if self.org is not None:
             payload["org"] = self.org
+        if self.wm is not None:
+            payload["wm"] = self.wm
+        if self.pm is not None:
+            payload["pm"] = self.pm
         return payload
 
     @classmethod
@@ -130,6 +142,8 @@ class LiveTokenClaims:
                 txt=str(payload["txt"]),
                 fk=str(payload["fk"]),
                 org=str(payload["org"]) if payload.get("org") is not None else None,
+                wm=str(payload["wm"]) if payload.get("wm") is not None else None,
+                pm=str(payload["pm"]) if payload.get("pm") is not None else None,
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise LiveTokenError("live token claims are incomplete") from exc

@@ -78,3 +78,14 @@ def test_an_engine_that_cannot_be_asked_reads_as_unknown_not_as_off(monkeypatch)
 
     monkeypatch.setattr(engine_pick, "read_live_capacities", unreachable)
     assert _serving(streaming_models.entries({}, {})) == {EN: None, MULTI: None}
+
+
+def test_both_sets_installed_are_both_served(monkeypatch):
+    """English by default, the multilingual model for the other languages: both rows serve."""
+    _engines(
+        monkeypatch,
+        LiveCapacity(
+            "e", 4, ("nvidia_streaming",), streaming_multilingual=True, streaming_english=True
+        ),
+    )
+    assert _serving(streaming_models.entries({}, {})) == {EN: True, MULTI: True}

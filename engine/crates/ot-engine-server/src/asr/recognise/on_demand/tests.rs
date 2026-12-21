@@ -276,3 +276,77 @@ async fn a_chosen_whisper_that_is_not_served_fails_and_nothing_else_runs() -> Re
     );
     Ok(())
 }
+
+/// Live Whisper runs on the model the session names (the deployment's chosen model, the token's
+/// `wm`), with that model's language identification, whatever model the last job ran on: a file
+/// that asks for another model by name does not move a live session. A session that names none, or
+/// a model the engine does not serve, runs on the slot's model.
+#[test]
+fn live_whisper_runs_the_model_the_session_names_not_the_last_jobs() -> Res {
+    let rig = rig()?;
+    let pick = rig.recogniser.live_whisper();
+    let id = |name: Option<&str>| pick(name).0.descriptor().engine_id.clone();
+    assert_eq!(id(None), "whisper-large-v3-turbo", "none named: the slot");
+    assert_eq!(id(Some("whisper-small")), "whisper-small");
+    let (_, lid) = pick(Some("whisper-small"));
+    assert!(Arc::ptr_eq(
+        &lid,
+        &(rig.small_lid.clone() as Arc<dyn ot_engine_asr::LanguageIdentifier>)
+    ));
+    rig.recogniser
+        .accept(&named("whisper-small", "en", pb::AsrTask::Transcribe))?;
+    assert_eq!(
+        id(None),
+        "whisper-large-v3-turbo",
+        "a job does not move a session"
+    );
+    assert_eq!(id(Some("whisper-large-v3-turbo")), "whisper-large-v3-turbo");
+    rig.recogniser.accept(&named(
+        "whisper-large-v3-turbo",
+        "en",
+        pb::AsrTask::Transcribe,
+    ))?;
+    assert_eq!(id(Some("whisper-small")), "whisper-small");
+    assert_eq!(
+        id(Some("whisper-medium")),
+        "whisper-large-v3-turbo",
+        "a model the engine does not serve: the slot"
+    );
+    Ok(())
+}
+
+/// A job that runs the deployment's choice (`deployment_choice`) marks the model it ran as the one
+/// the card keeps; a model a file names by itself never moves it, whichever model ran.
+#[tokio::test]
+async fn only_a_job_that_runs_the_deployments_choice_marks_the_kept_model() -> Res {
+    let rig = rig()?;
+    let chosen = |model: &str| pb::AsrOptions {
+        deployment_choice: true,
+        ..named(model, "en", pb::AsrTask::Transcribe)
+    };
+    run(
+        &rig,
+        &named("whisper-medium.en", "en", pb::AsrTask::Transcribe),
+    )
+    .await?;
+    assert_eq!(rig.english.kept(), 0, "a per-file model is not kept");
+    run(&rig, &chosen("whisper-small")).await?;
+    assert_eq!((rig.small.kept(), rig.slot.kept()), (1, 0));
+    run(
+        &rig,
+        &named("whisper-large-v3-turbo", "en", pb::AsrTask::Transcribe),
+    )
+    .await?;
+    assert_eq!(
+        rig.slot.kept(),
+        0,
+        "a per-file job does not move the kept model"
+    );
+    run(&rig, &chosen("whisper-large-v3-turbo")).await?;
+    assert_eq!(
+        rig.slot.kept(),
+        1,
+        "a default job on another model moves it"
+    );
+    Ok(())
+}

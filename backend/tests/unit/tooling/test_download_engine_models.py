@@ -297,7 +297,14 @@ def test_an_unknown_flag_is_refused_rather_than_used_as_the_cache_directory(
     assert list(tmp_path.iterdir()) == []
 
 
-def _tune(tmp_path: Path, *, nvidia_smi: bool, tune_exists: bool, docker_body: str = ""):
+def _tune(
+    tmp_path: Path,
+    *,
+    nvidia_smi: bool,
+    tune_exists: bool,
+    docker_body: str = "",
+    env: dict[str, str] | None = None,
+):
     """Run `tune_engine_diar` with a stub docker (records calls) and an optional stub nvidia-smi."""
     tmp_path.mkdir(parents=True, exist_ok=True)
     stub = _stub_docker(tmp_path, docker_body)
@@ -324,7 +331,7 @@ def _tune(tmp_path: Path, *, nvidia_smi: bool, tune_exists: bool, docker_body: s
         ["/bin/bash", "-c", script],
         capture_output=True,
         text=True,
-        env={"PATH": f"{stub.parent}:/nonexistent", "HOME": str(tmp_path)},
+        env={"PATH": f"{stub.parent}:/nonexistent", "HOME": str(tmp_path), **(env or {})},
         cwd=tmp_path,
         stdin=subprocess.DEVNULL,
         timeout=60,
@@ -348,6 +355,14 @@ def test_the_tuner_is_skipped_without_a_gpu_or_with_a_tune_file_already_present(
 ) -> None:
     assert _tune(tmp_path / "a", nvidia_smi=False, tune_exists=False)[1] == []
     assert _tune(tmp_path / "b", nvidia_smi=True, tune_exists=True)[1] == []
+
+
+def test_ot_engine_tune_false_leaves_the_card_alone(tmp_path: Path) -> None:
+    done, calls = _tune(
+        tmp_path, nvidia_smi=True, tune_exists=False, env={"OT_ENGINE_TUNE": "false"}
+    )
+    assert "rc=0" in done.stdout, done.stdout + done.stderr
+    assert calls == []
 
 
 def test_a_failed_tune_is_a_warning_and_never_a_failed_install(tmp_path: Path) -> None:

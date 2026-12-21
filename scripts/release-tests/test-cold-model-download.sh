@@ -340,6 +340,7 @@ trap stop_own_containers EXIT
 # is its docker calls; `timeout` bounds the whole run and the trap stops what it left running.
 # FORCE_CPU_MODE=true: this is a CPU-only install, so the NVIDIA streaming models (opted in on GPU
 # deployments only, scripts/lib/streaming-optin.sh) are not part of it, whatever a .env here says.
+# OT_ENGINE_TUNE=false: the download's GPU tuning step would still run on a host with nvidia-smi.
 provision() {
     local started=$SECONDS rc=0 errors
     if ((SECONDS >= DEADLINE_S)); then
@@ -348,6 +349,7 @@ provision() {
     fi
     env ${PROVISION_ENV[@]+"${PROVISION_ENV[@]}"} PATH="$SHIM_DIR:$PATH" OT_ENGINE_IMAGE="$ENGINE_IMAGE" DOWNLOADER_IMAGE="$DOWNLOADER_IMAGE" \
         OT_ENGINE_MODELS=true OT_ENGINE_OPTIONAL_SETS="${OT_ENGINE_OPTIONAL_SETS:-}" FORCE_CPU_MODE=true \
+        OT_ENGINE_TUNE=false \
         CONTAINER_UID_GID="$(id -u):$(id -g)" OPENTRANSCRIBE_UNATTENDED=1 \
         timeout --kill-after=30 "$PROVISION_TIMEOUT_S" \
         bash "$DOWNLOADER_SH" "$CACHE" >"$TEST_ROOT/groups/provision.log" 2>&1 || rc=$?

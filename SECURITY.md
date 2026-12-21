@@ -60,7 +60,7 @@ If you run OpenTranscribe, the deployment-side essentials are:
 - Set a strong `REDIS_PASSWORD` and never run production with default secrets —
   the app refuses to start with placeholder values when `ENVIRONMENT=production`
   (the default).
-- Keep infrastructure ports (Postgres, Redis, MinIO, OpenSearch) bound to
+- Keep infrastructure ports (Postgres, Redis, the Silo object store, OpenSearch) bound to
   loopback or a private network; only the frontend needs to be reachable.
 - `ENABLE_API_DOCS` is off by default on purpose: Swagger is anonymously
   reachable wherever it is mounted and enumerates the whole admin surface.

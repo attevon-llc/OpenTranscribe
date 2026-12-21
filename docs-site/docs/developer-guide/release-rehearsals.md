@@ -173,7 +173,7 @@ An upgrade is not only a database check. The scenario asserts:
 |---|---|
 | Migration | Alembic head advanced, and equals the single head derived from the chain |
 | Prior schema | The FROM release's head **measured** off the running stack equals the head **derived** from that release's own migration chain |
-| Data integrity | Row counts, MinIO ETags, per-file transcript prefixes, speakers |
+| Data integrity | Row counts, object ETags, per-file transcript prefixes, speakers |
 | **Running version** | `/api/version` equals the version under test, and is not `"unknown"` |
 | **API routes** | No `METHOD /path` present before the upgrade is missing after — route existence only, not field, parameter or type compatibility (that is `backend/openapi.json`, diffed per-PR in CI) |
 | Search | The engine is ready with every model set `verified` before any upload, so embeddings are not silently skipped (a BM25-only fallback) |

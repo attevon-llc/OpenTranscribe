@@ -28,8 +28,8 @@
     {
       "id": "minio",
       "type": "database",
-      "label": "MinIO",
-      "sublabel": "media/object storage",
+      "label": "Silo",
+      "sublabel": "S3 object storage",
       "pos": [
         250,
         150
@@ -389,7 +389,7 @@
       "items": [
         "SvelteKit SPA, httpOnly-cookie auth, no JS-readable token",
         "Nginx terminates TLS, proxies /api and /ws",
-        "Frontend media reads/writes go via presigned MinIO URLs — the backend only generates the presign URL string, Celery workers do the actual streaming"
+        "Frontend media reads/writes go via presigned object-store URLs — the backend only generates the presign URL string, Celery workers do the actual streaming"
       ]
     },
     {
@@ -407,7 +407,7 @@
       "items": [
         "Postgres is system of record",
         "OpenSearch does hybrid/neural transcript search",
-        "MinIO holds original media + derived artifacts",
+        "Silo (S3-compatible) holds original media + derived artifacts",
         "Lite image: no local transcription or speaker detection, so the cloud vendors become required; voiceprints still run here on the CPU"
       ]
     }

@@ -518,6 +518,42 @@ compose_down_for_upgrade "-f docker-compose.yml"
         assert "No backup found in ./backups." in out
 
 
+@pytest.mark.parametrize(
+    "command", ["compose_down_for_upgrade", "cmd_stop", "cmd_restart", "layout_stop_stack"]
+)
+def test_postgres_is_stopped_with_its_own_grace_before_a_teardown(tmp_path: Path, command: str):
+    """A container made before the base file gave postgres a ``stop_grace_period`` keeps Docker's
+    10 s through ``down``: the v0.7.0 upgrade rehearsal killed it mid-checkpoint and the next
+    start's crash recovery failed the upgrade."""
+    grace = re.search(r"^OT_STOP_GRACE_DB=.*$", script_text(MANAGER), re.MULTILINE)
+    assert grace
+    snippet = f"""
+YELLOW=''; GREEN=''; RED=''; BLUE=''; NC=''
+cd {tmp_path}
+check_environment() {{ :; }}
+apply_deployment_pins() {{ :; }}
+get_compose_files() {{ echo "-f docker-compose.yml"; }}
+ensure_engine_secret() {{ :; }}
+ot_drain_gpu_workers() {{ :; }}
+recommend_pre_upgrade_backup() {{ :; }}
+migrate_install_layout() {{ :; }}
+fix_model_cache_permissions() {{ :; }}
+up_wait_and_tidy() {{ :; }}
+show_access_info() {{ :; }}
+docker() {{ echo "DOCKER $*"; }}
+{grace.group(0)}
+{extract_function(MANAGER, "ot_stop_database")}
+{extract_function(MANAGER, command)}
+{command} "-f docker-compose.yml"
+"""
+    calls = [line for line in run_shell(snippet).splitlines() if line.startswith("DOCKER ")]
+
+    stop = "DOCKER compose -f docker-compose.yml stop -t 120 postgres"
+    downs = [i for i, line in enumerate(calls) if " down" in line]
+    assert downs and stop in calls, calls
+    assert calls.index(stop) < downs[0], calls
+
+
 def test_upgrade_refuses_before_teardown_when_secrets_are_missing():
     """v0.5.0 enforces production secrets v0.4.x skipped -- refuse BEFORE `down`.
 

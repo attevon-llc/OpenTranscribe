@@ -31,8 +31,8 @@ branch — the column exists, so no migration is needed.
 :::
 
 `services/imohash_service.py` wraps the real **`imohash`** package (`hashfile` / `hashfileobject`)
-plus a seekable MinIO ranged-read shim, so a fingerprint is computed from ~3 small windows
-regardless of file size and is identical whether the file is local, a stream, or a MinIO object.
+plus a seekable object-store ranged-read shim, so a fingerprint is computed from ~3 small windows
+regardless of file size and is identical whether the file is local, a stream, or a stored object.
 
 :::note[Breaking change]
 Switching from the previous hand-rolled blake2b stand-in to the `imohash` package changes every

@@ -15,6 +15,16 @@ ot_is_streaming_set() { [[ " $OT_STREAMING_OPTIN_SETS" == *" $1:"* ]]; }
 # ot_streaming_covered NAME TOKEN: the automatic acceptance covers this licence of this set.
 ot_streaming_covered() { [[ " $OT_STREAMING_OPTIN_SETS " == *" $1:${2%@*} "* ]]; }
 
+# ot_streaming_missing_sets ENGINE_DIR: the streaming sets that have no converted weights under
+# ENGINE_DIR (<set>/<revision>/model.safetensors, the layout `models pull` and `convert` write).
+ot_streaming_missing_sets() {
+    local entry weights
+    for entry in $OT_STREAMING_OPTIN_SETS; do
+        weights=("$1/${entry%%:*}"/*/model.safetensors)
+        [[ -s ${weights[0]} ]] || printf '%s\n' "${entry%%:*}"
+    done
+}
+
 # ot_streaming_off_reason CHOICE DEPLOYMENT_MODE FORCE_CPU_MODE DETECTED_DEVICE: why nothing is
 # opted in on this deployment, empty when the opt-in applies. Any choice but `true` or empty opts
 # out: consent is not guessed. The CPU engine has no streaming backend.

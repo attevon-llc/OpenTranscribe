@@ -108,6 +108,20 @@ def test_a_second_pass_changes_nothing(db_session, normal_user):
     assert stored.pre_quarantine_status == FileStatus.ORPHANED.value
 
 
+def test_batches_walk_every_drifted_row_in_id_order(db_session, normal_user):
+    """R2: bounded batches; a full batch is followed by the next one, not by a stop."""
+    drifted = [
+        _row(db_session, normal_user.id, is_quarantined=True, status=FileStatus.PENDING)
+        for _ in range(5)
+    ]
+
+    repaired = repair_quarantine_status(db_session, batch_size=2)
+
+    assert [row.id for row in drifted] == [i for i in repaired if i in {r.id for r in drifted}]
+    for row in drifted:
+        assert _reload(db_session, row).status == FileStatus.QUARANTINED
+
+
 @pytest.mark.parametrize("elected", [True, False])
 def test_the_startup_pass_runs_the_repair_only_when_elected(monkeypatch, elected):
     import asyncio

@@ -53,7 +53,9 @@ def test_only_drifted_quarantined_files_are_read_through_the_takedown_index(
     free.status = FileStatus.PENDING
     db.flush()
 
-    assert [f.id for f in q.drifted_quarantined_files(db)] == [drifted.id]
-    assert_no_seq_scan(
-        explain_last(db, lambda: q.drifted_quarantined_files(db), forced=True), "media_file"
+    assert [f.id for f in q.drifted_quarantined_files(db, after_id=0, limit=10)] == [drifted.id]
+    assert q.drifted_quarantined_files(db, after_id=drifted.id, limit=10) == []
+    plan = explain_last(
+        db, lambda: q.drifted_quarantined_files(db, after_id=0, limit=10), forced=True
     )
+    assert_no_seq_scan(plan, "media_file")

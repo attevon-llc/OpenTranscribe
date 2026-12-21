@@ -28,14 +28,24 @@ def quarantined_files(db: Session) -> list[MediaFile]:
     return db.query(MediaFile).filter(MediaFile.is_quarantined).all()
 
 
-def drifted_quarantined_files(db: Session) -> list[MediaFile]:
-    """Every quarantined file that shows another status than ``QUARANTINED`` (the D-047 repair).
+def drifted_quarantined_files(db: Session, *, after_id: int, limit: int) -> list[MediaFile]:
+    """Up to ``limit`` quarantined files showing another status than ``QUARANTINED``, by id.
 
-    The bare column, as in :func:`quarantined_files`, so the partial index serves it. Normally
-    no row: only a file quarantined while an older direct status write ran can match.
+    The D-047 repair's read, keyset paged on the primary key after ``after_id``. Locked
+    ``FOR UPDATE`` until the caller commits: a release (which locks the row the same way)
+    waits for the repair instead of being overwritten by it, and a row released before the
+    lock was taken no longer matches (PostgreSQL re-checks the WHERE on the row it locks).
+    The bare column, as in :func:`quarantined_files`, so the partial index serves it.
     """
     return (
         db.query(MediaFile)
-        .filter(MediaFile.is_quarantined, MediaFile.status != FileStatus.QUARANTINED)
+        .filter(
+            MediaFile.is_quarantined,
+            MediaFile.status != FileStatus.QUARANTINED,
+            MediaFile.id > after_id,
+        )
+        .order_by(MediaFile.id)
+        .limit(limit)
+        .with_for_update()
         .all()
     )

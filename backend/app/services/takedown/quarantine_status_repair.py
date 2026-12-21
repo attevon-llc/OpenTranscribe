@@ -33,18 +33,32 @@ from app.services.takedown.takedown_service import restore_quarantined_display
 
 logger = logging.getLogger(__name__)
 
+#: Rows read, locked, repaired and committed per batch.
+BATCH_SIZE = 200
 
-def repair_quarantine_status(db: Session) -> list[int]:
+
+def repair_quarantine_status(db: Session, *, batch_size: int = BATCH_SIZE) -> list[int]:
     """Show ``QUARANTINED`` again on every quarantined file showing another status; commits.
+
+    Reads in id-ordered batches locked ``FOR UPDATE`` (``drifted_quarantined_files``) and
+    commits each one, so a concurrent release waits for the batch rather than being
+    overwritten, and no batch holds more than ``batch_size`` rows or locks.
 
     Returns:
         The ids of the files it changed (empty once the data is clean).
     """
-    drifted = drifted_quarantined_files(db)
-    for file in drifted:
-        restore_quarantined_display(file)
-    repaired = [int(file.id) for file in drifted]
-    db.commit()
+    repaired: list[int] = []
+    after_id = 0
+    while True:
+        batch = drifted_quarantined_files(db, after_id=after_id, limit=batch_size)
+        for file in batch:
+            restore_quarantined_display(file)
+        ids = [int(file.id) for file in batch]
+        db.commit()
+        repaired.extend(ids)
+        if len(batch) < batch_size:
+            break
+        after_id = ids[-1]
     if repaired:
         logger.warning(
             "Quarantine status repair: %d quarantined file(s) showed another status and show "

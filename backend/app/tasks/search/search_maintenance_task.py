@@ -12,6 +12,7 @@ from kombu.exceptions import OperationalError as BrokerUnavailableError
 from opensearchpy.exceptions import OpenSearchException
 
 from app.core.celery import celery_app
+from app.core.constants.search import NEURAL_BOOTSTRAP_LOCK_KEY
 from app.core.constants.search import NEURAL_BOOTSTRAP_LOCK_TIMEOUT_SECONDS
 from app.core.queues import CPUPriority
 from app.core.queues import NLPPriority
@@ -246,13 +247,10 @@ def search_index_selfheal_task() -> list[str]:
     return check_and_repair_indices() + check_and_repair_chunks_index()
 
 
-#: Lock key for the neural-search bootstrap self-heal (issue #625). The recovery arm can
-#: block up to ~420s inside ``_deploy_registered``, so the lock timeout must exceed that
-#: worst case by a wide margin — see NEURAL_BOOTSTRAP_LOCK_TIMEOUT_SECONDS's docstring in
-#: constants.py.
-NEURAL_BOOTSTRAP_LOCK_KEY = "neural_search_bootstrap"
-
-
+# The neural-search bootstrap self-heal (issue #625) takes NEURAL_BOOTSTRAP_LOCK_KEY. The
+# recovery arm can block up to ~420s inside ``_deploy_registered``, so the lock timeout must
+# exceed that worst case by a wide margin: see NEURAL_BOOTSTRAP_LOCK_TIMEOUT_SECONDS in
+# constants.py.
 @celery_app.task(name="neural_search_bootstrap", base=OneShotTask, priority=UtilityPriority.ROUTINE)
 @with_task_lock(NEURAL_BOOTSTRAP_LOCK_KEY, timeout=NEURAL_BOOTSTRAP_LOCK_TIMEOUT_SECONDS)
 def neural_search_bootstrap_task() -> dict[str, Any]:

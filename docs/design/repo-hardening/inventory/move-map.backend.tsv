@@ -1435,6 +1435,7 @@ backend/app/services/search/ml_model_registration.py	keep	keep	-	-	-	keep	-	conf
 backend/app/services/search/ml_model_service.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/search/model_switch.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/search/neural_bootstrap.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/services/search/neural_bootstrap_gate.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 backend/app/services/search/notes/assistance.md	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/search/notes/embedding-models.md	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/search/notes/fusion.md	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)

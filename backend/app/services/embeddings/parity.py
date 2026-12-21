@@ -28,6 +28,7 @@ from .base import EmbeddingProvider
 from .parity_state import PARITY_NOT_APPLICABLE
 from .parity_state import PARITY_OK
 from .parity_state import PARITY_REFUSED
+from .parity_state import PARITY_UNAVAILABLE
 from .parity_state import ParityVerdict
 from .types import EmbeddingProviderError
 
@@ -38,6 +39,7 @@ __all__ = [
     "PARITY_NOT_APPLICABLE",
     "PARITY_OK",
     "PARITY_REFUSED",
+    "PARITY_UNAVAILABLE",
     "PROBE_PATH",
     "ParityVerdict",
     "check_parity",
@@ -63,6 +65,21 @@ def _cosine(a: Sequence[float], b: Sequence[float]) -> float:
     return dot / norm if norm else 0.0
 
 
+def _candidate_failure(exc: EmbeddingProviderError) -> str:
+    """``unavailable`` when the failure says the embedder cannot serve yet, else ``refused``.
+
+    The one classification of "not serving" is ``engine_roles.unavailable.role_unavailable``: an
+    engine still loading its model (503), unreachable or timing out has not been compared at all,
+    and is checked again; any other failure is a verdict.
+    """
+    from app.services.engine_roles.roles import EngineRole
+    from app.services.engine_roles.unavailable import role_unavailable
+
+    if role_unavailable(exc, EngineRole.TEXT_EMBED) is not None:
+        return PARITY_UNAVAILABLE
+    return PARITY_REFUSED
+
+
 def check_parity(
     candidate: EmbeddingProvider,
     reference: EmbeddingProvider | None,
@@ -79,7 +96,8 @@ def check_parity(
 
     Returns:
         ``ok`` when every probe reaches ``threshold``, ``not_applicable`` with no reference,
-        ``refused`` otherwise (including when either side cannot embed).
+        ``unavailable`` when the candidate cannot serve yet (not ready, unreachable, timed out),
+        ``refused`` otherwise (including any other failure of either side to embed).
     """
     if reference is None:
         return ParityVerdict(PARITY_NOT_APPLICABLE, True, None, "no reference model deployed")
@@ -93,7 +111,9 @@ def check_parity(
     try:
         got = candidate.embed_documents(texts)
     except EmbeddingProviderError as exc:
-        return ParityVerdict(PARITY_REFUSED, False, None, f"candidate failed: {exc.reason}")
+        return ParityVerdict(
+            _candidate_failure(exc), False, None, f"candidate failed: {exc.reason}"
+        )
     try:
         want = reference.embed_documents(texts)
     except EmbeddingProviderError as exc:
@@ -132,7 +152,8 @@ def run_startup_check() -> ParityVerdict:
 
     health = candidate.health()
     if not health.ok:
-        verdict = ParityVerdict(PARITY_REFUSED, False, None, f"unhealthy: {health.detail}")
+        # Not compared at all: the engine loads its models after it starts serving.
+        verdict = ParityVerdict(PARITY_UNAVAILABLE, False, None, f"unhealthy: {health.detail}")
     else:
         has_reference = reference.health().ok
         verdict = check_parity(candidate, reference if has_reference else None, load_probe_texts())
@@ -141,6 +162,12 @@ def run_startup_check() -> ParityVerdict:
     telemetry.set_parity(verdict.ok, verdict.min_cosine)
     if verdict.ok:
         logger.info("Embedding provider %s accepted: %s", candidate.spec.provider, verdict.detail)
+    elif verdict.state == PARITY_UNAVAILABLE:
+        logger.warning(
+            "Embedding provider %s cannot answer yet, parity not checked: %s",
+            candidate.spec.provider,
+            verdict.detail,
+        )
     else:
         logger.error(
             "Embedding provider %s REFUSED, staying on opensearch: %s",

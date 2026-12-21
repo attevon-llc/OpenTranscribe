@@ -11,7 +11,6 @@ import logging
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
-from app.core.constants.search import NEURAL_BOOTSTRAP_LOCK_TIMEOUT_SECONDS
 from app.core.constants.search import NEURAL_BOOTSTRAP_STARTUP_DELAY_SECONDS
 
 logger = logging.getLogger(__name__)
@@ -50,9 +49,8 @@ async def _initialize_neural_search() -> None:
         # Wait for OpenSearch to be ready
         await asyncio.sleep(NEURAL_BOOTSTRAP_STARTUP_DELAY_SECONDS)
 
-        from app.services.search.neural_bootstrap import ensure_neural_search_bootstrap
-        from app.tasks.search.search_maintenance_task import NEURAL_BOOTSTRAP_LOCK_KEY
-        from app.utils.task_lock import task_lock_manager
+        from app.services.engine_roles.backoff import DEFAULT_POLICY
+        from app.services.search.neural_bootstrap_gate import bootstrap_under_lock
 
         # `run_once_per_boot` above only stops N replicas booting together from
         # racing EACH OTHER. It does nothing about this startup path racing the
@@ -61,17 +59,33 @@ async def _initialize_neural_search() -> None:
         # was still registering, deleting the in-flight registration's cache
         # directory (see `ml_model_service._DEPLOYABLE_STATES`'s docstring). Taking
         # the beat task's own lock here means only one of the two callers ever runs
-        # the bootstrap sequence at a time.
-        with task_lock_manager.acquire_lock(
-            NEURAL_BOOTSTRAP_LOCK_KEY, timeout=NEURAL_BOOTSTRAP_LOCK_TIMEOUT_SECONDS
-        ) as acquired:
-            if not acquired:
+        # the bootstrap sequence at a time. The lock is released between attempts.
+        #
+        # The engine loads its models after it starts serving and the API does not wait for
+        # it, so the first parity check can find it unable to answer. That is no verdict:
+        # check again on the engine-role retry policy (the one the index task's embedder wait
+        # uses) until it answers or the policy is spent; the beat tick takes over after that.
+        retries = 0
+        while True:
+            result = await run_in_threadpool(bootstrap_under_lock)
+            if result is None:
                 logger.info(
                     "Neural bootstrap already running (beat self-heal in progress); "
                     "startup path skipping"
                 )
                 return
-            result = await run_in_threadpool(ensure_neural_search_bootstrap)
+            if not result.waits_for_engine or not DEFAULT_POLICY.can_retry(retries):
+                break
+            delay = DEFAULT_POLICY.delay(retries)
+            retries += 1
+            logger.info(
+                "Search embedder not ready (%s); parity check again in %ds (%d/%d)",
+                result.detail,
+                delay,
+                retries,
+                DEFAULT_POLICY.max_retries,
+            )
+            await asyncio.sleep(delay)
 
         if result.state == "ok":
             logger.info(f"Neural search bootstrap ready (model={result.model_id})")

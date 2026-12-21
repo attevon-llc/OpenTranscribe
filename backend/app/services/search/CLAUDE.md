@@ -71,8 +71,8 @@ chunk plane carries no voiceprint and is not gated. Detail: `backend/app/service
   in `core/embedding_models.py:OPENSEARCH_EMBEDDING_MODELS`; offered list and why: `backend/app/services/search/notes/embedding-models.md`. Nothing
   downloads models any more (v0.8.0): the engine embeds, the ML Commons model is only ever ADOPTED.
 - Startup (`app/startup/warmups.py`) runs `neural_bootstrap.ensure_neural_search_bootstrap` (engine provider: parity
-  check; `SEARCH_EMBEDDING_PROVIDER=opensearch`: only adopts the cluster's existing model). Active model id:
-  SystemSettings `search.opensearch_model_id`.
+  check, re-run while the engine cannot answer: `unavailable` is no verdict, a chunk write waits, never text-only:
+  `neural_bootstrap_gate.py`; `SEARCH_EMBEDDING_PROVIDER=opensearch` adopts the cluster's model). Model id: SystemSettings `search.opensearch_model_id`.
 - **Every query ANDs in `tenant_scope.org_filter_clauses(organization_id)`** (personal scope = `must_not exists
   organization_id`). That includes the legacy `transcripts` index (#1027): `index_transcript` takes a required
   `organization_id`; old documents get the stamp on reindex; `opensearch_service/indices.py:ensure_transcript_tenant_mapping`

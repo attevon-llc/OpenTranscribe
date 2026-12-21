@@ -8,6 +8,9 @@ NEURAL_BOOTSTRAP_BASE_BACKOFF_SECONDS = 600
 NEURAL_BOOTSTRAP_MAX_BACKOFF_SECONDS = 21600
 NEURAL_BOOTSTRAP_ALERT_AFTER_ATTEMPTS = 3
 NEURAL_BOOTSTRAP_LOCK_TIMEOUT_SECONDS = 900
+#: The one lock every caller of the neural bootstrap takes (startup, the beat self-heal, a write
+#: that settles a pending parity verdict, the demo seed). Matches the beat task's name.
+NEURAL_BOOTSTRAP_LOCK_KEY = "neural_search_bootstrap"
 
 # Search & RAG constants
 SEARCH_DEFAULT_PAGE_SIZE = 20

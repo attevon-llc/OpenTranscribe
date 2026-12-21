@@ -167,23 +167,75 @@ def test_the_cause_check_fails_without_the_rule_or_its_effect(
     assert not absent and why in reason
 
 
+def _point_at(monkeypatch, dirs: dict[str, Path]) -> None:
+    """Make ``main`` read the fake host ``dirs`` instead of /etc, /sys and /proc."""
+    for attr, key in (
+        ("RULES_DIR", "rules_dir"),
+        ("NET_DIR", "net_dir"),
+        ("IPV6_CONF_DIR", "conf_dir"),
+    ):
+        monkeypatch.setattr(host_churn, attr, dirs[key])
+
+
 def test_the_cause_check_falls_through_to_the_churn_check(tmp_path: Path, monkeypatch) -> None:
     """A failed cause check is today's guard: churn still refuses (exit 1)."""
     monkeypatch.setattr(
         host_churn, "container_states", lambda: [_c("op-x", "2099-01-01T00:00:00Z")]
     )
+    monkeypatch.setattr(host_churn, "network_states", list)
     argv = ["--exclude-project", "otfresh-x", "--cause-check"]
     for name, (rule, veths, expected) in {
         "without": (None, {}, 1),
         "with": (_RULE, {"vethnew": (5, "1")}, 0),
     }.items():
         (tmp_path / name).mkdir()
-        dirs = _host(tmp_path / name, rule, veths)
-        monkeypatch.setattr(host_churn, "RULES_DIR", dirs["rules_dir"])
-        monkeypatch.setattr(host_churn, "NET_DIR", dirs["net_dir"])
-        monkeypatch.setattr(host_churn, "IPV6_CONF_DIR", dirs["conf_dir"])
+        _point_at(monkeypatch, _host(tmp_path / name, rule, veths))
         assert host_churn.main(argv) == expected, name
     assert host_churn.main(argv[:2]) == 1, "without the flag only the symptom is checked"
+
+
+def _n(name: str, created: str, project: str | None = None) -> dict:
+    labels = {"com.docker.compose.project": project} if project else {}
+    return {"Name": name, "Created": created, "Labels": labels}
+
+
+def test_a_network_created_inside_the_window_is_named() -> None:
+    """Must fire (D-069): a bridge created 2.5 s before 15 module loads failed in one page.
+
+    Docker gives a new bridge its IPv4 gateway address at create time, and Chromium's address
+    tracker counts that as a network change exactly as it counts a veth's IPv6 address. The
+    timestamp is the form ``docker network inspect`` prints: local offset and nanoseconds.
+    """
+    networks = [
+        _n("ot-test-minit-net-1a2b", "2026-12-02T04:59:57.851234567-05:00"),
+        _n("op-x_default", "2026-12-02T09:59:40.000000001Z", project="op-x"),
+    ]
+    assert host_churn.network_offenders(networks, "otfresh-rel", 120, NOW) == {
+        "ot-test-minit-net-1a2b": 1,
+        "op-x": 1,
+    }
+
+
+def test_old_networks_and_the_stack_under_tests_own_are_not_offenders() -> None:
+    networks = [
+        _n("bridge", "2026-12-01T17:15:51.629542421-05:00"),
+        _n("otfresh-rel_default", "2026-12-02T09:59:59Z", project="otfresh-rel"),
+        _n("weird", "not a time"),
+    ]
+    assert host_churn.network_offenders(networks, "otfresh-rel", 120, NOW) == {}
+
+
+def test_the_cause_check_does_not_excuse_a_new_network(tmp_path: Path, monkeypatch) -> None:
+    """The udev rule keeps IPv6 off veths only; a bridge's IPv4 address still reaches the browser."""
+    networks = [_n("ot-vp-net", "2099-01-01T00:00:00Z")]
+    monkeypatch.setattr(host_churn, "container_states", list)
+    monkeypatch.setattr(host_churn, "network_states", lambda: list(networks))
+    _point_at(monkeypatch, _host(tmp_path, _RULE, {"vethnew": (5, "1")}))
+    argv = ["--exclude-project", "otfresh-x"]
+    assert host_churn.main([*argv, "--cause-check"]) == 1
+    assert host_churn.main(argv) == 1
+    networks.clear()
+    assert host_churn.main([*argv, "--cause-check"]) == 0, "a quiet host still passes"
 
 
 def test_the_guard_asks_for_the_cause_check_only_when_enabled(tmp_path: Path) -> None:

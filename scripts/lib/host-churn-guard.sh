@@ -11,6 +11,8 @@
 # host veths is active, churn cannot reach the browser and the guard passes, saying why. Measured
 # 2026-12-19 (M-2): two smoke runs under a container start/stop every 10 s, zero
 # ERR_NETWORK_CHANGED with the rule active. Without the rule it refuses exactly as before.
+# The rule covers veths only: a network another project created in the window refuses either way,
+# because a new bridge's IPv4 gateway address reaches Chromium too (D-069).
 # OT_HOST_CHURN_CAUSE_CHECK=0 restores the symptom-only check.
 
 refuse_on_host_churn() {
@@ -23,7 +25,7 @@ refuse_on_host_churn() {
     churn="$(python3 "$PROJECT_ROOT/scripts/lib/host_churn.py" --exclude-project "$project" ${cause[@]+"${cause[@]}"})" ||
         churn_rc=$?
     if [[ "$churn_rc" -ne 0 ]]; then
-        echo "host container churn: other projects started containers in the last 2 min," \
+        echo "host churn: other projects started containers or created networks in the last 2 min," \
             "which breaks browser page loads (net::ERR_NETWORK_CHANGED):" >&2
         echo "${churn:-could not read docker events}" | sed 's/^/  /' >&2
         echo "  stop them, or set E2E_ALLOW_HOST_CHURN=<reason> to run anyway" >&2

@@ -35,6 +35,7 @@ case "$tool $1 $2" in
     "helm template "*) echo "        image: \"$STUB_APP_IMAGE\"" ;;
     "kubectl version "*) echo "Client Version: ${STUB_KUBECTL_VERSION:-v1.37.3}" ;;
     "kubectl apply "*) cat >"$STUB_LOG.apply" ;;
+    "kubectl get all,pvc,configmap,secret") printf '%b' "${STUB_LEFT:-}" ;;
     "kubectl -n "*) [[ "$*" != *" get secret "* ]] || printf '%s' "${STUB_SECRET_B64:-}" ;;
     "docker inspect "*) echo "${STUB_NODE_LABEL-helm-chart}" ;;
     "docker exec "*) printf '%b' "${STUB_NODE_GPUS:-}" ;;
@@ -287,6 +288,32 @@ def test_a_secret_without_the_admin_password_stops_the_smoke(stubs: dict[str, st
     assert proc.returncode == 1
     assert "has no INITIAL_ADMIN_PASSWORD" in proc.stderr
     assert "reached" not in proc.stdout
+
+
+def test_uninstall_waits_for_dependents_before_asserting_nothing_is_left(
+    stubs: dict[str, str],
+) -> None:
+    proc = source_and_call(stubs, "ht_test_and_uninstall")
+    assert proc.returncode == 0, proc.stderr
+    calls = Path(stubs["STUB_LOG"]).read_text().splitlines()
+    assert [c.split()[:2] for c in calls] == [
+        ["helm", "test"],
+        ["helm", "uninstall"],
+        ["kubectl", "wait"],
+        ["kubectl", "get"],
+    ], calls
+    uninstall, wait = calls[1].split(), calls[2].split()
+    assert "--wait" in uninstall
+    assert uninstall[uninstall.index("--cascade") + 1] == "foreground"
+    assert "--for=delete" in wait and "pod,pvc" in wait
+    assert wait[wait.index("-l") + 1] == "app.kubernetes.io/instance=ot"
+    assert any(a.startswith("--timeout=") for a in wait)
+
+
+def test_anything_left_after_uninstall_fails(stubs: dict[str, str]) -> None:
+    proc = source_and_call({**stubs, "STUB_LEFT": "pod/ot-engine-0\\n"}, "ht_test_and_uninstall")
+    assert proc.returncode == 1
+    assert "uninstall left: pod/ot-engine-0" in proc.stderr
 
 
 def _pins() -> dict[str, str]:

@@ -293,12 +293,23 @@ print(words[0] if words else "")')"
     printf '%s\n' "$fid"
 }
 
+# Helm deletes with background cascading by default: the Deployments and StatefulSets go at once and
+# their pods (30 s grace) and the StatefulSets' claims (removed after their pods) linger as
+# Terminating, labelled with the release. `--cascade foreground` with `--wait` returns once the
+# owners' dependents are gone (https://helm.sh/docs/helm/helm_uninstall/,
+# https://kubernetes.io/docs/concepts/architecture/garbage-collection/), and `kubectl wait
+# --for=delete` bounds the claims' removal (https://kubernetes.io/docs/reference/kubectl/generated/kubectl_wait/).
+# A selector that matches nothing makes some kubectl versions exit non-zero, so the wait only
+# delays: the listing after it is the check.
 ht_test_and_uninstall() {
-    local left
+    local left selector="app.kubernetes.io/instance=$HT_RELEASE"
     timeout 600 helm test "$HT_RELEASE" -n "$HT_NAMESPACE" || ht_die 1 "helm test failed"
-    timeout 600 helm uninstall "$HT_RELEASE" -n "$HT_NAMESPACE" --wait || ht_die 1 "helm uninstall failed"
+    timeout 600 helm uninstall "$HT_RELEASE" -n "$HT_NAMESPACE" --wait --cascade foreground ||
+        ht_die 1 "helm uninstall failed"
+    timeout 200 kubectl wait --for=delete pod,pvc -n "$HT_NAMESPACE" -l "$selector" --timeout=180s \
+        >&2 || ht_log "kubectl wait --for=delete did not confirm; listing what is left"
     left="$(timeout 60 kubectl get all,pvc,configmap,secret -n "$HT_NAMESPACE" \
-        -l "app.kubernetes.io/instance=$HT_RELEASE" -o name 2>/dev/null)"
+        -l "$selector" -o name 2>/dev/null)"
     [[ -z "$left" ]] || ht_die 1 "uninstall left: $left"
 }
 

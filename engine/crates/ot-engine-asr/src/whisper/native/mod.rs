@@ -42,6 +42,7 @@ mod feed;
 pub mod filters;
 mod launch;
 pub mod layout;
+mod lid_wait;
 mod loader;
 mod open;
 #[cfg(feature = "test-fakes")]
@@ -100,9 +101,6 @@ use crate::whisper::plan::{SpeechRules, WhisperPlanner};
 
 /// The file the exported model directory carries the tokenizer in.
 pub const TOKENIZER_FILE: &str = ot_whisper::export::TOKENIZER_FILE;
-
-/// How long a language detection may take once queued.
-const DETECT_TIMEOUT: Duration = Duration::from_secs(300);
 
 /// How long dropping the backend waits for the runner to run what is queued and for the device
 /// thread to free its frame (the compose stop grace period, 30 s); past it the threads are left
@@ -694,13 +692,7 @@ impl NativeWhisper {
             _work: self.work()?,
         };
         self.queue(ctx, 30.0, Kind::Detect, detect)?;
-        let wait = ctx
-            .deadline
-            .saturating_duration_since(tokio::time::Instant::now())
-            .min(DETECT_TIMEOUT);
-        answer.recv_timeout(wait).map_err(|_| {
-            AsrError::Backend("the language detection did not answer in time".into())
-        })?
+        lid_wait::wait(&answer, ctx)
     }
 }
 

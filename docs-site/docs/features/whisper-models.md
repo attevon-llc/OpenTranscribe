@@ -55,26 +55,38 @@ A class (`gpu.classes`, for example `light-small`) moves a light model into the 
 
 ## Which model stays loaded
 
-One offline recognition model at most is pinned: loaded at start and never evicted. On the
+A home install runs **one file model**: the ASR engine setting **Whisper** (the default) and the
+Whisper size you choose. That size is the one that runs: a model chosen for one file, else the
+model chosen in **Settings > Transcription**, else `WHISPER_MODEL`. A chosen model the engine does
+not serve fails the file with a message; it never runs on another model.
+
+The engine keeps one Whisper model in its slot. At every start, `./opentr.sh` and
+`./opentranscribe.sh` put the model `WHISPER_MODEL` names in the slot when the engine ships a
+`light-*` class for it (Tiny, Base, Small, their English builds and Distil Large V3) and the model
+is downloaded, unless you set `OT_ENGINE__GPU__CLASSES` yourself. Every other size (Medium, Large
+V1, V2, V3, CrisperWhisper and the other distil builds) runs on demand beside the slot's Large V3
+Turbo, and so does a model chosen later in the settings, until the next start maps
+`WHISPER_MODEL` again. To make such a model the resident one, point the slot at it in the operator
+file (`native.model` and `native.dir`) and restart the engine. A CPU engine runs only the slot's
+model.
+
+At most one offline recognition model is pinned (loaded at start, never evicted). On the
 `a10g-24g`, `l4-24g` and `a6000-48g` profiles, and on a card the engine derives a profile for with
-22,000 MiB or more, it is the Whisper slot (`models.whisper-large-v3-turbo`, whichever model its
-`native.model` or a `light-*` class makes it serve). The smaller profiles pin none. Every other
-recognition model (Parakeet v3 and v2, and the Whisper models a job names on demand) is lazy: it
-loads on the first job that needs it, stays while jobs use it, and is given back once idle
-(`text.idle_evict_s`, 900 s) or when another model needs the room. The NVIDIA streaming model of
-live sessions keeps its own setting (`live.streaming.residency`, see
-[Live sessions](../operations/live-engine.md)).
+22,000 MiB or more, it is the Whisper slot; the smaller profiles pin none. Every other model loads
+on the first job that needs it and is given back once idle (`text.idle_evict_s`, 900 s) or when
+another model needs the room. A lazy model costs its load on the first file after it was given
+back; on an RTX 3080 Ti (December 2026) `ot_engine_model_load_seconds` recorded 1.9 to 2.5 s for
+large-v3-turbo (nine starts) and 1.0 and 4.3 s for Parakeet v3 (two starts). To keep Parakeet
+resident instead, set `residency = "pinned"` under `[models.parakeet-tdt-0_6b-v3]` and
+`residency = "lazy"` under `[models.whisper-large-v3-turbo]` in the operator file (model tables
+cannot be set from the environment); `ot-engine config check` sums the pinned leases against the
+budget.
 
-The Whisper slot is the pinned one because every file reads it: with the engine preference
-`auto`, Whisper identifies the language before a file goes to Parakeet, translates, and
-transcribes the languages Parakeet lacks. A lazy model costs its load on the first file after it
-was given back; on an RTX 3080 Ti (December 2026) `ot_engine_model_load_seconds` recorded 1.9 to
-2.5 s for large-v3-turbo (nine starts) and 1.0 and 4.3 s for Parakeet v3 (two starts).
-
-The pinned model is decided when the engine starts. A different model chosen in the settings
-applies from the next file without a restart, as a lazy model beside the slot. To make it the
-resident one, point the slot at it (a `light-*` class, or `native.model` and `native.dir` in the
-operator file) and restart the engine. To keep Parakeet resident instead, set
-`residency = "pinned"` under `[models.parakeet-tdt-0_6b-v3]` and `residency = "lazy"` under
-`[models.whisper-large-v3-turbo]` in the operator file (model tables cannot be set from the
-environment); `ot-engine config check` sums the pinned leases against the budget.
+**More capability: Auto and Parakeet.** The settings **Auto** (Parakeet for the languages it
+covers, Whisper otherwise) and **Parakeet** are opt-in. They keep a Parakeet model and a Whisper
+model on the card, which suits a larger card or a server many people share. Under either, the
+Whisper size you chose is the one that transcribes every file routed to Whisper, and it also
+identifies the language, so no second Whisper model is loaded for those files. A Parakeet-first
+install still needs Whisper: the engine identifies the language of every file before Parakeet
+runs, even when you set the language, so Whisper is loaded beside Parakeet. A smaller Whisper
+costs less memory there but identifies languages less reliably (not measured).

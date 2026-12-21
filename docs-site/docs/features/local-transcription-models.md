@@ -34,9 +34,9 @@ Only models on this list can be installed or selected. Typing a Hugging Face rep
 
 **Settings → Transcription → Model → ASR engine** picks the model family that transcribes your files:
 
-- **Auto (speed)** uses Parakeet when it supports the file's language, which is much faster, and Whisper otherwise.
-- **Parakeet** is the fastest; files in a language it does not cover go to Whisper.
-- **Whisper** covers about 99 languages. Whisper is the only family with models that translate to English: Large V3, V2 and V1, Medium, Small, Base and Tiny do; Large V3 Turbo, the English-only builds and the distil-whisper builds do not.
+- **Whisper** (the default) runs one model for every file, in the size chosen in the settings: about 99 languages. Whisper is the only family with models that translate to English: Large V3, V2 and V1, Medium, Small, Base and Tiny do; Large V3 Turbo, the English-only builds and the distil-whisper builds do not.
+- **Auto (speed)** uses Parakeet when it supports the file's language, which is much faster, and the chosen Whisper otherwise. It keeps both models loaded: an opt-in for a larger card or a shared server ([Which model stays loaded](./whisper-models.md#which-model-stays-loaded)).
+- **Parakeet** is the fastest; files in a language it does not cover go to the chosen Whisper. Whisper is loaded as well, because the language of every file is checked first, even when you set one.
 
 ### How a file is routed
 

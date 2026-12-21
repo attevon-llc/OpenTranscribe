@@ -21,7 +21,7 @@ floors per card are in [Hardware requirements](../installation/hardware-requirem
 
 ## Model Selection
 
-Choose the right Whisper model for your use case (with the engine setting **Auto**, Parakeet takes the languages it covers; see [Local transcription models](./local-transcription-models.md#choose-the-asr-engine)):
+Choose the right Whisper model for your use case (the engine setting **Whisper**, the default, runs the size you choose for every file; with the opt-in **Auto**, Parakeet takes the languages it covers; see [Local transcription models](./local-transcription-models.md#choose-the-asr-engine)):
 
 | Use Case | Model | Speed | Accuracy | Why |
 |----------|-------|-------|----------|-----|

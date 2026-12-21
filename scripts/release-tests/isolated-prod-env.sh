@@ -54,6 +54,8 @@ source "$SCRIPT_DIR/lib/env-template.sh"
 source "$REPO_ROOT/scripts/lib/model-cache-dir.sh"
 # shellcheck source=scripts/release/fresh-stack-lib.sh
 source "$REPO_ROOT/scripts/release/fresh-stack-lib.sh"
+# shellcheck source=scripts/ops/pki/pki-trust-settle.sh
+source "$REPO_ROOT/scripts/ops/pki/pki-trust-settle.sh"
 
 [[ $# -ge 2 ]] || {
     sed -n 3,38p "$0"; exit 2
@@ -252,30 +254,10 @@ st_require code=image healthy isolated || {
     log_error "the $NAME stack is not this tree's healthy build"; exit 3
 }
 
-# A --with-pki start generates PKI_TRUSTED_PROXIES from the project's docker network
-# (scripts/ops/pki/generate-test-env.sh), but on a fresh project that network only exists once `up`
-# has run, so the first start falls back to 172.16.0.0/12 and the backend then refuses every
-# header-sourced cert ("no configured trusted proxy can vouch"). docs-site/docs/authentication/pki.md's remedy is
-# "start once more so the network exists": do exactly that, only when the value differs.
-settle_pki_trust() {
-    local want have
-    want="$(COMPOSE_PROJECT_NAME="otfresh-${SLUG}" ./scripts/ops/pki/generate-test-env.sh \
-        --print-trusted-proxies 2>/dev/null)" || {
-            log_error "could not derive PKI trusted proxies"; return 1
-        }
-    have="$(sed -n 's/^PKI_TRUSTED_PROXIES=//p' scripts/ops/pki/test-certs/pki-test.env 2>/dev/null | tail -1)" || have=""
-    [[ -n "$want" ]] || {
-        log_error "empty derived PKI trusted proxies"; return 1
-    }
-    [[ "$want" == "$have" ]] && return 0
-    echo "PKI trusted proxies were '$have', the project network gives '$want': starting once more"
-    "${START[@]}" || {
-        log_error "restart failed: ${START[*]}"; return 1
-    }
-}
-
+# A fresh project's first --with-pki start trusts the fallback range: start once more when the
+# project network gives another one (scripts/ops/pki/pki-trust-settle.sh).
 if [[ "$MODE" == pki ]]; then
-    settle_pki_trust || exit 1
+    pki_settle_trust "otfresh-${SLUG}" "${START[@]}" || exit 1
     PORT=$((${PKI_HTTPS_PORT:-5182} + ${OFFSET:-0}))
     # `opentr.sh start` returned from `up --wait`, which waits for the frontend container's
     # HEALTHCHECK, and that nginx serves the mTLS listener too: one probe, no poll.

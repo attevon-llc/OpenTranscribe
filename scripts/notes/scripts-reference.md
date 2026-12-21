@@ -354,11 +354,11 @@ The tag grammar (capability in the repository, restated in the tag, issue #680),
   pytest controller) and `cleanup-test-data.py` resolve the same path
   (`unit/tooling/test_testrun_registry_location.py`). `testrun_end` releases and removes a run's own
   marker; stale markers are pruned by the sweep's tmp plane (issue #1195).
-- `pki/run-pki-e2e-leg.sh` (matrix leg `3-pki`, issue #1222) — starts a PROD+nginx+PKI stack under the
-  stock names and stops it from one EXIT trap armed BEFORE `opentr.sh start` (INT/TERM exit 130/143 so
-  the trap runs; `--keep-stack` skips the stop). `unit/tooling/test_pki_leg_teardown.py` proves the trap logic
-  with stubs; a real PKI run is the only proof that `./opentr.sh stop` removes the PKI overlay's
-  containers, and none has been done for this change.
+- `pki/run-pki-e2e-leg.sh` (matrix leg `3-pki`, issue #1222, D-073) — starts the `otfresh-pki` PROD+nginx+PKI
+  deployment from an isolated tree (`isolated-prod-env.sh prepare pki`: generated secrets, never the
+  operator's `.env`) and removes it and the tree from one EXIT trap armed BEFORE the tree exists (INT/TERM
+  exit 130/143 so the trap runs; `--keep-stack` keeps both). `unit/tooling/test_pki_leg_teardown.py` proves the
+  logic with stubs and runs what the start saw through the backend's real hardened-boot check.
 - `uninstall-offline-package.sh` — `docker compose down -v`, `docker rmi`, `rm -rf /opt/opentranscribe`.
 - `release-tests/*` — `docker volume rm` on `opentranscribe_*` plus `rm -rf $TEST_ROOT`. They
   **require the live stack to be stopped**: they bind the standard 5173–5180 ports under the stock

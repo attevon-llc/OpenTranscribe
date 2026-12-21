@@ -12,22 +12,27 @@
 //!   member the deployment chose ([`super::ModelRegistry::keep`]) while it is on the card (another
 //!   member a request asked for is given back when idle), or with none chosen the most recently
 //!   used member on the card. It is still lazy: another model's load takes its room
-//!   when it needs it.
-//! - [`Keep::WhileUsed`] (the live streaming models): loaded only while something uses it, given
-//!   back by the idle reaper like any lazy model.
+//!   when it needs it, except a [`Keep::WhileUsed`] one.
+//! - [`Keep::WhileUsed`] (the live streaming models): loaded only while something uses it, and
+//!   only into room beside every kept member (owner ruling 2026-12-21: the streaming model is
+//!   used only if there is room beside the chosen offline model). It never evicts a kept member,
+//!   and [`super::ModelRegistry::has_room`] counts neither a kept member's room as free nor the
+//!   room the chosen member needs while it is off the card. The idle reaper gives it back like
+//!   any lazy model.
 //! - [`Keep::Idle`] (the Parakeet models): given back by the idle reaper like any lazy model.
 
 use std::time::Instant;
 
-use super::{Entries, ModelRegistry, ModelState, Shared, policy};
+use super::{Entries, Entry, ModelRegistry, ModelState, Shared, policy};
 use crate::governor::{EvictReason, ModelId};
 
 /// What of an exclusive group stays on the card when idle (module docs).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Keep {
-    /// The deployment's chosen model: the idle reaper keeps the group's kept member.
+    /// The deployment's chosen model: the idle reaper keeps the group's kept member, and a
+    /// [`Keep::WhileUsed`] model never takes its room.
     Chosen,
-    /// Loaded only while something uses it.
+    /// Loaded only while something uses it, into room beside every kept member.
     WhileUsed,
     /// Given back when idle like any lazy model.
     Idle,
@@ -100,7 +105,7 @@ fn kept_member(entries: &Entries, group: Group) -> Option<&ModelId> {
 }
 
 /// Whether `id` is the kept member of a [`Keep::Chosen`] group: the model the idle reaper leaves on
-/// the card.
+/// the card and a [`Keep::WhileUsed`] load never evicts.
 pub(super) fn is_kept(entries: &Entries, id: &ModelId) -> bool {
     entries
         .get(id)
@@ -110,7 +115,8 @@ pub(super) fn is_kept(entries: &Entries, id: &ModelId) -> bool {
 
 impl ModelRegistry {
     /// Names `id` the deployment's chosen member of its [`Keep::Chosen`] group: the member the idle
-    /// reaper keeps. Returns whether `id` is a member of such a group; nothing changes otherwise.
+    /// reaper keeps, and the one whose room a [`Keep::WhileUsed`] model leaves free. Returns
+    /// whether `id` is a member of such a group; nothing changes otherwise.
     pub fn keep(&self, id: &ModelId) -> bool {
         let mut entries = self.0.lock();
         let Some(group) = entries
@@ -127,4 +133,32 @@ impl ModelRegistry {
         }
         true
     }
+}
+
+/// Whether the waiter `waiter` must leave `k` alone because `k` is a kept member and `waiter` is
+/// a [`Keep::WhileUsed`] model (module docs).
+pub(super) fn shielded(entries: &Entries, waiter: Option<&Entry>, k: &ModelId) -> bool {
+    waiter
+        .and_then(|w| w.group)
+        .is_some_and(|g| g.keep == Keep::WhileUsed)
+        && is_kept(entries, k)
+}
+
+/// The room `waiter` must leave free for the chosen members that are off the card: for a
+/// [`Keep::WhileUsed`] waiter, the smallest load of each [`Keep::Chosen`] group's chosen member
+/// that is not on the card; 0 for any other waiter. A sibling on the card in its place is not
+/// subtracted: it is not kept, so its room is what the waiter may take.
+pub(super) fn set_aside(entries: &Entries, waiter: &Entry) -> u64 {
+    if waiter.group.is_none_or(|g| g.keep != Keep::WhileUsed) {
+        return 0;
+    }
+    entries
+        .values()
+        .filter(|e| {
+            e.chosen
+                && e.state == ModelState::Absent
+                && e.group.is_some_and(|g| g.keep == Keep::Chosen)
+        })
+        .map(policy::least_need)
+        .fold(0, u64::saturating_add)
 }

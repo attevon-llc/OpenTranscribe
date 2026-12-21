@@ -26,7 +26,7 @@ use ot_engine_core::Class;
 
 use super::{
     Entries, Entry, FailureReason, LoadFailure, LoadedModel, ModelLoader, ModelState,
-    RegistryError, Shared, can_evict_for, lease_fitting,
+    RegistryError, Shared, can_evict_for, exclusive, lease_fitting,
 };
 use crate::governor::{EvictReason, Governor, Lease, MIB, ModelId, Residency};
 
@@ -292,7 +292,8 @@ pub(super) fn evict_after_oom(
 /// Bytes [`evict`] could give back for the waiter `id` now: every cached workspace, and the
 /// weights of each idle lazy model that gives way to it (past its hold, of a lower class, or any
 /// when `waived`). A model with work in flight is not counted, nor its weights: the registry never
-/// evicts it, though the governor's [`crate::Room::evictable_bytes`] counts them.
+/// evicts it, though the governor's [`crate::Room::evictable_bytes`] counts them. Nor is the kept
+/// member of a chosen group for a model loaded only while used ([`super::exclusive::shielded`]).
 pub(super) fn reclaimable(
     shared: &Shared,
     entries: &Entries,
@@ -304,8 +305,11 @@ pub(super) fn reclaimable(
     entries
         .iter()
         .filter(|(k, _)| *k != id)
-        .map(|(_, e)| {
-            let weights = if is_idle_lazy(e) && gives_way(shared, waiter, e, waived, now) {
+        .map(|(k, e)| {
+            let weights = if is_idle_lazy(e)
+                && gives_way(shared, waiter, e, waived, now)
+                && !exclusive::shielded(entries, waiter, k)
+            {
                 lease_bytes(e.weights.as_ref())
             } else {
                 0
@@ -418,7 +422,8 @@ pub(super) fn workspace_or_room(
 /// Rule 3: give back idle cached workspaces (least recently used first), then take off the books
 /// the idle lazy models that give way to `waiter` (past their hold, of a lower class, or any when
 /// `waived`) until `needed` bytes would be available once they are unloaded. Never touches
-/// `waiter`, a pinned model or a model with work. Returns the models to unload; `reason` is what
+/// `waiter`, a pinned model, a model with work, or the kept member of a chosen group when `waiter`
+/// is loaded only while used ([`super::exclusive::shielded`]). Returns the models to unload; `reason` is what
 /// the room is for, as the eviction counter records it.
 pub(super) fn evict(
     shared: &Shared,
@@ -449,6 +454,7 @@ pub(super) fn evict(
             entries
                 .get(k)
                 .is_some_and(|e| gives_way(shared, waiter_entry, e, waived, now))
+                && !exclusive::shielded(entries, waiter_entry, k)
         })
         .collect();
     let mut freed = 0u64;

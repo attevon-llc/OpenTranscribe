@@ -4,9 +4,10 @@
 //! budget (`vram-4g`: 3716 MiB, recognition only, a light Whisper). The Whisper lane is the
 //! profiles' 2852 MiB (turbo) or 2191 MiB (small), the streaming model 2358 MiB.
 //!
-//! - [`ModelRegistry::has_room`]: the streaming model has room only when the card holds it now or
-//!   can free it without stopping work, which is what the live engine advertises a streaming slot
-//!   on; otherwise live captions run on the offline model.
+//! - [`ModelRegistry::has_room`]: the streaming model has room only beside the chosen offline
+//!   model (owner ruling 2026-12-21): the kept Whisper model's room is never counted as free, and
+//!   while the chosen model is off the card its load is set aside. That is what the live engine
+//!   offers a streaming slot on; otherwise live captions run on the chosen offline model.
 //! - The recognition models (the exclusive groups: Whisper, the streaming model) yield first: an
 //!   idle one gives way at once to any other model's load (search embeddings, PII and redaction
 //!   detectors), it is evicted before any of them, and its own load never evicts one of them
@@ -79,36 +80,89 @@ fn streaming_room(w: &World) -> bool {
     w.reg.has_room(&ModelId::new("streaming"))
 }
 
+/// 12 GB with turbo chosen: 11 908 - 6967 pinned leaves 4941 MiB, and turbo (2852) beside the
+/// streaming model (2358) needs 5210, 269 short. So the streaming model never has room beside the
+/// chosen model: not while turbo is off the card (its room is set aside), not while it transcribes,
+/// not while it is idle; live captions run on turbo. A streaming load never evicts it either.
 #[test]
-fn on_12_gb_the_streaming_model_has_room_only_while_whisper_can_give_way() {
+fn on_12_gb_with_turbo_chosen_the_streaming_model_never_takes_its_room() {
     let w = card(11_908, PINNED_12G, TURBO);
-    assert!(streaming_room(&w), "nothing else is loaded");
+    assert!(w.reg.keep(&ModelId::new("whisper")));
+    assert!(
+        !streaming_room(&w),
+        "turbo's room is set aside while it is off the card"
+    );
     let file = w
         .reg
         .acquire(&ModelId::new("whisper"), w.clock.now())
         .unwrap();
-    // 11 908 - 6967 - 2852 = 2089 MiB free, and Whisper is at work: no room, so live captions
-    // run on the offline model instead of waiting for the file to end.
-    assert!(!streaming_room(&w));
+    assert!(!streaming_room(&w), "turbo transcribes");
     drop(file);
-    // Idle, Whisper gives way to a live load at once (a live session outranks it).
-    assert!(streaming_room(&w));
-    w.load("streaming").unwrap();
-    assert!(streaming_room(&w), "a loaded model always has room");
-    assert_eq!(w.state("whisper"), Some(ModelState::Absent));
+    w.clock.advance(3_600 * SECOND);
+    assert!(!streaming_room(&w), "turbo is idle and still kept");
+    let (streaming, asked) = (ModelId::new("streaming"), w.clock.now());
+    match w.reg.acquire(&streaming, asked) {
+        Err(RegistryError::Wait { .. }) => {}
+        other => panic!("expected Wait, got {other:?}"),
+    }
+    // Past the load wait, when every hold is waived, the kept model still does not give way.
+    w.clock.advance(60 * SECOND);
+    match w.reg.acquire(&streaming, asked) {
+        Err(RegistryError::ResourceExhausted { .. }) => {}
+        other => panic!("expected ResourceExhausted, got {other:?}"),
+    }
+    assert_eq!(w.state("whisper"), Some(ModelState::Ready));
+    assert_eq!(w.state("streaming"), Some(ModelState::Absent));
 }
 
+/// 12 GB with small chosen: 4941 - 2191 = 2750 MiB beside it takes the streaming model's 2358,
+/// whether small is on the card or not, and both stay.
 #[test]
-fn on_a_4_gb_like_card_streaming_never_sits_beside_a_working_whisper() {
+fn on_12_gb_with_small_chosen_the_streaming_model_loads_beside_it() {
+    let w = card(11_908, PINNED_12G, SMALL);
+    assert!(w.reg.keep(&ModelId::new("whisper")));
+    assert!(
+        streaming_room(&w),
+        "room beside small while it is off the card"
+    );
+    w.load("whisper").unwrap();
+    assert!(streaming_room(&w));
+    w.load("streaming").unwrap();
+    assert_eq!(w.state("whisper"), Some(ModelState::Ready));
+    assert_eq!(w.state("streaming"), Some(ModelState::Ready));
+}
+
+/// 12 GB with small chosen and an idle embedder beside it: the streaming load makes its room from
+/// the embedder, never from small, though small (a recognition model) is first in the eviction
+/// order of every other load.
+#[test]
+fn on_12_gb_a_streaming_load_evicts_an_embedder_and_never_the_chosen_whisper() {
+    let w = card(11_908, PINNED_12G, SMALL);
+    w.model_as("embedder", Class::Interactive, Residency::Lazy, (2_000, 1));
+    assert!(w.reg.keep(&ModelId::new("whisper")));
+    w.load("whisper").unwrap();
+    w.load("embedder").unwrap();
+    w.clock.advance(10 * SECOND);
+    w.load("streaming").unwrap();
+    assert_eq!(w.state("whisper"), Some(ModelState::Ready));
+    assert_eq!(w.state("embedder"), Some(ModelState::Absent));
+}
+
+/// 4 GB-like: small (2191) and the streaming model (2358) never fit together in 3716 MiB, so the
+/// streaming model never has room and live captions run on small, at work or idle.
+#[test]
+fn on_a_4_gb_like_card_streaming_never_has_room_beside_the_chosen_whisper() {
     let w = card(3716, 0, SMALL);
+    assert!(w.reg.keep(&ModelId::new("whisper")));
+    assert!(!streaming_room(&w));
     let file = w
         .reg
         .acquire(&ModelId::new("whisper"), w.clock.now())
         .unwrap();
     assert!(!streaming_room(&w));
     drop(file);
-    w.clock.advance(SECOND);
-    assert!(streaming_room(&w));
+    w.clock.advance(3_600 * SECOND);
+    assert!(!streaming_room(&w));
 }
 
 #[test]

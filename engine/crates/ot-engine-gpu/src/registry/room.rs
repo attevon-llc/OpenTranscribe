@@ -2,7 +2,7 @@
 //! the card now, so the live engine offers its slots only then, and its release when its last user
 //! ends instead of after the idle limit.
 
-use super::{ModelRegistry, ModelState, policy};
+use super::{ModelRegistry, ModelState, exclusive, policy};
 use crate::governor::{EvictReason, ModelId};
 
 impl ModelRegistry {
@@ -17,6 +17,11 @@ impl ModelRegistry {
     /// without waiting for work in flight to end. An unregistered id is not refused. What the
     /// live engine offers a streaming slot on: without room, live captions run on the offline
     /// model instead of waiting for a file to finish.
+    ///
+    /// For a model loaded only while used ([`super::Keep::WhileUsed`], the streaming model) the
+    /// room is the room beside the chosen offline model: the kept Whisper member's room is not
+    /// counted as free, and while the chosen member is off the card its smallest load is set
+    /// aside, so a live session never takes the room file transcription needs.
     pub fn has_room(&self, id: &ModelId) -> bool {
         let shared = &self.0;
         let now = shared.clock.now();
@@ -28,7 +33,12 @@ impl ModelRegistry {
             return true;
         }
         let reclaimable = policy::reclaimable(shared, &entries, id, false, now);
-        shared.gov.available_bytes().saturating_add(reclaimable) >= policy::least_need(e)
+        shared
+            .gov
+            .available_bytes()
+            .saturating_add(reclaimable)
+            .saturating_sub(exclusive::set_aside(&entries, e))
+            >= policy::least_need(e)
     }
 
     /// Gives `id` back now when it is a lazy model on the card with no queued or running work,

@@ -273,7 +273,7 @@ download_models() {
             --user "$(id -u):$(id -g)" \
             -e MODELS_DIR=/app/models \
             -v "${temp_model_cache}/password-blocklist:/app/models/password-blocklist" \
-            davidamacey/opentranscribe-backend:latest \
+            "davidamacey/opentranscribe-backend:${OT_IMAGE_TAG:-latest}" \
             python -m app.scripts.build_password_blocklist; then
             cp -R "${temp_model_cache}/password-blocklist"/*.txt \
                 "${temp_model_cache}/password-blocklist"/*.json \

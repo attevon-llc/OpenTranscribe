@@ -313,6 +313,10 @@ rh_run_scenario() {
                 rh_enter_namespace O || exit $?
                 rh_seed_from_d
                 export TEST_USE_GPU=false
+                # The release's own images, never :latest (D-053): the package saves them, its compose
+                # asks for them, and download-models.sh and the install helper run them.
+                export OT_IMAGE_TAG="v${VERSION#v}"
+                export OT_ENGINE_IMAGE="davidamacey/opentranscribe-engine:${OT_IMAGE_TAG}"
                 export OFFLINE_MODEL_CACHE_SOURCE="${OFFLINE_MODEL_CACHE_SOURCE:-${OT_COLD_CACHE_SEED:-}}"
                 if [[ -z "$OFFLINE_MODEL_CACHE_SOURCE" ]]; then
                     echo -e "${RED}O: no provisioned model cache (Scenario D left none and OFFLINE_MODEL_CACHE_SOURCE is unset)${NC}" >&2
@@ -324,7 +328,7 @@ rh_run_scenario() {
                 fi
                 rehearse_timed "Scenario O" ./scripts/release-tests/test-offline-install.sh --build --yes ${oi_gpu[@]+"${oi_gpu[@]}"}
             ) || rc=$?
-            teardown_scenario "Scenario O" "$ns" env OT_SCENARIO_NS="$ns" ./scripts/release-tests/test-offline-install.sh || teardown_rc=$?
+            teardown_scenario "Scenario O" "$ns" env OT_SCENARIO_NS="$ns" OT_IMAGE_TAG="v${VERSION#v}" ./scripts/release-tests/test-offline-install.sh || teardown_rc=$?
             ;;
         C)
             (

@@ -18,7 +18,8 @@
 #
 # Env: OT_SCENARIO_NS (default ot-reltest-o), TEST_ROOT, OT_TEST_RUNS_DIR,
 #      OT_OFFLINE_HELPER_IMAGE (default davidamacey/opentranscribe-backend:${OT_IMAGE_TAG:-latest}),
-#      OFFLINE_MODEL_CACHE_SOURCE (required by --build: nothing is downloaded), OT_OFFLINE_READY_TIMEOUT_S.
+#      OFFLINE_MODEL_CACHE_SOURCE (required by --build: nothing is downloaded), OT_OFFLINE_READY_TIMEOUT_S,
+#      OT_IMAGE_TAG (required by --build: the release's image tag, e.g. v0.7.0; never latest).
 #
 # The helper image is a release image (no new image); the host's docker CLI and compose plugin are
 # mounted into it read-only because no release image ships them. Files the installer writes are
@@ -302,6 +303,9 @@ oi_path_without_nvidia_smi() {
 phase_01_build_package() {
     ((DO_BUILD == 1)) || return 0
     [[ -n "${OFFLINE_MODEL_CACHE_SOURCE:-}" ]] || gr_die "--build needs OFFLINE_MODEL_CACHE_SOURCE (a provisioned model cache): nothing is downloaded"
+    # Without the release's tag the package saves, and the stack runs, whatever :latest is on this host.
+    [[ -n "${OT_IMAGE_TAG:-}" && "$OT_IMAGE_TAG" != latest ]] ||
+        gr_die "--build needs OT_IMAGE_TAG set to the release's image tag (e.g. v0.7.0), not '${OT_IMAGE_TAG:-}': the package would carry :latest, not the images under test"
     # The build provisions a model cache: keep it inside this run (never the live ./models), and hide
     # nvidia-smi so download-models.sh does not start its GPU tuning run on a card nobody booked.
     local no_gpu_path

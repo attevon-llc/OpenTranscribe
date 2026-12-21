@@ -163,6 +163,31 @@ def test_scenario_o_runs_in_its_namespace_without_a_gpu_and_tears_down_only_it(
     assert teardown and all("ns=ot-reltest-o" in c for c in teardown), calls
 
 
+#: The offline scenario stand-in: logs the image tag and engine image it was handed.
+_OFFLINE_TAG_STUB = """#!/bin/bash
+echo "tag=${OT_IMAGE_TAG:-<unset>} engine=${OT_ENGINE_IMAGE:-<unset>} args=$*" >> "$STUB_LOG"
+exit 0
+"""
+
+
+@pytest.mark.unit
+def test_scenario_o_builds_and_tears_down_with_the_release_images(tmp_path: Path) -> None:
+    """D-053 (W2): O used to package and run whatever :latest was on the host."""
+    repo, _ = _repo(tmp_path)
+    log = tmp_path / "offline.log"
+    stub = repo / "scripts" / "release-tests" / "test-offline-install.sh"
+    stub.write_text(_OFFLINE_TAG_STUB)
+    proc = _stage(repo, "--scenario", "O", STUB_LOG=str(log))
+    assert proc.returncode == 0, proc.stderr
+    calls = log.read_text().splitlines()
+    run = [c for c in calls if "--build" in c]
+    assert run == [
+        "tag=v9.9.9 engine=davidamacey/opentranscribe-engine:v9.9.9 args=--build --yes"
+    ], calls
+    teardown = [c for c in calls if "--cleanup" in c]
+    assert teardown and all(c.startswith("tag=v9.9.9 ") for c in teardown), calls
+
+
 @pytest.mark.unit
 def test_scenario_o_without_a_model_cache_is_not_measured_and_builds_nothing(
     tmp_path: Path,

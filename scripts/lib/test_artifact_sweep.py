@@ -263,6 +263,12 @@ TEST_BUCKET_SPECS: list[ArtifactSpec] = [
         'integration/test_orphan_sweep_storage.py',
     ),
     _spec(
+        'media-mirror',
+        rf'e2e-media-mirror-{_H12}',
+        TIER_A,
+        'integration/test_media_mirror_live.py',
+    ),
+    _spec(
         'quarantine-iam',
         rf'e2e-quarantine-iam-{_H12}',
         TIER_A,

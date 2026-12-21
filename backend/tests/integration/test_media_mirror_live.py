@@ -1,16 +1,13 @@
 """Live-stack integration test for the media mirror (issue #242).
 
-Runs a **bounded** incremental mirror against the dev stack's real MinIO media
-bucket into a pytest tmp folder, asserting the copied/skipped/never-deleted
-semantics end-to-end.
+Runs a **bounded** incremental mirror against the dev stack's real MinIO into a pytest tmp
+folder, asserting the copied/skipped/excluded/never-deleted semantics end-to-end.
 
-Safety posture (the source bucket holds irreplaceable live media):
-- **Read-only toward the source** — the engine only lists and GETs; nothing here
-  writes to, deletes from, or modifies the source bucket.
-- **Bounded** — ``max_objects`` caps the run at a handful of objects and the source
-  stream is additionally filtered to small objects (≤ 5 MB) so a run never drags
-  multi-GB originals onto the test host.
-- **Destination is a pytest tmp_path** — auto-cleaned; nothing else is touched.
+The source is a uuid-named THROWAWAY bucket that ``settings.MEDIA_BUCKET_NAME`` is pointed at
+for the test and that the test seeds itself (D-068): the gate never depends on what the dev
+media bucket happens to hold, and the real media bucket is never listed, read or written. The
+bucket is emptied and removed in a ``finally``; a killed run leaves a name the test-artifact
+sweep recognises (``scripts/lib/test_artifact_sweep.py``).
 
 Gated the same way as the other MinIO-backed tests: conftest TCP-probes
 localhost:5178 and sets SKIP_S3 accordingly.
@@ -20,7 +17,9 @@ Run: cd backend && PYTHONPATH=. pytest -m integration tests/integration/test_med
 
 from __future__ import annotations
 
+import io
 import os
+import uuid as uuid_pkg
 from collections.abc import Iterator
 
 import pytest
@@ -33,8 +32,44 @@ pytestmark = [
     ),
 ]
 
-MAX_OBJECTS = 5
+MAX_OBJECTS = 10
 MAX_OBJECT_BYTES = 5 * 1024 * 1024  # only mirror small objects in the test
+
+#: Originals the mirror must copy (key -> body), in the media bucket's real key layout.
+_MIRRORED = {
+    "user_7/file_11/original.wav": b"RIFF" + b"\x00" * 60,
+    "user_7/file_11/thumbnail.webp": b"thumb" * 9,
+    "user_7/file_12/original.mp3": b"ID3" + b"\x01" * 125,
+}
+#: A regenerable key the mirror must count as excluded and never copy.
+_EXCLUDED = {"temp/preprocess-11.wav": b"temp" * 8}
+
+
+@pytest.fixture
+def source_bucket(monkeypatch) -> Iterator[str]:
+    """A seeded throwaway bucket the mirror reads; emptied and removed even on failure."""
+    from minio.deleteobjects import DeleteObject
+
+    from app.core.config import settings
+    from app.services.storage.client import minio_client
+
+    name = f"e2e-media-mirror-{uuid_pkg.uuid4().hex[:12]}"
+    monkeypatch.setattr(settings, "MEDIA_BUCKET_NAME", name)
+    try:
+        minio_client.make_bucket(name)
+        for key, body in {**_MIRRORED, **_EXCLUDED}.items():
+            minio_client.put_object(name, key, io.BytesIO(body), len(body))
+        yield name
+    finally:
+        # make_bucket may have failed after the server created it, so the cleanup keys on the
+        # bucket existing, not on the fixture having reached the yield.
+        if minio_client.bucket_exists(name):
+            names = [
+                DeleteObject(o.object_name) for o in minio_client.list_objects(name, recursive=True)
+            ]
+            if names:
+                list(minio_client.remove_objects(name, names))
+            minio_client.remove_bucket(name)
 
 
 def _small_source(limit: int = MAX_OBJECT_BYTES) -> Iterator:
@@ -62,10 +97,8 @@ class _RecordingDestination:
         self.copied_keys.append(obj.key)
 
 
-def test_bounded_live_mirror_roundtrip(tmp_path):
-    from app.core.config import settings
+def test_bounded_live_mirror_roundtrip(tmp_path, source_bucket):
     from app.services.backup import media_mirror_engine as eng
-    from app.services.storage.client import minio_client
 
     dest_root = tmp_path / "mirror-dest"
     dest_root.mkdir()
@@ -77,41 +110,38 @@ def test_bounded_live_mirror_roundtrip(tmp_path):
 
     dest = _RecordingDestination(eng.FolderDestination(dest_root))
 
-    # --- First bounded pass: copies up to MAX_OBJECTS small source objects. ---
+    # --- First pass: copies every seeded original, excludes the regenerable key. ---
     result = eng.execute_mirror(_small_source(), dest, throttle_ms=0, max_objects=MAX_OBJECTS)
-    assert result["objects_scanned"] <= MAX_OBJECTS
-    assert result["objects_failed"] == 0
-    assert (
-        result["objects_copied"] + result["objects_skipped"] + result["objects_excluded"]
-        == (result["objects_scanned"])
-    )
+    assert result["objects_failed"] == 0, result["errors"]
+    assert result["objects_scanned"] == len(_MIRRORED) + len(_EXCLUDED)
+    assert result["objects_excluded"] == len(_EXCLUDED)
+    assert result["objects_copied"] == len(_MIRRORED)
+    assert result["objects_skipped"] == 0
+    assert sorted(dest.copied_keys) == sorted(_MIRRORED)
 
-    if result["objects_scanned"] == 0:
-        pytest.skip("media bucket has no small objects to mirror — nothing to verify")
+    # Every copied object landed byte-for-byte.
+    for key, body in _MIRRORED.items():
+        assert (dest_root / key).read_bytes() == body, f"copied object differs: {key}"
 
-    # Every copied object landed with the exact source size (per stat_object).
-    for key in dest.copied_keys:
-        local = dest_root / key
-        assert local.is_file(), f"copied object missing at destination: {key}"
-        stat = minio_client.stat_object(settings.MEDIA_BUCKET_NAME, key)
-        assert local.stat().st_size == stat.size
-
-    # --- Second pass over the same window: fully incremental (nothing re-copied). ---
+    # --- Second pass over the same source: fully incremental (nothing re-copied). ---
     dest2 = _RecordingDestination(eng.FolderDestination(dest_root))
     result2 = eng.execute_mirror(_small_source(), dest2, throttle_ms=0, max_objects=MAX_OBJECTS)
-    assert result2["objects_failed"] == 0
+    assert result2["objects_failed"] == 0, result2["errors"]
     assert result2["objects_copied"] == 0, "second pass must skip already-mirrored objects"
-    assert result2["objects_skipped"] == result["objects_copied"] + result["objects_skipped"]
+    assert result2["objects_skipped"] == len(_MIRRORED)
     assert dest2.copied_keys == []
+
+    # --- max_objects bounds the scan. ---
+    dest3 = _RecordingDestination(eng.FolderDestination(dest_root))
+    result3 = eng.execute_mirror(_small_source(), dest3, throttle_ms=0, max_objects=2)
+    assert result3["objects_scanned"] == 2
 
     # --- Never-delete: the sentinel and every first-pass copy are still intact. ---
     assert sentinel.read_bytes() == b"pre-existing destination data"
-    for key in dest.copied_keys:
+    for key in _MIRRORED:
         assert (dest_root / key).is_file()
 
     # No excluded (regenerable) prefix ever landed in the destination.
-    from app.services.backup.media_mirror_engine import EXCLUDED_PREFIXES
-
     for path in dest_root.rglob("*"):
         rel = path.relative_to(dest_root).as_posix()
-        assert not rel.startswith(EXCLUDED_PREFIXES)
+        assert not rel.startswith(eng.EXCLUDED_PREFIXES)

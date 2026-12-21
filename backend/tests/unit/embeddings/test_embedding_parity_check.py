@@ -128,17 +128,34 @@ def test_no_reference_model_means_not_applicable() -> None:
     assert verdict.ok is True
 
 
-def test_a_failing_candidate_is_refused_not_raised() -> None:
+def _failing_candidate(reason: str) -> _FakeProvider:
     class _Down(_FakeProvider):
         def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
-            raise EmbeddingProviderError("connect timeout", reason="timeout")
+            raise EmbeddingProviderError("embed failed", reason=reason)
 
+    return _Down(_spec("remote"))
+
+
+def test_a_failing_candidate_is_refused_not_raised() -> None:
     verdict = parity.check_parity(
-        _Down(_spec("remote")), _FakeProvider(_spec("opensearch")), _TEXTS
+        _failing_candidate("bad_response"), _FakeProvider(_spec("opensearch")), _TEXTS
     )
 
     assert verdict.state == parity.PARITY_REFUSED
-    assert "timeout" in verdict.detail
+    assert verdict.ok is False
+    assert "bad_response" in verdict.detail
+
+
+@pytest.mark.parametrize("reason", ["timeout", "http_503", "connection"])
+def test_a_candidate_that_cannot_serve_yet_is_unavailable_not_refused(reason: str) -> None:
+    """An engine still loading its model was never compared: no verdict, checked again later."""
+    verdict = parity.check_parity(
+        _failing_candidate(reason), _FakeProvider(_spec("opensearch")), _TEXTS
+    )
+
+    assert verdict.state == parity.PARITY_UNAVAILABLE
+    assert verdict.ok is False
+    assert reason in verdict.detail
 
 
 def test_committed_probe_set_covers_5_to_400_words() -> None:

@@ -20,6 +20,7 @@ from app.core.config import settings
 from app.core.enums import FileStatus
 from app.core.exceptions import InvalidInputError
 from app.models.media import MediaFile
+from app.services.files.file_status import set_media_file_status
 from app.services.media_sources.media_download_formats import DEFAULT_DOWNLOAD_OPTIONS
 from app.services.media_sources.media_download_formats import DownloadOptions
 from app.services.media_sources.media_download_thumbnails import _get_thumbnail_with_fallback
@@ -52,7 +53,7 @@ def apply_download_to_media_file(
     media_file.file_size = staged["file_size"]
     media_file.content_type = technical.get("content_type", "video/mp4")
     media_file.duration = technical.get("duration") or info.get("duration")
-    media_file.status = FileStatus.PENDING
+    set_media_file_status(media_file, FileStatus.PENDING)
     media_file.thumbnail_path = staged["thumbnail_path"]
     if staged["imohash_value"]:
         # Lets the server spot the same content arriving from a different URL.

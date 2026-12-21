@@ -35,13 +35,15 @@ def _drift_expression() -> str:
     after the script's own logic was changed or deleted.
     """
     source = VERIFY_SH.read_text(encoding="utf-8")
+    pathspec = re.search(r"^VISUAL_UI_PATHSPEC=\(\n.*?^\)$", source, re.M | re.S)
+    assert pathspec, "the VISUAL_UI_PATHSPEC array the drift count reads is gone from 30-verify.sh"
     match = re.search(r'^\s*(ui_drift="\$\(git log .*?\)"\s*)$', source, re.M)
     assert match, (
         "the `ui_drift=` computation is gone from 30-verify.sh — if the gate was "
         "renamed or removed, update this test rather than deleting it, because a "
         "silently absent staleness gate is what issue #777 was written about"
     )
-    return match.group(1).strip()
+    return pathspec.group(0) + "\n" + match.group(1).strip()
 
 
 def _git(repo: Path, *args: str) -> None:
@@ -114,3 +116,35 @@ def test_changes_outside_the_ui_do_not_count_as_drift(repo: Path) -> None:
         "a non-UI commit counted as baseline drift. The gate would then fire on "
         "commits a re-capture cannot possibly fix, and get overridden by habit."
     )
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "frontend/src/lib/api/tags.contract.test.ts",
+        "frontend/src/lib/api/tags.requests.spec.ts",
+        "frontend/src/components/settings/__snapshots__/SettingsModal.test.ts.snap",
+        "frontend/src/test-mocks/playerMocks.ts",
+        "frontend/src/stores/__mocks__/auth.ts",
+        "frontend/src/test-setup.ts",
+    ],
+)
+def test_a_commit_that_touches_only_tests_is_not_drift(repo: Path, path: str) -> None:
+    """A test file renders nothing, so re-capturing cannot change what it shows.
+
+    2026-12-20: an axios bump that touched only two `*.test.ts` files made the
+    blocking gate fail with nothing on screen changed. The only ways past were a
+    pointless re-capture or an override, which is how gates get overridden by habit.
+    """
+    _commit(repo, path, "x", "tests only")
+    assert _measure_drift(repo) == 0, f"a commit touching only {path} counted as UI drift"
+
+
+def test_a_commit_with_a_test_and_a_component_still_counts(repo: Path) -> None:
+    """The exclusion is per path, not per commit: a component change beside its test is drift."""
+    (repo / "frontend/src/components").mkdir(parents=True)
+    (repo / "frontend/src/components/Tag.svelte").write_text("<b/>", encoding="utf-8")
+    (repo / "frontend/src/components/Tag.test.ts").write_text("t", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "component and test")
+    assert _measure_drift(repo) == 1

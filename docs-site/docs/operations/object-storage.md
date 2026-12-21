@@ -110,9 +110,9 @@ The pinned Silo image is a fork kept by one maintainer. If that maintainer stops
 pinned digest keeps working, but security fixes and new S3 behaviour stop arriving, and the image
 is not rebuilt from upstream source by us. This is recorded as an accepted risk (issue #775).
 The mitigations are the digest pin (the image you run never changes underneath you) and the path to
-your own S3 in [Using your own S3](./s3-permissions.md#using-your-own-s3). The plans for the image mirror and for other
-stores are in [Object store decision](../developer-guide/object-store-decision.md). Plan for an S3
-replacement if you need a vendor-supported object store.
+your own S3 in [Using your own S3](./s3-permissions.md#using-your-own-s3). The plan for the image mirror is
+in [Object store decision](../developer-guide/object-store-decision.md). Use your own S3 if you need a
+vendor-supported object store.
 
 ## Licence
 

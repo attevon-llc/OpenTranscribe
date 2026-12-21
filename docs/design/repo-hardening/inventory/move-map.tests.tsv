@@ -399,6 +399,9 @@ backend/tests/api/test_speaker_write_path_offloading.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_speakers_quarantine.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_sso_handlers_off_event_loop.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_stats_endpoints_budget.py	keep	keep	-	-	-	keep	-
+backend/tests/api/test_stuck_file_readability_parity.py	keep	keep	-	-	-	keep	-
+backend/tests/api/test_stuck_files_listing_bounds.py	keep	keep	-	-	-	keep	-
+backend/tests/api/test_stuck_files_support_grant.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_subtitle_export_redaction_gate.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_summarization_endpoints.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_summarize_topic_companion.py	keep	keep	-	-	-	keep	-
@@ -418,6 +421,7 @@ backend/tests/api/test_tag_tenancy.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_tags_files_quarantine.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_takedown_remove.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_task_and_user_file_routes_commit_counts.py	keep	keep	-	-	-	keep	-
+backend/tests/api/test_task_retry_route_settles_rows.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_tasks_fix_inconsistent_files.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_tasks_keyset_paging.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_tasks_quarantine.py	keep	keep	-	-	-	keep	-
@@ -1258,6 +1262,7 @@ backend/tests/parity/ledger/be-9a-7.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/be-9b-5.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/ctr-3.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/ctr-4.tsv	keep	keep	-	-	-	keep	-
+backend/tests/parity/ledger/d-007.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/d009.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/db-defaults.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/dep-2.tsv	keep	keep	-	-	-	keep	-
@@ -1294,6 +1299,7 @@ backend/tests/parity/ledger/slot3.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/speed-l2b.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/sps.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/sql-final.tsv	keep	keep	-	-	-	keep	-
+backend/tests/parity/ledger/stuck-list.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/tst-3.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/tst-4.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/tst-8-merge.tsv	keep	keep	-	-	-	keep	-
@@ -1528,6 +1534,7 @@ backend/tests/unit/erasure_receipt/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/erasure_receipt/test_erasure_receipt_reverify_task.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/files/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/files/test_file_repository_plans.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/files/test_file_status_staged_sites.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/files/test_file_task_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/files/test_upload_cache_invalidation_off_loop.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/fixtures/llm_seam_golden.json	keep	keep	-	-	-	keep	-
@@ -1558,6 +1565,8 @@ backend/tests/unit/ingest_artifacts/test_ingest_query_plans.py	keep	keep	-	-	-	k
 backend/tests/unit/internal_rpc/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_beat_task_bodies.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/jobs/test_create_task_record_respects_quarantine.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/jobs/test_file_retry_respects_quarantine.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_file_task_bodies.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_job_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_job_survives_worker_restart.py	keep	keep	-	-	-	keep	-
@@ -1567,7 +1576,9 @@ backend/tests/unit/jobs/test_recovery_sweep_bounds.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_recovery_task_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_retention_sweep_task_bodies.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_session_utils_query_plans.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/jobs/test_stuck_file_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_system_recovery_task_bodies.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/jobs/test_task_row_settle_sites.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/legal/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/legal/test_legal_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/legal/test_processing_gate_statement_count.py	keep	keep	-	-	-	keep	-
@@ -1613,6 +1624,7 @@ backend/tests/unit/privacy/test_erasure_index_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/privacy/test_erasure_ledger_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/privacy/test_erasure_ledger_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/privacy/test_erasure_ledger_record_shapes.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/privacy/test_erasure_ledger_scheduled_start.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/privacy/test_erasure_notification_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/privacy/test_erasure_org_member_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/privacy/test_erasure_statement_counts.py	keep	keep	-	-	-	keep	-
@@ -1647,6 +1659,8 @@ backend/tests/unit/search/test_chunk_plane_write_lock.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_chunk_rebuild_task_bodies.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_chunk_rebuild_task_branches.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_language_filter.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/search/test_late_engine_parity.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/search/test_maintenance_legacy_chunk_plane.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_reindex_lock_lease.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_reindex_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_search_maintenance_task_body.py	keep	keep	-	-	-	keep	-
@@ -3998,6 +4012,7 @@ backend/tests/unit/tooling/test_docs_heading_id_syntax.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_docs_screenshot_setup_scripts.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_docs_screenshots.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_docs_screenshots_manifest.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_docs_screenshots_wrapper.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_doctor.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_e2e_chat_lanes.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_e2e_navigation_retry.py	keep	keep	-	-	-	keep	-
@@ -4119,6 +4134,7 @@ backend/tests/unit/tooling/test_rehearse_stage_preflight.py	keep	keep	-	-	-	keep
 backend/tests/unit/tooling/test_rehearse_stock_install_criterion.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_from_tree_version_probe.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_raw_mirror.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_release_rehearse_verdict_ledger.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_test_shard_guards.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_test_shard_runners.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_test_shards.py	keep	keep	-	-	-	keep	-
@@ -4168,6 +4184,7 @@ backend/tests/unit/watch_sources/test_address_pinning.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/watch_sources/test_fs_events_status.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/watch_sources/test_ingest_upload_holds_no_transaction.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/watch_sources/test_scan_tracking_statements.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/watch_sources/test_watch_file_row_status.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/watch_sources/test_watch_source_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/watch_sources/test_watch_source_task_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/user_owned_rows.py	backend/tests/fixtures/user_owned_rows.py	move	TST-8	-	no	applied	rule: helper of 8 folders across tiers (18 users)

@@ -8,8 +8,8 @@ same file not quarantined) so a route that is simply broken cannot pass it.
 * ``GET /files/owners`` listed the owner of a file only a quarantined file could reach.
 * ``GET /collections/for-files`` loaded the selection by bare uuid, so it read the collection
   membership of a quarantined file back to its owner.
-* ``GET /files/management/stuck`` resolved each stuck file through ``get_media_file_by_id``,
-  which had no quarantine check, and returned a quarantined file's uuid and filename.
+* ``GET /files/management/stuck`` resolved each stuck file through a per-file lookup that had no
+  quarantine check, and returned a quarantined file's uuid and filename.
 * ``GET /speaker-profiles/profiles`` counted a quarantined file's speakers in a profile's
   ``media_count`` / ``instance_count``.
 * ``GET /speaker-clusters/{uuid}`` listed a quarantined file's speaker as a cluster member, with
@@ -142,7 +142,7 @@ def test_collections_on_files_answers_for_an_available_file(
     assert [c["name"] for c in response.json()] == [collection.name]
 
 
-# --- GET /files/management/stuck (get_media_file_by_id) ---------------------------------------
+# --- GET /files/management/stuck --------------------------------------------------------------
 
 
 def _stuck_uuids(client, headers) -> set[str]:

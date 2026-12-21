@@ -282,7 +282,7 @@ def _run(script: str, tmp_path: Path, stubs: dict[str, str], env: dict[str, str]
     base = {
         k: v
         for k, v in os.environ.items()
-        if not k.startswith("RELEASE_TEST_") and k not in ambient
+        if not k.startswith(("RELEASE_TEST_", "OT_PIPELINE_")) and k not in ambient
     }
     full = {
         **base,
@@ -321,6 +321,25 @@ def test_the_default_load_ceiling_scales_with_the_cores_of_the_host(tmp_path: Pa
     )
     rc, err = _run("fresh_stack_check_load", tmp_path, {}, {**base, "RELEASE_TEST_CORES": "16"})
     assert rc == 1 and "not below 40" in err, err
+
+
+def test_under_the_pipeline_the_load_ceiling_is_advisory(tmp_path: Path) -> None:
+    """Pre-review 2026-12-21 F7: a prep peaked at 90.8 against the ceiling 72 while 1.2, scan and
+    the smokes ran, so `test` would refuse because of its own sibling legs. Under ot-pipeline
+    (OT_PIPELINE_LEG set) the scheduler's load gate, which subtracts the run's own legs, decided
+    when the leg started; the stage check then only reports. A manual run keeps the ceiling."""
+    loadavg = tmp_path / "loadavg"
+    loadavg.write_text("90.80 80.00 70.00 1/100 1\n")
+    base = {"RELEASE_TEST_LOADAVG_FILE": str(loadavg), "RELEASE_TEST_CORES": "48"}
+    rc, err = _run("fresh_stack_check_load", tmp_path, {}, base)
+    assert rc == 1 and "not below 72" in err, err
+    rc, err = _run("fresh_stack_check_load", tmp_path, {}, {**base, "OT_PIPELINE_LEG": "test"})
+    assert rc == 0, err
+    assert "90.80" in err and "advisory" in err, err
+    unknown = {"RELEASE_TEST_LOADAVG_FILE": str(tmp_path / "nope"), "OT_PIPELINE_LEG": "test"}
+    assert _run("fresh_stack_check_load", tmp_path, {}, unknown)[0] == 1, (
+        "an unreadable load still fails"
+    )
 
 
 def test_volume_check_demands_tmpfs_not_network_storage(tmp_path: Path) -> None:

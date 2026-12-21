@@ -33,9 +33,12 @@ SINGLETONS = ('stock', 'docker-build', 'browser', 'release-gate')
 #: tests N cards; never placed on fewer), ``gpu:shards`` the largest of :data:`SHARD_COUNTS` slots
 #: the pool holds, several on one card allowed (the sharded ``test`` leg,
 #: scripts/release/test-shards.sh), ``gpu:card+1`` every slot of one card plus one slot on another
-#: (a process that takes most of a card's memory, such as a vLLM, beside an engine).
-_GPU = re.compile(r'gpu(?::([1-9][0-9]*|shards|card\+1))?')
+#: (a process that takes most of a card's memory, such as a vLLM, beside an engine), ``gpu:card``
+#: every slot of one card and nothing else (a check that refuses a card any other process uses,
+#: such as the Helm GPU install).
+_GPU = re.compile(r'gpu(?::([1-9][0-9]*|shards|card\+1|card))?')
 WHOLE_CARD = 'gpu:card+1'
+ONE_CARD = 'gpu:card'
 SHARD_COUNTS = (4, 2, 1)
 PLACEHOLDERS = ('version', 'head')
 #: A group leg runs no command: it passes when every pre-commit hook shard of its stage passed.
@@ -123,10 +126,15 @@ class Leg:
         return WHOLE_CARD in self.resources
 
     @property
+    def one_card(self) -> bool:
+        """True for ``gpu:card``: the pool grants every slot of one card, and only that card."""
+        return ONE_CARD in self.resources
+
+    @property
     def gpu_slots(self) -> int:
         """The GPU slots the leg asks for (``gpu:shards`` asks for the most it can use).
 
-        ``gpu:card+1`` answers its least, two (a card's size is the pool's to say).
+        ``gpu:card+1`` answers its least, two, and ``gpu:card`` one (a card's size is the pool's to say).
         """
         for res in self.resources:
             found = _GPU.fullmatch(res)
@@ -134,6 +142,8 @@ class Leg:
                 count = found.group(1)
                 if count == 'card+1':
                     return 2
+                if count == 'card':
+                    return 1
                 return max(SHARD_COUNTS) if count == 'shards' else int(count or 1)
         return 0
 
@@ -297,7 +307,9 @@ def _resource_problems(leg: Leg, table: Table) -> list[str]:
         if res not in SINGLETONS and not _GPU.fullmatch(res) and not _PORTS.fullmatch(res)
     ]
     if sum(bool(_GPU.fullmatch(r)) for r in leg.resources) > 1:
-        found.append(f'{where}: name one GPU resource (gpu, gpu:N, gpu:shards or gpu:card+1)')
+        found.append(
+            f'{where}: name one GPU resource (gpu, gpu:N, gpu:shards, gpu:card+1 or gpu:card)'
+        )
     if leg.track is not None:
         track = table.tracks.get(leg.track)
         if track is None:

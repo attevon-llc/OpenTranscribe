@@ -6,15 +6,23 @@ One counter per file (baseline key: the repo-relative path), each of which may o
 * a plain assignment ``<expr>.status = ...`` (also annotated, tuple-unpacked and ``for`` targets)
   whose target object is not ``self`` / ``cls`` (an object setting its own field in ``__init__`` is
   not a row transition), and
-* ``setattr(<expr>, 'status', ...)``.
+* ``setattr(<expr>, 'status', ...)``, and
+* a Core or bulk ``UPDATE`` of the job tables that can set ``status``: ``update(Task)`` /
+  ``update(MediaFile)`` (or ``query(Task)``) whose ``.values(...)`` / ``.update(...)`` names
+  ``status`` (a ``status=`` keyword, a ``Model.status`` or ``"status"`` key). For ``Task`` an
+  opaque value set (``**values``, a dict built elsewhere) counts too, since it may carry
+  ``status``; for ``MediaFile`` it does not (those statements write playback, redaction and
+  summary columns), so a ``MediaFile`` status write must name the column.
 
-The job state machine is ``app/services/jobs/task_status.py`` (task rows) and
-``update_media_file_status`` (file rows); a direct write elsewhere skips the run fence, the
-quarantine and hold rules and the file-status aggregate (D-004 was one: a handler failed the run it
-had just dispatched). The state-machine module itself is allowlisted; every other file is baselined
-and a write leaves the baseline by moving to a named transition function in the repository or
-service layer. Rows of other domains (watch-source rows, takedown links, the privacy ledger) count
-too: each wants its own transition function, not a bare assignment.
+The job state machine is ``app/services/jobs/task_status.py`` (task rows: ``update_task_status``,
+``settle_task_row``, ``settle_task_row_if``, ``fail_stale_rows``) and ``app/services/files/file_status.py`` (file rows:
+``update_media_file_status``, ``set_media_file_status``); a direct write elsewhere skips the run
+fence, the quarantine and hold rules and the file-status aggregate (D-004 was one: a handler failed
+the run it had just dispatched). Rows of other domains count too: each has its own state-machine
+module (watch-source rows, the erasure ledger, takedown links and notifications), or its status
+moves in an ``UPDATE`` of its repository module. Only the state-machine modules are allowlisted
+(``allowlists/status_writes.txt``, pinned by ``test_guard_status_writes.py``); the baseline is
+empty and on the ``ZERO`` list (D-007).
 
 Usage:
     check_status_writes.py [--root DIR] [--baseline FILE] [--tighten]
@@ -75,6 +83,72 @@ def _is_setattr_status(node: ast.AST) -> bool:
     )
 
 
+#: The job tables whose ``status`` is the job state machine's (issue #1402).
+_JOB_MODELS = frozenset({'Task', 'MediaFile'})
+#: Of those, the tables where an opaque value set counts as a possible status write.
+_OPAQUE_COUNTS = frozenset({'Task'})
+
+
+def _statement_model(receiver: ast.expr) -> str | None:
+    """The job model an ``update(<Model>)`` / ``query(<Model>)`` call in a method chain names."""
+    node: ast.expr = receiver
+    while True:
+        if isinstance(node, ast.Call):
+            func = node.func
+            name = func.id if isinstance(func, ast.Name) else getattr(func, 'attr', None)
+            first = node.args[0] if node.args else None
+            if (
+                name in ('update', 'query')
+                and isinstance(first, ast.Name)
+                and first.id in _JOB_MODELS
+            ):
+                return first.id
+            node = func
+        elif isinstance(node, ast.Attribute):
+            node = node.value
+        else:
+            return None
+
+
+def _is_status_key(key: ast.expr | None) -> bool:
+    if isinstance(key, ast.Constant):
+        return key.value == 'status'
+    return (
+        isinstance(key, ast.Attribute)
+        and key.attr == 'status'
+        and isinstance(key.value, ast.Name)
+        and key.value.id in _JOB_MODELS
+    )
+
+
+def _sets_status(args: list[ast.expr], keywords: list[ast.keyword], opaque_counts: bool) -> bool:
+    if any(kw.arg == 'status' for kw in keywords):
+        return True
+    if opaque_counts and any(kw.arg is None for kw in keywords):
+        return True
+    for arg in args:
+        if isinstance(arg, ast.Dict):
+            if any(_is_status_key(k) for k in arg.keys) or (
+                opaque_counts and any(k is None for k in arg.keys)
+            ):
+                return True
+        elif opaque_counts:
+            return True
+    return False
+
+
+def _is_core_status_write(node: ast.AST) -> bool:
+    """``update(Task|MediaFile)...values(...)`` or ``query(...).update({...})`` setting status."""
+    if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
+        return False
+    if node.func.attr not in ('values', 'update'):
+        return False
+    model = _statement_model(node.func.value)
+    if model is None:
+        return False
+    return _sets_status(node.args, node.keywords, model in _OPAQUE_COUNTS)
+
+
 def count_writes(source: str, rel: str) -> int:
     """Direct row-status writes in one module's ``source``."""
     tree = ast.parse(source, filename=rel)
@@ -82,6 +156,7 @@ def count_writes(source: str, rel: str) -> int:
     for node in _ast_scan.walk(tree):
         total += sum(1 for t in _targets(node) if _is_row_status(t))
         total += _is_setattr_status(node)
+        total += _is_core_status_write(node)
     return total
 
 
@@ -117,7 +192,8 @@ def main(argv: list[str] | None = None) -> int:
         unit='direct status write(s)',
         heading=(
             'A row status written with `x.status = ...` instead of a named transition. Use '
-            'update_task_status / fail_stale_rows (task rows) or update_media_file_status '
+            'update_task_status / settle_task_row / settle_task_row_if / fail_stale_rows (task rows) or '
+            'update_media_file_status '
             '(file rows), or add a named transition function for the row type. Never add a '
             'line to baselines/status_writes.txt to hide a new write:'
         ),

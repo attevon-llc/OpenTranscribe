@@ -165,10 +165,10 @@ Open your browser and navigate to:
 - **Web Interface**: http://localhost:5173 (`FRONTEND_PORT`)
 - **API Documentation**: http://localhost:5174/api/docs (`BACKEND_PORT`; off on hardened/production deployments unless `ENABLE_API_DOCS=true`)
 - **Task Monitor** (Flower): http://localhost:5175/flower (`FLOWER_PORT`; login `FLOWER_USER` / `FLOWER_PASSWORD`)
-- **MinIO Console**: http://localhost:5179 (`MINIO_CONSOLE_PORT`, loopback only)
+- **Object store console** (the `minio` service): http://localhost:5179 (`MINIO_CONSOLE_PORT`, loopback only)
 - **OpenSearch**: http://localhost:5180 (`OPENSEARCH_PORT`, loopback only)
 
-PostgreSQL (5176), Redis (5177) and the MinIO API (5178) are also published on loopback only.
+PostgreSQL (5176), Redis (5177) and the object store API (5178) are also published on loopback only.
 
 To sign in the first time, use the bootstrap administrator: `admin@example.com` (or `INITIAL_ADMIN_EMAIL`) with `INITIAL_ADMIN_PASSWORD` if you set one in `.env`, otherwise the random password the backend logs once at first start (`./opentranscribe.sh logs backend`). See [Quick Start](../getting-started/quick-start.md#1-sign-in-as-the-bootstrap-administrator).
 
@@ -176,7 +176,7 @@ Docker Compose Structure: see [Compose files and deployment overlays](../configu
 
 ## Day-to-day operation
 
-`./opentranscribe.sh` with no arguments lists every command (`start`, `stop`, `restart`, `status`, `health`, `logs`, `shell`, `backup`, `restore`, `update`, `update-full`, `setup-ssl`, `compose-files`). The source-checkout script `./opentr.sh` has the same verbs plus `footprint` and `doctor`.
+`./opentranscribe.sh` with no arguments lists every command (`start`, `stop`, `restart`, `status`, `health`, `logs`, `shell`, `backup`, `restore`, `update`, `update-full`, `setup-ssl`, `compose-files`, `footprint`, `doctor`). The source-checkout script `./opentr.sh` has its own set, including `restart-backend`, `restart-frontend` and the other developer commands.
 
 - **Update, roll back, versions:** [Upgrading](../operations/upgrading.md). Run `./opentranscribe.sh backup` first.
 - **Backups, restore, volumes:** [Backup and restore](../operations/backup-restore.md).

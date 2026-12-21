@@ -18,6 +18,7 @@ from sqlalchemy import delete
 from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy import update
+from sqlalchemy.orm.attributes import set_committed_value
 
 from app.models.data_subject_request import DSR_OPEN_STATUSES
 from app.models.data_subject_request import DataSubjectRequest
@@ -132,6 +133,28 @@ def transition(
         .returning(_D)
         .execution_options(synchronize_session=False)
     ).scalar_one_or_none()
+
+
+def transition_loaded(
+    db: Session,
+    request: DataSubjectRequest,
+    *,
+    from_statuses: Iterable[str],
+    values: dict[str, Any],
+) -> bool:
+    """:func:`transition` for a request the caller holds; False when it was not moved.
+
+    On success ``request`` carries ``values`` as its committed state: they are what the
+    conditional ``UPDATE`` just wrote, so the instance must not be dirty with them (a plain
+    assignment would make the next flush write them a second time, outside the
+    ``from_statuses`` check).
+    """
+    row = transition(db, int(request.id), from_statuses=from_statuses, values=values)
+    if row is None:
+        return False
+    for key, value in values.items():
+        set_committed_value(request, key, value)
+    return True
 
 
 def expired_closed_batch(db: Session, now: datetime, limit: int) -> list[int]:

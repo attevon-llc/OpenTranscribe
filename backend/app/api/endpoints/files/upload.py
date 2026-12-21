@@ -23,6 +23,7 @@ from app.models.media import MediaFile
 from app.models.user import User
 from app.services.files.file_route_queries import get_file_by_id
 from app.services.files.file_route_queries import get_owned_file_by_uuid
+from app.services.files.file_status import set_media_file_status
 from app.services.files.upload_dispatch import dispatch_upload_pipeline_or_mark_error
 from app.services.storage.objects import upload_file_tuned
 from app.utils import benchmark_timing
@@ -248,7 +249,7 @@ def _get_or_create_file_record(
         return create_media_file_record(db, file, current_user, file_size, organization_id)
 
     logger.info(f"Using existing file record with UUID={existing_file_uuid}")
-    db_file_result.status = FileStatus.PENDING
+    set_media_file_status(db_file_result, FileStatus.PENDING)
     # Commit deferred to the outer transaction (Phase 2 PR #7, item E18).
     db.flush()
     return db_file_result

@@ -28,12 +28,15 @@
 # Usage:
 #   ./scripts/release/release.sh status
 #   ./scripts/release/release.sh reset 0.5.0            # clear the ledger, keep artifacts
+#   ./scripts/release/release.sh reset 0.5.0 --only rehearse   # clear only these stages' rows
 #   ./scripts/release/release.sh explain publish
 #   ./scripts/release/release.sh preflight 0.5.0
 #   ./scripts/release/release.sh run 0.5.0 --skip scan,rehearse
 #   ./scripts/release/release.sh scan 0.5.0 --force-scan "reason recorded in the ledger"
 #   ./scripts/release/release.sh run 0.5.0 --from build --dry-run
 #   ./scripts/release/release.sh test 0.5.0 --no-reuse  # run even if it passed on this content
+#   ./scripts/release/release.sh rehearse 0.5.0 --verdict-only   # record the criteria from the
+#                                                # scenario runs ot-pipeline round made (never reused)
 #   ./scripts/release/release.sh run 0.5.1 --patch      # from release/0.5 — see releasing.md's
 #                                                # "Cutting a patch release"
 
@@ -126,6 +129,22 @@ cmd_reset() {
     local dir
     dir="$(ledger_dir "$version")"
 
+    # --only <stage,...>: clear just those rows. `ot-pipeline round` clears `rehearse` at its start,
+    # so a row from an earlier run can never stand in for the verdict this round records; rows a
+    # round reuses instead of re-running (test, scan) stay, because they are the evidence tag reads.
+    local -a selected=("${STAGES[@]}")
+    if [[ -n "$ONLY_STAGES" ]]; then
+        local want
+        selected=()
+        for want in ${ONLY_STAGES//,/ }; do
+            if [[ " ${STAGES[*]} " != *" $want "* ]]; then
+                tag_err "reset --only: '$want' is not a stage"
+                return $EXIT_MISUSE
+            fi
+            selected+=("$want")
+        done
+    fi
+
     if [[ ! -d "$dir" ]]; then
         tag_ok "no ledger for $version — nothing to reset"
         return 0
@@ -133,7 +152,7 @@ cmd_reset() {
 
     tag_log "this clears the release ledger for $version:"
     local s
-    for s in "${STAGES[@]}"; do
+    for s in "${selected[@]}"; do
         printf '    %-10s %s\n' "$s" "$(ledger_status "$version" "$s")" >&2
     done
     tag_warn "artifacts, images and tags are NOT touched — only the record"
@@ -145,6 +164,13 @@ cmd_reset() {
         }
     fi
 
+    if [[ -n "$ONLY_STAGES" ]]; then
+        for s in "${selected[@]}"; do
+            rm -f "${dir:?}/steps/$s" "${dir:?}/steps/$s.reuse"
+        done
+        tag_ok "ledger rows cleared for $version: ${selected[*]}"
+        return 0
+    fi
     rm -rf "${dir:?}/steps"
     tag_ok "ledger cleared for $version"
 }
@@ -304,7 +330,11 @@ run_stage() {
     # Read by ledger_record below (dynamic scope); local so parallel stages never share them.
     local LEDGER_STARTED LEDGER_DURATION_S LEDGER_KEY="" LEDGER_REUSED_FROM=""
     local stage_key="" reused_from=""
-    if stage_key="$(stage_reuse_key "$version" "$stage")" &&
+    # --verdict-only reads the scenario records of THIS pipeline run, so an earlier pass on the
+    # same content key is no answer to it: never reused (its own pass is still keyed below).
+    local -a stage_args=()
+    if [[ "$stage" == "rehearse" && "${VERDICT_ONLY:-false}" == "true" ]]; then stage_args=(--verdict-only); fi
+    if stage_key="$(stage_reuse_key "$version" "$stage")" && ((${#stage_args[@]} == 0)) &&
         reused_from="$(stage_reused_from "$version" "$stage" "$stage_key")"; then
         LEDGER_KEY="$stage_key"
         LEDGER_REUSED_FROM="$reused_from"
@@ -319,7 +349,7 @@ run_stage() {
     LEDGER_STARTED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     local started_epoch
     started_epoch="$(date +%s)"
-    RELEASE_VERSION="$version" JSON_OUT="${JSON_OUT:-false}" "$script" "$version" || rc=$?
+    RELEASE_VERSION="$version" JSON_OUT="${JSON_OUT:-false}" "$script" "${stage_args[@]}" "$version" || rc=$?
     LEDGER_DURATION_S=$(($(date +%s) - started_epoch))
 
     case $rc in
@@ -587,6 +617,7 @@ DRY_RUN=false
 JSON_OUT=false
 ASSUME_YES=false
 PATCH_MODE=false
+VERDICT_ONLY=false
 SERIAL="${RELEASE_SERIAL:-false}"
 if [[ "$SERIAL" == "1" ]]; then SERIAL=true; fi
 POSITIONAL=()
@@ -615,6 +646,11 @@ while (($# > 0)); do
             ;;
         --patch)
             PATCH_MODE=true; shift
+            ;;
+        # rehearse only: record every criterion from the scenario runs the pipeline's rh-* legs left
+        # (65-rehearse.sh --verdict-only), through run_stage so the ledger row is written at HEAD.
+        --verdict-only)
+            VERDICT_ONLY=true; shift
             ;;
         --serial)
             SERIAL=true; shift
@@ -655,6 +691,10 @@ while (($# > 0)); do
     esac
 done
 export DRY_RUN JSON_OUT ASSUME_YES
+if [[ "$VERDICT_ONLY" == "true" && "$COMMAND" != "rehearse" ]]; then
+    tag_err "--verdict-only belongs to the rehearse stage: release.sh rehearse <version> --verdict-only"
+    exit $EXIT_MISUSE
+fi
 
 case "$COMMAND" in
     "" | help | -h | --help)

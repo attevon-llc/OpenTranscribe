@@ -40,10 +40,13 @@ def fake_repo(tmp_path: Path) -> Path:
     shutil.copy(LEG, dest)
     (root / "scripts" / "lib").mkdir()
     shutil.copy(LEG.parents[2] / "lib" / "log.sh", root / "scripts" / "lib" / "log.sh")
+    shutil.copy(LEG.parents[2] / "lib" / "fresh-stack-claim.sh", root / "scripts" / "lib")
     log = root / "calls.log"
     _write(
         root / "opentr.sh",
         f'#!/bin/bash\necho "opentr $*" >> "{log}"\n'
+        f'claim="{root}/.release/.fresh-claims/otfresh-pki.run-id"\n'
+        f'[[ "$1" == start && -f "$claim" ]] && echo "claimed-at-start $(cat "$claim")" >> "{log}"\n'
         '[[ "$1" == start && -n "${STUB_START_FAIL:-}" ]] && exit 1\nexit 0\n',
     )
     _write(
@@ -242,3 +245,13 @@ def test_the_mtls_suite_targets_the_blocks_port(fake_repo: Path) -> None:
     text = LEG.read_text()
     assert 'PKI_E2E_URL="https://localhost:${PKI_PORT}"' in text
     assert "./opentr.sh stop" not in text, "the leg never stops the stock stack any more"
+
+
+def test_the_stack_is_claimed_for_the_pipeline_run_and_released_after(fake_repo: Path) -> None:
+    """Pre-review 2026-12-21 F14: an unclaimed otfresh-pki made the same run's `test` stage and
+    stock scenarios read it as a rival. It is claimed before `start`, and the claim goes with it."""
+    proc = _run(fake_repo, OT_PIPELINE_RUN_ID="run-42")
+    out, _ = proc.communicate(timeout=60)
+    assert proc.returncode == 0, out
+    assert "claimed-at-start run-42" in _calls(fake_repo), _calls(fake_repo)
+    assert not (fake_repo / ".release" / ".fresh-claims" / "otfresh-pki.run-id").exists()

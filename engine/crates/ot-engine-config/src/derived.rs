@@ -13,13 +13,11 @@
 //! - the device PCM arena (`gpu.pcm_arena_mb`, the base profile's 512) is taken where the budget
 //!   holds the pinned speakrs lease, headroom, the arena and the lazy Whisper's smallest lane; a
 //!   smaller card keeps 0 (its windows are featurised on the host);
-//! - the Whisper slot and the live streaming model (`live.streaming.weights_mb`) are pinned
-//!   (loaded at start, never evicted for room) on a 24 GB class card (`PINNED_FROM_MB` and up)
-//!   whose budget holds every pinned lease, headroom, the arena, the live diarizer's copy and the
-//!   lazy Parakeet v3 once it loads; a smaller card keeps them lazy. Parakeet v3 is lazy on every
-//!   card (owner ruling D-061: one offline recognition model resident). The Whisper slot is the
-//!   one pinned because every job reads it: it identifies the language before a Parakeet route,
-//!   translates, and transcribes the languages Parakeet lacks;
+//! - no recognition model is pinned on any card (owner ruling 2026-12-21, which replaces D-061's
+//!   pinned Whisper slot): the Whisper model the app chose loads on its first job and stays while
+//!   it is the one chosen (the registry's exclusive Whisper group), and the live streaming model
+//!   loads on the first live session and is given back once idle, so no model the deployment is
+//!   not using holds the card;
 //! - the live diarizer's own copy of the speakrs models (`live.diar.workspace_mb`) is kept only
 //!   where its lease fits beside the pinned leases and the lazy Whisper; on a smaller card it is
 //!   off (0: live ticks share the batch copy), or no recognition job could ever load Whisper.
@@ -47,11 +45,6 @@ const BASE_SMS: u64 = 80;
 const BASE_DECODERS: u64 = 3;
 
 const PREFIX: &str = "derived-";
-
-/// NVML total MiB from which the Whisper slot and the streaming model are pinned: a 24 GB class
-/// card (nominally 22,888 MiB; the L4 reports 23,034 and the A10G 22,731). Provisional, awaiting a
-/// measurement of what pinning buys on such a card (review plan R6).
-const PINNED_FROM_MB: u64 = 22_000;
 
 /// What a derived profile is derived from: the card's tier, NVML total memory and SM count.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -176,26 +169,10 @@ impl DerivedProfile {
             sources.insert(key, "provisional".into());
         }
         let place = Placement::of(&defaults, &base, &out, self, whisper);
-        let on = |path: [&str; 3],
-                  value: toml::Value,
-                  sources: &mut toml::Table,
-                  out: &mut toml::Table| {
-            let path = path.map(String::from);
-            insert(out, &path, value);
-            sources.insert(path.join("."), "provisional".into());
-        };
         if place.arena_mb > 0 {
             let path = ["gpu".into(), "pcm_arena_mb".into()];
             insert(&mut out, &path, saturating_i64(place.arena_mb).into());
             sources.insert(path.join("."), "provisional".into());
-        }
-        if place.pinned {
-            for path in [
-                ["models", "whisper-large-v3-turbo", "residency"],
-                ["live", "streaming", "residency"],
-            ] {
-                on(path, "pinned".into(), &mut sources, &mut out);
-            }
         }
         if let Some(lease) = place.whisper {
             for (key, value) in [
@@ -238,11 +215,9 @@ impl DerivedProfile {
 }
 
 /// What the card's budget holds of the optional leases, in the order the budget check sums them:
-/// the PCM arena, the pinned Whisper and streaming model (placed with room for the lazy Parakeet
-/// v3 beside them, so a Parakeet route can always load), and the live diarizer's copy of speakrs.
+/// the PCM arena and the live diarizer's copy of speakrs.
 struct Placement {
     arena_mb: u64,
-    pinned: bool,
     live_copy: bool,
     /// The Whisper slot's lease the placement was made against, when it could be sized.
     whisper: Option<WhisperLease>,
@@ -281,8 +256,6 @@ impl Placement {
         );
         let lease = |arena: bool| if arena { on } else { off };
         let figures = |arena: bool| lease(arena).map_or(rows, |l| (l.largest_mb, l.smallest_mb));
-        let parakeet = mb(derived, "models.parakeet-tdt-0_6b-v3.vram.weights_mb")
-            + mb(derived, "models.parakeet-tdt-0_6b-v3.vram.workspace_mb");
         let live = weights + mb(defaults, "live.diar.workspace_mb");
         let fixed = mb(derived, "gpu.headroom_mb")
             + mb(derived, "gpu.reserved_external_mb")
@@ -297,15 +270,10 @@ impl Placement {
         } else {
             0
         };
-        let (whisper_full, whisper_smallest) = figures(arena_mb > 0);
-        let streaming = mb(defaults, "live.streaming.weights_mb");
-        // Parakeet stays lazy, but a pinned set that left it no room would never let it load.
-        let pinned = card.total_mb >= PINNED_FROM_MB
-            && fixed + arena_mb + live + parakeet + whisper_full + streaming <= budget;
-        let live_copy = pinned || fixed + arena_mb + live + whisper_smallest <= budget;
+        let whisper_smallest = figures(arena_mb > 0).1;
+        let live_copy = fixed + arena_mb + live + whisper_smallest <= budget;
         Self {
             arena_mb,
-            pinned,
             live_copy,
             whisper: lease(arena_mb > 0),
         }

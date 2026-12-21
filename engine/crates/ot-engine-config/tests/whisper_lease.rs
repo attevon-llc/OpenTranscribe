@@ -203,14 +203,14 @@ fn the_budget_check_refuses_a_lease_the_rows_would_have_let_through() {
     );
 }
 
-/// A derived profile places the arena, the pinned set and the live copy against the real lease:
-/// the same 24 GB card pins Whisper with a small lease and keeps it lazy with a large one.
+/// A derived profile places the arena and the live copy against the real lease, and keeps Whisper
+/// lazy whatever its size (owner ruling 2026-12-21: the chosen model loads on its first job).
 #[test]
 fn a_derived_profile_is_placed_against_the_sized_lease() {
     let ada = || card("NVIDIA GeForce RTX 4090", 24_564, (8, 9), 128);
     let rows = load(&on("auto", ada())).unwrap();
-    let pinned = |l: &ot_engine_config::Loaded| l.config.models.whisper_large_v3_turbo.residency;
-    assert_eq!(pinned(&rows), Residency::Pinned);
+    let residency = |l: &ot_engine_config::Loaded| l.config.models.whisper_large_v3_turbo.residency;
+    assert_eq!(residency(&rows), Residency::Lazy);
 
     let small = Fake::same(WhisperLease {
         weights_mb: 462,
@@ -218,19 +218,18 @@ fn a_derived_profile_is_placed_against_the_sized_lease() {
         smallest_mb: 1500,
     });
     let small = load_with(&on("auto", ada()), Some(&small)).unwrap();
-    assert_eq!(pinned(&small), Residency::Pinned);
+    assert_eq!(residency(&small), Residency::Lazy);
     assert_eq!(small.config.gpu.pcm_arena_mb, 512);
     let vram = &small.config.models.whisper_large_v3_turbo.vram;
     assert_eq!(vram.workspace_mb.value(), Some(&2038));
 
-    // Too big to pin beside Parakeet and the live copy, small enough to load lazily.
     let large = Fake::same(WhisperLease {
         weights_mb: 3200,
         largest_mb: 18_000,
         smallest_mb: 5000,
     });
     let large = load_with(&on("auto", ada()), Some(&large)).unwrap();
-    assert_eq!(pinned(&large), Residency::Lazy);
+    assert_eq!(residency(&large), Residency::Lazy);
     assert_eq!(large.config.gpu.pcm_arena_mb, 512);
 }
 

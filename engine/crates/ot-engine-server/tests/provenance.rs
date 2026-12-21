@@ -94,7 +94,7 @@ async fn healthz_reports_a_derived_profile_as_provisional_and_the_measured_one_a
 async fn healthz_names_the_operator_file_for_the_derived_keys_it_sets() {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("engine.toml");
-    // Above the 12 186 MB the profile commits with the Whisper slot pinned (GS-R R6, D-061).
+    // Above the 6976 MB the profile commits and its lazy Whisper lane (GS-R R6).
     std::fs::write(&file, "[gpu]\nvram_budget_mb = 17000\n").unwrap();
     let health = health_over("a6000-48g", "[]", Some(&file)).await;
     let values = &health["profile_values"];

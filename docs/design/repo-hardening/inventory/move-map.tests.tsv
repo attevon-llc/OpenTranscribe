@@ -1295,6 +1295,7 @@ backend/tests/parity/ledger/fx-1j.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/job-3.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/job-4-2.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/llm-api.tsv	keep	keep	-	-	-	keep	-
+backend/tests/parity/ledger/model-hot-reload.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/overlay-only-removed.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/r-4.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/release-journeys-once.tsv	keep	keep	-	-	-	keep	-

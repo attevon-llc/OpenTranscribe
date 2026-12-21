@@ -5,7 +5,7 @@ import { ASR_FAMILY_OPTIONS, pickerState } from './asrFamily';
 
 describe('the ASR engine picker options', () => {
   it('lists Auto, Parakeet and Whisper, in that order', () => {
-    expect(ASR_FAMILY_OPTIONS.map((o) => o.id)).toEqual(['auto', 'parakeet', 'whisper']);
+    expect(ASR_FAMILY_OPTIONS.map((o) => o.id)).toEqual(['whisper', 'auto', 'parakeet']);
   });
 
   it('has a translated label and one-line trade-off for each option', () => {

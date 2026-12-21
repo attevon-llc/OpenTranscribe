@@ -43,6 +43,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _ast_scan
 import _baseline
+import _verdict_cache
 
 APP_DIR = 'backend/app'
 DB_LAYER = 'backend/app/db/'
@@ -266,7 +267,13 @@ def scan(root: Path) -> dict[str, int]:
         msg = f'{app} is not a directory'
         raise _baseline.ScanError(msg)
     rels = _ast_scan.python_files(root, APP_DIR)
-    per_file = _ast_scan.map_files(_file_counts, [(str(root), rel) for rel in rels])
+    per_file = _verdict_cache.cached_map(
+        _file_counts,
+        [(str(root), rel) for rel in rels],
+        name='sql-layer',
+        root=root,
+        files=[root / rel for rel in rels],
+    )
     return {
         f'{rel} ({rule})': n
         for rel, counts in zip(rels, per_file, strict=True)

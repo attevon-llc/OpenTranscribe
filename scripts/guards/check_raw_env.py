@@ -30,8 +30,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import _ast_scan
 import _baseline as bl
+import _verdict_cache
 
 _HERE = Path(__file__).resolve().parent
 _APP = Path('backend') / 'app'
@@ -136,7 +136,13 @@ def scan(root: Path) -> dict[str, int]:
         raise bl.ScanError(msg)
     found = [path.relative_to(root).as_posix() for path in sorted(app.rglob('*.py'))]
     rels = [rel for rel in found if rel not in EXEMPT]
-    counts = _ast_scan.map_files(_file_sites, [(str(root), rel) for rel in rels])
+    counts = _verdict_cache.cached_map(
+        _file_sites,
+        [(str(root), rel) for rel in rels],
+        name='raw-env',
+        root=root,
+        files=[root / rel for rel in rels],
+    )
     return {rel: count for rel, count in zip(rels, counts, strict=True) if count}
 
 

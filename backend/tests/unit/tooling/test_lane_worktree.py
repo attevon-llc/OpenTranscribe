@@ -155,6 +155,22 @@ def test_add_seeds_the_lane_with_the_main_checkouts_type_check_caches(main: Path
     assert _git(wt, "status", "--porcelain", "--ignored=no") == ""
 
 
+def test_add_seeds_the_lane_with_the_commit_guard_caches_that_hold_for_any_path(
+    main: Path,
+) -> None:
+    (main / ".git" / "info" / "exclude").write_text(".cache/\n")
+    guards = main / ".cache" / "ot-guards"
+    guards.mkdir(parents=True)
+    for name in ("markdown", "vulture", "raw-env"):
+        (guards / f"{name}.json").write_text(f'{{"cache": "{name}"}}')
+    assert _lane(main, None, "add", "L1", "lane/L1").returncode == 0
+    seeded = main / ".claude" / "worktrees" / "L1" / ".cache" / "ot-guards"
+    assert (seeded / "markdown.json").read_text() == '{"cache": "markdown"}'
+    assert (seeded / "vulture.json").read_text() == '{"cache": "vulture"}'
+    # The others are keyed by the worktree's absolute path: a copy would never be read.
+    assert not (seeded / "raw-env.json").exists()
+
+
 def test_a_cache_that_cannot_be_copied_whole_is_left_out_and_the_lane_is_still_added(
     main: Path,
 ) -> None:

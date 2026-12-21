@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import importlib
 import importlib.util
+import os
 import sys
 from pathlib import Path
 
@@ -39,6 +40,9 @@ HERE = Path(__file__).resolve().parent
 
 def _main() -> int:
     """Import scripts/pipeline as package ``ot_pipeline`` by path, so ``python3 -I`` works."""
+    # A pipeline run checks every file, in every mode and whatever the caller exported: no commit
+    # guard reuses a cached result (scripts/guards/_verdict_cache.py).
+    os.environ['OT_GUARD_CACHE'] = '0'
     spec = importlib.util.spec_from_file_location(
         'ot_pipeline', HERE / '__init__.py', submodule_search_locations=[str(HERE)]
     )

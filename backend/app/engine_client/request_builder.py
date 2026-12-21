@@ -43,6 +43,10 @@ _FAMILIES: Final = {
 }
 
 
+#: The engine reads ``AsrOptions.deployment_choice`` and keeps the deployment's chosen model.
+DEPLOYMENT_CHOICE_FEATURE = "jobs.asr.deployment_choice"
+
+
 @dataclass(frozen=True)
 class EngineJobInputs:
     """Everything ``build_job_request`` needs; plain values, no database objects."""
@@ -62,6 +66,9 @@ class EngineJobInputs:
     whisper_model: str = ""
     #: ``False`` when the user named the model: the engine then fails instead of rerouting.
     allow_reroute: bool = True
+    #: The job runs the deployment's chosen model (no model was named for the file): the engine
+    #: keeps the model it runs loaded when idle (``AsrOptions.deployment_choice``).
+    deployment_choice: bool = False
     audio_stream_index: int | None = None
     declared_duration_s: float | None = None
     priority: pb.Priority = pb.PRIORITY_BULK
@@ -135,6 +142,9 @@ def build_job_request(
     else:
         request.asr.CopyFrom(_asr(inputs, snap))
         _align(request.asr, snap, engine_features)
+        # Advisory: an engine that cannot read it keeps no model, and the job still runs.
+        if inputs.deployment_choice and DEPLOYMENT_CHOICE_FEATURE in engine_features:
+            request.asr.deployment_choice = True
     request.diarization.CopyFrom(_diarization(snap))
     if inputs.hosted_catalog:
         request.catalog_profile = pb.CATALOG_PROFILE_HOSTED

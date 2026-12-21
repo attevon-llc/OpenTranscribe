@@ -168,6 +168,7 @@ def _job_inputs(
             model=models.model,
             whisper_model=models.whisper_model,
             allow_reroute=models.allow_reroute,
+            deployment_choice=not route.explicit_model,
             audio_stream_index=media.audio_stream_index,
             declared_duration_s=float(media.duration) if media.duration else None,
             # Peaks only when the file has none yet (a reprocess keeps its waveform).

@@ -69,7 +69,8 @@ def _resources(scenario: str, old_blocks: dict[str, str]) -> tuple[str, ...]:
     if scenario == 'D':
         return ()
     if scenario == 'H':
-        return ('gpu',)
+        # install-gpu.sh refuses a card any other compute process uses: hold the whole card.
+        return ('gpu:card',)
     block = {'A-tiny': 'rh-a-tiny', 'A-small': 'rh-a-small', 'C': 'rh-c', 'O': 'rh-o'}.get(
         scenario
     ) or old_blocks[scenario]
@@ -83,8 +84,8 @@ def _after(scenario: str, ids: list[str]) -> tuple[str, ...]:
     # O builds its package from the model cache D leaves.
     if scenario in ('A-tiny', 'A-small', 'O') and 'D' in ids:
         return (leg_id('D'),)
-    # H waits for the stock chain: the Helm GPU install then never shares a card with a stock
-    # scenario (the scheduler hands out slots, not "a card other than that one").
+    # H runs after the stock chain (the rehearsal's serial order); its `gpu:card` keeps every other
+    # leg off its card while it runs.
     if scenario == 'H' and 'A-std' in ids:
         return (leg_id('A-std'),)
     return ()

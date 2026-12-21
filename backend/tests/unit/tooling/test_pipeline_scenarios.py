@@ -74,7 +74,7 @@ def test_a_std_waits_for_d_and_b_stock_and_resources_follow_the_brief(tmp_path: 
     assert legs["rh-C"].resources == ("ports:rh-c",)
     assert legs["rh-O"].resources == ("ports:rh-o",)
     assert legs["rh-O"].after == ("rh-D",)
-    assert legs["rh-H"].resources == ("gpu",)
+    assert legs["rh-H"].resources == ("gpu:card",), "install-gpu.sh refuses a shared card"
     assert legs["rh-H"].after == ("rh-A-std",)
     for stock in ("rh-B-stock", "rh-A-std"):
         assert legs[stock].resources == ("stock", "gpu")

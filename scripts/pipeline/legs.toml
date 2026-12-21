@@ -18,6 +18,7 @@
 #                (4, 2 or 1 slots, as many as the pool holds, own ones first, then the lazy slots that
 #                run the lazy engine profile; ports:<x>-1 then holds <x>-1..<x>-N) |
 #                gpu:card+1 (every slot of one card, then one slot of another: a vLLM beside an engine) |
+#                gpu:card (every slot of one card, the smallest free one, and no other: the Helm GPU install) |
 #                stock | docker-build | browser | release-gate | ports:<block>; all but the gpu
 #                forms are held by one leg at a time
 #   contract     standard (0 pass, 3 blocked, 4 abort, 5 not measured, 70 harness failed) or

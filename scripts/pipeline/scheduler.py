@@ -83,7 +83,8 @@ class ResourcePool:
 
     ``lazy_slots`` (card -> count) says how many of a card's slots are lazy: a stack there runs the
     lazy engine profile, which only the shard stacks of ``gpu:shards`` start, so every other leg
-    takes an own slot. A ``gpu:card+1`` leg holds the whole card, its lazy slots included.
+    takes an own slot. A ``gpu:card+1`` or ``gpu:card`` leg holds the whole card, its lazy slots
+    included.
     """
 
     def __init__(
@@ -124,6 +125,8 @@ class ResourcePool:
         """The slots the leg takes: its ``gpu:N``, or for ``gpu:shards`` 4, 2 or 1 by the pool."""
         if leg.whole_card:
             return 1 + max(self._gpu_total.values(), default=0)
+        if leg.one_card:
+            return min((n for n in self._gpu_total.values() if n > 0), default=1)
         if not leg.sharded:
             return leg.gpu_slots
         total = sum(self._gpu_total.values())
@@ -152,6 +155,8 @@ class ResourcePool:
                     f'needs a whole GPU card plus one slot on another card; {cards} card(s) booked'
                 )
             return None
+        if leg.one_card:
+            return None if cards else f'needs a whole GPU card; {cards} card(s) booked'
         need = self.slots_for(leg)
         if not leg.sharded and need > max(cards, 1):
             return f'needs {need} distinct GPU card(s); {cards} card(s) booked'
@@ -201,6 +206,23 @@ class ResourcePool:
                 return ((others[0], OWN), *((card, kind) for kind in kinds))
         return None
 
+    def _pick_one_card(self) -> tuple[tuple[str, str], ...] | None:
+        """Every slot of one wholly free card, the one with the fewest slots first, or None.
+
+        The smallest card blocks the fewest other legs while the leg holds it.
+        """
+        free = sorted(
+            (c for c, n in self._gpu_free.items() if n > 0 and n == self._gpu_total[c]),
+            key=lambda c: (self._gpu_total[c], c),
+        )
+        if not free:
+            return None
+        card = free[0]
+        lazy = self._lazy_total[card]
+        return tuple(
+            (card, kind) for kind in [OWN] * (self._gpu_total[card] - lazy) + [LAZY] * lazy
+        )
+
     def try_acquire(self, leg: Leg) -> Grant | None:
         """Take the leg's resources if all are free now; otherwise take nothing."""
         singletons = self.singletons_for(leg)
@@ -209,6 +231,8 @@ class ResourcePool:
         need = self.slots_for(leg)
         if leg.whole_card:
             taken = self._pick_whole_card()
+        elif leg.one_card:
+            taken = self._pick_one_card()
         else:
             taken = self._pick_cards(leg, need) if need else ()
         if taken is None:

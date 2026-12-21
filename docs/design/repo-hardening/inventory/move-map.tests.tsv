@@ -1516,6 +1516,7 @@ backend/tests/unit/embeddings/test_embeddings_opensearch_adapter.py	keep	keep	-	
 backend/tests/unit/embeddings/test_engine_model_probe.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/embeddings/test_migration_file_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/embeddings/test_migration_task_query_plans.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/embeddings/test_search_corpus_embedder_check.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/engine_assembly_goldens.py	backend/tests/unit/engine_client/engine_assembly_goldens.py	move	TST-8	-	yes:parents	applied	rule: helper of unit/engine_client only (2 users); self-paths: parents x1
 backend/tests/unit/engine_client/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/engine_client/test_engine_affinity.py	keep	keep	-	-	-	keep	-

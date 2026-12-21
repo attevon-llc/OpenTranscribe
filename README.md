@@ -21,7 +21,6 @@
   <a href="docs-site/docs/installation/docker-compose.md"><img alt="Docker Compose" src="https://img.shields.io/badge/Docker-Compose-2496ED"></a>
   <a href="docs-site/docs/operations/kubernetes.md"><img alt="Helm" src="https://img.shields.io/badge/Helm-chart-0F1689"></a>
   <a href="docs-site/docs/installation/offline-installation.md"><img alt="Offline" src="https://img.shields.io/badge/install-offline-555555"></a>
-  <a href="docs-site/docs/installation/offline-windows-installer.md"><img alt="Windows installer" src="https://img.shields.io/badge/installer-Windows-0078D4"></a>
   <a href="docs-site/docs/installation/gpu-setup.md"><img alt="NVIDIA GPU" src="https://img.shields.io/badge/GPU-NVIDIA-76B900"></a>
 </p>
 <!-- END GENERATED -->
@@ -55,7 +54,7 @@ search and the optional language-model features.
 
 1. Have Docker with Compose, 8 GB of RAM (16 GB recommended) and, ideally, an NVIDIA GPU
    ([hardware requirements](docs-site/docs/installation/hardware-requirements.md)).
-2. Install the latest release:
+2. Install the latest release (on Windows, [inside WSL 2](docs-site/docs/installation/windows-wsl.md)):
 
    ```bash
    curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/setup-opentranscribe.sh | bash

@@ -1,6 +1,6 @@
 ---
 title: "Offline / airgapped installation"
-description: "Run OpenTranscribe with no internet access: what works offline, what the offline package contains, system requirements and where to find the build, install, troubleshooting and Windows pages."
+description: "Run OpenTranscribe with no internet access: what works offline, what the offline package contains, system requirements and where to find the build, install, and troubleshooting pages."
 ---
 
 OpenTranscribe supports complete offline deployment for airgapped environments, secure facilities and locations with limited internet access.
@@ -28,7 +28,7 @@ It pulls the images, provisions the models with `scripts/ops/download-models.sh`
 | Build the package on a machine with internet | [Building the offline package](./offline-building-package.md) |
 | Install it, configure a local LLM, manage, back up and update | [Installing and managing an offline installation](./offline-install-and-manage.md) |
 | Fix problems or uninstall | [Troubleshooting and uninstalling](./offline-troubleshooting.md) |
-| Install on Windows with Docker Desktop | [Windows installer package](./offline-windows-installer.md) |
+| Install on Windows (needs internet access) | [Install on Windows with WSL 2](./windows-wsl.md) |
 
 ## What the package contains
 

@@ -242,7 +242,7 @@ ot_detect_lan_ip() {
 
 # Generate a real MinIO KMS secret key on first run if .env.example's shipped placeholder
 # was never replaced (issue #614): MinIO needs <key-name>:<base64-32-bytes> (see the minio
-# service in docker-compose.yml), the same format the offline and Windows installers write.
+# service in docker-compose.yml), the same format the offline installer writes.
 # Only the SHIPPED PLACEHOLDER is rewritten: never clobber a real key, never invent one for
 # an install that may already hold data. An EMPTY key while auto-encryption is on (the
 # compose default since 0.7.0) cannot boot MinIO, so that returns 1 with the remedy instead

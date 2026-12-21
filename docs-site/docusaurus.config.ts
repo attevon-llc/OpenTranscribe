@@ -113,6 +113,7 @@ const movedPages: Array<[string, string]> = [
   ['features/document-export', 'user-guide/uploading-files'],
   ['developer-guide/telemetry-receiver', 'operations/telemetry'],
   ['developer-guide/neural-search-internals', 'configuration/neural-search-setup'],
+  ['installation/offline-windows-installer', 'installation/windows-wsl'],
 ];
 
 const config: Config = {

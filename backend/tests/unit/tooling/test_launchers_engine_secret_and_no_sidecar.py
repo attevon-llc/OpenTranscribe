@@ -27,15 +27,12 @@ SECRET_CREATORS = (
     "setup-opentranscribe.sh",
     "scripts/ops/opentr-offline.sh",
     "scripts/ops/install-offline-package.sh",
-    "deploy/windows-installer/run_opentranscribe.bat",
 )
 SIDECAR_FREE = (
     *SECRET_CREATORS,
     "scripts/build/build-offline-package.sh",
     "scripts/lib/offline-common.sh",
-    "scripts/build/build-windows-installer.sh",
     "release-manifest.txt",
-    "deploy/windows-installer/INSTALL-WINDOWS.md",
 )
 SIDECAR_FILES = (
     "docker-compose.diar-native.yml",
@@ -101,13 +98,6 @@ def test_launcher_creates_the_secret_file(rel: str) -> None:
     assert "ot_engine_internal_secret" in _read(rel)
 
 
-def test_windows_launcher_creates_the_secret_before_compose_up() -> None:
-    text = _read("deploy/windows-installer/run_opentranscribe.bat")
-    up_at = text.index("up -d")
-    assert "ot_engine_internal_secret" in text[:up_at]
-    assert "RandomNumberGenerator" in text[:up_at]
-
-
 def _sidecar_names(text: str) -> list[str]:
     """Sidecar overlay names the text uses, outside the layout-migration block.
 
@@ -151,9 +141,7 @@ def test_manager_script_loads_engine_gpu_with_the_gpu_overlay() -> None:
     assert "compose_overlay_diar_native" not in text
 
 
-@pytest.mark.parametrize(
-    "rel", ("scripts/build/build-offline-package.sh", "scripts/build/build-windows-installer.sh")
-)
+@pytest.mark.parametrize("rel", ("scripts/build/build-offline-package.sh",))
 def test_packagers_save_the_engine_image_and_ship_its_gpu_overlay(rel: str) -> None:
     text = _read(rel)
     assert "davidamacey/opentranscribe-engine:${OT_IMAGE_TAG:-latest}" in text

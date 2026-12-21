@@ -155,7 +155,7 @@ scripts/buf-breaking.sh	scripts/guards/buf-breaking.sh	move	ROOT-3	-	y	proposed	
 scripts/build-all.sh	scripts/build/build-all.sh	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/build-elitr-question-set.py	DELETE	DELETE	ROOT-3	-	y	proposed	-	confirmed (git grep -lF basename and stem over all tracked files: only scripts/README.md, scripts/CLAUDE.md, guard baselines, dated plans, .gitleaksignore)
 scripts/build-offline-package.sh	scripts/build/build-offline-package.sh	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-scripts/build-windows-installer.sh	scripts/build/build-windows-installer.sh	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/build-windows-installer.sh	DELETE	DELETE	ROOT-3	-	-	applied	deleted after the move map was written (check_move_ledgers.py --write)	-
 scripts/build/ffmpeg-cache.sh	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/build/generate-queue-map.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 scripts/build/generate-readme-badges.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
@@ -1179,16 +1179,16 @@ security-reports/lite-arm64-sbom.txt	security/reports/lite-arm64-sbom.txt	move	R
 security-reports/lite-arm64-scan-verdict.json	security/reports/lite-arm64-scan-verdict.json	move	ROOT-3	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 security-reports/lite-arm64-trivy.txt	security/reports/lite-arm64-trivy.txt	move	ROOT-3	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 tools/	keep	keep	RS-2	-	-	held	-	corrected: a directory, not a tracked path (179 files under tools/); held for RS-2, which writes one row per file when it is released
-windows-installer/INSTALL-WINDOWS.md	deploy/windows-installer/INSTALL-WINDOWS.md	move	ROOT-3	C16	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-windows-installer/README-WINDOWS.md	deploy/windows-installer/README-WINDOWS.md	move	ROOT-3	C16	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-windows-installer/after-install.txt	deploy/windows-installer/after-install.txt	move	ROOT-3	C16	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-windows-installer/check-prerequisites.ps1	deploy/windows-installer/check-prerequisites.ps1	move	ROOT-3	C16	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-windows-installer/generate-secrets.ps1	deploy/windows-installer/generate-secrets.ps1	move	ROOT-3	C16	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-windows-installer/installer.iss	deploy/windows-installer/installer.iss	move	ROOT-3	C16	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-windows-installer/ot-icon.ico	deploy/windows-installer/ot-icon.ico	move	ROOT-3	C16	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-windows-installer/preinstall.txt	deploy/windows-installer/preinstall.txt	move	ROOT-3	C16	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-windows-installer/run_opentranscribe.bat	deploy/windows-installer/run_opentranscribe.bat	move	ROOT-3	C16	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-windows-installer/uninstall_opentranscribe.bat	deploy/windows-installer/uninstall_opentranscribe.bat	move	ROOT-3	C16	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+windows-installer/INSTALL-WINDOWS.md	DELETE	DELETE	ROOT-3	C16	-	applied	native Windows installer removed in 0.7.0	-
+windows-installer/README-WINDOWS.md	DELETE	DELETE	ROOT-3	C16	-	applied	native Windows installer removed in 0.7.0	-
+windows-installer/after-install.txt	DELETE	DELETE	ROOT-3	C16	-	applied	native Windows installer removed in 0.7.0	-
+windows-installer/check-prerequisites.ps1	DELETE	DELETE	ROOT-3	C16	-	applied	native Windows installer removed in 0.7.0	-
+windows-installer/generate-secrets.ps1	DELETE	DELETE	ROOT-3	C16	-	applied	native Windows installer removed in 0.7.0	-
+windows-installer/installer.iss	DELETE	DELETE	ROOT-3	C16	-	applied	native Windows installer removed in 0.7.0	-
+windows-installer/ot-icon.ico	DELETE	DELETE	ROOT-3	C16	-	applied	native Windows installer removed in 0.7.0	-
+windows-installer/preinstall.txt	DELETE	DELETE	ROOT-3	C16	-	applied	native Windows installer removed in 0.7.0	-
+windows-installer/run_opentranscribe.bat	DELETE	DELETE	ROOT-3	C16	-	applied	native Windows installer removed in 0.7.0	-
+windows-installer/uninstall_opentranscribe.bat	DELETE	DELETE	ROOT-3	C16	-	applied	native Windows installer removed in 0.7.0	-
 scripts/build/generate-acknowledgements.py	keep	keep	-	-	-	keep	added on hardening/phase-2 at its D4 place	confirmed (tracked at its final path)
 scripts/dev/split-module-imports.py	keep	keep	-	-	-	keep	added on hardening/phase-2 at its D4 place	confirmed (tracked at its final path)
 scripts/engine/fixtures/write_bank_rust_fixture.sh	keep	keep	-	-	-	keep	added on hardening/phase-2 at its D4 place	confirmed (tracked at its final path)

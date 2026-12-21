@@ -961,29 +961,20 @@ stages:
           opinion about a given file's digest.
         severity: blocking
 
-      # The offline (.tar.xz) and Windows (.zip via Inno Setup) packages are
-      # a standing PROJECT DECISION, not a run-time operator opt-out: they
-      # are built by a developer on their own machine and used there, never
-      # attached to a GitHub Release. (dist/opentranscribe-offline-*.tar.gz
-      # and dist/opentranscribe-windows-*.zip, which the old glob looked
-      # for, never existed — the offline package actually lands at
-      # offline-package-build/linux/*.tar.xz, and the Windows builder stages
-      # a directory for Inno Setup and produces no archive at all.) Declared
-      # `warn` so a `not-measured` here cannot block a release, and recorded
-      # `waived` — belt-and-braces on top of the severity — because this is
-      # an explicit decision, not a check that merely could not run. See
-      # releasing.md for the decision record.
+      # The offline (.tar.xz) package is a standing PROJECT DECISION, not a
+      # run-time operator opt-out: it is built by a developer on their own
+      # machine and used there, never attached to a GitHub Release.
+      # (dist/opentranscribe-offline-*.tar.gz, which the old glob looked for,
+      # never existed: the package actually lands at
+      # offline-package-build/linux/*.tar.xz.) Declared `warn` so a
+      # `not-measured` here cannot block a release, and recorded `waived`,
+      # belt-and-braces on top of the severity, because this is an explicit
+      # decision, not a check that merely could not run. See releasing.md for
+      # the decision record.
       - id: offline-package-attached
         description: >-
           Not attached, by design — developer-built, never distributed via
           the GitHub Release. Recorded not-measured/waived every run.
-        severity: warn
-
-      - id: windows-package-attached
-        description: >-
-          Not attached, by design — needs Inno Setup on Windows, and is
-          developer-built and never distributed via the GitHub Release.
-          Recorded not-measured/waived every run.
         severity: warn
 
 # Ordering. The reasoning that must not be lost:

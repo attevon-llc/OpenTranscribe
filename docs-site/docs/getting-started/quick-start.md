@@ -7,7 +7,7 @@ Install OpenTranscribe with the one-line installer. Allow a few minutes plus the
 
 ## One-Line Installation
 
-Run this single command on any platform (Linux, macOS, Windows WSL2; on Windows run it [inside WSL 2](../installation/gpu-setup.md#windows-wsl2-installation), not in Git Bash):
+Run this single command on any platform (Linux, macOS, Windows WSL2; on Windows run it [inside WSL 2](../installation/windows-wsl.md), not in Git Bash):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/setup-opentranscribe.sh | bash

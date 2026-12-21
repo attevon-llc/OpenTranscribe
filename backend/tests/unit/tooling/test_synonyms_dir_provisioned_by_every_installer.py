@@ -22,13 +22,12 @@ import pytest
 from tests.unit.support._shell_extract import REPO_ROOT
 
 # Every script that creates the deployment's model-cache layout (installers, the managers'
-# permission repair, the offline and Windows packages).
+# permission repair, the offline package).
 PROVISIONING_SCRIPTS = (
     "scripts/lib/common.sh",
     "opentranscribe.sh",
     "setup-opentranscribe.sh",
     "scripts/build/build-offline-package.sh",
-    "scripts/build/build-windows-installer.sh",
 )
 
 

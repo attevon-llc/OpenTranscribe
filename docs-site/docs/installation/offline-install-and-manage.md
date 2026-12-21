@@ -30,8 +30,8 @@ The installer, in order:
 2. Verifies the package against `checksums.sha256`.
 3. Loads the Docker images (15-30 minutes).
 4. Copies the files to `/opt/opentranscribe/` (the wrapper becomes `opentr.sh`, plus `uninstall.sh`).
-5. Copies the models and sets their owner to `1000:999` (10-20 minutes).
-6. Creates `/opt/opentranscribe/.env` from `.env.example` with generated secrets, detected GPU settings and `HF_HUB_OFFLINE=1`, and creates the engine's internal secret when it is missing. `.env` is mode 600.
+5. Copies the models and sets their owner to `1000:999`, the user the containers run as (10-20 minutes). It also creates the folders the containers write, such as `models/opensearch-synonyms`.
+6. Creates `/opt/opentranscribe/.env` from `.env.example` with generated secrets and detected GPU settings, and creates the engine's internal secret when it is missing. `HF_HUB_OFFLINE=1` comes from `docker-compose.offline.yml`, not `.env`. `.env` is mode 600 and owned by root; the engine secret is mode 600 and owned by `1000:999`, and everything else is owned by root.
 
 The whole run takes 30-60 minutes. Then review `.env` and start the stack. No Hugging Face token is needed: the models are pre-installed and ungated.
 

@@ -30,6 +30,7 @@ import argparse
 import re
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -213,8 +214,13 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         check_vulture_version(args.root)
-        found = findings(args.root)
-        stale = stale_whitelist(args.root)
+        # Two vulture processes (with and without the whitelist) over the same tree: run them
+        # side by side. ``result`` is read in this order, so the first scan's error wins.
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            with_whitelist = pool.submit(findings, args.root)
+            without_whitelist = pool.submit(stale_whitelist, args.root)
+            found = with_whitelist.result()
+            stale = without_whitelist.result()
     except (_baseline.ScanError, SyntaxError, OSError) as exc:
         sys.stderr.write(f'ERROR: {exc}\n')
         return 2

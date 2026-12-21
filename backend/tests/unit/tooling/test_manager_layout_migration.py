@@ -329,7 +329,7 @@ def test_the_offline_package_gets_the_managers_block_and_no_copy_is_kept(tmp_pat
 def test_the_offline_installer_refuses_a_package_without_the_block(tmp_path: Path):
     package = tmp_path / "package"
     (package / "scripts" / "lib").mkdir(parents=True)
-    for name in ("log.sh", "host.sh", "secrets.sh"):
+    for name in ("log.sh", "host.sh", "secrets.sh", "streaming-optin.sh"):
         shutil.copy(REPO_ROOT / "scripts" / "lib" / name, package / "scripts" / "lib" / name)
     shutil.copy(OFFLINE_INSTALLER, package / "install.sh")
     proc = subprocess.run(

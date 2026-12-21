@@ -1338,6 +1338,7 @@ frontend/src/lib/auth/standardConsentNotice.ts	keep	keep	-	-	-	proposed	-	confir
 frontend/src/lib/auth/startupRedirect.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/auth/startupRedirect.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/axios.demoReadOnly.test.ts	keep	keep	-	C20	-	proposed	test of a C20 seam module: stays beside its source	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/lib/axios.keepalive.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/lib/axios.networkRetry.test.ts	keep	keep	-	C20	-	proposed	test of a C20 seam module: stays beside its source	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/axios.serverBusy.test.ts	keep	keep	-	C20	-	proposed	test of a C20 seam module: stays beside its source	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/axios.sessionExpired.test.ts	keep	keep	-	C20	-	proposed	test of a C20 seam module: stays beside its source	confirmed (old path tracked, once in the ledger; new path unique and free)

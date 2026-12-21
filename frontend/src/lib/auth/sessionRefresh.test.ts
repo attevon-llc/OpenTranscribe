@@ -1,8 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+const post = vi.fn();
+vi.mock('$lib/axios', () => ({ default: { post: (...args: unknown[]) => post(...args) } }));
+
 import {
+  ORPHAN_WAIT_MS,
   createSessionRefresher,
+  refreshSession,
   type ChannelLike,
   type LockLike,
+  type PendingStore,
   type RefreshDeps,
 } from './sessionRefresh';
 
@@ -41,6 +48,17 @@ function channelHub() {
         tabs.push(listener);
       },
     };
+  };
+}
+
+const PENDING = 'opentr-auth-refresh-pending';
+
+function memoryStore(): PendingStore {
+  const data = new Map<string, string>();
+  return {
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, value) => void data.set(key, value),
+    removeItem: (key) => void data.delete(key),
   };
 }
 
@@ -189,5 +207,116 @@ describe('createSessionRefresher', () => {
     await expect(Promise.all([tab(), tab()])).rejects.toThrow('401');
     await expect(tab()).rejects.toThrow('401');
     expect(attempts).toBe(2);
+  });
+});
+
+// D-069 b: a tab reloaded while its refresh was in flight. The server rotated the token and
+// answered, but the page that would have stored the new cookie was gone, so both reloaded tabs
+// presented the spent token: reuse, session revoked, both on /login.
+describe('a page that unloads mid-refresh', () => {
+  it("a reload does not spend the token again while the unloaded page's refresh lands", async () => {
+    const server = fakeServer();
+    const storage = memoryStore();
+    const fast = (ms: number) => new Promise<void>((r) => setTimeout(r, Math.min(ms, 5)));
+    const unloading = createSessionRefresher({
+      ...server.deps(),
+      locks: sharedLock(),
+      pending: storage,
+    });
+    void unloading().catch(() => undefined); // its page unloads; nobody awaits this
+    await new Promise((r) => setTimeout(r, 1));
+
+    // The new document gets its own lock: the old page's lock died with it.
+    const reloaded = createSessionRefresher({
+      ...server.deps(),
+      locks: sharedLock(),
+      pending: storage,
+      sleep: fast,
+    });
+
+    await expect(reloaded()).resolves.toBe('skipped');
+    expect(server.state.refreshes).toBe(1);
+  });
+
+  it('marks a refresh as pending only while it is in flight, success or failure', async () => {
+    const storage = memoryStore();
+    const seen: Array<string | null> = [];
+    const ok = createSessionRefresher({
+      refresh: async () => void seen.push(storage.getItem(PENDING)),
+      sessionIsValid: async () => false,
+      locks: sharedLock(),
+      pending: storage,
+    });
+    await ok();
+    const refused = createSessionRefresher({
+      refresh: async () => {
+        seen.push(storage.getItem(PENDING));
+        throw new Error('401');
+      },
+      sessionIsValid: async () => false,
+      locks: sharedLock(),
+      pending: storage,
+    });
+    await expect(refused()).rejects.toThrow('401');
+
+    expect(seen.every((v) => v !== null)).toBe(true);
+    expect(storage.getItem(PENDING)).toBeNull();
+  });
+
+  it('an orphaned refresh that never lands is waited for only up to the bound', async () => {
+    const storage = memoryStore();
+    let clock = 1_000_000;
+    storage.setItem(PENDING, String(clock - 10));
+    let refreshes = 0;
+    const tab = createSessionRefresher({
+      refresh: async () => void (refreshes += 1),
+      sessionIsValid: async () => false,
+      locks: sharedLock(),
+      pending: storage,
+      now: () => clock,
+      sleep: async (ms) => void (clock += ms),
+    });
+
+    await expect(tab()).resolves.toBe('refreshed');
+    expect(refreshes).toBe(1);
+    expect(clock - 1_000_000).toBeLessThanOrEqual(ORPHAN_WAIT_MS);
+  });
+
+  it.each([
+    ['older than the bound', (now: number) => String(now - ORPHAN_WAIT_MS)],
+    ['from the future', (now: number) => String(now + 60_000)],
+    ['not a time', () => 'garbage'],
+  ])('a pending mark %s is ignored', async (_label, mark) => {
+    const storage = memoryStore();
+    const clock = 1_000_000;
+    storage.setItem(PENDING, mark(clock));
+    let probes = 0;
+    const tab = createSessionRefresher({
+      refresh: async () => undefined,
+      sessionIsValid: async () => {
+        probes += 1;
+        return false;
+      },
+      locks: sharedLock(),
+      pending: storage,
+      now: () => clock,
+    });
+
+    await expect(tab()).resolves.toBe('refreshed');
+    expect(probes).toBe(0);
+  });
+});
+
+describe('refreshSession', () => {
+  it('sends the refresh with keepalive, so a reload cannot discard the rotated cookie', async () => {
+    post.mockResolvedValue({ data: {} });
+
+    await refreshSession({ timeoutMs: 5000 });
+
+    expect(post).toHaveBeenCalledWith(
+      '/auth/token/refresh',
+      {},
+      { fetchOptions: { keepalive: true }, timeout: 5000 }
+    );
   });
 });

@@ -18,12 +18,24 @@
  * - **Fallback** (no Web Locks): one in-flight refresh per tab, preceded by a short
  *   random delay and a check for another tab's broadcast. It narrows the cross-tab
  *   window rather than closing it; every browser the app supports has Web Locks.
+ * - **A page that unloads mid-refresh** (a reload, a link, a closed tab; D-069) loses the
+ *   response that carries the new cookie, and its lock dies with it. The request is sent
+ *   with `keepalive` (Fetch standard), so the browser still receives the answer and stores
+ *   its `Set-Cookie`. A `localStorage` mark records the refresh while it is in flight; the
+ *   next page that finds one probes the session until that answer lands (at most
+ *   {@link ORPHAN_WAIT_MS}) instead of spending the already-rotated token a second time.
  */
 
 const REFRESH_LOCK_NAME = 'opentr-auth-refresh';
 const REFRESH_CHANNEL_NAME = 'opentr-auth-refresh';
 /** Upper bound of the fallback's random delay before refreshing, in ms. */
 const FALLBACK_JITTER_MS = 250;
+/** `localStorage` key holding when an in-flight refresh was sent (epoch ms). */
+const PENDING_KEY = 'opentr-auth-refresh-pending';
+/** How long a page waits for a refresh an unloaded page left in flight, in ms. */
+export const ORPHAN_WAIT_MS = 10_000;
+/** How often that page probes the session while it waits, in ms. */
+const ORPHAN_POLL_MS = 250;
 
 /** The refresh lock, adapted from `navigator.locks` (lets tests supply a shared fake). */
 export interface LockLike {
@@ -39,6 +51,9 @@ export interface ChannelLike {
   addEventListener(type: 'message', listener: (event: { data: unknown }) => void): void;
 }
 
+/** The subset of `Storage` used for the in-flight mark (`localStorage`, shared by every page). */
+export type PendingStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
 export interface RefreshDeps {
   /** POST /auth/token/refresh; rejects when the server refuses. */
   refresh: (options: RefreshOptions) => Promise<void>;
@@ -46,6 +61,8 @@ export interface RefreshDeps {
   sessionIsValid: () => Promise<boolean>;
   locks?: LockLike | null;
   channel?: ChannelLike | null;
+  /** Where an in-flight refresh is marked for the pages that come after this one. */
+  pending?: PendingStore | null;
   now?: () => number;
   random?: () => number;
   sleep?: (ms: number) => Promise<void>;
@@ -81,6 +98,7 @@ export function createSessionRefresher(
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const locks = deps.locks ?? null;
   const channel = deps.channel ?? null;
+  const pending = deps.pending ?? null;
 
   let lastRefreshedAt = -Infinity;
   let inFlight: Promise<RefreshOutcome> | null = null;
@@ -91,14 +109,59 @@ export function createSessionRefresher(
     }
   });
 
-  async function alreadyRefreshedSince(requestedAt: number, probe: boolean): Promise<boolean> {
-    if (lastRefreshedAt >= requestedAt) return true;
-    if (!probe) return false;
+  async function sessionIsValid(): Promise<boolean> {
     try {
       return await deps.sessionIsValid();
     } catch {
       return false;
     }
+  }
+
+  async function alreadyRefreshedSince(requestedAt: number, probe: boolean): Promise<boolean> {
+    if (lastRefreshedAt >= requestedAt) return true;
+    return probe && sessionIsValid();
+  }
+
+  function storageGet(): string | null {
+    try {
+      return pending?.getItem(PENDING_KEY) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  function storageSet(value: string | null): void {
+    try {
+      if (value === null) pending?.removeItem(PENDING_KEY);
+      else pending?.setItem(PENDING_KEY, value);
+    } catch {
+      // No storage: the next page cannot be told, as without this mark.
+    }
+  }
+
+  /**
+   * Whether a refresh that an unloaded page left in flight has landed. Runs holding the
+   * lock, where no live page is refreshing, so a fresh mark can only be an orphan's.
+   */
+  async function orphanedRefreshLanded(): Promise<boolean> {
+    const mark = storageGet();
+    if (mark === null) return false;
+    const sentAt = Number(mark);
+    const deadline = sentAt + ORPHAN_WAIT_MS;
+    if (!Number.isFinite(sentAt) || sentAt > now() || now() >= deadline) {
+      storageSet(null);
+      return false;
+    }
+    for (;;) {
+      if (await sessionIsValid()) {
+        storageSet(null);
+        return true;
+      }
+      if (now() + ORPHAN_POLL_MS >= deadline) break;
+      await sleep(ORPHAN_POLL_MS);
+    }
+    storageSet(null);
+    return false;
   }
 
   async function refreshOnce(
@@ -107,7 +170,14 @@ export function createSessionRefresher(
     probe: boolean
   ): Promise<RefreshOutcome> {
     if (await alreadyRefreshedSince(requestedAt, probe)) return 'skipped';
-    await deps.refresh(options);
+    if (await orphanedRefreshLanded()) return 'skipped';
+    const mark = String(now());
+    storageSet(mark);
+    try {
+      await deps.refresh(options);
+    } finally {
+      if (storageGet() === mark) storageSet(null);
+    }
     const at = now();
     lastRefreshedAt = Math.max(lastRefreshedAt, at);
     const message: RefreshedMessage = { type: 'refreshed', at };
@@ -148,6 +218,14 @@ function browserLocks(): LockLike | null {
   };
 }
 
+function browserStorage(): PendingStore | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
 function browserChannel(): ChannelLike | null {
   if (typeof BroadcastChannel === 'undefined') return null;
   try {
@@ -170,11 +248,14 @@ export async function refreshSession(options: RefreshOptions = {}): Promise<Refr
     const { default: axiosInstance } = await import('$lib/axios');
     shared = createSessionRefresher({
       refresh: async ({ timeoutMs }) => {
-        if (timeoutMs) {
-          await axiosInstance.post('/auth/token/refresh', {}, { timeout: timeoutMs });
-        } else {
-          await axiosInstance.post('/auth/token/refresh', {});
-        }
+        // keepalive outlives the page (https://fetch.spec.whatwg.org/#request-keepalive-flag);
+        // $lib/axios sends a keepalive request over fetch, since XHR has no such flag.
+        const keepalive = { fetchOptions: { keepalive: true } };
+        await axiosInstance.post(
+          '/auth/token/refresh',
+          {},
+          timeoutMs ? { ...keepalive, timeout: timeoutMs } : keepalive
+        );
       },
       sessionIsValid: async () => {
         const { data } = await axiosInstance.get('/auth/session');
@@ -182,6 +263,7 @@ export async function refreshSession(options: RefreshOptions = {}): Promise<Refr
       },
       locks: browserLocks(),
       channel: browserChannel(),
+      pending: browserStorage(),
     });
   }
   return shared(options);

@@ -63,10 +63,9 @@ grep '^OT_IMAGE_TAG=' .env          # 4. set OT_IMAGE_TAG=v0.7.0 in .env (edit o
 ./opentranscribe.sh restart && ./opentranscribe.sh status
 ```
 
-Your `.env`, data, volumes and certificates are not changed. `update-full` has no `--version`
-option: it takes its files from the release `OT_IMAGE_TAG` names. With it unset or `latest` it takes
-the latest release, and stops with nothing changed if GitHub cannot be reached. Never work around a
-signature refusal with `--allow-unsigned`.
+Your `.env`, data, volumes and certificates are not changed. `update-full` has no `--version` option: it takes its files from the release
+`OT_IMAGE_TAG` names. With it unset or `latest` it takes the latest release, and stops with nothing changed if GitHub cannot be reached.
+Never work around a signature refusal with `--allow-unsigned`.
 
 `update-full` requires Docker Compose 2.24.0 or newer, verifies the release signature first (if the
 verifier does not match your script's, fetch that release's `opentranscribe.sh`), and waits on
@@ -103,10 +102,11 @@ The engine does not download models on first use. Fetch and verify them once, af
 ./opentr.sh engine healthcheck --ready     # source checkout; installed: ./opentranscribe.sh status
 ```
 
-Every launcher creates the engine's internal secret and live-session key pair. On a GPU host the
-engine takes one card (`ENGINE_GPU_DEVICE_ID`); `--gpu-scale` runs one engine per card (see
-[Engine](./engine-preview.md), [Multi-GPU Scaling](../configuration/multi-gpu-scaling.md)). Air-gapped
-installs need a new offline package: [Offline installation](../installation/offline-installation.md).
+On a GPU host this also fetches the [NVIDIA streaming models](../features/local-transcription-models.md#the-streaming-models-are-installed-by-default)
+(4.8 GB more to download, 9.9 GB on disk, their licences accepted without asking); to skip them, set `OT_ENGINE_STREAMING_MODELS=false` in `.env` first.
+Every launcher creates the engine's internal secret and live-session key pair. On a GPU host the engine takes one card (`ENGINE_GPU_DEVICE_ID`);
+`--gpu-scale` runs one engine per card (see [Engine](./engine-preview.md), [Multi-GPU Scaling](../configuration/multi-gpu-scaling.md)).
+Air-gapped installs need a new offline package: [Offline installation](../installation/offline-installation.md).
 
 ### Hardened startup checks
 
@@ -164,8 +164,8 @@ are not rebuildable from the database: back up first. If search looks wrong, run
 - **No hybrid mode, no Python CPU Whisper**; the per-file **Fast** choice (`base`) is not offered
   ([Hardware requirements](../installation/hardware-requirements.md)).
 - **One file model:** an install that never chose an ASR engine runs **Whisper**, at the size chosen,
-  for every file; **Auto** (English to Parakeet, filler words dropped) is now opt-in. See
-  [Which model stays loaded](../features/whisper-models.md#which-model-stays-loaded).
+  for every file; **Auto** (English to Parakeet, filler words dropped) is now opt-in. A chosen model that is
+  not downloaded fails its files; `download-models` fetches the one `WHISPER_MODEL` names. See [Which model stays loaded](../features/whisper-models.md#which-model-stays-loaded).
 - **Whisper runs at FP16** (0.6.x chose `int8_float16`); INT8 is opt-in: [Model precision](../features/model-precision.md).
 - **Audit events** are written to a database outbox first and delivered by `celery-beat` and the
   utility worker, so keep both running. Load the `AuditSpoolDegraded` alert from

@@ -164,12 +164,18 @@ impl ParakeetBackend {
             factory,
             resident_bytes: (config.weights_mb + u64::from(config.scheduler.cache_budget_mb)) * MIB,
         };
+        // The Parakeet models are one exclusive group of recognition models: one on the card at a
+        // time, and they yield first to every other model (`ModelRegistry::register_exclusive`).
         registry
-            .register(ModelSpec {
-                id: model.clone(),
-                residency,
-                loader: Arc::new(loader),
-            })
+            .register_exclusive(
+                ModelSpec {
+                    id: model.clone(),
+                    residency,
+                    loader: Arc::new(loader),
+                },
+                ot_engine_core::Class::Bulk,
+                "parakeet",
+            )
             .map_err(|e| AsrError::Backend(e.to_string()))?;
         let feed = Arc::new(Feed::new(
             registry.clone(),

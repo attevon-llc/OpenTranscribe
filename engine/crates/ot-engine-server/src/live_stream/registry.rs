@@ -116,8 +116,10 @@ pub(crate) fn register<M: Send + Sync + 'static>(
     load: impl Fn() -> Result<M, LoadError> + Send + Sync + 'static,
 ) -> Result<RegistryStreaming<M>, String> {
     let id = model_id(settings.set.name(), settings.lookahead);
+    // A recognition model: its lookaheads are one exclusive group, which yields first to every
+    // other model on the card (`ModelRegistry::register_exclusive`).
     registry
-        .register_as(
+        .register_exclusive(
             ModelSpec {
                 id: id.clone(),
                 residency: settings.residency,
@@ -127,6 +129,7 @@ pub(crate) fn register<M: Send + Sync + 'static>(
                 }),
             },
             Class::Live,
+            "live-streaming",
         )
         .map_err(|e| e.to_string())?;
     if settings.residency == Residency::Pinned {

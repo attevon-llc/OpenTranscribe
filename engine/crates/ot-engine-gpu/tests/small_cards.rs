@@ -4,16 +4,26 @@
 //! budget (`vram-4g`: 3716 MiB, recognition only, a light Whisper). The Whisper lane is the
 //! profiles' 2852 MiB (turbo) or 2191 MiB (small), the streaming model 2358 MiB.
 //!
-//! [`ModelRegistry::has_room`]: the streaming model has room only when the card holds it now or
-//! can free it without stopping work, which is what the live engine advertises a streaming slot
-//! on; otherwise live captions run on the offline model.
+//! - [`ModelRegistry::has_room`]: the streaming model has room only when the card holds it now or
+//!   can free it without stopping work, which is what the live engine advertises a streaming slot
+//!   on; otherwise live captions run on the offline model.
+//! - The recognition models (the exclusive groups: Whisper, the streaming model) yield first: an
+//!   idle one gives way at once to any other model's load (search embeddings, PII and redaction
+//!   detectors), it is evicted before any of them, and its own load never evicts one of them
+//!   inside its hold. The pinned diarization and voiceprint models never move.
 
 #[expect(dead_code, reason = "helpers of the registry tests")]
 mod common;
 
+use std::sync::Arc;
+
 use common::{SECOND, World};
 use ot_engine_core::Class;
-use ot_engine_gpu::{Clock, ModelId, ModelState, Residency};
+use ot_engine_gpu::fake::ManualClock;
+use ot_engine_gpu::{
+    Clock, Lease, LoadError, LoadedModel, ModelId, ModelLoader, ModelSpec, ModelState,
+    RegistryError, Residency,
+};
 
 const PINNED_12G: u64 = 6967;
 const TURBO: u64 = 2852;
@@ -28,14 +38,41 @@ fn card(budget_mb: u64, pinned_mb: u64, whisper_mb: u64) -> World {
         w.model("pinned", Residency::Pinned, pinned_mb, 1);
         w.reg.load_pinned().unwrap_or_else(|e| unreachable!("{e}"));
     }
-    w.model_as(
-        "whisper",
-        Class::Interactive,
-        Residency::Lazy,
-        (whisper_mb, 2),
-    );
-    w.model_as("streaming", Class::Live, Residency::Lazy, (STREAMING, 1));
+    recognition(&w, "whisper", Class::Interactive, whisper_mb);
+    recognition(&w, "streaming", Class::Live, STREAMING);
     w
+}
+
+/// A recognition model: lazy, in its own exclusive group as the engine registers them.
+fn recognition(w: &World, name: &'static str, class: Class, mib: u64) {
+    w.reg
+        .register_exclusive(
+            ModelSpec {
+                id: ModelId::new(name),
+                residency: Residency::Lazy,
+                loader: Arc::new(Sized(mib, Arc::clone(&w.clock))),
+            },
+            class,
+            name,
+        )
+        .unwrap_or_else(|e| unreachable!("{e}"));
+}
+
+/// Takes `.0` MiB and loads in two seconds of the manual clock, so it holds four after its use.
+struct Sized(u64, Arc<ManualClock>);
+
+impl ModelLoader for Sized {
+    fn weights_bytes(&self) -> u64 {
+        self.0 * common::MIB
+    }
+    fn workspace_bytes(&self, _class: u32) -> u64 {
+        0
+    }
+    fn load(&self, _weights: &Lease) -> Result<Arc<dyn LoadedModel>, LoadError> {
+        self.1.advance(2 * SECOND);
+        Ok(Arc::new(common::FakeModel))
+    }
+    fn unload(&self, _model: Arc<dyn LoadedModel>) {}
 }
 
 fn streaming_room(w: &World) -> bool {
@@ -103,4 +140,65 @@ fn the_streaming_model_is_given_back_when_its_last_session_ends() {
     assert!(w.reg.release_if_idle(&id));
     assert_eq!(w.state("streaming"), Some(ModelState::Absent));
     assert!(!w.reg.release_if_idle(&id), "nothing left to give back");
+}
+
+/// 12 GB: a search embedding (or reranker) load does not wait behind an idle Whisper model that
+/// was used a moment ago: the recognition model yields at once, the pinned diarization and
+/// voiceprint models keep their room.
+#[test]
+fn on_12_gb_an_embedder_takes_an_idle_whispers_room_at_once() {
+    let w = card(11_908, PINNED_12G, TURBO);
+    w.model_as("embedder", Class::Interactive, Residency::Lazy, (2_500, 1));
+    w.load("whisper").unwrap();
+    w.load("embedder").unwrap();
+    assert_eq!(w.state("whisper"), Some(ModelState::Absent));
+    assert_eq!(w.state("pinned"), Some(ModelState::Ready));
+}
+
+/// 12 GB: while Whisper transcribes a file and the streaming model serves a session... there is
+/// no room for both beside the pinned set, so the streaming model is not offered; the work that
+/// is left (an embedder, a PII detector) still loads in the free room, and voiceprints (the
+/// pinned speakrs lease) never lose theirs.
+#[test]
+fn on_12_gb_embedding_and_pii_still_load_while_whisper_transcribes() {
+    let w = card(11_908, PINNED_12G, TURBO);
+    w.model_as("embedder", Class::Interactive, Residency::Lazy, (1_000, 1));
+    w.model_as("pii", Class::Backfill, Residency::Lazy, (900, 1));
+    let file = w
+        .reg
+        .acquire(&ModelId::new("whisper"), w.clock.now())
+        .unwrap();
+    assert!(!w.reg.has_room(&ModelId::new("streaming")));
+    w.load("embedder").unwrap();
+    w.load("pii").unwrap();
+    assert_eq!(w.state("pinned"), Some(ModelState::Ready));
+    drop(file);
+}
+
+/// 4 GB-like: a PII detector used a moment ago is not thrown out for a Whisper load: the
+/// recognition model waits out the detector's hold instead of outranking it.
+#[test]
+fn on_a_4_gb_like_card_whisper_waits_for_a_pii_detectors_hold() {
+    let w = card(3716, 0, SMALL);
+    w.model_as("pii", Class::Backfill, Residency::Lazy, (1_600, 1));
+    w.load("pii").unwrap();
+    match w.load("whisper") {
+        Err(RegistryError::Wait { .. }) => {}
+        other => panic!("expected Wait, got {other:?}"),
+    }
+    assert_eq!(w.state("pii"), Some(ModelState::Ready));
+    // Past the detector's hold, Whisper takes the room.
+    w.clock.advance(10 * SECOND);
+    w.load("whisper").unwrap();
+    assert_eq!(w.state("pii"), Some(ModelState::Absent));
+}
+
+/// 4 GB-like: once Whisper is idle, a detector's load takes its room at once.
+#[test]
+fn on_a_4_gb_like_card_an_idle_whisper_gives_way_to_a_detector_at_once() {
+    let w = card(3716, 0, SMALL);
+    w.model_as("pii", Class::Backfill, Residency::Lazy, (1_600, 1));
+    w.load("whisper").unwrap();
+    w.load("pii").unwrap();
+    assert_eq!(w.state("whisper"), Some(ModelState::Absent));
 }

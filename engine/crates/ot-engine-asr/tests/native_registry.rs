@@ -356,7 +356,7 @@ fn a_model_with_work_queued_or_in_flight_is_never_evicted() -> Res {
 }
 
 #[test]
-fn the_backfill_model_is_evicted_before_whisper() -> Res {
+fn whisper_yields_before_a_backfill_model() -> Res {
     bounded(|| {
         let w = World::new(Plan::new(STAND_IN_MIB), DeviceProbe::default())?;
         w.stand_in("toxic", Class::Backfill, STAND_IN_MIB)?;
@@ -368,13 +368,21 @@ fn the_backfill_model_is_evicted_before_whisper() -> Res {
                 .acquire_waiting(&ModelId::new("toxic"), w.reg.now(), POLL)?,
         );
         assert_eq!(w.state("toxic"), Some(ModelState::Ready));
+        // A recognition model yields first (owner ruling 2026-12-21): the idle Whisper model
+        // gives its room to the new load and the backfill model keeps its place. Its last
+        // results are delivered off this thread, so wait until its work is counted done.
+        let give_up = Instant::now() + Duration::from_secs(10);
+        while !w.reg.is_idle(&ModelId::new(WHISPER)) {
+            assert!(Instant::now() < give_up, "Whisper never went idle");
+            std::thread::sleep(POLL);
+        }
         drop(
             w.reg
                 .acquire_waiting(&ModelId::new("new"), w.reg.now(), POLL)?,
         );
-        assert_eq!(w.state("toxic"), Some(ModelState::Absent));
-        assert_eq!(w.state(WHISPER), Some(ModelState::Ready));
-        assert_eq!(w.probe.drops(), 0);
+        assert_eq!(w.state("toxic"), Some(ModelState::Ready));
+        assert_eq!(w.state(WHISPER), Some(ModelState::Absent));
+        assert_eq!(w.probe.drops(), 1);
         w.finish()
     })
 }

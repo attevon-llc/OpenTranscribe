@@ -6,6 +6,12 @@ use super::{ModelRegistry, ModelState, policy};
 use crate::governor::{EvictReason, ModelId};
 
 impl ModelRegistry {
+    /// Whether `id` is a lazy model on the card with no queued or running work: what the next
+    /// load may evict, and what [`Self::release_if_idle`] gives back.
+    pub fn is_idle(&self, id: &ModelId) -> bool {
+        self.0.lock().get(id).is_some_and(policy::is_idle_lazy)
+    }
+
     /// Whether `id` has room on the card now: it is on the card or loading, or the free room and
     /// what the idle models that give way to it hold would take its smallest load, so it loads
     /// without waiting for work in flight to end. An unregistered id is not refused. What the

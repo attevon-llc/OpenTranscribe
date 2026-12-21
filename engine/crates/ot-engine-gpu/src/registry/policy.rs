@@ -110,9 +110,9 @@ pub(super) fn hold(shared: &Shared, e: &Entry) -> Duration {
     e.load_time.map_or(cap, |t| t.saturating_mul(2).min(cap))
 }
 
-/// Whether the waiter `waiter` serves a higher class than the idle model `idle`.
+/// Whether the waiter `waiter` ranks above the idle model `idle` ([`rank`]).
 fn outranks(waiter: Option<&Entry>, idle: &Entry) -> bool {
-    waiter.is_some_and(|w| eviction_rank(w.class) > eviction_rank(idle.class))
+    waiter.is_some_and(|w| rank(w) > rank(idle))
 }
 
 /// Whether the idle model `idle` may be evicted now for `waiter`.
@@ -467,19 +467,31 @@ pub(super) fn evict(
     victims
 }
 
-/// The idle lazy models other than `exclude`, in eviction order: the lowest
-/// class first (backfill, bulk, interactive, live), the least recently used first within it.
+/// The idle lazy models other than `exclude`, in eviction order ([`rank`]): the recognition
+/// models first, then the lowest class first (backfill, bulk, interactive, live), the least
+/// recently used first within it.
 pub(super) fn idle_lazy_in_order(entries: &Entries, exclude: Option<&ModelId>) -> Vec<ModelId> {
     let mut lazy: Vec<(usize, Instant, ModelId)> = entries
         .iter()
         .filter(|(k, e)| Some(*k) != exclude && is_idle_lazy(e))
-        .map(|(k, e)| (eviction_rank(e.class), e.last_used, k.clone()))
+        .map(|(k, e)| (rank(e), e.last_used, k.clone()))
         .collect();
     lazy.sort();
     lazy.into_iter().map(|(_, _, k)| k).collect()
 }
 
-/// Evicted first at 0: backfill, then bulk, interactive and live.
+/// A model's place in the eviction order, evicted first at 0. The recognition models (the members
+/// of an exclusive group: the Whisper models, the live streaming model) yield first, owner ruling
+/// 2026-12-21: every other model (search embeddings, rerankers, PII and redaction detectors,
+/// alignment) ranks above all of them, so an idle recognition model gives way at once to any of
+/// their loads and a recognition load never evicts one of them inside its hold. Within each tier
+/// the class orders them ([`eviction_rank`]): the streaming model still outranks Whisper.
+fn rank(e: &Entry) -> usize {
+    let tier = if e.group.is_some() { 0 } else { 4 };
+    tier + eviction_rank(e.class)
+}
+
+/// Evicted first at 0 within a tier: backfill, then bulk, interactive and live.
 const fn eviction_rank(class: Class) -> usize {
     match class {
         Class::Backfill => 0,

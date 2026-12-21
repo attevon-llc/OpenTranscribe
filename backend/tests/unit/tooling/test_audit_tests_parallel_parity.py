@@ -15,6 +15,7 @@ _REPO = Path(__file__).resolve().parents[4]
 _SCRIPT = _REPO / "scripts" / "guards" / "audit-tests.py"
 sys.path.insert(0, str(_REPO / "scripts" / "guards"))
 
+import _ast_scan
 from audit_tests import cli
 from audit_tests.scan import scan_file
 from audit_tests.selftest_cases import SELFTEST_CASES
@@ -50,9 +51,9 @@ def test_serial_and_parallel_json_identical_with_every_category_firing(tmp_path:
 @pytest.mark.unit
 def test_memoized_walk_matches_ast_walk_node_for_node() -> None:
     tree = ast.parse(SELFTEST_CASES[0][1] + SELFTEST_CASES[5][1])
-    expected = [id(n) for n in cli._ORIG_WALK(tree)]
-    assert [id(n) for n in cli._memoized_walk(tree)] == expected
-    assert [id(n) for n in cli._memoized_walk(tree)] == expected
+    expected = [id(n) for n in _ast_scan._ORIG_WALK(tree)]
+    assert [id(n) for n in _ast_scan.memoized_walk(tree)] == expected
+    assert [id(n) for n in _ast_scan.memoized_walk(tree)] == expected
 
 
 @pytest.mark.unit

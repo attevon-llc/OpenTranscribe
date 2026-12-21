@@ -8,10 +8,10 @@ import json
 import os
 import sys
 from collections import Counter
-from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+from _ast_scan import install_memoized_walk
 from _audit_report import print_category_table
 
 from audit_tests.allowlist import (
@@ -25,27 +25,6 @@ from audit_tests.findings import CATEGORIES, Finding
 from audit_tests.orphans import FileFacts, HelperStems, orphans_from_facts, summarise_source
 from audit_tests.scan import scan_source
 from audit_tests.selftest import run_selftest, selftest_main
-
-_ORIG_WALK = ast.walk
-
-
-def _memoized_walk(node: ast.AST) -> Iterator[ast.AST]:
-    """``ast.walk`` with the result cached on the node (same nodes, same BFS order).
-
-    Profiling (TEST_SPEED_PLAN appendix) put 80% of a whole-tree scan in the detectors each
-    re-walking the same function subtree, some nested inside a walk. Trees live for one
-    ``scan_file`` call and are never mutated, so the cache is dropped with the tree.
-    """
-    cached: tuple[ast.AST, ...] | None = node.__dict__.get('_ot_walk')
-    if cached is None:
-        cached = tuple(_ORIG_WALK(node))
-        node.__dict__['_ot_walk'] = cached
-    return iter(cached)
-
-
-def install_memoized_walk() -> None:
-    """Replace ``ast.walk`` with a memoized version so detectors share one traversal per node."""
-    vars(ast)['walk'] = _memoized_walk
 
 
 def _scan_one(job: tuple[Path, Path, HelperStems]) -> tuple[list[Finding], str, FileFacts]:

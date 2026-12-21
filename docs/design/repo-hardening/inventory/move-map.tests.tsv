@@ -4057,6 +4057,7 @@ backend/tests/unit/tooling/test_guard_knip_symlinked_node_modules.py	keep	keep	-
 backend/tests/unit/tooling/test_guard_markdown_lint.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_guard_migration_names_imports.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_guard_naming_leaks.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_guard_parallel_scan.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_guard_parity_ledger.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_guard_readme_budget.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_guard_shell_dead_code.py	keep	keep	-	-	-	keep	-

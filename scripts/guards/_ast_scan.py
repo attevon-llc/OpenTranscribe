@@ -18,17 +18,23 @@ def worker_count() -> int:
     return int(os.environ.get('OT_AUDIT_WORKERS') or min(8, os.cpu_count() or 1))
 
 
-def map_files[Item, Result](fn: Callable[[Item], Result], items: Sequence[Item]) -> list[Result]:
+def map_files[Item, Result](
+    fn: Callable[[Item], Result],
+    items: Sequence[Item],
+    *,
+    initializer: Callable[[], None] | None = None,
+) -> list[Result]:
     """``[fn(i) for i in items]``, over a process pool when more than one worker is allowed.
 
     ``Executor.map`` keeps the input order and raises the first failing item's exception in that
     order, so results and errors are the same serial or parallel. ``fn``, the items and the
-    results must pickle; ``fn`` is a module-level function.
+    results must pickle; ``fn`` is a module-level function. ``initializer`` runs once in each
+    pool worker only; a serial run stays on the caller's process as it is.
     """
     workers = worker_count()
     if workers <= 1 or len(items) < 2:
         return [fn(item) for item in items]
-    with ProcessPoolExecutor(max_workers=workers) as pool:
+    with ProcessPoolExecutor(max_workers=workers, initializer=initializer) as pool:
         return list(pool.map(fn, items, chunksize=16))
 
 
@@ -139,3 +145,24 @@ def dotted(node: ast.expr, origins: dict[str, str]) -> str | None:
     if not isinstance(node, ast.Name) or node.id not in origins:
         return None
     return '.'.join([origins[node.id], *reversed(attrs)])
+
+
+_ORIG_WALK = ast.walk
+
+
+def memoized_walk(node: ast.AST) -> Iterator[ast.AST]:
+    """``ast.walk`` with the result cached on the node (same nodes, same BFS order).
+
+    For a guard whose detectors re-walk the same subtrees, some nested inside a walk. Trees live
+    for one file and are never mutated, so the cache is dropped with the tree.
+    """
+    cached: tuple[ast.AST, ...] | None = node.__dict__.get('_ot_walk')
+    if cached is None:
+        cached = tuple(_ORIG_WALK(node))
+        node.__dict__['_ot_walk'] = cached
+    return iter(cached)
+
+
+def install_memoized_walk() -> None:
+    """Replace ``ast.walk`` with :func:`memoized_walk` in this process."""
+    vars(ast)['walk'] = memoized_walk

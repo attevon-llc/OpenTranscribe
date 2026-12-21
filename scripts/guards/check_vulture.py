@@ -182,6 +182,7 @@ def scan_scope() -> _vulture_facts.Scope:
         targets=TARGETS,
         exclude=EXCLUDE,
         whitelist=WHITELIST,
+        whitelist_glob=WHITELIST_GLOB,
         ignore_decorators=IGNORE_DECORATORS,
         min_confidence=int(MIN_CONFIDENCE),
     )

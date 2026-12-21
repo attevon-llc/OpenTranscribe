@@ -6,9 +6,10 @@ their configuration and the tool. It holds what one file yields, never a verdict
 run joins the per-file results and compares them with the baseline on disk. The cache only saves
 work: a damaged or foreign cache is an empty one, and a write that fails is ignored.
 
-It is read and written only inside a pre-commit run over some files. CI, ``--all-files`` gate runs
-(``scripts/dev/safe-precommit.sh``), a guard run by hand or by ``scripts/dev/lane-check.sh``, and
-``OT_GUARD_CACHE=0`` check everything.
+It is read and written only inside a pre-commit hook. CI, ``safe-precommit.sh --all-files``, a
+guard run by hand or by ``scripts/dev/lane-check.sh``, and ``OT_GUARD_CACHE=0`` (which
+``release.sh`` and ``ot-pipeline`` export) check everything. A bare ``pre-commit run --all-files``
+outside CI still uses it.
 """
 
 from __future__ import annotations
@@ -58,6 +59,11 @@ def guard_code() -> str:
     return digest(*parts)
 
 
+#: The code this process is running, read as it loads. A guard edited while it runs must not file
+#: the old code's results under the new code's stamp, so ``save`` reads the sources again.
+LOADED_CODE = guard_code()
+
+
 def load(root: Path, name: str, stamp: str) -> dict[str, object]:
     """The entries of cache ``name`` written under ``stamp``; empty for anything else."""
     try:
@@ -72,16 +78,23 @@ def load(root: Path, name: str, stamp: str) -> dict[str, object]:
 def save(root: Path, name: str, stamp: str, entries: dict[str, object]) -> None:
     """Replace cache ``name`` atomically; a cache that cannot be written is just not there."""
     directory = root / CACHE_DIR
+    partial: Path | None = None
     try:
+        if guard_code() != LOADED_CODE:
+            return
         directory.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(
             'w', dir=directory, prefix=f'{name}.', suffix='.tmp', delete=False, encoding='utf-8'
         ) as handle:
+            partial = Path(handle.name)
             # dumps, not dump: only the one-shot form uses the C encoder (vulture's facts are 13 MB).
             handle.write(json.dumps({'stamp': stamp, 'entries': entries}, separators=(',', ':')))
-        Path(handle.name).replace(directory / f'{name}.json')
+        partial.replace(directory / f'{name}.json')
     except OSError:
         return
+    finally:
+        if partial is not None:
+            partial.unlink(missing_ok=True)  # already gone when the replace happened
 
 
 def _same(value: Any) -> Any:
@@ -126,7 +139,7 @@ def cached_map[Item, Result](
         return _ast_scan.map_files(fn, jobs, initializer=initializer)
     cwd = str(Path.cwd())
     prefix = f'{Path(root).absolute()}/'
-    stamp = guard_code()
+    stamp = LOADED_CODE
     old = load(root, name, stamp)
     entries: dict[str, object] = {}
     results: dict[int, Result] = {}

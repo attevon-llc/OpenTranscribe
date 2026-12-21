@@ -131,6 +131,8 @@ class Scope:
     targets: tuple[str, ...]
     exclude: tuple[str, ...]
     whitelist: str
+    #: What the command also excludes from its run without the whitelist.
+    whitelist_glob: str
     ignore_decorators: str
     min_confidence: int
 
@@ -149,7 +151,7 @@ def cached_scan(root: Path, scope: Scope) -> dict[bool, str] | None:
     tool = sorted(Path(vulture.__file__).resolve().parent.rglob('*.py'))
     decorators = scope.ignore_decorators.split(',')
     stamp = _verdict_cache.digest(
-        _verdict_cache.guard_code(),
+        _verdict_cache.LOADED_CODE,
         scope.ignore_decorators,
         *[path.read_bytes() for path in tool],
     )
@@ -158,7 +160,7 @@ def cached_scan(root: Path, scope: Scope) -> dict[bool, str] | None:
     jobs: list[Job] = []
     digests: dict[str, str] = {}
     merged = Vulture(ignore_decorators=decorators)
-    whitelisted: Job | None = None
+    whitelisted: list[Job] = []
     present = [root / target for target in scope.targets if (root / target).is_dir()]
     if not present:
         return None
@@ -168,8 +170,8 @@ def cached_scan(root: Path, scope: Scope) -> dict[bool, str] | None:
         relative = module.relative_to(root).as_posix()
         data = module.read_bytes()
         job = (relative, str(module), data, decorators)
-        if relative == scope.whitelist:
-            whitelisted = job  # one small file, scanned every time and merged last
+        if _match(module, [scope.whitelist_glob], case=False):
+            whitelisted.append(job)  # small, scanned every time and merged last
             continue
         # Vulture ignores some names only in test files, judged by the absolute path.
         digests[relative] = _verdict_cache.digest(str(_is_test_file(module)), data)
@@ -193,9 +195,9 @@ def cached_scan(root: Path, scope: Scope) -> dict[bool, str] | None:
         _verdict_cache.save(root, NAME, stamp, entries)
 
     without = _report(merged, scope.min_confidence)
-    if whitelisted is not None:
-        facts = scan_file(whitelisted)
-        if facts is None or not _merge(merged, scope.whitelist, facts):
-            msg = f'vulture failed: cannot read or parse {scope.whitelist}'
+    for job in whitelisted:
+        facts = scan_file(job)
+        if facts is None or not _merge(merged, job[0], facts):
+            msg = f'vulture failed: cannot read or parse {job[0]}'
             raise _baseline.ScanError(msg)
     return {False: without, True: _report(merged, scope.min_confidence)}

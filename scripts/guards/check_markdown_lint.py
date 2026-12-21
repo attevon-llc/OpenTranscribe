@@ -89,7 +89,8 @@ def cache_stamp(root: Path, files: list[str], tool: str) -> str | None:
         folders.update(root / parent for parent in Path(name).parents)
     program = Path(shutil.which(tool) or tool).resolve()
     parts: list[bytes | str] = [str(program), program.read_bytes(), banner(tool)]
-    parts.append(_verdict_cache.guard_code())
+    parts.append(_verdict_cache.LOADED_CODE)
+    parts += environment_parts(root, program)
     for folder in sorted(folders):
         for config in sorted(folder.glob('.markdownlint*')):
             text = config.read_bytes()
@@ -97,6 +98,31 @@ def cache_stamp(root: Path, files: list[str], tool: str) -> str | None:
                 return None
             parts += [config.relative_to(root).as_posix(), text]
     return _verdict_cache.digest(*parts)
+
+
+def environment_parts(root: Path, program: Path) -> list[bytes | str]:
+    """Node, the installed packages beside the tool and the root ``package.json``.
+
+    pre-commit's node environment installs with ``npm install -g``, which writes no lock file, so
+    the manifests of the installed tree stand for one; a lock file that is there is read too.
+    """
+    node = shutil.which('node')
+    version = ''
+    if node is not None:
+        version = subprocess.run(
+            [node, '--version'], capture_output=True, text=True, check=False
+        ).stdout
+    parts: list[bytes | str] = [version]
+    package = program.parent
+    modules = package.parent
+    files = [root / 'package.json']
+    if modules.name == 'node_modules':
+        files += sorted(package.rglob('package.json'))
+        files += [modules / '.package-lock.json', modules.parent / 'package-lock.json']
+    for path in files:
+        if path.is_file():
+            parts += [str(path), path.read_bytes()]
+    return parts
 
 
 def _content_digest(root: Path, name: str) -> str | None:

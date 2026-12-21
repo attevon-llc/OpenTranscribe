@@ -88,9 +88,11 @@ off" is `OT_GUARD_CACHE=0` in the same session:
 layer, query bounds, API boundary, raw env, status writes) keep what each unchanged file yielded, under
 `.cache/ot-guards/`, keyed by content. Baselines are compared on every run. Any change under
 `scripts/guards/`, to the tool or to its config empties it, so that commit pays the full price. CI,
-`--all-files` runs, `release.sh`, `scripts/dev/lane-check.sh` and a guard run by hand never use it;
-`OT_GUARD_CACHE=0` turns it off. If a commit passed here and the same guard fails in CI, run it with
-that variable and report the difference as a cache defect.
+`scripts/dev/safe-precommit.sh run --all-files`, `release.sh`, every `ot-pipeline` mode,
+`scripts/dev/lane-check.sh` and a guard run by hand never use it. A bare
+`pre-commit run --all-files` still does: use the wrapper. `OT_GUARD_CACHE=0` turns it off. If a
+commit passed here and the same guard fails in CI, run it with that variable and report the
+difference as a cache defect.
 
 - **Run the fixers before `git commit`.** A hook that rewrites a file fails the commit, and the whole
   set then runs a second time. `pre-commit run` takes one hook id at a time:

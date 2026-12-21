@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import socket
 import subprocess
 from pathlib import Path
 
@@ -79,6 +80,38 @@ def test_generated_overlays_do_not_fail_a_fresh_checkout(tree: Path, name: str) 
     assert result.returncode == 0, result.stdout + result.stderr
     assert "FAIL" not in result.stdout
     assert "PASS" in result.stdout and name in result.stdout
+
+
+def test_a_bound_port_under_an_inherited_base_does_not_fail_the_fresh_row(tree: Path) -> None:
+    """D-067: the gate exports POSTGRES_PORT for its own database; the fresh row adds its offset
+    to it. A socket on the sum (here held by the test, on a busy host by anything) is the state of
+    the moment, not a broken chain."""
+    offset = int(
+        subprocess.run(
+            ["python3", "scripts/lib/port_blocks.py", "offset", "validate"],
+            cwd=tree,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=60,
+        ).stdout
+    )
+    with socket.socket() as held:
+        held.bind(("127.0.0.1", 0))
+        held.listen()
+        port = held.getsockname()[1]
+        assert port > offset
+        result = _run(tree, "dev-fresh", env={**os.environ, "POSTGRES_PORT": str(port - offset)})
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "already bound" not in result.stdout + result.stderr
+
+
+def test_a_failed_dry_run_is_reported_with_its_reason(tree: Path) -> None:
+    """A dry run that exits non-zero is a FAIL that says why, never a chain file named after it."""
+    result = _run(tree, "dev-cpu", env={**os.environ, "OT_FOOTPRINT": "no-such-footprint"})
+    assert result.returncode != 0, result.stdout
+    assert "dev-cpu  opentr.sh --dry-run failed: footprint: " in result.stdout, result.stdout
+    assert "missing file" not in result.stdout, result.stdout
 
 
 def test_an_inherited_nginx_server_name_does_not_fail_a_fresh_checkout(tree: Path) -> None:

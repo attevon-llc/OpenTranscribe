@@ -198,14 +198,18 @@ def test_the_engine_leg_overlaps_the_other_stage_1_legs(tmp_path: Path) -> None:
 def test_an_interrupt_stops_the_background_leg_with_sigterm_and_waits(tmp_path: Path) -> None:
     """Ctrl-C (SIGINT to the dispatcher) while 1.1e runs: the dispatcher sends SIGTERM to the
     background leg's process group, waits for it, and exits as an operator abort (4). The sleeper
-    records the TERM and its pid; afterwards that pid is gone. Never SIGKILL."""
+    records the TERM and its pid; afterwards that pid is gone. Never SIGKILL.
+
+    The sleeper's handler takes a second before it writes, as a slow handler on a busy host does:
+    a dispatcher that waits only for the group leader (which dies at once) exits first, every time,
+    instead of only under load (D-067)."""
     import os
     import signal
     import time
 
     source = MATRIX.read_text(encoding="utf-8")
     sleeper = (
-        "echo $$ > bg.pid; trap 'echo term > got-term; exit 143' TERM; touch bg-started; "
+        "echo $$ > bg.pid; trap 'sleep 1; echo term > got-term; exit 143' TERM; touch bg-started; "
         "sleep 60 & wait"
     )
     # The lint leg is the sleeper; the other two engine legs end at once.

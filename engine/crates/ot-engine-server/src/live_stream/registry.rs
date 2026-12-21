@@ -24,8 +24,7 @@
 
 use std::any::Any;
 use std::marker::PhantomData;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use ot_engine_asr::parakeet::words::Token;
@@ -38,6 +37,7 @@ use ot_engine_live::asr::LoadWait;
 use ot_engine_live::asr::streaming::StreamingBackend;
 use ot_engine_live::error::LiveError;
 use ot_engine_live::protocol::BusyReason;
+use tokio::sync::watch;
 
 use super::{READY_LEAD_SAMPLES, StreamingSettings, chunk_samples, model_id};
 
@@ -92,8 +92,8 @@ pub(crate) struct RegistryStreaming<M> {
     name: String,
     /// The card's idle reaper, held while the engine runs; `None` when idle eviction is off.
     _reaper: Option<Arc<IdleReaper>>,
-    /// A claim's load is running on the blocking pool.
-    loading: Arc<AtomicBool>,
+    /// The model's last load started here, which every claim waiting for the model joins.
+    loading: Arc<Mutex<Option<LoadWatch>>>,
     _model: PhantomData<fn() -> M>,
 }
 
@@ -152,6 +152,10 @@ pub(crate) fn register<M: Send + Sync + 'static>(
     })
 }
 
+/// One load of the model, shared by every claim that waits for it: `None` while it runs, then its
+/// outcome.
+type LoadWatch = watch::Receiver<Option<Result<(), LiveError>>>;
+
 /// A session's claim on the model: it keeps the model from eviction while the session lives.
 pub(crate) struct Claim {
     /// When the session asked: bounds how long its first stream waits for room
@@ -160,6 +164,9 @@ pub(crate) struct Claim {
     /// The runtime the session claimed from: the engine's tick thread starts a load there and
     /// never runs one itself. `None` outside a runtime (tools, tests): the first stream loads.
     runtime: Option<tokio::runtime::Handle>,
+    /// The load the claim started or joined; `None` when the model was on the card (or with no
+    /// runtime).
+    load: Option<LoadWatch>,
     _work: WorkGuard,
     /// Dropped after the work guard: the model goes when nothing else holds it.
     _release: Release,
@@ -222,34 +229,40 @@ impl<M> RegistryStreaming<M> {
         }
     }
 
-    /// Starts loading the model on `runtime`'s blocking pool unless it is on the card or a load
-    /// started here still runs; the load waits out an unload of the model that runs elsewhere (a
-    /// reconnect while the last session's release gives it back). The claim's [`WorkGuard`] keeps
-    /// it loaded afterwards. A failed load is logged; the session's wait for its model reports it.
-    fn preload(&self, runtime: &tokio::runtime::Handle, since: Instant) {
-        if self.registry.state(&self.id) == Some(ModelState::Ready)
-            || self.loading.swap(true, Ordering::AcqRel)
-        {
-            return;
+    /// Starts loading the model on `runtime`'s blocking pool unless it is on the card, or joins
+    /// the load started here that still runs: one load per model, which every waiting claim shares
+    /// (a second load would see the first one's eviction in progress as no room). The load waits
+    /// out an unload of the model that runs elsewhere (a reconnect while the last session's
+    /// release gives it back). The claim's [`WorkGuard`] keeps it loaded afterwards. Returns the
+    /// load to wait for; `None` when the model is on the card.
+    fn preload(&self, runtime: &tokio::runtime::Handle, since: Instant) -> Option<LoadWatch> {
+        if self.registry.state(&self.id) == Some(ModelState::Ready) {
+            return None;
         }
-        let (registry, id, loading) = (
-            self.registry.clone(),
-            self.id.clone(),
-            Arc::clone(&self.loading),
-        );
+        let mut current = self.loading.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(running) = current.as_ref().filter(|w| w.borrow().is_none()) {
+            return Some(running.clone());
+        }
+        let (done, watch) = watch::channel(None);
+        *current = Some(watch.clone());
+        drop(current);
+        let (registry, id) = (self.registry.clone(), self.id.clone());
         drop(runtime.spawn_blocking(move || {
-            if let Err(e) = load(&registry, &id, since) {
+            let outcome = load(&registry, &id, since);
+            if let Err(e) = &outcome {
                 tracing::warn!(model = %id, error = %e, "the streaming model did not load at the claim");
             }
-            loading.store(false, Ordering::Release);
+            done.send_replace(Some(outcome));
         }));
+        Some(watch)
     }
 }
 
 /// Loads `id` on the calling thread (blocking) unless it is on the card, waiting out a load or an
-/// unload of it that runs elsewhere. Fails at once when the card has no room for it now, so the
-/// session runs on the chosen offline model instead of waiting, and with the registry's answer
-/// for any other refusal. A load whose claims all ended meanwhile released nothing (a loading
+/// unload of it that runs elsewhere. It is the model's one load in flight ([`RegistryStreaming::
+/// preload`]), so a `Wait` while the model is absent is no room: it fails at once, and the session
+/// runs on the chosen offline model instead of waiting; any other refusal is the registry's
+/// answer. A load whose claims all ended meanwhile released nothing (a loading
 /// model is not idle), so with no claim left the model goes as soon as it is loaded.
 fn load(registry: &ModelRegistry, id: &ModelId, since: Instant) -> Result<(), LiveError> {
     loop {
@@ -325,11 +338,21 @@ where
         self.registry.has_room(&self.id)
     }
 
-    /// Loads the model on the blocking pool (or waits for the claim's load), so the session's
-    /// `ready` names the engine that will run it.
+    /// Waits for the claim's load (the one load of the model, [`Self::preload`]), so the session's
+    /// `ready` names the engine that will run it. A claim made with no runtime loads here.
     fn loaded(&self, claim: &Claim) -> LoadWait {
         let (registry, id, since) = (self.registry.clone(), self.id.clone(), claim.since);
+        let joined = claim.load.clone();
         Box::pin(async move {
+            if let Some(mut watch) = joined {
+                let outcome = watch.wait_for(Option::is_some).await.map(|o| o.clone());
+                return outcome
+                    .map_err(|_| LiveError::Failed("the streaming model's load stopped".into()))?
+                    .unwrap_or(Ok(()));
+            }
+            if registry.state(&id) == Some(ModelState::Ready) {
+                return Ok(());
+            }
             tokio::task::spawn_blocking(move || load(&registry, &id, since))
                 .await
                 .map_err(|e| {
@@ -346,12 +369,11 @@ where
         let work = self.registry.work(&self.id).map_err(|e| failed(&e))?;
         let since = self.registry.now();
         let runtime = tokio::runtime::Handle::try_current().ok();
-        if let Some(runtime) = &runtime {
-            self.preload(runtime, since);
-        }
+        let load = runtime.as_ref().and_then(|r| self.preload(r, since));
         Ok(Claim {
             since,
             runtime,
+            load,
             _work: work,
             _release: self.release(),
         })
@@ -364,7 +386,7 @@ where
         if let Some(runtime) = &claim.runtime
             && self.registry.state(&self.id) != Some(ModelState::Ready)
         {
-            self.preload(runtime, claim.since);
+            drop(self.preload(runtime, claim.since));
             return Err(LiveError::Busy(BusyReason::ModelLoading));
         }
         let handle = self
@@ -662,13 +684,10 @@ mod tests {
     async fn a_model_whose_last_claim_ended_while_it_loaded_is_given_back_once_loaded() {
         let card = card(4_000);
         let (go, wait) = std::sync::mpsc::channel::<()>();
-        let wait = std::sync::Mutex::new(wait);
+        let wait = Mutex::new(wait);
         let s = register(&card.registry, &settings(6, 2_358), None, move || {
             // A closed channel (the test ended) also lets the load finish.
-            let _ = wait
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .recv();
+            let _ = wait.lock().unwrap_or_else(PoisonError::into_inner).recv();
             Ok(Fake {
                 chunk: chunk_samples(6),
             })
@@ -751,6 +770,60 @@ mod tests {
         assert_eq!(card.registry.state(&small), Some(ModelState::Ready));
     }
 
+    /// Takes a quarter second to give its memory back, so another load runs into its eviction.
+    struct SlowUnload(u64);
+
+    impl ModelLoader for SlowUnload {
+        fn weights_bytes(&self) -> u64 {
+            self.0 * MIB
+        }
+        fn workspace_bytes(&self, _class: u32) -> u64 {
+            0
+        }
+        fn load(&self, _weights: &Lease) -> Result<Arc<dyn LoadedModel>, LoadError> {
+            Ok(Arc::new(Loaded(())))
+        }
+        fn unload(&self, model: Arc<dyn LoadedModel>) {
+            std::thread::sleep(Duration::from_millis(250));
+            drop(model);
+        }
+    }
+
+    /// 12 GB-like: the streaming model has room only once an idle Parakeet model is given back.
+    /// The claim's load evicts it; the session's wait for its model joins that one load instead of
+    /// running a second one that sees the eviction in progress, reads it as no room and sends the
+    /// session to Whisper while the first load finishes for nobody.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_sessions_wait_joins_the_claims_load_through_an_eviction() {
+        let card = card(4_000);
+        let parakeet = ModelId::new("parakeet");
+        card.registry
+            .register_exclusive(
+                ModelSpec {
+                    id: parakeet.clone(),
+                    residency: Residency::Lazy,
+                    loader: Arc::new(SlowUnload(2_000)),
+                },
+                Class::Bulk,
+                Group::new("parakeet", Keep::Idle),
+            )
+            .unwrap();
+        drop(
+            card.registry
+                .acquire(&parakeet, card.registry.now())
+                .unwrap(),
+        );
+        let s = streaming(&card, 6, 2_358);
+        let claim = s.hold().unwrap();
+        // The claim's load is giving the Parakeet model back when the session starts to wait.
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        StreamingBackend::loaded(&s, &claim).await.unwrap();
+        let id = model_id("nemotron-speech-streaming-en-0_6b", 6);
+        assert_eq!(card.registry.state(&id), Some(ModelState::Ready));
+        assert_eq!(card.registry.state(&parakeet), Some(ModelState::Absent));
+        assert_eq!(card.loads.load(Ordering::SeqCst), 1, "one load");
+    }
+
     /// With room, the session's wait ends once the model is loaded, and the claim keeps it.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_session_waits_for_its_model_and_the_claim_keeps_it() {
@@ -776,7 +849,7 @@ mod tests {
     async fn the_tick_thread_never_runs_a_load_itself() {
         let card = card(4_000);
         let (go, wait) = std::sync::mpsc::channel::<()>();
-        let wait = std::sync::Mutex::new(wait);
+        let wait = Mutex::new(wait);
         let attempts = Arc::new(AtomicUsize::new(0));
         let tries = Arc::clone(&attempts);
         let s = Arc::new(
@@ -784,10 +857,7 @@ mod tests {
                 if tries.fetch_add(1, Ordering::SeqCst) == 0 {
                     return Err(LoadError::Failed("the first load fails".into()));
                 }
-                let _ = wait
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .recv();
+                let _ = wait.lock().unwrap_or_else(PoisonError::into_inner).recv();
                 Ok(Fake {
                     chunk: chunk_samples(6),
                 })

@@ -5,10 +5,25 @@
 #
 # The work is split, not repeated: every test runs on exactly one shard.
 #   k=4  s1 wizard e2e, backend gate (every phase, live lane group 1/2), frontend check
-#        s2 live integration lane group 2/2, e2e chat
+#        s2 e2e chat, live integration lane group 2/2
 #        s3 e2e phase 1 group 1/2, e2e visual
 #        s4 e2e phase 1 group 2/2, auth e2e (LDAP, Keycloak)
 #   k=2  s1 = s1 + s3, s2 = s2 + s4
+#
+# No browser may run while any shard changes the host's network: every container start or stop and
+# every `docker network create` makes Chromium abort in-flight requests (net::ERR_NETWORK_CHANGED,
+# scripts/lib/host_churn.py), and the backend gate does both. So the shards run in lock-step
+# phases, each closed by a barrier every shard reaches (test_shard_barrier):
+#   up         every stack starts (churn); no browser runs until all are up
+#   browser    the browser steps that start nothing: wizard, e2e-* (all shards at once)
+#   churn      the backend gate steps (all shards at once; no browser anywhere)
+#   exclusive  auth e2e, which starts its own stack AND drives a browser: alone on the host
+# The stacks are torn down only after every shard has ended, so after the last browser step.
+# Before a phase with a browser the shard waits for the host to settle (test_shard_settle): the
+# browser runners refuse while another project created a network in the last two minutes.
+# A shard that exits early counts as arrived (its exit marker), so it never hangs the others; a
+# barrier that times out (OT_TEST_SHARD_BARRIER_TIMEOUT, default 4 h) is a `barrier-<phase> 1`
+# step, which fails the stage; the shard then runs its remaining steps anyway.
 # The slices travel by environment (run-dev-tests.sh calls the runners with fixed flags):
 # GATE_LIVE_SPLIT / GATE_PHASES (scripts/lib/gate-shard.sh), E2E_SPLIT / E2E_PHASES (run-e2e.sh).
 #
@@ -86,16 +101,67 @@ test_shards_cards() {
     echo
 }
 
-# test_shard_plan <k> <i>: the steps shard <i> runs, in order.
+# test_shard_plan <k> <i>: the steps shard <i> runs, in order (phase by phase, see the header).
 test_shard_plan() {
     case "$1/$2" in
         4/1) echo "wizard backend-all" ;;
-        4/2) echo "backend-live e2e-chat" ;;
+        4/2) echo "e2e-chat backend-live" ;;
         4/3) echo "e2e-p1-visual" ;;
         4/4) echo "e2e-p1 auth" ;;
-        2/1) echo "wizard backend-all e2e-p1-visual" ;;
-        2/2) echo "backend-live e2e-p1-chat auth" ;;
+        2/1) echo "wizard e2e-p1-visual backend-all" ;;
+        2/2) echo "e2e-p1-chat backend-live auth" ;;
     esac
+}
+
+# Phases in run order; each but the last ends at a barrier of every shard.
+TEST_SHARD_PHASES=(browser churn exclusive)
+
+# test_shard_step_phase <step>: browser (drives a browser, starts nothing), churn (starts or stops
+# containers or networks, no browser) or exclusive (both: must have the host to itself).
+test_shard_step_phase() {
+    case "$1" in
+        wizard | e2e-*) echo browser ;;
+        backend-*) echo churn ;;
+        auth) echo exclusive ;;
+        *) echo "test_shard_step_phase: unknown step '$1'" >&2 && return 1 ;;
+    esac
+}
+
+# test_shard_barrier <k> <i> <dir> <name>: mark shard <i> at barrier <name>, then wait until every
+# shard is there or has exited (the exit.s<j> marker test_shards_main writes when a shard ends).
+# A timeout records `barrier-<name> 1` in the steps file and returns 1.
+test_shard_barrier() {
+    local k="$1" i="$2" dir="$3" name="$4" bdir="${3%/*}/barriers" j missing
+    local deadline=$((SECONDS + ${OT_TEST_SHARD_BARRIER_TIMEOUT:-14400}))
+    mkdir -p "$bdir"
+    : >"$bdir/${name}.s${i}"
+    while true; do
+        missing=""
+        for ((j = 1; j <= k; j++)); do
+            [[ -e "$bdir/${name}.s${j}" || -e "$bdir/exit.s${j}" ]] || missing+=" s${j}"
+        done
+        [[ -z "$missing" ]] && return 0
+        if ((SECONDS >= deadline)); then
+            echo "shard ${i}: barrier '${name}' timed out waiting for${missing}" >&2
+            echo "barrier-${name} 1" >>"$dir/steps"
+            return 1
+        fi
+        sleep 0.5
+    done
+}
+
+# test_shard_settle: wait (bounded, OT_TEST_SHARD_SETTLE_TIMEOUT, default 600 s) until no other
+# project changed the host's network in host_churn.py's window. Never fails by itself: past the
+# bound the browser runner's own guard (host-churn-guard.sh) refuses and records NOT MEASURED.
+test_shard_settle() {
+    local deadline=$((SECONDS + ${OT_TEST_SHARD_SETTLE_TIMEOUT:-600})) out
+    until out="$(python3 scripts/lib/host_churn.py --exclude-project "$ST_PROJECT" --cause-check 2>&1)"; do
+        if ((SECONDS >= deadline)); then
+            echo "host still churning after ${OT_TEST_SHARD_SETTLE_TIMEOUT:-600} s; the browser runner's guard decides: ${out}" >&2
+            return 0
+        fi
+        sleep 5
+    done
 }
 
 # test_shard_step <k> <i> <name> <step> <steps-file>: run one step on shard <i>'s stack and append
@@ -180,8 +246,18 @@ test_shard_run() {
     else
         printf 'pass\t\n' >"$dir/images"
     fi
-    for step in $(test_shard_plan "$k" "$i"); do
-        test_shard_step "$k" "$i" "$name" "$step" "$dir/steps"
+    local phase steps=()
+    test_shard_barrier "$k" "$i" "$dir" up || true
+    for phase in "${TEST_SHARD_PHASES[@]}"; do
+        steps=()
+        for step in $(test_shard_plan "$k" "$i"); do
+            [[ "$(test_shard_step_phase "$step")" == "$phase" ]] && steps+=("$step")
+        done
+        [[ "$phase" == churn || ${#steps[@]} -eq 0 ]] || test_shard_settle
+        for step in ${steps[@]+"${steps[@]}"}; do
+            test_shard_step "$k" "$i" "$name" "$step" "$dir/steps"
+        done
+        [[ "$phase" == "${TEST_SHARD_PHASES[-1]}" ]] || test_shard_barrier "$k" "$i" "$dir" "$phase" || true
     done
     if [[ " $(test_shard_plan "$k" "$i") " == *" auth "* ]] &&
         ! python3 scripts/test/stack-images.py record --project "$ST_PROJECT" --out "$dir/tested-images.after-auth.tsv" >&2; then
@@ -271,6 +347,8 @@ test_shards_main() {
         done_pid=""
         wait -n -p done_pid "${!shard_of[@]}" || true
         [[ -n "$done_pid" && -n "${shard_of[$done_pid]:-}" ]] || continue
+        # A shard that ended (any way) no longer holds the others at a barrier.
+        mkdir -p "$root/barriers" && : >"$root/barriers/exit.s${shard_of[$done_pid]}"
         echo -e "${BLUE}shard ${shard_of[$done_pid]} finished (log: ${root}/s${shard_of[$done_pid]}/shard.log)${NC}" >&2
         unset "shard_of[$done_pid]"
     done

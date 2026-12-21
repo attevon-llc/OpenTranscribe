@@ -128,6 +128,9 @@ STATE_MACHINES = [
     "backend/app/services/jobs/task_status.py",
     "backend/app/services/watch_sources/file_row_status.py",
     "backend/app/services/privacy/ledger.py",
+    "backend/app/services/takedown/takedown_service.py",
+    "backend/app/services/takedown/takedown_notice_service.py",
+    "backend/app/services/takedown/takedown_notification_service.py",
 ]
 
 

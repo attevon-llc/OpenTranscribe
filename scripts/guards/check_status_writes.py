@@ -8,13 +8,15 @@ One counter per file (baseline key: the repo-relative path), each of which may o
   not a row transition), and
 * ``setattr(<expr>, 'status', ...)``.
 
-The job state machine is ``app/services/jobs/task_status.py`` (task rows) and
-``update_media_file_status`` (file rows); a direct write elsewhere skips the run fence, the
-quarantine and hold rules and the file-status aggregate (D-004 was one: a handler failed the run it
-had just dispatched). The state-machine module itself is allowlisted; every other file is baselined
-and a write leaves the baseline by moving to a named transition function in the repository or
-service layer. Rows of other domains (watch-source rows, takedown links, the privacy ledger) count
-too: each wants its own transition function, not a bare assignment.
+The job state machine is ``app/services/jobs/task_status.py`` (task rows: ``update_task_status``,
+``settle_task_row``, ``fail_stale_rows``) and ``app/services/files/file_status.py`` (file rows:
+``update_media_file_status``, ``set_media_file_status``); a direct write elsewhere skips the run
+fence, the quarantine and hold rules and the file-status aggregate (D-004 was one: a handler failed
+the run it had just dispatched). Rows of other domains count too: each has its own state-machine
+module (watch-source rows, the erasure ledger, takedown links and notifications), or its status
+moves in an ``UPDATE`` of its repository module. Only the state-machine modules are allowlisted
+(``allowlists/status_writes.txt``, pinned by ``test_guard_status_writes.py``); the baseline is
+empty and on the ``ZERO`` list (D-007).
 
 Usage:
     check_status_writes.py [--root DIR] [--baseline FILE] [--tighten]

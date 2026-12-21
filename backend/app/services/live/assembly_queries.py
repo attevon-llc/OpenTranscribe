@@ -28,6 +28,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from app.models.live_session import LiveSession
 from app.models.media import MediaFile
 from app.services.holds.hold_guard import not_held_pred
+from app.services.takedown.takedown_processing_hold import under_takedown_pred
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -61,7 +62,7 @@ def assembly_target(db: Session, session_uuid: uuid_pkg.UUID) -> AssemblyTarget 
             LiveSession.end_reason,
             MediaFile.storage_path,
             LiveSession.archive,
-            MediaFile.is_quarantined,
+            under_takedown_pred(),
         )
         .join(MediaFile, MediaFile.id == LiveSession.media_file_id)
         .where(LiveSession.uuid == session_uuid)
@@ -184,7 +185,7 @@ def pending_assemblies(db: Session, file_uuids: Sequence[uuid_pkg.UUID]) -> list
             func.coalesce(LiveSession.end_reason, "") != "revoked",
             func.coalesce(MediaFile.storage_path, "") == "",
             not_held_pred(),
-            ~MediaFile.is_quarantined,
+            ~under_takedown_pred(),
         )
     )
     return [

@@ -336,6 +336,34 @@ def test_the_tmp_plane_removes_only_old_registered_entries(tmp_path: Path) -> No
 
 
 @pytest.mark.unit
+def test_the_repo_scratch_plane_sweeps_only_its_own_shapes(tmp_path: Path) -> None:
+    """The checkout's .claude/tmp holds trees a test must keep in the repo, beside build caches."""
+    old_tree = tmp_path / "shard-split-config-ab12_x9z"
+    (old_tree / "art").mkdir(parents=True)
+    knip_tree = tmp_path / "knip-test-qq11_zz9"
+    knip_tree.mkdir()
+    system_shape = tmp_path / "opentranscribe_test_aaaa1111"
+    system_shape.mkdir()
+    cargo = tmp_path / "cargo-target"
+    cargo.mkdir()
+    for path in (old_tree, knip_tree, system_shape, cargo):
+        os.utime(path, (_OLD, _OLD))
+    cutoff = int(time.time()) - 3600
+
+    plane = sweep.TmpPlane(tmp_path, sweep.TEST_REPO_SCRATCH_SPECS)
+    findings = {f.name: f for f in plane.list_findings(cutoff)}
+    assert set(findings) == {old_tree.name, knip_tree.name}
+    assert all(f.tier == sweep.TIER_A for f in findings.values())
+
+    assert plane.delete_one(findings[old_tree.name], cutoff, include_tier_b=False)
+    assert not old_tree.exists()
+    assert system_shape.exists() and cargo.exists()
+    # And the system temp plane does not take a repo-scratch shape.
+    me = os.getuid()
+    assert sweep.classify_tmp(knip_tree.name, me, _OLD, _LATE, me).tier is None
+
+
+@pytest.mark.unit
 def test_the_tmp_plane_refuses_a_path_outside_its_root(tmp_path: Path) -> None:
     plane = sweep.TmpPlane(tmp_path / "root")
     forged = sweep.Finding("tmp", "../opentranscribe_test_aaaa1111", sweep.TIER_A, "forged")
@@ -636,24 +664,18 @@ def _registered(plane: str, sample: str) -> bool:
             for suffix in ("_v3", "_v4", "_v5", "_v3_backup")
         )
     if plane == "tmp-prefix":
-        # mkdtemp/mkstemp append 8 chars from [a-z0-9_]; a suffix (".json") may follow.
+        # mkdtemp/mkstemp append 8 chars from [a-z0-9_]; a suffix (".json") may follow. Either
+        # scratch root's sweep may own it: the system temp dir or the checkout's .claude/tmp.
         return any(
-            sweep.match_spec(f"{sample}abcd_123{ext}", sweep.TEST_TMP_SPECS) is not None
+            sweep.match_spec(f"{sample}abcd_123{ext}", specs) is not None
             for ext in ("", ".json")
+            for specs in (sweep.TEST_TMP_SPECS, sweep.TEST_REPO_SCRATCH_SPECS)
         )
     raise AssertionError(plane)
 
 
 #: Minted names deliberately NOT registered, with the reason. Each one must still exist.
-_NOT_SWEPT: dict[str, str] = {
-    # Created inside a pytest-managed tmp_path or a throwaway container, never on a live store.
-    "backend/tests/unit/tooling/test_guard_knip.py:195": (
-        "the `knip-test-` tree is made under the repo's own .claude/tmp (it must share the "
-        "checkout's filesystem to hardlink-copy node_modules), never the system temp directory "
-        "TmpPlane reads, so a TEST_TMP_SPECS shape could never match where it lives; a "
-        "leftover is git-ignored checkout scratch of hardlinks, not a store"
-    ),
-}
+_NOT_SWEPT: dict[str, str] = {}
 
 
 @pytest.mark.unit

@@ -72,7 +72,7 @@ def seams(monkeypatch: pytest.MonkeyPatch) -> _Seams:
 
     service = indexing_service.TranscriptIndexingService
     for method_name, replacement in (
-        ("embedding_mode", lambda self, organization_id: (False, None)),
+        ("embedding_mode", lambda self, organization_id, *, wait_for_engine=True: (False, None)),
         ("_bulk_index_chunks", bulk),
         ("_prune_stale_chunks", prune),
         ("_index_digest_plane", lambda self, **kw: 0),

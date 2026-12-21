@@ -15,6 +15,7 @@ stack-bound check.
 from __future__ import annotations
 
 import contextlib
+import inspect
 import re
 from types import SimpleNamespace
 from typing import Any
@@ -176,7 +177,7 @@ def test_digest_regeneration_replay_issues_the_same_index_calls(monkeypatch):
     calls: list[tuple[str, int, str]] = []
 
     class FakeIndexer:
-        def embedding_mode(self, organization_id):
+        def embedding_mode(self, organization_id, *, wait_for_engine=True):
             return False, None
 
         def _index_digest_plane(self, *, file_id, file_uuid, **_kw):
@@ -212,6 +213,12 @@ def test_digest_regeneration_replay_issues_the_same_index_calls(monkeypatch):
     @contextlib.contextmanager
     def scope():
         yield _Db()
+
+    def shape(method):
+        return [(p.name, p.kind, p.default) for p in inspect.signature(method).parameters.values()]
+
+    # The fake stands in for the real class: a parameter the real method gains must reach it too.
+    assert shape(FakeIndexer.embedding_mode) == shape(idx.TranscriptIndexingService.embedding_mode)
 
     stubs = {
         (idx, "TranscriptIndexingService"): FakeIndexer,

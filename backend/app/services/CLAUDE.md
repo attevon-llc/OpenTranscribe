@@ -40,8 +40,8 @@ Endpoints and tasks stay thin and call in here. Long design text lives in the `n
 - **File availability** — `files/file_availability.py` is the ONE read rule (trashed, or quarantined where the platform role did
   not reach). Never filter the flags by hand (`test_file_availability_single_source.py`); erasure and purge must NOT use it.
   Every event naming a file goes through `notifications/file_ws_event.send_ws_event_for_file`.
-- **Takedown / quarantine** — `takedown/takedown_service.py` is where quarantine is SET; "platform wins". Notice records
-  (#1254): `quarantine_file` needs `notice=` XOR `operator_action_reason=`. `takedown_removal.remove_file` ends an upheld takedown in deletion, chat content included (#1213). Details: `docs/security/abuse-and-takedown.md`.
+- **Takedown / quarantine** — `takedown/takedown_service.py` is where quarantine is SET; "platform wins". Notice records (#1254): `quarantine_file` needs `notice=` XOR `operator_action_reason=`.
+  `takedown_removal.remove_file` ends an upheld takedown in deletion, chat content included (#1213). May work run on a file (sweep, retry, recovery, re-drive, assembly)? `takedown/takedown_processing_hold.py` (D-046), never the flag. Details: `docs/security/abuse-and-takedown.md`.
 - **Providers** — `asr/` and `diarization/`: `base.py`, `types.py`, `factory.py`, one file per vendor. Add a provider by
   adding a module and registering it; never branch on provider name at a call site.
 - **Deterministic ingest artifacts** — `ingest_artifacts/` (own CLAUDE.md): stats, extractive digest, keyphrases, no LLM and

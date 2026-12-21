@@ -18,7 +18,13 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from cleanup_test_data.cutoff import _TESTRUNS_DIR, prune_stale_markers
-from cleanup_test_data.settings import _engine_url, _load_artifact_sweep, _resolve_port, _setting
+from cleanup_test_data.settings import (
+    _REPO_ROOT,
+    _engine_url,
+    _load_artifact_sweep,
+    _resolve_port,
+    _setting,
+)
 
 #: Every plane this script sweeps. ``records`` is the original issue #629 sweep (rows, over
 #: the API, plus the cleanup-test-users.py subprocess); the other five are the store-level
@@ -103,6 +109,11 @@ def _build_store_planes(sweep: ModuleType, planes: tuple[str, ...]) -> dict[str,
         built['buckets'] = sweep.MinioPlane(client, set(configured.values()), configured)
     if 'tmp' in planes:
         built['tmp'] = sweep.TmpPlane(Path(tempfile.gettempdir()))
+        # The tmp plane is every test scratch root: the checkout's own .claude/tmp holds the
+        # trees that must stay inside the repo (scripts/lib/test_artifact_sweep.py).
+        built['repo-tmp'] = sweep.TmpPlane(
+            _REPO_ROOT / '.claude' / 'tmp', sweep.TEST_REPO_SCRATCH_SPECS
+        )
     if 'docker' in planes:
         docker = shutil.which('docker')
         if docker is not None:

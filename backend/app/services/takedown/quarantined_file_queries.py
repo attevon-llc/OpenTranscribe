@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
+from app.services.takedown.takedown_processing_hold import under_takedown_pred
 
 
 def quarantined_files(db: Session) -> list[MediaFile]:
@@ -44,7 +45,7 @@ def drifted_quarantined_files(db: Session, *, after_id: int, limit: int) -> list
     return (
         db.query(MediaFile)
         .filter(
-            MediaFile.is_quarantined,
+            under_takedown_pred(),
             MediaFile.status != FileStatus.QUARANTINED,
             MediaFile.id > after_id,
         )
@@ -64,6 +65,6 @@ def quarantined_among(db: Session, file_uuids: Collection[str]) -> set[str]:
     if not file_uuids:
         return set()
     rows = db.scalars(
-        select(MediaFile.uuid).where(MediaFile.uuid.in_(list(file_uuids)), MediaFile.is_quarantined)
+        select(MediaFile.uuid).where(MediaFile.uuid.in_(list(file_uuids)), under_takedown_pred())
     )
     return {str(file_uuid) for file_uuid in rows}

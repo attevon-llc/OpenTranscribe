@@ -25,6 +25,7 @@ from app.services.jobs import task_row_queries
 from app.services.jobs.file_retry import reset_file_for_retry
 from app.services.jobs.task_status import settle_task_row
 from app.services.system import system_settings_service
+from app.services.takedown.takedown_processing_hold import is_under_takedown
 from app.services.transcripts.transcript_segment_queries import file_has_transcript
 from app.utils.task_utils import TASK_STATUS_FAILED
 
@@ -104,7 +105,7 @@ class TaskRecoveryRetryMixin:
                 if not media_file:
                     logger.error(f"File {media_file_id} not found for retry")
                     return False
-                if media_file.is_quarantined:
+                if is_under_takedown(media_file):
                     logger.info(
                         f"Retry of file {media_file_id} deferred: it is under takedown, and "
                         "its release starts it"

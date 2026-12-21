@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.models.media import MediaFile
 from app.models.task import Task
+from app.services.takedown.takedown_processing_hold import under_takedown_pred
 from app.utils.task_utils import TASK_STATUS_WAITING
 
 
@@ -41,7 +42,7 @@ def waiting_rows_by_role(
     """
     under_takedown = (
         select(MediaFile.id)
-        .where(MediaFile.id == Task.media_file_id, MediaFile.is_quarantined)
+        .where(MediaFile.id == Task.media_file_id, under_takedown_pred())
         .exists()
     )
     role_of = case(

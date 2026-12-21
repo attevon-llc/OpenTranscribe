@@ -65,6 +65,7 @@ from app.services.takedown.takedown_notices import notify_owner_release
 from app.services.takedown.takedown_notices import notify_owner_takedown
 from app.services.takedown.takedown_predicates import is_review_admin
 from app.services.takedown.takedown_predicates import quarantine_exempt
+from app.services.takedown.takedown_processing_hold import is_under_takedown
 from app.services.takedown.takedown_record_queries import is_quarantined
 
 __all__ = [
@@ -127,7 +128,7 @@ def restore_quarantined_display(file: MediaFile) -> None:
     it showed, so :func:`release_file` restores something real instead of its ``COMPLETED``
     fallback. Writes no takedown flag; a file that is not quarantined is left as it is.
     """
-    if not file.is_quarantined or file.status == FileStatus.QUARANTINED:
+    if not is_under_takedown(file) or file.status == FileStatus.QUARANTINED:
         return
     if file.pre_quarantine_status is None:
         file.pre_quarantine_status = FileStatus(file.status).value

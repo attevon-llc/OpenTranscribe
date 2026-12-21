@@ -28,6 +28,7 @@ from app.models.speaker import Speaker
 from app.models.task import Task
 from app.models.topic import TopicSuggestion
 from app.models.transcript_segment import TranscriptSegment
+from app.services.takedown.takedown_processing_hold import not_under_takedown_pred
 from app.utils.db_helpers import owned_in_tenant
 
 #: A URL import still downloading or being processed.
@@ -75,17 +76,9 @@ def count_files_not_in_statuses(db: Session, file_uuids: Collection[str], status
 
 # --- stuck-file scan ---------------------------------------------------------------------
 
-
-def not_under_takedown() -> ColumnElement[bool]:
-    """Files an automatic sweep may pick up: not quarantined, whatever ``status`` reads (D-046).
-
-    A quarantined file normally shows ``QUARANTINED``, which no sweep selects; but a row an older
-    direct status write knocked out of it still read as stuck, failed or unfinished, and every
-    sweep re-dispatched it (and the resets deleted its transcript, the takedown's evidence).
-    ANDed onto every sweep selector below, never onto :func:`stuck_file_criteria`: the paged
-    admin listing shares that and decides quarantine visibility per caller itself.
-    """
-    return MediaFile.is_quarantined.is_(False)
+# The takedown hold (D-046) is ANDed onto every sweep selector below, never onto
+# stuck_file_criteria: the paged admin listing shares that and decides quarantine visibility
+# per caller itself.
 
 
 def stuck_file_criteria(
@@ -140,7 +133,9 @@ def stuck_file_candidates(
                 MediaFile.is_quarantined,
             )
         )
-        .filter(*stuck_file_criteria(threshold_time, legal_refusal_category), not_under_takedown())
+        .filter(
+            *stuck_file_criteria(threshold_time, legal_refusal_category), not_under_takedown_pred()
+        )
     )
     if file_id is not None:
         return query.filter(MediaFile.id == file_id).all()
@@ -161,7 +156,7 @@ def downloading_files(db: Session, *, limit: int) -> list[MediaFile]:
     """Files in DOWNLOADING, oldest first, at most ``limit``."""
     return (
         db.query(MediaFile)
-        .filter(MediaFile.status == FileStatus.DOWNLOADING, not_under_takedown())
+        .filter(MediaFile.status == FileStatus.DOWNLOADING, not_under_takedown_pred())
         .order_by(MediaFile.id)
         .limit(limit)
         .all()
@@ -186,7 +181,7 @@ def stranded_playlist_claims(
             MediaFile.metadata_raw.has_key(task_id_key),
             due_at < cutoff,
             or_(~MediaFile.metadata_raw.has_key(started_key), started_at < cutoff),
-            not_under_takedown(),
+            not_under_takedown_pred(),
         )
         .all()
     )
@@ -206,7 +201,7 @@ def error_files_with_category(
             MediaFile.status == FileStatus.ERROR,
             MediaFile.error_category == category,
             _below_retry_count(below_retry_count),
-            not_under_takedown(),
+            not_under_takedown_pred(),
         )
         .order_by(MediaFile.id)
         .limit(limit)
@@ -227,7 +222,7 @@ def error_files_with_categories(
             MediaFile.status == FileStatus.ERROR,
             MediaFile.error_category.in_(categories),
             _below_retry_count(below_retry_count),
-            not_under_takedown(),
+            not_under_takedown_pred(),
         )
         .order_by(MediaFile.completed_at.asc(), MediaFile.id)
         .limit(limit)
@@ -252,7 +247,7 @@ def processing_or_pending_files(
             MediaFile.status.in_([FileStatus.PROCESSING, FileStatus.PENDING]),
             # A live recording belongs to the live sweeper until its session has ended.
             exclude_open_live_files(),
-            not_under_takedown(),
+            not_under_takedown_pred(),
         )
         .order_by(MediaFile.id)
         .limit(limit)
@@ -282,7 +277,7 @@ def pending_download_error_files(
                     for p in error_patterns
                 )
             ),
-            not_under_takedown(),
+            not_under_takedown_pred(),
         )
         .order_by(MediaFile.id)
         .limit(limit)
@@ -304,7 +299,7 @@ def processing_files_with_stale_update(
             MediaFile.file_size > 0,
             MediaFile.task_last_update < threshold,
             exclude_open_live_files(),
-            not_under_takedown(),
+            not_under_takedown_pred(),
         )
         .order_by(MediaFile.task_last_update, MediaFile.id)
         .limit(limit)
@@ -334,7 +329,7 @@ def abandoned_file_candidates(
                 MediaFile.task_last_update < threshold,  # haven't been touched in 5+ min
             ),
             exclude_open_live_files(),
-            not_under_takedown(),
+            not_under_takedown_pred(),
         )
         .order_by(MediaFile.id)
         .limit(limit)
@@ -350,7 +345,7 @@ def stale_pending_files(db: Session, stale_time: datetime) -> list[MediaFile]:
         .filter(
             MediaFile.status == FileStatus.PENDING,
             MediaFile.upload_time < stale_time,
-            not_under_takedown(),
+            not_under_takedown_pred(),
         )
         .all()
     )
@@ -368,7 +363,7 @@ def completed_files_matured(db: Session, cutoff: datetime, limit: int) -> list[A
         .filter(
             MediaFile.status == FileStatus.COMPLETED,
             MediaFile.completed_at < cutoff,
-            not_under_takedown(),
+            not_under_takedown_pred(),
         )
         .order_by(MediaFile.completed_at.asc(), MediaFile.id.asc())
         .limit(limit)

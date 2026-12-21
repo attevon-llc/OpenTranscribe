@@ -23,6 +23,7 @@ from app.services.access.uuid_helpers import get_user_by_uuid
 from app.services.jobs.task_detection_service import task_detection_service
 from app.services.jobs.task_endpoint_queries import get_task
 from app.services.jobs.task_recovery_service import task_recovery_service
+from app.services.takedown.takedown_processing_hold import is_under_takedown
 from app.services.takedown.takedown_refusal import FileUnderTakedownError
 
 logger = logging.getLogger(__name__)
@@ -56,7 +57,7 @@ def recover_all_stuck_tasks(
         under_takedown = 0
         retry_failures: list[dict[str, str]] = []
         for task in stuck_tasks:
-            if task.media_file is not None and task.media_file.is_quarantined:
+            if is_under_takedown(task.media_file):
                 # Left to the health check, which parks it until release (D-046).
                 under_takedown += 1
                 continue
@@ -263,7 +264,7 @@ def recover_task(
         task = get_task(db, task_id)
         if not task:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
-        if task.media_file is not None and task.media_file.is_quarantined:
+        if is_under_takedown(task.media_file):
             raise FileUnderTakedownError()
 
         # Attempt recovery

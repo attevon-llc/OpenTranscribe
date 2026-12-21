@@ -60,6 +60,12 @@ ALLOWED: dict[str, str] = {
         "The statements of file_availability (the SQL layer split out of it): it selects the "
         "flags and takes the unavailable predicate from file_availability."
     ),
+    "services/takedown/takedown_processing_hold.py": (
+        "The takedown processing hold (D-046), the one answer to 'may work run on this file': "
+        "quarantine-only by definition (a trashed file's task is cancelled at trash time and the "
+        "file stays restorable), so the read rule's quarantined-OR-trashed is the wrong question. "
+        "Every sweep, retry, recovery, re-drive and assembly asks it instead of the flag."
+    ),
     "services/takedown/takedown_service.py::apply_processing_status": _TAKEDOWN_ACTION,
     "services/takedown/takedown_service.py::stamp_completion_time": _TAKEDOWN_ACTION,
     "services/takedown/takedown_record_queries.py::is_quarantined": _TAKEDOWN_ACTION,
@@ -150,8 +156,10 @@ def test_nothing_outside_the_rule_and_the_allowlist_reads_an_availability_flag()
         "These sites read `is_quarantined` / `deleted_at` directly, so they apply one half of "
         "the availability rule and miss the other. Use services/file_availability "
         "(exclude_unavailable, available_pred, unavailable_pred, is_unavailable_for, "
-        "is_unavailable, unavailable_among) instead, or allowlist them with a reason if they "
-        "SET, REPORT or must SEE unavailable rows:\n  " + "\n  ".join(offenders)
+        "is_unavailable, unavailable_among) instead, or, to hold back processing of a file under "
+        "takedown, services/takedown/takedown_processing_hold (under_takedown_pred, "
+        "not_under_takedown_pred, is_under_takedown); allowlist a site with a reason only if it "
+        "SETs, REPORTs or must SEE unavailable rows:\n  " + "\n  ".join(offenders)
     )
 
 

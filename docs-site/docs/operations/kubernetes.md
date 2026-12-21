@@ -22,6 +22,14 @@ and GPU. Multi-node GPU scheduling and any cloud provider's managed Kubernetes a
   Set it on the node, or enable the privileged init container with `--set opensearch.sysctlInit.enabled=true`.
 - For GPU: the NVIDIA device plugin on the node, and a RuntimeClass (`gpu.runtimeClassName`,
   usually `nvidia`) where the NVIDIA runtime is not the default.
+- **k3d or kind on a machine with more than one GPU.** Their nodes are privileged containers, and a
+  privileged container gets the device node of every GPU on the machine: `--gpus device=<UUID>` (or
+  `--gpus=1`, as in the k3d CUDA guide) does not limit the node to that card, so the device plugin
+  and any pod can be given any card. Remove the other cards' device nodes in the node before k3s
+  starts, as the chart's test leg does (`deploy/helm/tests/k3s-gpu/isolate-gpu.sh`, the same step
+  NVIDIA's `nvkind` runs for kind). This keeps ordinary workloads off the other cards; it is not a
+  security boundary, because root in the node or a privileged pod can recreate the nodes. Use a
+  real node (or a VM with only that GPU passed through) when the other cards must be protected.
 - Model sets provisioned for the engine, as for compose (`./scripts/ops/download-models.sh`).
   A read-only claim holding the contents of the model cache's `engine/` directory is passed as
   `engine.models.sharedExistingClaim`. Before the engine starts, the `link-models` init container
@@ -141,6 +149,12 @@ precondition is not met (the leg was not measured).
   the object store from Docker Hub by digest. The GPU leg also builds its node image from the CUDA
   base image on nvcr.io, the NVIDIA container toolkit's apt repository and the `docker/dockerfile`
   frontend, and pulls the NVIDIA device plugin. Later runs reuse what Docker cached.
+- **The GPU leg uses one card and asserts it.** The node image removes every other card's device
+  node before k3s starts and refuses to start without `OT_HELM_GPU_UUID`. The leg then checks that
+  `nvidia-smi` in the node lists only that UUID, that the node holds only its device node (again after
+  the device plugin has started), that the plugin advertises one `nvidia.com/gpu`, and, before any
+  job, that `nvidia-smi` in the engine pod lists only that UUID and that the pod's device cgroup lets
+  it open only that card. Any other answer fails the leg.
 - **The GPU leg needs an idle card.** `OT_HELM_GPU_UUID` names exactly one card, from
   `nvidia-smi --query-gpu=index,uuid --format=csv,noheader`. The leg refuses a card that any compute
   process holds (exit 3), so stop the development stack first (`./opentr.sh stop`): its engine

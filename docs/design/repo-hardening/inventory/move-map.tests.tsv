@@ -4086,6 +4086,7 @@ backend/tests/unit/tooling/test_guard_yaml_lint.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_harness_failed_verdict.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_helm_compose_parity.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_helm_engine_models.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_helm_gpu_isolation.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_helm_scripts.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_helm_startup_probes.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_helper_image_pin.py	keep	keep	-	-	-	keep	-

@@ -8,6 +8,7 @@ chosen by one UUID and asserted, a busy GPU is refused, and the cluster name is 
 from __future__ import annotations
 
 import base64
+import json
 import re
 import stat
 import subprocess
@@ -36,9 +37,24 @@ case "$tool $1 $2" in
     "kubectl version "*) echo "Client Version: ${STUB_KUBECTL_VERSION:-v1.37.3}" ;;
     "kubectl apply "*) cat >"$STUB_LOG.apply" ;;
     "kubectl get all,pvc,configmap,secret") printf '%b' "${STUB_LEFT:-}" ;;
-    "kubectl -n "*) [[ "$*" != *" get secret "* ]] || printf '%s' "${STUB_SECRET_B64:-}" ;;
+    "kubectl -n "*)
+        case "$*" in
+            *" get secret "*) printf '%s' "${STUB_SECRET_B64:-}" ;;
+            *" get pods "*) printf '%s' "${STUB_POD_CID-containerd://$(printf 'c%.0s' {1..64})}" ;;
+            *" exec "*nvidia-smi*) printf '%b' "${STUB_POD_GPUS:-}" ;;
+        esac ;;
     "docker inspect "*) echo "${STUB_NODE_LABEL-helm-chart}" ;;
-    "docker exec "*) printf '%b' "${STUB_NODE_GPUS:-}" ;;
+    "docker exec -i")
+        # k3s-gpu/device-uuids.sh in the node: from the second listing on, STUB_NODE_DEVICES_LATER.
+        n=$(($(cat "$STUB_LOG.devices" 2>/dev/null || echo 0) + 1))
+        echo "$n" >"$STUB_LOG.devices"
+        if ((n >= 2)) && [[ -n "${STUB_NODE_DEVICES_LATER:-}" ]]; then
+            printf '%b' "$STUB_NODE_DEVICES_LATER"
+        else
+            printf '%b' "${STUB_NODE_DEVICES:-}"
+        fi ;;
+    "docker exec "*)
+        if [[ "$*" == *config.json* ]]; then printf '%s' "${STUB_POD_SPEC:-}"; else printf '%b' "${STUB_NODE_GPUS:-}"; fi ;;
     "nvidia-smi --query-gpu=index,uuid "*) printf '%b' "$STUB_HOST_GPUS" ;;
     "nvidia-smi --query-compute-apps=gpu_uuid "*) printf '%b' "${STUB_BUSY:-}" ;;
     "sysctl "*) echo 1048576 ;;
@@ -67,6 +83,7 @@ def stubs(tmp_path: Path) -> dict[str, str]:
         "STUB_LOG": str(tmp_path / "calls.log"),
         "STUB_APP_IMAGE": APP_IMAGE,
         "STUB_HOST_GPUS": f"0, {GPU0}\n1, {GPU1}\n2, {GPU2}\n",
+        "STUB_NODE_DEVICES": f"/dev/nvidia2 {GPU1}\n",
         "OT_HELM_MODEL_CACHE": str(cache),
         "OT_HELM_RUN_ROOT": str(tmp_path / "run"),
         "OT_HELM_LOG_DIR": str(tmp_path / "logs"),
@@ -160,6 +177,9 @@ def test_gpu_install_passes_exactly_one_uuid(stubs: dict[str, str]) -> None:
     create = next(c for c in calls if c.startswith("k3d cluster create "))
     assert f'--gpus "device={GPU1}"' in create, create
     assert "--gpus all" not in create
+    # The node's isolate-gpu.sh keeps only this card: k3d nodes are privileged, so --gpus alone
+    # leaves every card's device node in the node (the 2026-12-21 rehearsal saw all three).
+    assert f"--env OT_NODE_GPU_UUID={GPU1}@server:0" in create, create
 
 
 @pytest.mark.parametrize(
@@ -201,6 +221,131 @@ def test_node_seeing_another_gpu_stops_and_deletes(stubs: dict[str, str], node_g
     assert not any(c.startswith("helm install") for c in calls), calls
     names = created_names(calls)
     assert deleted_args(calls) == [names], calls
+
+
+@pytest.mark.parametrize(
+    ("devices", "later"),
+    [
+        (f"/dev/nvidia0 {GPU0}\n/dev/nvidia2 {GPU1}\n", ""),
+        (f"/dev/nvidia1 {GPU2}\n", ""),
+        ("/dev/nvidia0 unknown\n", ""),
+        ("", ""),
+        (f"/dev/nvidia2 {GPU1}\n", f"/dev/nvidia0 {GPU0}\n/dev/nvidia2 {GPU1}\n"),
+    ],
+    ids=["gpu0-node-too", "other-card", "unknown-node", "no-node", "back-after-device-plugin"],
+)
+def test_node_holding_another_cards_device_node_stops_and_deletes(
+    stubs: dict[str, str], devices: str, later: str
+) -> None:
+    """nvidia-smi listing one UUID is not enough: a device node is what reaches a card."""
+    env = {
+        **stubs,
+        "OT_HELM_GPU_UUID": GPU1,
+        "STUB_NODE_GPUS": f"{GPU1}\n",
+        "STUB_NODE_DEVICES": devices,
+        "STUB_NODE_DEVICES_LATER": later,
+    }
+    proc, calls = run("install-gpu.sh", env)
+    assert proc.returncode == 1, proc.stderr
+    assert "expected exactly one, of " + GPU1 in proc.stderr, proc.stderr
+    assert not any(c.startswith("helm install") for c in calls), calls
+    assert deleted_args(calls) == [created_names(calls)], calls
+
+
+def oci_spec(*rules: tuple[bool, str, int | None, int | None, str]) -> str:
+    """A runc config.json whose device cgroup holds RULES (allow, type, major, minor, access)."""
+    devices = [{"allow": False, "access": "rwm"}]
+    for allow, kind, major, minor, access in rules:
+        rule: dict[str, object] = {"allow": allow, "type": kind, "access": access}
+        if major is not None:
+            rule["major"] = major
+        if minor is not None:
+            rule["minor"] = minor
+        devices.append(rule)
+    return json.dumps({"linux": {"resources": {"devices": devices}}})
+
+
+# The engine container as the NVIDIA runtime in the node configured it on 2026-12-21: its card
+# (minor 2), the control, modeset and UVM nodes, and that card's DRM nodes.
+ONE_CARD = oci_spec(
+    (True, "c", 195, 2, "rwm"),
+    (True, "c", 195, 254, "rwm"),
+    (True, "c", 195, 255, "rwm"),
+    (True, "c", 234, 0, "rwm"),
+    (True, "c", 226, 129, "rwm"),
+    (True, "c", None, None, "m"),
+)
+
+
+@pytest.mark.parametrize(
+    ("pod_gpus", "spec", "message"),
+    [
+        (f"{GPU1}\n{GPU0}\n", ONE_CARD, "the engine pod sees"),
+        ("", ONE_CARD, "the engine pod sees"),
+        (f"{GPU1}\n", oci_spec((True, "c", 195, 2, "rwm"), (True, "c", 195, 0, "rwm")), "195:0"),
+        (f"{GPU1}\n", oci_spec((True, "a", None, None, "rwm")), "allows the GPU nodes 'all'"),
+        (f"{GPU1}\n", oci_spec((True, "c", 195, None, "rw")), "allows the GPU nodes 'all'"),
+        (f"{GPU1}\n", oci_spec((True, "c", 195, 1, "rwm")), "195:1"),
+        (f"{GPU1}\n", "", "allows the GPU nodes ''"),
+    ],
+    ids=[
+        "smi-two",
+        "smi-none",
+        "cgroup-gpu0-too",
+        "privileged",
+        "all-minors",
+        "other-card",
+        "no-spec",
+    ],
+)
+def test_engine_pod_able_to_open_another_gpu_stops_before_the_job(
+    stubs: dict[str, str], pod_gpus: str, spec: str, message: str
+) -> None:
+    env = {
+        **stubs,
+        "OT_HELM_GPU_UUID": GPU1,
+        "STUB_NODE_GPUS": f"{GPU1}\n",
+        "STUB_POD_GPUS": pod_gpus,
+        "STUB_POD_SPEC": spec,
+    }
+    proc, calls = run("install-gpu.sh", env)
+    assert proc.returncode == 1, proc.stderr
+    assert message in proc.stderr, proc.stderr
+    assert any(c.startswith("helm install") for c in calls), calls
+    assert not any(c.startswith("kubectl port-forward") for c in calls), calls
+    assert deleted_args(calls) == [created_names(calls)], calls
+
+
+def pod_check(env: dict[str, str], minor: str = "2") -> subprocess.CompletedProcess[str]:
+    body = f'source "{TESTS_DIR}/lib/gpu.sh"; HT_NAME=x; HG_MINOR={minor}; hg_assert_engine_pod_gpu'
+    return source_and_call({**env, "OT_HELM_GPU_UUID": GPU1}, body)
+
+
+def test_engine_pod_with_only_the_given_card_passes(stubs: dict[str, str]) -> None:
+    proc = pod_check({**stubs, "STUB_POD_GPUS": f"{GPU1}\n", "STUB_POD_SPEC": ONE_CARD})
+    assert proc.returncode == 0, proc.stderr
+    calls = Path(stubs["STUB_LOG"]).read_text().splitlines()
+    cid = "c" * 64
+    assert calls[-1] == (
+        "docker exec k3d-x-server-0 cat "
+        f"/run/k3s/containerd/io.containerd.runtime.v2.task/k8s.io/{cid}/config.json"
+    ), calls
+
+
+@pytest.mark.parametrize(
+    "cid", ["", "containerd://abc", f"containerd://{'c' * 64} containerd://{'d' * 64}"]
+)
+def test_engine_pod_without_one_engine_container_fails(stubs: dict[str, str], cid: str) -> None:
+    env = {**stubs, "STUB_POD_GPUS": f"{GPU1}\n", "STUB_POD_SPEC": ONE_CARD, "STUB_POD_CID": cid}
+    proc = pod_check(env)
+    assert proc.returncode == 1, proc.stderr
+    assert "no single engine container" in proc.stderr
+
+
+def test_engine_pod_check_needs_the_nodes_device_minor(stubs: dict[str, str]) -> None:
+    proc = pod_check({**stubs, "STUB_POD_GPUS": f"{GPU1}\n", "STUB_POD_SPEC": ONE_CARD}, minor="")
+    assert proc.returncode == 1, proc.stderr
+    assert "device minor is unknown" in proc.stderr
 
 
 @pytest.mark.parametrize(

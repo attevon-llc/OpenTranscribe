@@ -18,6 +18,8 @@
 #                                          with no record for the commit is a fail, never a pass
 #   fpr_publish <file> <dest>              install a round's records where the docs generator reads them
 #                                          (the `_generated` folder of the operations docs)
+#   fpr_publish_round <file> <repo root>   publish and regenerate the page; in a pipeline run, print
+#                                          the command instead (fpr_publish_command <file>)
 #   fpr_assert_docs <footprint> <image> <docs port>
 #                                          assert the docs service as the footprint lays it out
 #                                          (needs scripts/lib/footprint.sh, assertions.sh and
@@ -60,6 +62,28 @@ fpr_publish() {
         echo "fpr_publish: no footprint records at $file" >&2; return 1
     }
     mkdir -p "$(dirname "$dest")" && cp "$file" "$dest"
+}
+
+# The command that lands a round's records on the docs page: install them where the generator
+# reads them, then regenerate the page. Run from the repository root.
+fpr_publish_command() {
+    printf 'mkdir -p %q && cp %q %q && backend/venv/bin/python scripts/build/generate-footprints-page.py\n' \
+        docs-site/docs/operations/_generated "$1" docs-site/docs/operations/_generated/footprints.tsv
+}
+
+# Inside a pipeline run (OT_PIPELINE_RUN_ID set) the scheduler fails any leg after which the checkout
+# changed, so the records stay in the git-ignored release state and only the command is printed, to
+# run as a bookkeeping commit after the round. The verdict's gates never depend on this step.
+fpr_publish_round() {
+    local file="$1" root="$2"
+    if [ -n "${OT_PIPELINE_RUN_ID:-}" ]; then
+        echo "rehearse: pipeline run ${OT_PIPELINE_RUN_ID}: the footprint records stay at $file; after the round, publish them from the repository root with:"
+        echo "  $(fpr_publish_command "$file")"
+        return 0
+    fi
+    fpr_publish "$file" "$root/docs-site/docs/operations/_generated/footprints.tsv" &&
+        "$root/backend/venv/bin/python" "$root/scripts/build/generate-footprints-page.py" ||
+        echo "rehearse: could not publish the footprint records to the docs page" >&2
 }
 
 # The `docs` column of deploy/footprints.tsv is the docs replica count (tiny runs none). With one or

@@ -1599,6 +1599,7 @@ print_whisper_model_table() {
 # `all` already names every set.
 add_chosen_whisper_set() {
     local model="${WHISPER_MODEL:-large-v3-turbo}" current="${OT_ENGINE_OPTIONAL_SETS:-}"
+    [ "$model" != large ] || model=large-v3 # the app's alias; no set is called large
     [ "$model" != large-v3-turbo ] || return 0
     [ -n "$current" ] || current=$(grep -E '^OT_ENGINE_OPTIONAL_SETS=' .env 2>/dev/null | head -1 | cut -d= -f2- | tr -d ' "' || true)
     case ",$current," in

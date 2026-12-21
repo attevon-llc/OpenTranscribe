@@ -317,6 +317,7 @@ env_or_dotenv() {
 with_chosen_whisper_set() {
     local sets="$1" model
     model=$(env_or_dotenv WHISPER_MODEL "${WHISPER_MODEL:-}")
+    [ "$model" != large ] || model=large-v3 # the app's alias; no set is called large
     case "$model" in
         "" | large-v3-turbo | turbo) ;;
         *)

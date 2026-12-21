@@ -590,6 +590,7 @@ ensure_engine_secret() {
 engine_whisper_slot_class() {
     local dir="$1" shared="${2:-}" model class="" own marker found=""
     model="${WHISPER_MODEL:-$(read_env_value WHISPER_MODEL)}"
+    [ "$model" != large ] || model=large-v3 # the app's alias; no set is called large
     case "$model" in
         "" | large-v3-turbo | turbo) return 0 ;;
         tiny | tiny.en | base | base.en | small | small.en | distil-large-v3) class="light-${model//./-}" ;;

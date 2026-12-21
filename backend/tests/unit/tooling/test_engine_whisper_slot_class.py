@@ -150,3 +150,20 @@ def test_operator_classes_that_leave_out_the_chosen_model_are_named(tmp_path, ow
     out = _start(tmp_path, "base", downloaded=True, env=own)
     assert "WHISPER_MODEL=base" in out and "light-base" in out
     assert out.splitlines()[-1] == f"[{own}]"
+
+
+def test_the_large_alias_is_looked_up_as_large_v3(tmp_path):
+    """``large`` is large-v3 to the app; the warning and the lookup name the set that exists."""
+    missing = _start(tmp_path, "large", downloaded=False)
+    assert "WHISPER_MODEL=large-v3 is not downloaded" in missing
+    assert "whisper-large-v3-native" in missing
+    _marker(tmp_path / "models" / "engine", "speakrs", "whisper-large-v3-native")
+    script = "\n".join(
+        [
+            "set -euo pipefail",
+            extract_function(COMMON, "read_env_value"),
+            extract_function(OVERLAY, FN),
+            f'{FN} "{tmp_path / "models" / "engine"}" "" 2>&1',
+        ]
+    )
+    assert "not downloaded" not in run_shell(script, cwd=tmp_path)

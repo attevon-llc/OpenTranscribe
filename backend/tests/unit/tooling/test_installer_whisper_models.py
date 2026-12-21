@@ -196,9 +196,17 @@ def test_an_explicit_environment_value_beats_the_env_file_in_the_download_script
         (f"WHISPER_MODEL=medium\n{KEY}=whisper-medium-native\n", "[whisper-medium-native]"),
         (f"WHISPER_MODEL=medium\n{KEY}=all\n", "[all]"),
         (f"WHISPER_MODEL={DEFAULT}\n", "[]"),
+        ("WHISPER_MODEL=large\n", "[whisper-large-v3-native]"),
     ],
 )
 def test_the_download_script_fetches_the_model_whisper_model_names(tmp_path, dotenv, expected):
     """D-062 review R2: an upgraded 0.6.x `.env` names WHISPER_MODEL=medium and no set list, so
     `download-models` and `update` left the chosen model out and every file failed."""
     assert _download_main(tmp_path, dotenv) == expected
+
+
+def test_the_large_alias_provisions_large_v3(tmp_path):
+    """``large`` is large-v3 to the app (``local_asr_catalog.ALIASES``); no set is called large."""
+    exported, dotenv = _provision(tmp_path, "large", "WHISPER_MODEL=large\n")
+    assert exported == "[whisper-large-v3-native]"
+    assert f"{KEY}=whisper-large-v3-native\n" in dotenv

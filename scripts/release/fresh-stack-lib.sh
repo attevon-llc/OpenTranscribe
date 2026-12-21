@@ -200,7 +200,7 @@ fresh_stack_complete_first_run() {
 # with the reason". Each check prints ONE line on failure and returns 1; none changes anything
 # (nothing is cleared, killed or repaired). Every host-specific value comes from the
 # environment (ports exported by fresh_stack_up, RELEASE_TEST_* knobs) or is derived.
-#   RELEASE_TEST_MAX_LOAD        1-min load ceiling              default 40
+#   RELEASE_TEST_MAX_LOAD        1-min load ceiling              default max(40, 1.5 x cores)
 #   RELEASE_TEST_OS_MAX_SECONDS  create+delete index ceiling     default 5
 #   RELEASE_TEST_LOADAVG_FILE    where to read load from         default /proc/loadavg
 
@@ -317,7 +317,9 @@ fresh_stack_check_volumes() {
 
 # fresh_stack_check_load: 1-minute load average below the ceiling.
 fresh_stack_check_load() {
-    local max="${RELEASE_TEST_MAX_LOAD:-40}" file="${RELEASE_TEST_LOADAVG_FILE:-/proc/loadavg}" load
+    local cores="${RELEASE_TEST_CORES:-$(nproc 2>/dev/null || echo 1)}" file="${RELEASE_TEST_LOADAVG_FILE:-/proc/loadavg}" load max
+    # 1.5 x cores, never below 40: the pipeline starts this stage beside the 16-worker backend suite.
+    max="${RELEASE_TEST_MAX_LOAD:-$((cores * 3 / 2 > 40 ? cores * 3 / 2 : 40))}"
     load="$(cut -d' ' -f1 "$file" 2>/dev/null)"
     if [[ -z "$load" ]] || ! python3 -c "import sys; sys.exit(0 if float('$load') < float('$max') else 1)" 2>/dev/null; then
         echo "host 1-min load ${load:-unknown} is not below ${max} (RELEASE_TEST_MAX_LOAD)" >&2

@@ -125,7 +125,7 @@ export const DEFAULT_TRANSCRIPTION_SETTINGS: TranscriptionSettings = {
   hallucination_silence_threshold: null,
   repetition_penalty: 1.0,
   diarization_source: 'provider',
-  asr_family: 'auto',
+  asr_family: 'whisper',
   engine_backend_active: false,
 };
 

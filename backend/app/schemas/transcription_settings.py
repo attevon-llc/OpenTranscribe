@@ -114,8 +114,9 @@ class TranscriptionSettings(BaseModel):
     asr_family: AsrFamily = Field(
         default=DEFAULT_ASR_FAMILY,
         description=(
-            "ASR engine preference: 'auto' (the engine routes by speed and language), "
-            "'parakeet' (NVIDIA Parakeet) or 'whisper'"
+            "ASR engine preference: 'whisper' (the chosen Whisper model, the default), "
+            "'auto' (the engine routes by language between Parakeet and Whisper) or "
+            "'parakeet' (NVIDIA Parakeet)"
         ),
     )
     engine_backend_active: bool = Field(

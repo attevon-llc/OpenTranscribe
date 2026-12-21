@@ -97,7 +97,7 @@ def set_deployment_vad_defaults(
 
 
 def get_deployment_asr_family(db: Session) -> str:
-    """The deployment's default ASR engine preference (stored value, else ``auto``)."""
+    """The deployment's default ASR engine preference (stored value, else ``whisper``)."""
     stored = get_settings_map(db, [ASR_FAMILY_DEFAULT_KEY]).get(ASR_FAMILY_DEFAULT_KEY)
     return stored if stored in VALID_ASR_FAMILIES else DEFAULT_ASR_FAMILY
 

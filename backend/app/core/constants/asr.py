@@ -2,11 +2,12 @@
 
 from typing import Literal
 
-# The ASR engine preference (`asr_family`): which model family the engine uses. `auto` lets the
-# engine route by speed and language. The deployment default is stored as
-# SystemSettings `transcription.default_asr_family`; a user's own choice wins.
+# The ASR engine preference (`asr_family`): which model family the engine uses. `whisper` runs
+# the one chosen Whisper model for every file; `auto` (route by language between Parakeet and
+# Whisper) and `parakeet` are opt-in and keep more models on the card. The deployment default is
+# stored as SystemSettings `transcription.default_asr_family`; a user's own choice wins.
 VALID_ASR_FAMILIES = ("auto", "parakeet", "whisper")
-DEFAULT_ASR_FAMILY: Literal["auto", "parakeet", "whisper"] = "auto"
+DEFAULT_ASR_FAMILY: Literal["auto", "parakeet", "whisper"] = "whisper"
 ASR_FAMILY_DEFAULT_KEY = "transcription.default_asr_family"
 
 # Read timeout for the OpenAI-compatible BYO ASR provider (#883): a self-hosted Whisper box can

@@ -1,18 +1,18 @@
 #!/bin/bash
 # Leaves the k3d node exactly one GPU, the one OT_NODE_GPU_UUID names, before k3s starts.
 #
-# Why: k3d starts every node container privileged (k3d v5.9.0 pkg/runtimes/docker/translate.go,
+# Why: k3d starts every node container privileged (k3d v5.9.0, in its Docker runtime translation:
 # "They have to run in privileged mode"), and Docker gives a privileged container a device node for
 # every host device. `--gpus device=<uuid>` still selects which driver files the NVIDIA toolkit
 # injects, but /dev/nvidia<N> of every other card is there too, so nvidia-smi, the device plugin and
 # the runtime inside the node all see every GPU of the host. This is the step nvkind runs for the
-# same reason on kind nodes (NVIDIA/nvkind pkg/nvkind/node.go, PatchProcDriverNvidia and
+# same reason on kind nodes (NVIDIA nvkind, its node setup: PatchProcDriverNvidia and
 # removeDeviceNodes): keep the driver from recreating device nodes (ModifyDeviceFiles: 0 in
 # /proc/driver/nvidia/params), then delete the device nodes of every other card. Unlike nvkind it maps
 # the card by UUID to its device minor through /proc/driver/nvidia/gpus/*/information: the minor is
 # not the nvidia-smi index (on the release host the card at index 1 is /dev/nvidia2).
 #
-# Not a security boundary (nvkind docs/threat-model.md, item 3): root in the privileged node, or a
+# Not a security boundary (nvkind's published threat model, item 3): root in the privileged node, or a
 # privileged pod, can mknod the nodes again. It stops every ordinary path (NVML, the device plugin,
 # the NVIDIA runtime, nvidia-modprobe) from reaching another card. Any doubt exits 1, which stops the
 # node before k3s starts.

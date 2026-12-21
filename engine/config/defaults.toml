@@ -923,8 +923,8 @@ weights_mb = 2358
 # "lazy": loaded when the first session opens (measured on the 3080 Ti: a cold first session waits
 # about 1.1 s for the load, plus about 1.2 s for room under batch load) and given back when idle.
 # "pinned": the default lookahead's model loads at start and stays, `weights_mb` committed against
-# `gpu.vram_budget_mb`. The 24 GB class profiles and the derived rule for cards of that size pin it
-# (owner decision 2026-12-13); a smaller card keeps it lazy so batch work keeps its room.
+# `gpu.vram_budget_mb`. No profile pins it: it is loaded only while live captions use it, so file
+# transcription keeps its room. An operator file may still pin it.
 residency = "lazy"
 # When the streaming thread runs the model: as soon as a stream's chunk is complete, after this
 # batching window (ms) so chunks of other sessions completing a few ms later join the same call

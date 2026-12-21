@@ -2642,50 +2642,10 @@
           ]
         },
         {
-          "key": "compliance",
-          "name": "Security & Compliance",
-          "scope": "Hardening, data protection, certification",
-          "known": true,
-          "total": 1,
-          "closed": 1,
-          "issues": [
-            {
-              "number": 559,
-              "title": "security(dependencies): evaluate replacing Perl exiftool (16 of 20 CRITICAL CVEs) — ffprobe-only vs exiftool-rs",
-              "done": true
-            }
-          ]
-        },
-        {
-          "key": "test-suite-health",
-          "name": "Test Suite Health",
-          "scope": "Coverage, gates, and verification matrices",
-          "known": true,
-          "total": 3,
-          "closed": 0,
-          "issues": [
-            {
-              "number": 1099,
-              "title": "ci: backend pytest (~18 min) and pre-commit (~13 min) dominate PR turnaround",
-              "done": false
-            },
-            {
-              "number": 1282,
-              "title": "test(e2e): automate the remaining UI batch checks and run the v0.6.0 journeys in the release gate",
-              "done": false
-            },
-            {
-              "number": 1308,
-              "title": "test(notifications): assert the post-processing run on real workers (LLM on/off, failure, missed frames)",
-              "done": false
-            }
-          ]
-        },
-        {
           "key": "repo-hardening",
-          "name": "repo-hardening",
-          "scope": "",
-          "known": false,
+          "name": "Repository Hardening",
+          "scope": "Code standards, gates and structural cleanup",
+          "known": true,
           "total": 9,
           "closed": 0,
           "issues": [
@@ -2732,6 +2692,46 @@
             {
               "number": 1405,
               "title": "feat(observability): OpenTelemetry tracing across API, Celery, engine and database",
+              "done": false
+            }
+          ]
+        },
+        {
+          "key": "compliance",
+          "name": "Security & Compliance",
+          "scope": "Hardening, data protection, certification",
+          "known": true,
+          "total": 1,
+          "closed": 1,
+          "issues": [
+            {
+              "number": 559,
+              "title": "security(dependencies): evaluate replacing Perl exiftool (16 of 20 CRITICAL CVEs) — ffprobe-only vs exiftool-rs",
+              "done": true
+            }
+          ]
+        },
+        {
+          "key": "test-suite-health",
+          "name": "Test Suite Health",
+          "scope": "Coverage, gates, and verification matrices",
+          "known": true,
+          "total": 3,
+          "closed": 0,
+          "issues": [
+            {
+              "number": 1099,
+              "title": "ci: backend pytest (~18 min) and pre-commit (~13 min) dominate PR turnaround",
+              "done": false
+            },
+            {
+              "number": 1282,
+              "title": "test(e2e): automate the remaining UI batch checks and run the v0.6.0 journeys in the release gate",
+              "done": false
+            },
+            {
+              "number": 1308,
+              "title": "test(notifications): assert the post-processing run on real workers (LLM on/off, failure, missed frames)",
               "done": false
             }
           ]
@@ -3348,6 +3348,33 @@
       ]
     },
     {
+      "version": "unscheduled",
+      "headline": "",
+      "summary": "",
+      "stage": "",
+      "released": false,
+      "scheduled": false,
+      "total": 1,
+      "closed": 0,
+      "areas": [
+        {
+          "key": "test-suite-health",
+          "name": "Test Suite Health",
+          "scope": "Coverage, gates, and verification matrices",
+          "known": true,
+          "total": 1,
+          "closed": 0,
+          "issues": [
+            {
+              "number": 1407,
+              "title": "test: mutation testing for the Rust engine, the frontend and backend hot paths",
+              "done": false
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "v0.5.1",
       "headline": "",
       "summary": "",
@@ -3569,5 +3596,5 @@
       ]
     }
   ],
-  "unmappedEpics": ["repo-hardening"]
+  "unmappedEpics": []
 }

@@ -47,8 +47,9 @@ use super::devpcm::{JobPages, Unplaced, pages_of};
 use super::engine::{CoveredLeases, Unbudgeted};
 use super::exec::{Exec, Featurize, JobPlan, Lanes, OnFault};
 use super::feed::Feed;
-use super::resident::{Device, Exit, Resident};
+use super::resident::{Device, Exit, Progress, Resident};
 use super::text::WhisperText;
+use super::ticking::Ticking;
 use crate::error::AsrError;
 
 /// Where the model runs.
@@ -258,13 +259,18 @@ impl Device for WhisperDevice {
     fn with_resident(
         &mut self,
         budget: Option<u64>,
+        progress: &Progress,
         serve: &mut dyn FnMut(&mut dyn Resident) -> Exit,
     ) -> Result<Exit, String> {
         let shape = decode_shape(&self.setup, budget)?;
+        // Only the host lanes tick (`resident`, "The watchdog"): a CUDA step that does not
+        // answer in time is a hang.
         match &self.setup.device {
             NativeDevice::Cuda { graphs } => cuda(&self.setup, (*graphs, shape), budget, serve),
-            NativeDevice::Cpu { compute } => cpu(&self.setup, Arc::clone(compute), shape, serve),
-            NativeDevice::Host => host(&self.setup, shape, serve),
+            NativeDevice::Cpu { compute } => {
+                cpu(&self.setup, Arc::clone(compute), progress, shape, serve)
+            }
+            NativeDevice::Host => host(&self.setup, progress, shape, serve),
         }
     }
 }
@@ -570,6 +576,7 @@ fn cuda_in<L: Leases>(
 
 fn host(
     setup: &Setup,
+    progress: &Progress,
     shape: LaneShape,
     serve: &mut dyn FnMut(&mut dyn Resident) -> Exit,
 ) -> Result<Exit, String> {
@@ -579,13 +586,19 @@ fn host(
     let heads = setup.weights.manifest().alignment_heads.clone();
     let n_mels = setup.weights.manifest().dims.num_mel_bins;
     let decode = HostLane::new(
-        ModelStepper::new(&model, shape.rows(), shape.positions),
+        Ticking::new(
+            ModelStepper::new(&model, shape.rows(), shape.positions),
+            progress.clone(),
+        ),
         shape,
         setup.rules.clone(),
     )
     .with_alignment_heads(heads, setup.weights.manifest().word_timing.post());
     let detect = HostLane::new(
-        ModelStepper::new(&model, lid_shape.rows(), lid_shape.positions),
+        Ticking::new(
+            ModelStepper::new(&model, lid_shape.rows(), lid_shape.positions),
+            progress.clone(),
+        ),
         lid_shape,
         setup.lid_rules.clone(),
     );
@@ -598,6 +611,7 @@ fn host(
 fn cpu(
     setup: &Setup,
     compute: Arc<Compute>,
+    progress: &Progress,
     shape: LaneShape,
     serve: &mut dyn FnMut(&mut dyn Resident) -> Exit,
 ) -> Result<Exit, String> {
@@ -609,13 +623,19 @@ fn cpu(
     let heads = setup.weights.manifest().alignment_heads.clone();
     let n_mels = setup.weights.manifest().dims.num_mel_bins;
     let decode = HostLane::new(
-        CpuStepper::new(&model, shape.rows(), shape.positions),
+        Ticking::new(
+            CpuStepper::new(&model, shape.rows(), shape.positions),
+            progress.clone(),
+        ),
         shape,
         setup.rules.clone(),
     )
     .with_alignment_heads(heads, setup.weights.manifest().word_timing.post());
     let detect = HostLane::new(
-        CpuStepper::new(&model, lid_shape.rows(), lid_shape.positions),
+        Ticking::new(
+            CpuStepper::new(&model, lid_shape.rows(), lid_shape.positions),
+            progress.clone(),
+        ),
         lid_shape,
         setup.lid_rules.clone(),
     );

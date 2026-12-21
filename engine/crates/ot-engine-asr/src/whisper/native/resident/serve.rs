@@ -6,7 +6,7 @@ use std::sync::mpsc::Receiver;
 
 use ot_engine_gpu::LoadError;
 
-use super::{Command, Device, Exit, LinkError, Reply, Resident};
+use super::{Command, Device, Exit, LinkError, Progress, Reply, Resident};
 use crate::error::AsrError;
 use crate::whisper::native::exec::{OnFault, reject};
 
@@ -22,13 +22,18 @@ pub(super) fn refuse(command: Command, why: &str) {
 }
 
 /// The thread's loop while no frame is built.
-pub(super) fn run(mut device: impl Device, rx: &Receiver<Command>, on_fault: &OnFault) {
+pub(super) fn run(
+    mut device: impl Device,
+    rx: &Receiver<Command>,
+    on_fault: &OnFault,
+    progress: &Progress,
+) {
     while let Ok(command) = rx.recv() {
         match command {
             Command::Load { budget, reply } => {
                 let mut pending = Some(reply);
                 let served = catch_unwind(AssertUnwindSafe(|| {
-                    device.with_resident(budget, &mut |exec| {
+                    device.with_resident(budget, progress, &mut |exec| {
                         if let Some(r) = pending.take() {
                             let _ = r.send(Ok(exec.room()));
                         }

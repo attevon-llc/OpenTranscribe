@@ -51,6 +51,7 @@ mod resident;
 pub mod segments;
 mod streamed;
 pub mod text;
+mod ticking;
 
 use std::collections::VecDeque;
 use std::path::PathBuf;

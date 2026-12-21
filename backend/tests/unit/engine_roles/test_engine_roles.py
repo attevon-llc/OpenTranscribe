@@ -198,3 +198,50 @@ def test_remote_adapter_carries_the_engines_retry_after():
     found = role_unavailable(caught.value, EngineRole.TEXT_EMBED)
     assert found is not None
     assert found.retry_after_s == 7
+
+
+def _closed_loopback_url() -> str:
+    """A loopback URL nothing listens on (bound, then released)."""
+    import socket
+
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    return f"http://127.0.0.1:{port}"
+
+
+def _embed_failure(urls: list[str]) -> EmbeddingProviderError:
+    from app.services.embeddings.remote_adapter import RemoteEmbeddingProvider
+    from app.services.embeddings.types import EmbeddingSpec
+
+    spec = EmbeddingSpec(
+        "sentence-transformers/all-MiniLM-L6-v2", None, 3, 128, "cosinesimil", "remote"
+    )
+    with pytest.raises(EmbeddingProviderError) as caught:
+        RemoteEmbeddingProvider(spec, urls).embed_documents(["a"])
+    return caught.value
+
+
+def test_an_embedding_server_nobody_can_reach_is_unreachable_not_unserved():
+    """D-044: an engine the caller cannot reach (a name that does not resolve on its network,
+    a stopped container) was reported as "the engine does not serve it", which points the
+    operator at model provisioning instead of at the connection."""
+    failure = _embed_failure([_closed_loopback_url()])
+
+    assert failure.reason == "connection"
+    found = role_unavailable(failure, EngineRole.TEXT_EMBED)
+    assert found is not None
+    assert found.reason is UnavailableReason.UNREACHABLE
+
+
+def test_a_reachable_server_that_serves_another_model_is_not_served():
+    from tests.fixtures.fake_embedding_http import FakeEmbeddingServer
+    from tests.fixtures.fake_embedding_http import serve_embeddings
+
+    with serve_embeddings(FakeEmbeddingServer("another/model", 3)) as server:
+        failure = _embed_failure([_closed_loopback_url(), server.url])
+
+    assert failure.reason == "model_not_served"
+    found = role_unavailable(failure, EngineRole.TEXT_EMBED)
+    assert found is not None
+    assert found.reason is UnavailableReason.NOT_SERVED

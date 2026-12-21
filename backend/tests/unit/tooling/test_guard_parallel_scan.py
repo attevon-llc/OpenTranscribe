@@ -62,6 +62,16 @@ _CASES = [
         lambda root: [str(root / "app")],
         ("_scan_one",),
     ),
+    _Case(
+        "check_query_bounds.py",
+        _planted(
+            "backend/app",
+            "from sqlalchemy import select\n\n\ndef f(db, m):\n"
+            "    return db.execute(select(m).limit(5)).scalars().all()\n",
+        ),
+        _ratchet_argv,
+        ("_file_counts",),
+    ),
 ]
 
 

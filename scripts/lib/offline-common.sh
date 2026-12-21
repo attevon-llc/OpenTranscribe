@@ -1,6 +1,6 @@
 #!/bin/bash
-# Shared functions for OpenTranscribe offline/Windows build scripts
-# Sourced by: build-offline-package.sh, build-windows-installer.sh
+# Shared functions for the OpenTranscribe offline package build
+# Sourced by: build-offline-package.sh
 
 # shellcheck source=scripts/lib/log.sh
 source "$(dirname "${BASH_SOURCE[0]}")/log.sh"

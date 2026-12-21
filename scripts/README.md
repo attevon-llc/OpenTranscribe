@@ -94,7 +94,6 @@ fails when it is stale.
 |---|---|
 | `scripts/build/build-all.sh` | OpenTranscribe Complete Build Pipeline Builds Docker images, runs security scans, and creates offline package |
 | `scripts/build/build-offline-package.sh` | OpenTranscribe Offline Package Builder Creates a complete offline installation package for air-gapped deployments Usage: ./scripts/build/build-offline-package.sh [version] [--local] |
-| `scripts/build/build-windows-installer.sh` | OpenTranscribe Windows Installer Builder Creates a complete Windows installer package for offline deployment Usage: ./scripts/build/build-windows-installer.sh [version] [--local] |
 | `scripts/build/docker-build-push.sh` | Docker Build and Push Script for OpenTranscribe Quick fix for pushing Docker images to Docker Hub locally |
 | `scripts/build/docs-build.sh` | The docs-build pre-push hook and CI step: a Docusaurus production build of docs-site/. |
 | `scripts/build/ffmpeg-cache.sh` | Seed or inspect the local BuildKit cache that keeps the ffmpeg compile stages (backend, engine). |

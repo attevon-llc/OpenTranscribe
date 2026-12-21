@@ -111,11 +111,11 @@ Below the model list, **Cloud providers for users** controls which cloud transcr
 
 ## First-time setup from the command line
 
-`scripts/ops/download-models.sh` pre-populates the engine's pinned model sets before the first start, for example on an offline host. It does not read `WHISPER_MODEL`. It installs every default set of `engine/models/manifest.toml`: Whisper Large V3 Turbo (exported to the engine's own format), both Parakeet models, the speaker models, the voice-activity model and the text, search and redaction models. It leaves out two kinds of set unless you name them in `OT_ENGINE_OPTIONAL_SETS` (a comma list, or `all`): the light Whisper exports below, and the sets under their own licence (the NVIDIA streaming models for live sessions and Parakeet TDT-CTC 110M), which ask for the licence to be accepted. A set whose licence an administrator already accepted in the model settings is installed without asking again. `./opentr.sh engine models status` shows what is installed. Every one of those sets can also be installed later from the Local models panel.
+`scripts/ops/download-models.sh` pre-populates the engine's pinned model sets before the first start, for example on an offline host. It does not read `WHISPER_MODEL`. It installs every default set of `engine/models/manifest.toml`: Whisper Large V3 Turbo (exported to the engine's own format), both Parakeet models, the speaker models, the voice-activity model and the text, search and redaction models. On a GPU deployment it also installs the two [NVIDIA streaming models](#nvidia-models-and-their-licences) for live sessions, accepting their licences for you. It leaves out two kinds of set unless you name them in `OT_ENGINE_OPTIONAL_SETS` (a comma list, or `all`): the light Whisper exports below, and the other sets under their own licence (Parakeet TDT-CTC 110M and CrisperWhisper), which ask for the licence to be accepted. A set whose licence an administrator already accepted in the model settings is installed without asking again. `./opentr.sh engine models status` shows what is installed. Every one of those sets can also be installed later from the Local models panel.
 
 ## NVIDIA models and their licences
 
-Some NVIDIA models are published under a licence that asks for acceptance. You choose which of them to install, and none is installed by default:
+Some NVIDIA models are published under a licence that asks for acceptance. The two streaming models for live sessions are installed on a GPU deployment by default; Parakeet TDT-CTC 110M is installed only when you choose it:
 
 | Model | Used for | Licence | Engine model set |
 |---|---|---|---|
@@ -123,10 +123,22 @@ Some NVIDIA models are published under a licence that asks for acceptance. You c
 | Nemotron Speech Streaming EN 0.6B | Live sessions, English | [NVIDIA Open Model License](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/) | `nemotron-speech-streaming-en-0_6b` |
 | Nemotron 3.5 ASR Streaming 0.6B | Live sessions, 32 language-locales | [OpenMDW-1.1](https://openmdw.ai/license/1-1/) | `nemotron-3_5-asr-streaming-0_6b` |
 
+### The streaming models are installed by default
+
+`setup-opentranscribe.sh`, `./scripts/ops/download-models.sh` (`./opentranscribe.sh download-models`) and the offline installer do not stop to ask about the two Nemotron streaming models: they print each licence and its link and accept it for the deployment, and the engine records the acceptance (date, account, licence version) under `models/engine/licences/` as it does for a typed one. By installing them you are bound by those licences; read them at the links above.
+
+- **Cost:** 4.8 GB download and 9.9 GB of disk (the downloaded files and the converted weights), on top of the other models. An install that upgrades downloads them the next time it runs `download-models`.
+- **Opt out:** set `OT_ENGINE_STREAMING_MODELS=false` in `.env` or the environment, or pass `--no-streaming-models` to `download-models.sh` or `setup-opentranscribe.sh`. For the offline installer: `sudo OT_ENGINE_STREAMING_MODELS=false ./install.sh`. Opting out does not remove models already installed.
+- **CPU-only and lite deployments** skip them: the CPU engine has no streaming backend.
+- **Which one serves:** the English model when both are installed. The default live engine (**Auto**) picks NVIDIA streaming for the languages it covers, ahead of Parakeet and Whisper.
+- **GPU memory:** the model loads when the first live session opens. The 24 GB class profiles keep it loaded from the start (see [Live sessions](../operations/live-engine.md#live-sessions)).
+
+### Installing another licensed model
+
 1. In **Settings → Transcription & Speakers → Transcription → Model library**, a super admin chooses **Review licence** on the model, reads the licence (the link opens the publisher's text), ticks the confirmation and chooses **Accept**. The acceptance is recorded with the administrator's account, the date and the licence version (the hash of the model card the engine pins); a changed card asks again. The live models are listed under **Live streaming models** in the same panel.
 2. Choose **Install** on the same row: the engine downloads the model at its pinned revision, converts it to its format and verifies every file. (On the host, `./scripts/ops/download-models.sh` does the same for every set whose licence is accepted, or name it: `OT_ENGINE_OPTIONAL_SETS=<set> ./scripts/ops/download-models.sh`.) The engine refuses to install a set whose licence has no acceptance on record.
 3. Restart the engine: `./opentr.sh restart-backend --only ot-engine` in a source checkout.
 
-The 110M model is then served for files that name it. For live sessions, the engine serves whichever streaming model is installed (the English one when both are), and the live view's engine list offers **NVIDIA streaming** for its languages; the panel shows the streaming model the engine is serving. The default model and the default live engine (**Auto**) do not change.
+The 110M model is then served for files that name it. For live sessions, the engine serves whichever streaming model is installed (the English one when both are), and the live view's engine list offers **NVIDIA streaming** for its languages; the panel shows the streaming model the engine is serving. The default batch transcription model does not change.
 
 The Whisper models: see [Whisper models: catalog and measurements](./whisper-models.md).

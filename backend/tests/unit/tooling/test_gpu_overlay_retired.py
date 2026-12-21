@@ -58,7 +58,6 @@ def test_no_release_list_ships_the_retired_file() -> None:
         "release-manifest.txt",
         "deploy/compose/overlays.tsv",
         "scripts/build/build-offline-package.sh",
-        "scripts/build/build-windows-installer.sh",
         "scripts/ops/install-offline-package.sh",
     ]
     named = [f for f in shipping if NAME.search((REPO_ROOT / f).read_text(encoding="utf-8"))]

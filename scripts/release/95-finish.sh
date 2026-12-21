@@ -293,16 +293,12 @@ for sbom_path in "${present_sboms[@]}"; do
 done
 record asset-checksums pass
 
-# The offline/Windows packages are a standing, explicit project decision (releasing.md), not
-# a run-time operator opt-out: they are developer-built and never distributed via the GitHub
-# Release, so there is nothing here to attach and nothing to fail. `waived` (rather than a
-# bare `not-measured`) is belt-and-braces, matching the `warn` severity already declared for
-# both in release-criteria.yaml.
+# The offline package is a standing, explicit project decision (releasing.md), not a run-time
+# operator opt-out: it is developer-built and never distributed via the GitHub Release, so there
+# is nothing here to attach and nothing to fail. `waived` (rather than a bare `not-measured`) is
+# belt-and-braces, matching the `warn` severity already declared for it in release-criteria.yaml.
 record offline-package-attached not-measured \
     "offline package is developer-built and not distributed via the GitHub Release (releasing.md)" \
-    "" waived
-record windows-package-attached not-measured \
-    "Windows installer needs Inno Setup on Windows and is developer-built, not distributed via the GitHub Release" \
     "" waived
 
 assets=("${present_sboms[@]}" "${checksum_assets[@]}")

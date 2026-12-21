@@ -17,7 +17,6 @@ _PAGES = (
     "installation/docker-compose",
     "operations/kubernetes",
     "installation/offline-installation",
-    "installation/offline-windows-installer",
     "installation/gpu-setup",
 )
 _FILES = {

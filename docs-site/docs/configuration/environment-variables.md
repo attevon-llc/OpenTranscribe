@@ -1222,7 +1222,7 @@ Quality options include video resolution selection (best, 4K, 1440p, 1080p, 720p
 
 ## Reference: every variable
 
-682 names, generated from the settings classes, the settings registry, the backend's direct environment reads and the compose files.
+683 names, generated from the settings classes, the settings registry, the backend's direct environment reads and the compose files.
 
 ### Basic: in `.env.example`
 
@@ -1756,6 +1756,7 @@ Read when a container starts or before the database is up. Add a line to `.env` 
 | `OT_ENGINE_PLAYBACK_MAX_SESSIONS` | `3` | compose |
 | `OT_ENGINE_READY_CACHE_TTL_S` | `8.0` | backend |
 | `OT_ENGINE_SECRET_FILE` | `./secrets/ot_engine_internal_secret` | compose, scripts |
+| `OT_ENGINE_STREAMING_MODELS` |  | scripts |
 | `OT_ENGINE_URL` |  | backend, scripts |
 | `OT_ENGINE__GPU__DECLARED` |  | scripts |
 | `OT_FORBIDDEN_GPUS` |  | scripts |

@@ -11,7 +11,6 @@ installed deployment) pick the right set for each flag.
 | `compose/services/` | optional services (embeddings, monitoring) |
 | `monitoring/` | Prometheus rules, Alertmanager and Grafana configuration |
 | `demo/` | the seed catalogue and prompts for the demo stack |
-| `windows-installer/` | the Inno Setup sources of the Windows installer |
 
 `compose/overlays.tsv` maps every flag to the overlay file it adds and the modes it applies to;
 a test keeps it in step with `opentr.sh`.

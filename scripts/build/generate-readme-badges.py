@@ -171,11 +171,6 @@ def stack_row(root: Path) -> list[str]:
             _link(root, 'installation/offline-installation'),
         ),
         _badge(
-            'Windows installer',
-            _static('installer', 'Windows', '0078D4'),
-            _link(root, 'installation/offline-windows-installer'),
-        ),
-        _badge(
             'NVIDIA GPU',
             _static('GPU', 'NVIDIA', '76B900'),
             _link(root, 'installation/gpu-setup'),

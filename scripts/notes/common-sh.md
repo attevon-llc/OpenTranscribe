@@ -6,7 +6,7 @@ Moved intact from `scripts/CLAUDE.md`. Read before editing `common.sh`, `opentr.
   chown, OpenSearch model bootstrap) and, since issue #613, `opentranscribe.sh` (production —
   conditionally, `if [ -f ./scripts/lib/common.sh ]`, and BEFORE its own `fix_model_cache_permissions`
   definition so the local one still wins — bash keeps the last definition). `offline-common.sh`
-  is sourced only by the two offline/Windows builders.
+  is sourced only by the offline builder.
 - `common.sh`'s **`backup_database`/`restore_database`** (moved out of `opentr.sh` by issue #613)
   are the ONE shared implementation of the backup/restore CLI both front ends dispatch into —
   `opentr.sh`'s `backup)`/`restore)` arms and `opentranscribe.sh`'s `backup|restore)` arm both call

@@ -28,7 +28,8 @@ Which sets: exactly the ones a default install provisions. `scripts/ops/download
 `ot-engine models list` names (every set that is not `optional` and has no `[acceptance]` table),
 and the optional and licensed sets only when OT_ENGINE_OPTIONAL_SETS names them (comma list, or
 `all`). `--optional-sets` carries that variable's value, and the rule below is the manifest's own
-flags, never a list of names kept here.
+flags, never a list of names kept here. Scenario D provisions as a CPU-only install, so the NVIDIA
+streaming models a GPU deployment also gets (scripts/lib/streaming-optin.sh) are not among them.
 
 Why artifacts are checked independently of the exit code: `models verify` and the marker are the
 engine's own opinion of itself. This reads the files the manifest pins from the cache directory

@@ -22,7 +22,8 @@ while [ $# -gt 0 ]; do
     [ "$1" = "--output" ] && out="$2"
     shift
 done
-[ -n "$out" ] && cat >"$out" 2>/dev/null </dev/null
+# Like real gpg, read all of stdin: exiting early breaks the pipe from a slow dump (SIGPIPE).
+[ -n "$out" ] && cat >"$out"
 exit 0
 """
 
@@ -56,6 +57,7 @@ def _run(tmp_path: Path, *args: str) -> tuple[subprocess.CompletedProcess[str], 
         ["bash", "-c", HARNESS, "bash", *args],
         cwd=tmp_path,
         env=env,
+        stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
         timeout=60,

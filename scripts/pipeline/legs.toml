@@ -44,6 +44,7 @@ B = { cores = "16-25", pin = true }
 C = { cores = "26-37", pin = true }
 # Stacks: docker and browsers run in containers, so this track is a core budget, not a pin.
 D = { cores = "38-47", pin = false }
+# A leg that names no track goes to a pinned one: D is only for the legs that name it.
 
 # --------------------------------------------------------------------------- stage 1: no stack
 
@@ -292,9 +293,8 @@ description = "release test on the built legs: integration gate, e2e, frontend, 
 command = 'scripts/release/release.sh test {version}'
 modes = ["prep", "round"]
 deps = ["build", "pre"]
-# After 1.2: a leg above 8 cores waits while a browser leg runs and is BLOCKED after 30 min, so
-# `test` (2 h, browser) starting first would block the 16-core 1.2. Measured +201 s on plan round.
-after = ["1.2"]
+# No `after = ["1.2"]`: the scheduler holds a browser leg as long as this one until every ready leg
+# above 8 cores has started, so `test` cannot block 1.2 and need not wait for it to end.
 # No `after = ["1.1b"]`: 60-test.sh waits for leg 1.1b's status row at the frontend step, and runs
 # that check itself when the row is not a PASS for this commit (never skipped).
 cpu = 4

@@ -8,9 +8,10 @@ their resources are free; each runs as a task of one
 interrupt or a harness error stops every running leg. A leg runs once: a red is never retried.
 
 Host sharing follows the host-coordination protocol: a browser leg waits until the 1-minute
-load that our own legs do not cause is under ``max_load`` and writes a ``NO-OVERLAP`` line while it runs; legs heavier than 8
-cores are held while a browser leg runs; heavy legs wait while another project's ``NO-OVERLAP``
-line is present. Every wait is bounded and ends in a BLOCKED verdict, never a hang.
+load that our own legs do not cause is under ``max_load`` and writes a ``NO-OVERLAP`` line while it
+runs; legs heavier than 8 cores are held while a browser leg runs, and a browser leg long enough to
+outlast that wait does not overtake a ready one; heavy legs wait while another project's
+``NO-OVERLAP`` line is present. Every wait is bounded and ends in a BLOCKED verdict, never a hang.
 """
 
 from __future__ import annotations
@@ -32,10 +33,12 @@ from pathlib import Path
 from typing import Protocol, override
 
 from . import ownload, runner
-from .model import GREEN, SHARD_COUNTS, Leg, Table, Track, Verdict
+from .model import GREEN, SHARD_COUNTS, Leg, Table, Track, Verdict, open_tracks
 
 #: A leg above this many cores is held while a browser phase runs.
 BROWSER_CPU_CAP = 8
+#: How long a gate may hold a ready leg before it is BLOCKED.
+GATE_MAX_WAIT_S = 1800.0
 #: A leg above this many cores (or holding a GPU) waits while another project posts NO-OVERLAP.
 LIGHT_CPU = 4
 #: The protocol's longest NO-OVERLAP window.
@@ -237,7 +240,7 @@ class ResourcePool:
             taken = self._pick_cards(leg, need) if need else ()
         if taken is None:
             return None
-        candidates = [leg.track] if leg.track else list(self._tracks)
+        candidates = [leg.track] if leg.track else open_tracks(self._tracks)
         fitting = [t for t in candidates if t and len(self._free_cores[t]) >= leg.cpu]
         if not fitting:
             return None
@@ -384,7 +387,7 @@ class RunContext:
     grace_s: float = 120.0
     max_load: float = 40.0
     gate_poll_s: float = 15.0
-    gate_max_wait_s: float = 1800.0
+    gate_max_wait_s: float = GATE_MAX_WAIT_S
     load1: Callable[[], float] = field(default=lambda: os.getloadavg()[0])
     #: Runnable tasks our own legs cause; the browser gate subtracts them from ``load1``.
     own_load: Callable[[], float] = field(default=ownload.own_load)
@@ -423,6 +426,17 @@ def by_critical_path(legs: list[Leg], paths: dict[str, int]) -> list[Leg]:
     Stable, so file order breaks ties; a leg outside ``paths`` ranks by its own expected time.
     """
     return sorted(legs, key=lambda leg: -paths.get(leg.id, leg.expected_s))
+
+
+def overtaken(leg: Leg, unstarted: list[Leg], bound_s: float) -> Leg | None:
+    """The ready wide leg that starting ``leg`` now could get BLOCKED, or None.
+
+    A leg above :data:`BROWSER_CPU_CAP` cores does not start while a browser leg runs and is BLOCKED
+    after ``bound_s``, so a browser leg whose timeout exceeds that bound starts after it.
+    """
+    if 'browser' not in leg.resources or leg.timeout_s <= bound_s:
+        return None
+    return next((lg for lg in unstarted if lg.cpu > BROWSER_CPU_CAP), None)
 
 
 def _blocked_by_deps(leg: Leg, verdicts: dict[str, Verdict]) -> str | None:
@@ -510,8 +524,11 @@ class Scheduler:
             return True
         return False
 
-    def _gate(self, leg: Leg) -> str | None:
-        """Why a leg must wait although its resources may be free, or None."""
+    def _gate(self, leg: Leg, unstarted: list[Leg]) -> str | None:
+        """Why a leg must wait although its resources may be free, or None.
+
+        ``unstarted`` holds the other ready legs that have not started.
+        """
         browser_running = any('browser' in lg.resources for lg, _, _ in self._running.values())
         if leg.cpu > BROWSER_CPU_CAP and browser_running:
             return f'held: a browser phase runs and the leg wants {leg.cpu} cores'
@@ -520,6 +537,9 @@ class Scheduler:
         if foreign:
             return f'held: {foreign[0]}'
         if 'browser' in leg.resources:
+            wide = overtaken(leg, unstarted, self.ctx.gate_max_wait_s)
+            if wide:
+                return f'held: {wide.id} wants {wide.cpu} cores and has not started'
             load = self.ctx.load1()
             own = min(self.ctx.own_load(), load)
             if load - own >= self.ctx.max_load:
@@ -577,12 +597,13 @@ class Scheduler:
     def _admit(self, tg: asyncio.TaskGroup, ready: list[Leg]) -> list[Leg]:
         """Start every ready leg that may start; return the ones still waiting."""
         waiting: list[Leg] = []
-        for leg in by_critical_path(ready, self._paths):
+        order = by_critical_path(ready, self._paths)
+        for position, leg in enumerate(order):
             if self._changed:
                 self._settle(leg, f'not started: the checkout changed ({self._changed})')
                 self._sorter.done(leg.id)
                 continue
-            gate = self._gate(leg)
+            gate = self._gate(leg, [*waiting, *order[position + 1 :]])
             grant = None if gate else self.pool.try_acquire(leg)
             if grant is None:
                 since = self._waiting_since.setdefault(leg.id, time.monotonic())
@@ -675,9 +696,9 @@ class Scheduler:
 def simulate(table: Table, ids: list[str], pool: ResourcePool) -> list[tuple[str, int, int, str]]:
     """The predicted schedule from each leg's ``expected_s``: (leg, start_s, end_s, resources).
 
-    Uses the same pool and the same critical-path order as a real run, without gates or reuse. A leg that
-    cannot run (pending, never fits, or a dependency that cannot run) has ``start_s == -1`` and
-    its reason in the last field.
+    Uses the same pool, critical-path order and wide-leg hold (:func:`overtaken`) as a real run,
+    without the host gates or reuse. A leg that cannot run (pending, never fits, or a dependency
+    that cannot run) has ``start_s == -1`` and its reason in the last field.
     """
     sorter = graphlib.TopologicalSorter(
         {i: [d for d in table.legs[i].order_deps if d in ids] for i in ids}
@@ -705,9 +726,11 @@ def simulate(table: Table, ids: list[str], pool: ResourcePool) -> list[tuple[str
                 sorter.done(leg_id)
             else:
                 ready.append(leg)
-        still = []
-        for leg in by_critical_path(ready, paths):
-            grant = pool.try_acquire(leg)
+        still: list[Leg] = []
+        order = by_critical_path(ready, paths)
+        for position, leg in enumerate(order):
+            held = overtaken(leg, [*still, *order[position + 1 :]], GATE_MAX_WAIT_S)
+            grant = None if held else pool.try_acquire(leg)
             if grant is None:
                 still.append(leg)
             else:

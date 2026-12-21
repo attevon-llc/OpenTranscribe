@@ -427,6 +427,15 @@ source "$LIB_DIR/upgrade-phases-rollback-run.sh"
 # shellcheck source=lib/backup-checks.sh
 source "$LIB_DIR/backup-checks.sh"
 
+# The local build under test, by image ID and revision (gr_assert_release_images_are_the_code_under_test).
+# Asserted before the FROM release starts and again after every phase that runs `update` or
+# `update-full`: both call `docker compose pull`, and only the forced `pull_policy: never` keeps a
+# published tag of the same name from replacing the build. A Hub `:<version>` would otherwise turn
+# the rest of the run into a rehearsal of other bytes, silently (D-050 F9).
+ut_assert_release_images() {
+    gr_assert_release_images_are_the_code_under_test "$LOCAL_IMAGE_TAG" backend frontend docs engine
+}
+
 phase_18_summary() {
     TEST_REPORT_FILE="${TEST_REPORT_FILE:-$TEST_ROOT/REPORT.md}"
     # as_summary deliberately returns 1 when any assertion FAILed — that is
@@ -461,7 +470,7 @@ gr_register_exit_check _ut_drop_worktrees # pass, fail, SIGTERM/INT/HUP alike
 phase 00 phase_00_preflight
 phase 01 phase_01_build_local_images
 phase 01b phase_01b_build_docs_image
-gr_assert_release_images_are_the_code_under_test "$LOCAL_IMAGE_TAG" backend frontend docs engine
+ut_assert_release_images
 phase 02 phase_02_verify_from_version
 ut_ensure_from_worktree
 phase 03 phase_03_prepare_v033_compose
@@ -472,6 +481,7 @@ phase 06b phase_06b_pre_upgrade_backup
 phase 06c uv_phase_snapshot_volumes
 phase 07 phase_07_swap_to_new
 phase 08 phase_08_start_new
+ut_assert_release_images
 phase 09 phase_09_snapshot_post
 phase 10 phase_10_assert_and_report
 phase 11 phase_11_new_data_post_upgrade
@@ -486,10 +496,12 @@ if [[ "$ROLLBACK_REHEARSAL" == "1" ]]; then
     phase 15 phase_15_restore_and_assert
     phase 16 phase_16_rollback_and_assert
     phase 17 phase_17_roll_forward_again
+    ut_assert_release_images
 else
     gr_warn "rollback rehearsal tail SKIPPED (ROLLBACK_REHEARSAL=0 / --no-rollback)"
 fi
 phase 17b uv_phase_variants
+ut_assert_release_images
 phase 17c phase_bc_backup_checks
 phase 18 phase_18_summary
 

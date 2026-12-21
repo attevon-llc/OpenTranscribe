@@ -4122,6 +4122,7 @@ backend/tests/unit/tooling/test_release_raw_mirror.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_test_shard_guards.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_test_shard_runners.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_test_shards.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_release_upgrade_image_reassert.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_upgrade_variant_namespace.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_upgrade_variant_reset.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_upgrade_variants.py	keep	keep	-	-	-	keep	-

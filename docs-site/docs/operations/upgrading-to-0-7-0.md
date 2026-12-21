@@ -13,7 +13,7 @@ database up to date), with these things to know first:
 2. **Upgrade with the 0.7.0 manager, not your 0.6.x script** ([below](#upgrade-from-06x-with-the-070-manager)).
 3. **The engine needs its models provisioned**; files stay in processing until they are.
 4. **Some settings are gone** ([Removed settings](./upgrading-to-0-7-0-removed-settings.md)).
-5. **A GPU install needs NVIDIA driver 570 or newer**, and the database migrates v457 to v497 in one step.
+5. **A GPU install needs NVIDIA driver 570 or newer**, and the database migrates from v457 (0.6.1) to this release's head in one step.
 
 Everything else is in the [changelog](https://github.com/davidamacey/OpenTranscribe/blob/master/CHANGELOG.md).
 
@@ -172,6 +172,9 @@ in `.env` is read as `large-v3-turbo`; remove it or set a served model. See
 
 ## Migrations in this release
 
-All run in the `migrate` step, `v457` (0.6.1) to `v497`; none rewrites a large table. Downgrading past
-`v479` is not supported once the voiceprint upgrade has finished; restore your backups instead. The
-revisions are in [`backend/alembic/versions/`](https://github.com/davidamacey/OpenTranscribe/tree/master/backend/alembic/versions).
+All run in the `migrate` step, from `v457` (0.6.1) to the newest revision in
+[`backend/alembic/versions/`](https://github.com/davidamacey/OpenTranscribe/tree/master/backend/alembic/versions).
+Two of them scan whole chat tables: `v474` records which recordings each stored answer cited, and
+`v524` lower-cases the recording ids stored in chat scopes. On a database with a long chat history
+the step takes longer; plan for it. Downgrading past `v479` is not supported once the voiceprint upgrade
+has finished; restore your backups instead.

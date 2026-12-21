@@ -31,7 +31,7 @@
 #   10  diff snapshots, run feature liveness checks, write REPORT.md
 #   11  new upload + transcription on the upgraded stack (does it still work?)
 #   11b v0.6.0 feature checks (lib/feature-checks.sh); forward path only, before the purge-sensitive tail
-#   11c the v0.8.0 voiceprint upgrade reaches complete, names survive (lib/voiceprint-upgrade.sh)
+#   11c the voiceprint upgrade (when this hop runs v479) reaches complete, names survive (lib/voiceprint-upgrade.sh)
 #   12  assert the rollback precondition (# OT_PREVIOUS_IMAGE_TAG) was recorded
 #   13  stage the rollback tree (unpinned images); verify the TO-side backup too
 #   14  damage the database through the real API (delete a file, rename a speaker)

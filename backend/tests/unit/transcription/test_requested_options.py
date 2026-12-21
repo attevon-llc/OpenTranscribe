@@ -179,10 +179,15 @@ def test_the_recovery_service_retry_the_spa_uses_replays_the_files_request(
 ):
     """``/my-files/{uuid}/retry`` (the route the SPA calls) reaches dispatch only through
     ``schedule_file_retry``; it must replay the file's model, not defaults."""
+    from app.services.jobs.task_recovery_service import TaskRecoveryService
     from app.services.jobs.task_recovery_service import task_recovery_service
 
     row = make_file(requested_whisper_model="base")
-    monkeypatch.setattr(task_recovery_service, "_session_scope", lambda: _yield_session(db_session))
+    # On the class: undoing a patch of the shared instance leaves an instance attribute behind,
+    # which then hides every later test's class patch.
+    monkeypatch.setattr(
+        TaskRecoveryService, "_session_scope", staticmethod(lambda: _yield_session(db_session))
+    )
 
     assert task_recovery_service.schedule_file_retry(row.id) is True
     assert stages[0]["whisper_model"] == "base"

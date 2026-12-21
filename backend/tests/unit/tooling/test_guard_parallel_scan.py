@@ -111,6 +111,13 @@ _CASES = [
         _ratchet_argv,
         ("_layer_sites", "_plan_test_refs"),
     ),
+    _Case(
+        "check_process_ids.py",
+        # Split so this file carries no planning id of its own.
+        _planted("backend/app", "# left over from wave " + str(3) + "\n"),
+        _ratchet_argv,
+        ("_file_hits",),
+    ),
 ]
 
 

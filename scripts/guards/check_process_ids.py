@@ -43,6 +43,7 @@ import tokenize
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _ast_scan
 import _baseline
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -212,31 +213,35 @@ def candidate_files(repo_root: Path) -> list[str]:
     return sorted(files)
 
 
+def _file_hits(job: tuple[str, str]) -> tuple[int, bool]:
+    """``(comment hits, unreadable)`` of one ``(root, path)``; module level for a pool worker."""
+    root, rel = job
+    count = baseline_reason_hits if is_baseline_file(rel) else content_hits
+    try:
+        return count(Path(root), rel), False
+    except FileNotFoundError:
+        return 0, False  # tracked but deleted in the worktree: nothing to read
+    except (SyntaxError, tokenize.TokenError, UnicodeDecodeError, OSError):
+        return 0, True
+
+
 def scan(repo_root: Path, files: list[str] | None = None) -> tuple[dict[str, int], list[str]]:
     """Return ``({key: hits}, unreadable files)``."""
+    listed = files if files is not None else candidate_files(repo_root)
+    rels = [rel for rel in listed if not excluded(rel)]
+    readable = [rel for rel in rels if is_baseline_file(rel) or in_content_scope(rel)]
+    jobs = [(str(repo_root), rel) for rel in readable]
+    results = dict(zip(readable, _ast_scan.map_files(_file_hits, jobs), strict=True))
     found: dict[str, int] = {}
     broken: list[str] = []
-    for rel in files if files is not None else candidate_files(repo_root):
-        if excluded(rel):
-            continue
+    for rel in rels:
         if rel.startswith(NAME_DIRS) and NAME_PATTERN.search(rel):
             found[f'{rel} (file name)'] = 1
-        is_baseline = is_baseline_file(rel)
-        if not (is_baseline or in_content_scope(rel)):
-            continue
-        try:
-            n = (
-                baseline_reason_hits(repo_root, rel)
-                if is_baseline
-                else content_hits(repo_root, rel)
-            )
-        except FileNotFoundError:
-            continue  # tracked but deleted in the worktree: nothing to read
-        except (SyntaxError, tokenize.TokenError, UnicodeDecodeError, OSError):
+        hits, unreadable = results.get(rel, (0, False))
+        if unreadable:
             broken.append(rel)
-            continue
-        if n:
-            found[rel] = n
+        elif hits:
+            found[rel] = hits
     return found, broken
 
 

@@ -429,8 +429,7 @@ def _execute_one(db: Session, entry_id: int, now: datetime) -> bool:
         client=None,
         details={"actor_kind": entry.actor_kind},
     )
-    entry.status = "pending"
-    entry.deferred_reason = None
+    ledger.start_scheduled_run(entry)
     db.commit()
     audit_outbox.deliver_staged(db)
     db.refresh(entry)

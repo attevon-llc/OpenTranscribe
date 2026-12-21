@@ -127,6 +127,7 @@ def test_unparseable_file_fails_closed(tmp_path: Path) -> None:
 STATE_MACHINES = [
     "backend/app/services/jobs/task_status.py",
     "backend/app/services/watch_sources/file_row_status.py",
+    "backend/app/services/privacy/ledger.py",
 ]
 
 

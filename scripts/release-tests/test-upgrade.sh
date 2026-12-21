@@ -300,6 +300,8 @@ source "$LIB_DIR/compose-chain.sh"
 source "$LIB_DIR/feature-checks.sh"
 # shellcheck source=lib/upgrade-variants.sh
 source "$LIB_DIR/upgrade-variants.sh"
+# shellcheck source=lib/upgrade-search-checks.sh
+source "$LIB_DIR/upgrade-search-checks.sh"
 
 if ((DO_CLEANUP == 1)); then
     gr_log "cleanup requested"

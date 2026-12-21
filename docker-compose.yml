@@ -444,6 +444,13 @@ services:
       # reads it. Only this directory of the engine's models root, read-write. It is created by
       # the setup and download scripts (a missing source would be created root-owned by Docker).
       - ${ENGINE_MODELS_DIR:-${MODEL_CACHE_DIR:-./models}/engine}/licences:/model-licences
+      # The engine's verified model sets, read-only, at the engine's own paths (a --fresh stack's
+      # set directories are links into /models/engine-shared). Search embedding truncates with the
+      # tokenizer.json of the set the engine embeds with (ENGINE_MODELS_ROOT,
+      # app/services/embeddings/engine_tokenizer.py): no Hub download, so offline search works.
+      # Every service that embeds search text mounts these two (backend, cpu, nlp, embedding).
+      - &engine-models-ro ${ENGINE_MODELS_DIR:-${MODEL_CACHE_DIR:-./models}/engine}:/models/engine:ro
+      - &engine-shared-models-ro ${ENGINE_SHARED_MODELS_DIR:-${MODEL_CACHE_DIR:-./models}/engine}:/models/engine-shared:ro
       # Shared scratch for cross-worker preprocessed-WAV handoff
       - pipeline_scratch:/scratch/opentranscribe
       # DATA_DIR (issue #870): the GDPR erasure journal
@@ -776,6 +783,9 @@ services:
       # `backend`'s comment above for the full rationale.
       - app_data:/app/data
       - audit_fallback_logs:/var/log/opentranscribe
+      # The search embedder's tokenizer (see `backend`): maintenance, summaries and re-embeds embed here.
+      - *engine-models-ro
+      - *engine-shared-models-ro
     secrets:
       - ot_engine_internal_secret
     environment: *prefork-worker-environment
@@ -926,6 +936,10 @@ services:
     security_opt:
       - no-new-privileges:true
     command: celery -A app.core.celery worker --loglevel=info -Q nlp,celery --concurrency=${NLP_CONCURRENCY:-4} --max-tasks-per-child=${NLP_MAX_TASKS:-50} --hostname ai-nlp@%h -E
+    volumes:
+      # The search embedder's tokenizer (see `backend`): a summary's search plane is embedded here.
+      - *engine-models-ro
+      - *engine-shared-models-ro
     secrets:
       - ot_engine_internal_secret
     environment: *prefork-worker-environment
@@ -966,6 +980,9 @@ services:
     volumes:
       # Shared scratch — so embedding worker can use the temp WAV if needed
       - pipeline_scratch:/scratch/opentranscribe
+      # The search embedder's tokenizer (see `backend`): every chunk write embeds here.
+      - *engine-models-ro
+      - *engine-shared-models-ro
     secrets:
       - ot_engine_internal_secret
     environment: *prefork-worker-environment

@@ -13,7 +13,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONTAINER_UID_GID="${CONTAINER_UID_GID:-1000:999}"
 
 # The shared helpers ship in the package beside this script's install tree (release-manifest.txt rows).
-for _lib in log.sh host.sh secrets.sh streaming-optin.sh; do
+for _lib in log.sh host.sh secrets.sh streaming-optin.sh search-tokenizer.sh; do
     if [ ! -f "$SCRIPT_DIR/scripts/lib/$_lib" ]; then
         echo "$SCRIPT_DIR/scripts/lib/$_lib is missing; rebuild the package with build-offline-package.sh" >&2
         exit 1
@@ -28,6 +28,8 @@ unset _lib
 . "$SCRIPT_DIR/scripts/lib/secrets.sh"
 # shellcheck source=scripts/lib/streaming-optin.sh
 . "$SCRIPT_DIR/scripts/lib/streaming-optin.sh"
+# shellcheck source=scripts/lib/search-tokenizer.sh
+. "$SCRIPT_DIR/scripts/lib/search-tokenizer.sh"
 
 #######################
 # HELPER FUNCTIONS
@@ -506,6 +508,18 @@ own_engine_secret() {
     return 0
 }
 
+# The backend reads the search embedder's tokenizer.json only from the engine's verified set; an
+# install without it transcribes every file and finds none (scripts/lib/search-tokenizer.sh).
+require_search_tokenizer() {
+    local problems line
+    problems="$(ot_search_tokenizer_problems "$1")"
+    [ -n "$problems" ] || return 0
+    print_error "This package cannot serve search embeddings offline:"
+    while IFS= read -r line; do print_error "  $line"; done <<<"$problems"
+    print_error "Rebuild the package with scripts/build/build-offline-package.sh (it refuses to build one without it)."
+    exit 1
+}
+
 install_models() {
     print_header "Installing AI Models"
 
@@ -542,6 +556,7 @@ install_models() {
     if [ -s "$model_dir/engine/engine-provision.json" ]; then
         print_info "Copying verified engine models..."
         cp -R "$model_dir/engine"/. "$INSTALL_DIR/models/engine/"
+        require_search_tokenizer "$INSTALL_DIR/models/engine"
     else
         print_warning "This package carries no verified engine models (models/engine/engine-provision.json)."
         print_warning "The engine will NOT become ready and no media can be processed until they are added."

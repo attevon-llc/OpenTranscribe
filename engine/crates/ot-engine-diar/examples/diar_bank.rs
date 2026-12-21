@@ -8,6 +8,10 @@
 //!     --bank-root <main checkout>/benchmark/speaker_bank --mode cuda --code-commit <sha>
 //! ```
 //!
+//! `embed` writes a `rust-embed` `speaker` key from an items plan through the engine's
+//! `EmbedStage` (`diar_bank_embed/mod.rs`); the lite-parity study runs it in CPU and CUDA mode
+//! (`scripts/bench/lite_parity/run-lite-parity.sh`).
+//!
 //! Run it through `scripts/bench/speaker_bank/run-bank.sh` (host lock, GPU guard, verify before and
 //! after). A recording whose files already exist is skipped; a partial set stops the run; nothing
 //! is ever overwritten. The `cluster` subcommand (stored artifacts through Rust clustering) is
@@ -33,6 +37,9 @@ use ot_engine_diar::load::{LoadSpec, Math, Mode, StreamPriority, load, required_
 use ot_engine_diar::speakrs_backend::SpeakrsBackend;
 use ot_engine_gpu::{ModelId, Residency};
 use serde_json::{Value, json};
+
+#[path = "diar_bank_embed/mod.rs"]
+mod embed;
 
 type BoxError = Box<dyn std::error::Error>;
 
@@ -70,6 +77,34 @@ enum Command {
         mode: ModeArg,
         /// Matrix-multiply precision of both nets.
         #[arg(long, value_enum, default_value_t = MathArg::Fp32)]
+        math: MathArg,
+        /// The code commit recorded as provenance.
+        #[arg(long)]
+        code_commit: String,
+    },
+    /// Write the `rust-embed` `speaker` key of an items plan (`ot-vendor-items/v1`, one file per
+    /// recording) through the engine's `EmbedStage`.
+    Embed {
+        /// The provisioned speakrs model directory.
+        #[arg(long)]
+        models_dir: PathBuf,
+        /// `bank.py recordings --set NAME` output.
+        #[arg(long)]
+        recordings: PathBuf,
+        /// The bank root (`benchmark/speaker_bank` of the main checkout).
+        #[arg(long)]
+        bank_root: PathBuf,
+        /// The directory of `<recording_id>.items.json` plans.
+        #[arg(long)]
+        items_dir: PathBuf,
+        /// The key's segmentation: `system:<chunk key_id>` or `vendor-sim:<recipe slug>`.
+        #[arg(long)]
+        segmentation: String,
+        /// Execution mode (`cpu` is the lite engine's).
+        #[arg(long, value_enum)]
+        mode: ModeArg,
+        /// Embedding precision (`fp32` on the CPU; the card's profile value on CUDA).
+        #[arg(long, value_enum)]
         math: MathArg,
         /// The code commit recorded as provenance.
         #[arg(long)]
@@ -335,29 +370,26 @@ fn export_recording(
     Ok(())
 }
 
-fn export(args: &Command) -> Result<(), BoxError> {
-    let Command::Export {
-        models_dir,
-        recordings,
-        bank_root,
-        mode,
-        math,
-        code_commit,
-    } = args;
-    let (mode, math) = (
-        match mode {
-            ModeArg::Cpu => Mode::Cpu,
-            ModeArg::Cuda => Mode::Cuda,
-            ModeArg::CudaFast => Mode::CudaFast,
-        },
-        match math {
-            MathArg::Fp32 => Math::Fp32,
-            MathArg::Tf32 => Math::Tf32,
-        },
-    );
+const fn mode_of(mode: ModeArg) -> Mode {
+    match mode {
+        ModeArg::Cpu => Mode::Cpu,
+        ModeArg::Cuda => Mode::Cuda,
+        ModeArg::CudaFast => Mode::CudaFast,
+    }
+}
+
+const fn math_of(math: MathArg) -> Math {
+    match math {
+        MathArg::Fp32 => Math::Fp32,
+        MathArg::Tf32 => Math::Tf32,
+    }
+}
+
+/// The models, loaded as the engine loads them (no ledger: the run owns the card it was given).
+fn load_models(models_dir: &Path, mode: Mode, math: Math) -> Result<SpeakrsBackend, BoxError> {
     let spec = LoadSpec {
         model: ModelId::new("speakrs-community1"),
-        dir: models_dir.clone(),
+        dir: models_dir.to_path_buf(),
         mode,
         segmentation_math: math,
         embedding_math: math,
@@ -368,21 +400,37 @@ fn export(args: &Command) -> Result<(), BoxError> {
         residency: Residency::Pinned,
         stream_priority: StreamPriority::Default,
     };
+    Ok(load(&spec, None, None)?.0)
+}
+
+/// The key document's provenance (not hashed).
+fn provenance(code_commit: &str, tool: &str, mode: Mode) -> Value {
+    json!({
+        "code_commit": code_commit,
+        "tool_version": format!("{tool}/{}", env!("CARGO_PKG_VERSION")),
+        "host": std::env::consts::OS,
+        "gpu": if matches!(mode, Mode::Cpu) { "none" } else { "cuda" },
+        "created_utc": format!("unix:{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())),
+        "licence": "AMI and ICSI: CC BY 4.0 (University of Edinburgh)",
+        "attribution": "Audio and transcripts from the AMI Meeting Corpus (Carletta et al., 2005) and the ICSI Meeting Corpus (Janin et al., 2003), University of Edinburgh, CC BY 4.0",
+    })
+}
+
+fn export(
+    models_dir: &Path,
+    recordings: &Path,
+    bank_root: &Path,
+    (mode, math): (ModeArg, MathArg),
+    code_commit: &str,
+) -> Result<(), BoxError> {
+    let (mode, math) = (mode_of(mode), math_of(math));
     let recordings = read_recordings(recordings)?;
-    let (mut backend, _) = load(&spec, None, None)?;
+    let mut backend = load_models(models_dir, mode, math)?;
     let step_s = backend.capabilities().step_samples as f64 / SAMPLE_RATE as f64;
     let doc = key_document(
         identity(models_dir, mode, math, step_s)?,
         &STAGES,
-        json!({
-            "code_commit": code_commit,
-            "tool_version": concat!("diar_bank/", env!("CARGO_PKG_VERSION")),
-            "host": std::env::consts::OS,
-            "gpu": if matches!(mode, Mode::Cpu) { "none" } else { "cuda" },
-            "created_utc": format!("unix:{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())),
-            "licence": "AMI and ICSI: CC BY 4.0 (University of Edinburgh)",
-            "attribution": "Audio and transcripts from the AMI Meeting Corpus (Carletta et al., 2005) and the ICSI Meeting Corpus (Janin et al., 2003), University of Edinburgh, CC BY 4.0",
-        }),
+        provenance(code_commit, "diar_bank", mode),
     )?;
     let key_id = doc["key_id"].as_str().ok_or("key_id")?.to_owned();
     let set_dir = bank_root.join("sets").join(&key_id);
@@ -400,6 +448,42 @@ fn export(args: &Command) -> Result<(), BoxError> {
 }
 
 fn main() -> Result<(), BoxError> {
-    let args = Args::parse();
-    export(&args.command)
+    match Args::parse().command {
+        Command::Export {
+            models_dir,
+            recordings,
+            bank_root,
+            mode,
+            math,
+            code_commit,
+        } => export(
+            &models_dir,
+            &recordings,
+            &bank_root,
+            (mode, math),
+            &code_commit,
+        ),
+        Command::Embed {
+            models_dir,
+            recordings,
+            bank_root,
+            items_dir,
+            segmentation,
+            mode,
+            math,
+            code_commit,
+        } => {
+            let backend = load_models(&models_dir, mode_of(mode), math_of(math))?;
+            let run = embed::EmbedRun {
+                models_dir: &models_dir,
+                segmentation: &segmentation,
+                items_dir: &items_dir,
+                bank_root: &bank_root,
+                mode: mode_of(mode),
+                math: math_of(math).as_str(),
+                code_commit: &code_commit,
+            };
+            embed::run(&run, backend, &read_recordings(&recordings)?)
+        }
+    }
 }

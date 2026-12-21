@@ -14,6 +14,8 @@ def test_indexed_uuid_lookup_outage_returns_none_with_traceback(caplog):
 
     client = MagicMock()
     client.indices.exists.return_value = True
+    # A plane exists (a 0.6.x concrete index), so the probe reaches the search that fails.
+    client.indices.exists_alias.return_value = False
     client.search.side_effect = OpenSearchConnectionError("N/A", "down", Exception("down"))
 
     with (

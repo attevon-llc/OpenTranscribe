@@ -56,6 +56,12 @@ _CASES = [
         lambda root: [str(root / "app"), "--list"],
         ("_scan_one",),
     ),
+    _Case(
+        "audit-error-disclosure.py",
+        _planted("app/api/endpoints", "def f(m):\n    return {'error': m.last_error_message}\n"),
+        lambda root: [str(root / "app")],
+        ("_scan_one",),
+    ),
 ]
 
 

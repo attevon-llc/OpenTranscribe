@@ -39,6 +39,9 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _ast_scan import install_memoized_walk, map_files
+
 CATEGORIES = ('raw-error-read', 'prose-retry-rederivation')
 
 STORED_COLUMN = 'last_error_message'
@@ -192,6 +195,17 @@ def scan_file(path: Path, root: Path) -> list[Finding]:
     return scan_source(path.read_text(encoding='utf-8'), relpath)
 
 
+def _scan_one(job: tuple[Path, Path]) -> list[Finding]:
+    return scan_file(*job)
+
+
+def scan_tree(paths: list[Path], root: Path) -> list[Finding]:
+    """Return the findings for ``paths`` in input order, over a process pool (see ``map_files``)."""
+    jobs = [(p, root) for p in paths]
+    results = map_files(_scan_one, jobs, initializer=install_memoized_walk)
+    return [finding for found in results for finding in found]
+
+
 # ------------------------------------------------------------------------------ self-test
 
 SELFTEST_CASES: tuple[tuple[str, str, str], ...] = (
@@ -284,11 +298,11 @@ def main() -> int:
         print(f'error: {args.root} is not a directory', file=sys.stderr)
         return 2
 
+    # The detectors walk the same subtrees again and again; a serial scan shares one traversal too.
+    install_memoized_walk()
     # A broken detector reports zero findings, so never let the tree scan speak without it.
     selftest_failures = run_selftest(verbose=False)
-    findings: list[Finding] = []
-    for path in sorted(args.root.rglob('*.py')):
-        findings.extend(scan_file(path, args.root))
+    findings = scan_tree(sorted(args.root.rglob('*.py')), args.root)
 
     for f in findings:
         print(f'{args.root}/{f.path}:{f.line} [{f.category}] {f.scope} — {f.detail}')

@@ -18,9 +18,11 @@ import logging
 
 from tokenizers import Tokenizer
 
+from .engine_tokenizer import engine_tokenizer
+
 logger = logging.getLogger(__name__)
 
-#: Bounds a stalled Hub round trip; the file is ~700 KB and normally cached.
+#: Bounds a stalled Hub round trip (a model the engine does not pin); the file is ~700 KB.
 _TOKENIZER_LOAD_TIMEOUT_S = 30.0
 
 
@@ -74,11 +76,17 @@ class WindowTruncator:
 
 
 def load_tokenizer(model: str, revision: str | None) -> Tokenizer:
-    """Load the model's ``tokenizer.json`` from the Hugging Face cache or Hub.
+    """Load the model's ``tokenizer.json``: the engine's verified copy, else the HF cache or Hub.
 
-    Honours ``HF_HUB_OFFLINE`` and bounds a stalled Hub round trip, the same way the rest of
-    the app loads models (``app/utils/hf_hub_offline.py``).
+    The engine's set (``engine_tokenizer.py``) is the file the engine embeds with, and the only
+    source an air-gapped install has. Another model or revision falls back to the Hub, honouring
+    ``HF_HUB_OFFLINE`` and bounding a stalled round trip, the same way the rest of the app loads
+    models (``app/utils/hf_hub_offline.py``).
     """
+    verified = engine_tokenizer(model, revision)
+    if verified is not None:
+        return Tokenizer.from_str(verified.text)
+
     from app.utils.hf_hub_offline import force_offline_if_requested
     from app.utils.hf_hub_offline import load_with_timeout
 
@@ -93,8 +101,13 @@ def tokenizer_sha256(model: str, revision: str | None) -> str | None:
     """sha256 of the model's ``tokenizer.json`` (the tokenizer half of a space fingerprint).
 
     ``None`` when the file cannot be fetched or read: the identity is then unpinned on that
-    field (``space.SpaceIdentity.matches``), never guessed.
+    field (``space.SpaceIdentity.matches``), never guessed. The engine's verified copy is hashed
+    first, so an online and an air-gapped install fingerprint the same space alike.
     """
+    verified = engine_tokenizer(model, revision)
+    if verified is not None:
+        return verified.sha256
+
     import hashlib
     from pathlib import Path
 

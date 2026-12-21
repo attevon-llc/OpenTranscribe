@@ -1530,6 +1530,7 @@ backend/tests/unit/diarization/test_rediarize_query_plans.py	keep	keep	-	-	-	kee
 backend/tests/unit/embeddings/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/embeddings/test_embeddings_opensearch_adapter.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/embeddings/test_engine_model_probe.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/embeddings/test_engine_tokenizer.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/embeddings/test_migration_file_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/embeddings/test_migration_task_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/embeddings/test_search_corpus_embedder_check.py	keep	keep	-	-	-	keep	-
@@ -4039,6 +4040,7 @@ backend/tests/unit/tooling/test_engine_arm_target_dirs.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_deny_gate.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_fresh_target.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_hook_shared_target.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_engine_models_mounted_where_search_embeds.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_patched_arm_isolated.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_shear_every_workspace.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_test_gate_nextest.py	keep	keep	-	-	-	keep	-

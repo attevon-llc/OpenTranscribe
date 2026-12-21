@@ -1,4 +1,4 @@
-{{- $mounts := list "hf" "synonyms" "blocklist" "licences" "scratch" "appData" "auditLogs" -}}
+{{- $mounts := list "hf" "synonyms" "blocklist" "licences" "engineModels" "scratch" "appData" "auditLogs" -}}
 {{- $image := include "opentranscribe.image" (dict "root" . "repo" .Values.image.backend) -}}
 apiVersion: apps/v1
 kind: Deployment
@@ -93,9 +93,11 @@ spec:
           {{- end }}
           volumeMounts:
             {{- include "opentranscribe.mountsFor" $mounts | nindent 12 }}
+            {{- include "opentranscribe.engineSharedMount" (dict "root" . "keys" $mounts) | nindent 12 }}
             {{- include "opentranscribe.scratchMounts" (include "opentranscribe.backendScratch" . | fromJsonArray) | nindent 12 }}
             {{- include "opentranscribe.secretFilesMount" . | nindent 12 }}
       volumes:
         {{- include "opentranscribe.volumesFor" (dict "root" . "keys" $mounts) | nindent 8 }}
+        {{- include "opentranscribe.engineSharedVolume" (dict "root" . "keys" $mounts) | nindent 8 }}
         {{- include "opentranscribe.scratchVolumes" (include "opentranscribe.backendScratch" . | fromJsonArray) | nindent 8 }}
         {{- include "opentranscribe.secretFilesVolume" (dict "root" . "live" true) | nindent 8 }}

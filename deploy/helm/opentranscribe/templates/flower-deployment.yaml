@@ -56,7 +56,7 @@ spec:
             {{- include "opentranscribe.secretEnv" (dict "root" . "name" "FLOWER_PASSWORD" "key" "FLOWER_PASSWORD") | nindent 12 }}
             - name: FLOWER_USER
               value: {{ .Values.env.FLOWER_USER | default "admin" | quote }}
-          {{- include "opentranscribe.probes" (dict "start" 30 "period" 30 "timeout" 10 "retries" 3 "handler" (dict "httpGet" (dict "path" (printf "/%s/healthcheck" $prefix) "port" "http"))) | nindent 10 }}
+          {{- include "opentranscribe.probes" (dict "start" 120 "period" 30 "timeout" 10 "retries" 3 "handler" (dict "httpGet" (dict "path" (printf "/%s/healthcheck" $prefix) "port" "http"))) | nindent 10 }}
           securityContext:
             {{- include "opentranscribe.containerSecurity" (dict "readOnly" true) | nindent 12 }}
           {{- with index .Values.resources "flower" }}

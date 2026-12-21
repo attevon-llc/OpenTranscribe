@@ -13,6 +13,7 @@ from app.core.env import env_bool
 from app.core.media_origin import has_media
 from app.db.session_utils import get_refreshed_object
 from app.models.media import MediaFile
+from app.services.files.file_status import set_media_file_status
 from app.services.jobs import file_job_queries
 from app.services.jobs.task_cancel import cancel_active_task
 from app.services.transcripts.transcript_segment_queries import file_has_transcript
@@ -164,7 +165,7 @@ def _reset_once(db: Session, file_id: int, reset_retry_count: bool, attempt: int
             media_file.retry_count = int(media_file.retry_count or 0) + 1
 
         # Reset file state
-        media_file.status = FileStatus.PENDING
+        set_media_file_status(media_file, FileStatus.PENDING)
         media_file.active_task_id = None
         media_file.task_started_at = None
         media_file.task_last_update = None

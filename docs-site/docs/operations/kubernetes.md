@@ -4,7 +4,7 @@ description: Install OpenTranscribe on a Kubernetes cluster with the experimenta
 ---
 
 The chart at `deploy/helm/opentranscribe/` runs the same services as the `standard` compose stack
-(API, workers, engine, web server, Postgres, Redis, MinIO, OpenSearch) on any Kubernetes cluster.
+(API, workers, engine, web server, Postgres, Redis, the object store, OpenSearch) on any Kubernetes cluster.
 
 :::warning Experimental
 The chart is version `0.x` and experimental: values and templates can change between `0.x`
@@ -23,7 +23,11 @@ and GPU. Multi-node GPU scheduling and any cloud provider's managed Kubernetes a
 - For GPU: the NVIDIA device plugin on the node, and a RuntimeClass (`gpu.runtimeClassName`,
   usually `nvidia`) where the NVIDIA runtime is not the default.
 - Model sets provisioned for the engine, as for compose (`./scripts/ops/download-models.sh`).
-  A read-only claim holding them is passed as `engine.models.sharedExistingClaim`.
+  A read-only claim holding the contents of the model cache's `engine/` directory is passed as
+  `engine.models.sharedExistingClaim`. Before the engine starts, the `link-models` init container
+  links every set of that claim into the writable models claim the engine serves from (no weight is
+  copied). It stops the pod, naming the set, when one of `engine.models.requiredSets` is missing or
+  no set is verified: `kubectl logs <engine pod> -c link-models` shows why.
 - Install one release per namespace: Service names are fixed (`postgres`, `redis`, `minio`,
   `opensearch`, `backend`, `ot-engine`, `internal-rpc`, `frontend`, `flower`, `docs`).
 
@@ -115,3 +119,35 @@ Delete the claims yourself to remove the data. Back up before an upgrade; see [U
 
 The two `ci/` files are test installs, not production values: they use `testSecret.create=true`,
 small claims and `ReadWriteOnce`.
+
+## Running the chart test legs
+
+Each leg creates a throwaway single-node k3d cluster, installs the chart with a `ci/` values file,
+uploads one clip, checks for transcript segments, a speaker and a search hit, runs `helm test`,
+uninstalls, checks that nothing of the release is left, and deletes the cluster. The release
+rehearsal runs both as Scenario H. By hand:
+
+```bash
+deploy/helm/tests/install-cpu.sh --yes IMAGE...
+OT_HELM_GPU_UUID=GPU-... deploy/helm/tests/install-gpu.sh --yes IMAGE...
+```
+
+`IMAGE...` are the backend, engine and web server images the chart renders, built locally: they are
+imported into the cluster, never pulled. Exit codes: 0 pass, 1 a step failed, 2 usage, 3 a
+precondition is not met (the leg was not measured).
+
+- **The first run needs the network.** Only the first-party images are imported. The node pulls the
+  k3s image and `k3d-tools` (which `k3d image import` uses), and Postgres, Redis, OpenSearch and
+  the object store from Docker Hub by digest. The GPU leg also builds its node image from the CUDA
+  base image on nvcr.io, the NVIDIA container toolkit's apt repository and the `docker/dockerfile`
+  frontend, and pulls the NVIDIA device plugin. Later runs reuse what Docker cached.
+- **The GPU leg needs an idle card.** `OT_HELM_GPU_UUID` names exactly one card, from
+  `nvidia-smi --query-gpu=index,uuid --format=csv,noheader`. The leg refuses a card that any compute
+  process holds (exit 3), so stop the development stack first (`./opentr.sh stop`): its engine
+  holds a card, and the rehearsal requires the stack stopped anyway.
+- **Models are not downloaded.** The cluster mounts the provisioned model cache read-only
+  (`OT_HELM_MODEL_CACHE`, default the checkout's `models/`); its `engine/` directory is the
+  `ot-models-ro` claim. The first GPU start compiles CUDA kernels and tunes speaker detection, so it
+  is slower than later ones.
+- A failed leg writes pod descriptions and logs under `OT_HELM_LOG_DIR` before it deletes the
+  cluster.

@@ -7,6 +7,7 @@ transaction.
 import uuid as uuid_pkg
 from collections.abc import Sequence
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy.orm import Session
 
@@ -19,6 +20,29 @@ from app.models.upload_batch import UploadBatch
 def suggestion_for_file(db: Session, media_file_id: int) -> TopicSuggestion | None:
     """The stored AI suggestion row for a file, if one exists."""
     return db.query(TopicSuggestion).filter(TopicSuggestion.media_file_id == media_file_id).first()
+
+
+def reopen_suggestion(
+    db: Session,
+    suggestion_id: int,
+    *,
+    suggested_tags: list[dict[str, Any]],
+    suggested_collections: list[dict[str, Any]],
+) -> None:
+    """Replace a stored suggestion's content and offer it for review again (``pending``).
+
+    The one status transition a stored suggestion makes after it is created: a regenerated
+    suggestion goes back to ``pending`` whatever the user did with the previous one. One
+    ``UPDATE``; a loaded instance in the session is updated with it.
+    """
+    db.query(TopicSuggestion).filter(TopicSuggestion.id == suggestion_id).update(
+        {
+            TopicSuggestion.suggested_tags: suggested_tags,
+            TopicSuggestion.suggested_collections: suggested_collections,
+            TopicSuggestion.status: "pending",
+        },
+        synchronize_session="evaluate",
+    )
 
 
 def topic_extraction_in_flight(db: Session, file_id: int, since: datetime) -> bool:

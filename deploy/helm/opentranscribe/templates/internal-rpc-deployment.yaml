@@ -38,7 +38,7 @@ spec:
             - name: DB_MAX_OVERFLOW
               value: "0"
             {{- include "opentranscribe.extraSecretEnv" . | nindent 12 }}
-          {{- include "opentranscribe.probes" (dict "start" 20 "period" 15 "timeout" 5 "retries" 3 "handler" (dict "tcpSocket" (dict "port" 8720))) | nindent 10 }}
+          {{- include "opentranscribe.probes" (dict "start" 120 "period" 15 "timeout" 5 "retries" 3 "handler" (dict "tcpSocket" (dict "port" 8720))) | nindent 10 }}
           securityContext:
             {{- include "opentranscribe.containerSecurity" (dict "readOnly" true) | nindent 12 }}
           {{- with index .Values.resources "internal-rpc" }}

@@ -133,6 +133,21 @@ place with no reindex, but cannot be downgraded afterwards, and the speaker and 
 are not rebuildable from the database: back up first. If search looks wrong, run
 **Settings > Data & Storage > Search & Indexing > Reindex**. On your own cluster, 3.4.0 or newer still works.
 
+### Search during the first start
+
+**Check this if...** you watch the logs or the file status after the upgrade.
+
+- **No reindex at the first start.** The existing transcript index keeps answering searches. The
+  first start only adds it to a new alias, which takes one request. A later hourly maintenance step
+  moves it to the new versioned layout by cloning it, without re-embedding anything. Searches keep
+  answering during the move; index writes pause for the seconds the clone takes and are retried.
+- **Files indexed while the engine loads wait for it.** The engine embeds search text, and it loads
+  its models after it starts. Until it answers, a file that finishes transcription shows search
+  indexing as waiting for search embeddings. Once the engine is ready the file is indexed with
+  vectors, usually within ten minutes; it is never indexed keyword-only. If the engine has not
+  answered about ten minutes after the start, the backend log says so, and the check repeats
+  every ten minutes.
+
 ## Changes that come with the engine
 
 - **Remote LLM providers receive masked text by default**, even with content redaction off (system

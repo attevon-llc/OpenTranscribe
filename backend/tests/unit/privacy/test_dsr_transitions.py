@@ -396,3 +396,44 @@ def test_a_patch_that_would_fail_its_last_step_writes_nothing_first(store):
         )
     assert refused.value.code == "not_open"
     assert row.extended_due_at is None and row.status == "received"
+
+
+@pytest.mark.parametrize(
+    ("attach", "link_field"),
+    [
+        (
+            lambda row: dsr_service.attach_export(DB, row, cast(Any, _Linked(5))),
+            "privacy_export_id",
+        ),
+        (lambda row: dsr_service.attach_erasure(DB, row, 5), "erasure_ledger_id"),
+    ],
+)
+def test_linking_mirrors_the_transition_without_leaving_the_request_dirty(
+    store, attach, link_field: str
+):
+    """The link's conditional UPDATE is the one write (D-007).
+
+    Linking used to assign ``status`` and the link column on the loaded request after the
+    conditional ``UPDATE`` had written them, so the next flush wrote both again outside the
+    ``received`` check. ``transition_loaded`` mirrors them as committed state instead.
+    """
+    from sqlalchemy import inspect
+
+    row = _with(store, _row())
+    attach(row)
+
+    assert (row.status, getattr(row, link_field)) == ("in_progress", 5)
+    state = inspect(row).attrs
+    assert not state.status.history.has_changes()
+    assert not getattr(state, link_field).history.has_changes()
+
+
+def test_linking_leaves_a_request_that_is_no_longer_received_alone(store):
+    row = _with(store, _row("in_progress"))
+    dsr_service.attach_erasure(DB, row, 5)
+    assert (row.status, row.erasure_ledger_id) == ("in_progress", None)
+
+
+class _Linked:
+    def __init__(self, id_: int) -> None:
+        self.id = id_

@@ -50,6 +50,21 @@ def write_if_still_active(db: Session, task_id: str, values: dict[str, Any]) -> 
     return bool(getattr(result, "rowcount", 0))
 
 
+def write_if_status(db: Session, task_id: str, from_status: str, values: dict[str, Any]) -> bool:
+    """Apply ``values`` to the row only while its status is ``from_status``; no commit.
+
+    One conditional ``UPDATE`` that does not touch the session's copy of the row, so two
+    sweeps racing for the same row move it once. Returns whether the row matched.
+    """
+    result = db.execute(
+        update(Task)
+        .where(Task.id == task_id, Task.status == from_status)
+        .values(values)
+        .execution_options(synchronize_session=False)
+    )
+    return bool(getattr(result, "rowcount", 0))
+
+
 def fail_listed_if_active(db: Session, task_ids: Collection[str], values: dict[str, Any]) -> int:
     """Apply ``values`` to exactly the listed rows that are still ``pending`` / ``in_progress``.
 

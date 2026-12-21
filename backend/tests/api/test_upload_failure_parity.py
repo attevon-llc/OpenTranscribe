@@ -453,3 +453,34 @@ def app_for_raising_client(client):
 
     with TestClient(fastapi_app, raise_server_exceptions=False) as tc:
         yield tc
+
+
+def test_presigned_complete_stages_pending_through_the_file_status_machine(
+    client, user_token_headers, normal_user, db_session, monkeypatch, caplog
+):
+    """The landed upload's PENDING goes through ``set_media_file_status`` (D-007, #824)."""
+    import logging
+
+    from app.services.files import file_status
+    from app.services.files import upload_dispatch as dispatch_mod
+
+    seeded = _seed_pending_file_with_storage_path(
+        db_session, normal_user.id, f"complete-machine-{uuid.uuid4().hex[:8]}.wav"
+    )
+    file_id = seeded.id
+    monkeypatch.setattr("app.services.storage.objects.object_exists_and_size", lambda *a, **k: 4096)
+    monkeypatch.setattr(
+        "app.services.storage.objects.range_read",
+        lambda *a, **k: b"RIFF" + (4096).to_bytes(4, "little") + b"WAVEfmt " + bytes(240),
+    )
+    monkeypatch.setattr(dispatch_mod, "dispatch_upload_pipeline", lambda *a, **k: None)
+    caplog.set_level(logging.DEBUG, logger=file_status.__name__)
+
+    response = client.post(
+        "/api/files/complete", headers=user_token_headers, json={"file_id": str(seeded.uuid)}
+    )
+
+    assert response.status_code == status.HTTP_200_OK, response.text
+    moves = [r.getMessage() for r in caplog.records if r.name == file_status.__name__]
+    pending = FileStatus.PENDING
+    assert f"Media file {file_id} state change: {pending} -> {pending}" in moves

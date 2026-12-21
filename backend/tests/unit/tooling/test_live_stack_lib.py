@@ -172,3 +172,61 @@ def test_live_stack_names_include_a_stack_started_from_this_checkout(tmp_path):
     _run(tmp_path, "lsl_live_stack_names >/dev/null")
     asked = log.read_text()
     assert f"label=com.docker.compose.project.working_dir={root}" in asked, asked
+
+
+def _fresh_stacks_harness(tmp_path: Path) -> tuple[Path, Path]:
+    """A checkout running two fresh stacks: otfresh-smoke-b (claimed by run R1) and
+    otfresh-stray (no claim). Both carry this checkout's working_dir label, as every
+    `./opentr.sh --fresh` stack started from the main checkout does."""
+    root = tmp_path / "repo"
+    claims = root / ".release" / ".fresh-claims"
+    claims.mkdir(parents=True)
+    (claims / "otfresh-smoke-b.run-id").write_text("R1\n")
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    (bindir / "docker").write_text(
+        "#!/bin/bash\n"
+        '[[ "$1" == ps && "$*" == *working_dir* ]] || exit 0\n'
+        'if [[ "$*" == *"|"* ]]; then\n'
+        "  printf 'smoke-b-backend|otfresh-smoke-b\\nstray-backend|otfresh-stray\\n'\n"
+        "else\n"
+        "  printf 'smoke-b-backend\\nstray-backend\\n'\n"
+        "fi\n"
+    )
+    (bindir / "docker").chmod(0o755)
+    return root, bindir
+
+
+def _live_names(root: Path, bindir: Path, run_id: str | None) -> list[str]:
+    env = {"PATH": f"{bindir}:/usr/bin:/bin"}
+    if run_id is not None:
+        env["OT_PIPELINE_RUN_ID"] = run_id
+    proc = subprocess.run(
+        [
+            "bash",
+            "-c",
+            f'set -uo pipefail\nREPO_ROOT="{root}"\nsource "{LIB}"\nlsl_live_stack_names',
+        ],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=30,
+    )
+    assert proc.returncode == 0, proc.stderr
+    return proc.stdout.split()
+
+
+def test_a_fresh_stack_of_the_same_pipeline_run_is_not_the_live_stack(tmp_path):
+    """2026-12-21 pre-review F2: the round's smoke and PKI legs run otfresh-* stacks from this
+    checkout, so the stock scenarios (B-stock, A-std) saw "the live stack" and exited 3. A stack
+    whose claim holds this run's id is a sibling, the way the test stage's competitor check reads it."""
+    root, bindir = _fresh_stacks_harness(tmp_path)
+    assert _live_names(root, bindir, "R1") == ["stray-backend"]
+
+
+def test_an_unclaimed_or_foreign_fresh_stack_still_counts(tmp_path):
+    """CONTROL: identity, not a name pattern. Outside a run, or for another run's claim,
+    every stack started from this checkout is still reported."""
+    root, bindir = _fresh_stacks_harness(tmp_path)
+    assert _live_names(root, bindir, None) == ["smoke-b-backend", "stray-backend"]
+    assert _live_names(root, bindir, "R2") == ["smoke-b-backend", "stray-backend"]

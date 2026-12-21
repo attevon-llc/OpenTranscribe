@@ -21,9 +21,15 @@ from dataclasses import field
 from datetime import UTC
 from datetime import datetime
 from typing import TYPE_CHECKING
+from typing import Any
 from typing import Literal
 
+from sqlalchemy import ColumnElement
+from sqlalchemy import and_
+from sqlalchemy import false
+from sqlalchemy import true
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import QueryableAttribute
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -176,6 +182,30 @@ class PlatformBypass:
                 self._audit_cross_tenant(org_id, owner_id, need, resource_type, resource_uuid)
             return True
         return self._allows_under_grant(org_id, owner_id, need, resource_type, resource_uuid)
+
+    def reach_criterion(
+        self,
+        org_col: QueryableAttribute[Any] | ColumnElement[Any],
+        owner_col: QueryableAttribute[Any] | ColumnElement[Any],
+    ) -> ColumnElement[bool]:
+        """The rows :meth:`allows` would admit, as a WHERE term, so a list can filter in SQL.
+
+        Same decision as ``allows`` for ``need="read"`` and the same tenant test, with none of its
+        recording: a caller that lists rows through this term still calls ``allows`` for each row
+        it returns, so the use is audited exactly as before.
+        """
+        if not self.user_is_admin:
+            return false()
+        if self.mode is TenancyMode.SINGLE:
+            return true()
+        grant = self.grant
+        if grant is None:
+            return false()
+        if grant.is_org_grant:
+            return org_col == grant.organization_id
+        if grant.subject_user_id is None:
+            return false()
+        return and_(org_col.is_(None), owner_col == grant.subject_user_id)
 
     def _allows_under_grant(
         self,

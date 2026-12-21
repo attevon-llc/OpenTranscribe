@@ -48,6 +48,7 @@ from app.services.llm.llm_service import LLMService
 from app.services.llm.llm_types import LLMProvider
 from app.services.redaction.config import EffectiveRedactionConfig
 from app.services.redaction.llm_guard import ensure_prepared_for
+from app.services.summaries.topic_suggestion_queries import reopen_suggestion
 from app.services.summaries.topic_suggestion_queries import suggestion_for_file
 from app.utils.llm_log_safety import describe_llm_text
 from app.utils.llm_log_safety import log_llm_text_excerpt
@@ -652,10 +653,12 @@ IMPORTANT GUIDELINES:
             existing = suggestion_for_file(session, int(media_file.id))
 
             if existing:
-                # Update existing
-                existing.suggested_tags = suggested_tags
-                existing.suggested_collections = suggested_collections
-                existing.status = "pending"
+                reopen_suggestion(
+                    session,
+                    int(existing.id),
+                    suggested_tags=suggested_tags,
+                    suggested_collections=suggested_collections,
+                )
                 suggestion = existing
             else:
                 # Create new suggestion

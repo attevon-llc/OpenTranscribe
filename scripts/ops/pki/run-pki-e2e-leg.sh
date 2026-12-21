@@ -84,6 +84,8 @@ VENV_PY="$REPO_ROOT/backend/venv/bin/python"
 # The fresh deployment's name and port block (scripts/lib/port-blocks.sh, the one registry).
 # shellcheck source=scripts/lib/port-blocks.sh
 source "$REPO_ROOT/scripts/lib/port-blocks.sh"
+# shellcheck source=scripts/lib/fresh-stack-claim.sh
+source "$REPO_ROOT/scripts/lib/fresh-stack-claim.sh"
 PKI_FRESH=pki
 PKI_OFFSET="$(port_block_offset pki)" || {
     log_error "no 'pki' port block in scripts/lib/port_blocks.py"; exit $EXIT_MISUSE
@@ -108,6 +110,7 @@ teardown_stack() {
         if [[ "$KEEP_STACK" != "true" ]]; then
             log_note "${YELLOW}==>${NC} removing the otfresh-${PKI_FRESH} deployment (release legs are kept)"
             ./opentr.sh fresh-destroy "$PKI_FRESH" --yes >/dev/null 2>&1 || true
+            fresh_stack_unclaim "$PKI_FRESH"
         else
             log_note "${YELLOW}==>${NC} --keep-stack: leaving otfresh-${PKI_FRESH} up (remove it with ./opentr.sh fresh-destroy ${PKI_FRESH})"
         fi
@@ -141,6 +144,9 @@ else
     log_note "${BLUE}==>${NC} starting the prod+nginx+PKI stack (builds prod images; several minutes)"
 fi
 STACK_TOUCHED=true
+# A pipeline run's `test` stage and stock scenarios read an unclaimed otfresh-* stack from this
+# checkout as a rival: claim this one for the run (a no-op outside the pipeline).
+fresh_stack_claim "$PKI_FRESH"
 if ! "${START[@]}"; then
     log_error "${START[*]} failed"
     rc=$EXIT_GATE

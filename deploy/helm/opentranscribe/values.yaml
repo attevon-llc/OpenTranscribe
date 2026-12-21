@@ -131,6 +131,14 @@ engine:
   models:
     # -- engine.models.sharedExistingClaim is a read-only claim of provisioned model sets, mounted at /models/engine-shared.
     sharedExistingClaim: ""
+    # -- engine.models.linkShared runs the link-models init container when sharedExistingClaim is set: it links every set of that claim into the writable models claim the engine serves from (no weight is copied), as a --fresh compose stack does.
+    linkShared: true
+    # -- engine.models.requiredSets are the set directories the engine's default configuration loads; link-models fails, naming them, when the shared claim lacks one.
+    requiredSets:
+      - speakrs
+      - whisper-native
+      - embed-minilm-l6
+      - punkt-tab
   liveArchive:
     # -- engine.liveArchive.provision runs the archive-credentials init container (needs the in-chart or an external MinIO admin).
     provision: true

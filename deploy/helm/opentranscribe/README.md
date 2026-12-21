@@ -41,6 +41,8 @@ Ed25519 private key; without it live sessions answer 503).
 | engine.env | object | `{}` | engine.env is a map of further OT_ENGINE__* settings. |
 | engine.liveArchive.existingSecret | string | `""` | engine.liveArchive.existingSecret holds access_key and secret_key when provision is false. |
 | engine.liveArchive.provision | bool | `true` | engine.liveArchive.provision runs the archive-credentials init container (needs the in-chart or an external MinIO admin). |
+| engine.models.linkShared | bool | `true` | engine.models.linkShared runs the link-models init container when sharedExistingClaim is set: it links every set of that claim into the writable models claim the engine serves from (no weight is copied), as a --fresh compose stack does. |
+| engine.models.requiredSets | list | `["speakrs","whisper-native","embed-minilm-l6","punkt-tab"]` | engine.models.requiredSets are the set directories the engine's default configuration loads; link-models fails, naming them, when the shared claim lacks one. |
 | engine.models.sharedExistingClaim | string | `""` | engine.models.sharedExistingClaim is a read-only claim of provisioned model sets, mounted at /models/engine-shared. |
 | engine.persistence.playbackSize | string | `"20Gi"` | engine.persistence.playbackSize is the playback cache claim. |
 | engine.persistence.spoolSize | string | `"20Gi"` | engine.persistence.spoolSize is the decoded-audio spool claim. |

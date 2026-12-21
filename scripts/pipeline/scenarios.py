@@ -19,9 +19,20 @@ from .model import Leg, Table, TableError
 
 SERIAL = 'rehearse-serial'
 VERDICT = 'rh-verdict'
+RESET = 'rehearse-reset'
 PREWARM = 'prewarm-from'
 _SCRIPT = 'scripts/release/65-rehearse.sh'
+#: The verdict goes through release.sh so run_stage writes `.release/<v>/steps/rehearse` at HEAD
+#: (70-tag reads that row); the reset clears only that row when the round starts.
+_VERDICT_COMMAND = 'scripts/release/release.sh rehearse {version} --verdict-only'
+_RESET_COMMAND = 'scripts/release/release.sh reset {version} --only rehearse --yes'
 _STATE_DIR = 'OT_REHEARSE_STATE_DIR="$OT_PIPELINE_OUT/rehearse"'
+#: A round rehearses the commit it pinned (``--expect-head``), so the scenarios install HEAD itself
+#: from a loopback server with the signature check on (``rehearse-local-source.sh``). The default
+#: ``origin`` source installs what origin holds and refuses (3) unless that is HEAD, which a local
+#: candidate never is under the no-push rule; an operator who sets the variable keeps their choice.
+_SOURCE = 'RELEASE_REHEARSE_SOURCE="${RELEASE_REHEARSE_SOURCE:-local}"'
+_ENV = f'{_SOURCE} {_STATE_DIR}'
 _IDS_COMMAND = 'source scripts/release/rehearse-scenarios.sh; rh_scenario_ids'
 #: Seconds one scenario is predicted and allowed to take (the serial leg's 5300 s split by weight).
 _EXPECTED_S = {'D': 300, 'B-stock': 900, 'A-std': 1200, 'C': 600, 'H': 900}
@@ -58,7 +69,8 @@ def _resources(scenario: str, old_blocks: dict[str, str]) -> tuple[str, ...]:
     if scenario == 'D':
         return ()
     if scenario == 'H':
-        return ('gpu',)
+        # install-gpu.sh refuses a card any other compute process uses: hold the whole card.
+        return ('gpu:card',)
     block = {'A-tiny': 'rh-a-tiny', 'A-small': 'rh-a-small', 'C': 'rh-c', 'O': 'rh-o'}.get(
         scenario
     ) or old_blocks[scenario]
@@ -72,15 +84,15 @@ def _after(scenario: str, ids: list[str]) -> tuple[str, ...]:
     # O builds its package from the model cache D leaves.
     if scenario in ('A-tiny', 'A-small', 'O') and 'D' in ids:
         return (leg_id('D'),)
-    # H waits for the stock chain: the Helm GPU install then never shares a card with a stock
-    # scenario (the scheduler hands out slots, not "a card other than that one").
+    # H runs after the stock chain (the rehearsal's serial order); its `gpu:card` keeps every other
+    # leg off its card while it runs.
     if scenario == 'H' and 'A-std' in ids:
         return (leg_id('A-std'),)
     return ()
 
 
 def scenario_legs(ids: list[str], template: Leg, *, prewarm: bool = False) -> list[Leg]:
-    """One leg per scenario id, then ``rh-verdict`` after all of them.
+    """One leg per scenario id, then ``rh-verdict`` after all of them and ``rehearse-reset``.
 
     Every leg keeps the template's deps (``build`` and ``preflight``), so no scenario starts before
     the images it rehearses exist. ``prewarm`` makes only the Scenario B legs also depend on
@@ -121,7 +133,7 @@ def scenario_legs(ids: list[str], template: Leg, *, prewarm: bool = False) -> li
         one(
             leg_id(s),
             f'deployment rehearsal, scenario {s}',
-            f'{_STATE_DIR} {_SCRIPT} --scenario {s} {{version}}',
+            f'{_ENV} {_SCRIPT} --scenario {s} {{version}}',
             _after(s, ids),
             _resources(s, old_blocks),
             _EXPECTED_S.get(s, _DEFAULT_EXPECTED_S),
@@ -130,16 +142,26 @@ def scenario_legs(ids: list[str], template: Leg, *, prewarm: bool = False) -> li
         )
         for s in ids
     ]
+    reset = one(
+        RESET,
+        "deployment rehearsal: clear this version's rehearse ledger row before the round records it",
+        _RESET_COMMAND,
+        (),
+        (),
+        5,
+        1,
+        (),
+    )
     verdict = one(
         VERDICT,
         'deployment rehearsal: record every criterion from the scenario results',
-        f'{_STATE_DIR} {_SCRIPT} --verdict-only {{version}}',
-        tuple(x.id for x in legs),
+        f'{_STATE_DIR} {_VERDICT_COMMAND}',
+        (*(x.id for x in legs), RESET),
         (),
         60,
         1,
     )
-    return [*legs, verdict]
+    return [*legs, reset, verdict]
 
 
 def expand(table: Table, ids: list[str], *, keep_serial: bool = False) -> Table:

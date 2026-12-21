@@ -290,7 +290,7 @@ The fix is a state guard, not a lock alone: `ml_model_deployment._DEPLOYABLE_STA
 `_IN_FLIGHT_STATES` plus `_await_deployable_state()` make `_deploy_registered` wait out
 `REGISTERING`/`DEPLOYING` rather than deploying into it, so the destructive path is closed even
 if two callers still overlap. **Defense in depth, not a substitute**: `_initialize_neural_search`
-also takes `search_maintenance_task.NEURAL_BOOTSTRAP_LOCK_KEY` — the SAME lock the beat task
+also takes `core/constants/search.NEURAL_BOOTSTRAP_LOCK_KEY` — the SAME lock the beat task
 already held via `@with_task_lock` — so the two callers exclude each other instead of relying
 purely on the state guard to save them. `run_once_per_boot` only ever protected N replicas'
 startup paths from racing EACH OTHER; it did nothing about one replica's own startup path racing

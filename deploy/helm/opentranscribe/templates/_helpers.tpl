@@ -296,11 +296,11 @@ nice, overflow (DB_MAX_OVERFLOW), extraEnv.
 {{- define "opentranscribe.workers" -}}
 {{- list
   (dict "key" "workerGpu" "name" "worker-gpu" "queues" "gpu" "hostname" "gpu-transcription" "startSeconds" 120 "pool" "threads" "maxTasks" "100000" "mounts" (list "hf" "scratch") "overflow" "3")
-  (dict "key" "workerDownload" "name" "worker-download" "queues" "download" "hostname" "media-downloader" "startSeconds" 40 "maxTasks" "10" "mounts" (list "hf") "overflow" "0")
+  (dict "key" "workerDownload" "name" "worker-download" "queues" "download" "hostname" "media-downloader" "startSeconds" 120 "maxTasks" "10" "mounts" (list "hf") "overflow" "0")
   (dict "key" "workerCpu" "name" "worker-cpu" "queues" "cpu,utility,voiceprint-upgrade" "hostname" "cpu-processor" "startSeconds" 120 "maxTasks" "20" "mounts" (list "hf" "scratch" "appData" "auditLogs") "overflow" "0")
-  (dict "key" "workerRedaction" "name" "worker-redaction" "queues" "redaction" "hostname" "redaction" "startSeconds" 60 "pool" "threads" "maxTasks" "200" "mounts" (list) "nice" "10" "overflow" "3" "extraEnv" (dict "PRELOAD_REDACTION_MODELS" "true"))
-  (dict "key" "workerCloudAsr" "name" "worker-cloud-asr" "queues" "cloud-asr,engine" "hostname" "cloud-asr" "startSeconds" 40 "maxTasks" "50" "mounts" (list "scratch") "overflow" "0")
-  (dict "key" "workerNlp" "name" "worker-nlp" "queues" "nlp,celery" "hostname" "ai-nlp" "startSeconds" 40 "maxTasks" "50" "mounts" (list) "overflow" "0")
+  (dict "key" "workerRedaction" "name" "worker-redaction" "queues" "redaction" "hostname" "redaction" "startSeconds" 120 "pool" "threads" "maxTasks" "200" "mounts" (list) "nice" "10" "overflow" "3" "extraEnv" (dict "PRELOAD_REDACTION_MODELS" "true"))
+  (dict "key" "workerCloudAsr" "name" "worker-cloud-asr" "queues" "cloud-asr,engine" "hostname" "cloud-asr" "startSeconds" 120 "maxTasks" "50" "mounts" (list "scratch") "overflow" "0")
+  (dict "key" "workerNlp" "name" "worker-nlp" "queues" "nlp,celery" "hostname" "ai-nlp" "startSeconds" 120 "maxTasks" "50" "mounts" (list) "overflow" "0")
   (dict "key" "workerEmbedding" "name" "worker-embedding" "queues" "embedding" "hostname" "search-indexer" "startSeconds" 120 "concurrency" "1" "maxTasks" "500" "mounts" (list "hf" "scratch") "overflow" "0")
   | toJson -}}
 {{- end -}}
@@ -319,8 +319,13 @@ persistentVolumeClaimRetentionPolicy:
 
 {{/*
 Startup, readiness and liveness probes from one handler (the compose health check). The startup
-probe polls every 5 s for the compose start_period. Context: dict "handler" map "start" seconds
-"period" s "timeout" s "retries" n
+probe polls every 5 s for "start" seconds. A compose start_period only delays the unhealthy mark, but
+a failed startup probe kills the container
+(https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/), so a slow
+boot (a node starting every pod at once) would loop. Every backend-image process (API, workers,
+beat, internal-rpc, Flower) therefore gets at least 120 s, the GPU and CPU workers' value; no boot
+time has been measured on a cluster yet (test_helm_startup_probes.py). Context: dict "handler" map
+"start" seconds "period" s "timeout" s "retries" n
 */}}
 {{- define "opentranscribe.probes" -}}
 startupProbe:

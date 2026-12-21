@@ -44,9 +44,9 @@ The **System Statistics** section provides a real-time dashboard of your OpenTra
 
 ### GPU Monitoring
 
-GPU statistics are collected from the Celery worker via Redis. The backend queries `nvidia-smi` on the worker and caches the results. If Redis has no cached stats, the backend attempts a direct `nvidia-smi` query or dispatches an on-demand collection task to the CPU queue.
+Each engine publishes the card it runs on (name, VRAM, utilization and temperature) to a registry in Redis, and the panel reads those records. No Python service runs `nvidia-smi`. An engine on a CPU-only host shows no GPU, and an engine that has not yet published its first sample shows as waiting. A value the card does not report is left blank.
 
-In multi-GPU scaling mode, stats are reported per active GPU worker.
+In multi-GPU scaling mode (`--gpu-scale`), stats are reported per engine.
 
 ## User Management
 

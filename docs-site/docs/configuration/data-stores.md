@@ -12,7 +12,7 @@ OpenTranscribe stores data across several services. Understanding each component
 | Component | Docker Volume / Location | Contents | Priority |
 |-----------|--------------------------|----------|----------|
 | **PostgreSQL** | `postgres_data` | Users, transcripts, segments, speakers, settings | Critical |
-| **MinIO** | `minio_data` | Uploaded media files (audio/video) | Critical |
+| **Object store** (`minio` service, Silo) | `minio_data` | Uploaded media files (audio/video) | Critical |
 | **OpenSearch — search indices** | `opensearch_data` | Full-text and vector transcript/chunk indices | Medium (rebuildable) |
 | **OpenSearch — speaker indices** | `opensearch_data` (`speakers_v3` / `speakers_v4`) | **Speaker voiceprints** — the embeddings that make cross-file speaker identification work | **Critical** (NOT rebuildable) |
 | **Redis** | `redis_data` | Task queue state, cache | Low (ephemeral) |
@@ -39,7 +39,7 @@ you plainly that whatever OpenSearch currently holds is what you now have.
 graph TB
     subgraph Critical["Critical - Back Up Always"]
         PG[(PostgreSQL<br/>Users, transcripts,<br/>speakers, settings)]
-        MINIO[(MinIO<br/>Media files)]
+        MINIO[(Object store<br/>Media files)]
         ENV[".env Config"]
         VP[(OpenSearch speakers_v*<br/>Voiceprint embeddings)]
     end

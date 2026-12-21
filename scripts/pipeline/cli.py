@@ -21,7 +21,7 @@ from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 from types import ModuleType
 
-from . import cache, durations, impact, model, preflight, runner, scenarios, scheduler
+from . import cache, durations, early, impact, model, preflight, runner, scenarios, scheduler
 from .model import Table, Verdict
 from .store import CacheStore
 
@@ -303,9 +303,13 @@ def _check_legs(ids: list[str]) -> list[str]:
 
 
 def _leg_env(args: argparse.Namespace) -> dict[str, str]:
-    """The environment every leg inherits; ``--store-durations`` adds the shard runners' switch."""
+    """The environment every leg inherits; ``--store-durations`` adds the shard runners' switch.
+
+    The repo's pinned scanners go first on PATH (``early.PINNED_SCANNERS``), so the scan leg and
+    ``early-check`` use the pinned grype, syft, trivy and hadolint whatever else PATH holds.
+    """
     extra = {'OT_TEST_STORE_DURATIONS': '1'} if getattr(args, 'store_durations', False) else {}
-    return {**os.environ, **extra}
+    return early.with_pinned_scanners({**os.environ, **extra})
 
 
 def _preconditions(args: argparse.Namespace, head: str, version: str) -> str | None:

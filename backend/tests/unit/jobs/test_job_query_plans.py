@@ -108,6 +108,7 @@ def _calls(db: Any, h: Any) -> dict[str, Callable[[], object]]:
         "get_task": lambda: trq.get_task(db, "x"),
         "task_status_of": lambda: trq.task_status_of(db, "x"),
         "write_if_still_active": lambda: trq.write_if_still_active(db, "x", {"progress": 1.0}),
+        "write_if_status": lambda: trq.write_if_status(db, "x", "waiting", {"status": "failed"}),
         "fail_listed_if_active": lambda: trq.fail_listed_if_active(
             db, ["x", "y"], {"progress": 1.0}
         ),
@@ -180,6 +181,7 @@ def _case_ids() -> list[str]:
         "get_task",
         "task_status_of",
         "write_if_still_active",
+        "write_if_status",
         "fail_listed_if_active",
         "task_status_counts",
         "active_run_ids",

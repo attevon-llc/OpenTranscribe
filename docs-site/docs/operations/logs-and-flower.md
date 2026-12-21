@@ -79,10 +79,10 @@ docker logs --tail 100 opentranscribe-celery-worker
 
 | Service | Log Pattern | Indicates |
 |---------|------------|-----------|
-| GPU Worker | `torch.cuda.OutOfMemoryError` | GPU VRAM exhausted -- reduce batch size or concurrency |
-| GPU Worker | `VRAM Usage [...]` | Per-stage VRAM reporting (when profiling enabled) |
+| Engine | `RESOURCE_EXHAUSTED` | A job cannot fit in the GPU's VRAM budget; see [GPU out of memory](./runbooks-processing.md#runbook-gpu-out-of-memory-oom) |
+| Engine | `model loaded` / `model unloaded` | A model took or gave back VRAM (lease, time and what it evicted) |
 | Backend | `Alembic migration` | Database schema migration on startup |
-| Backend | `Model registered` | OpenSearch neural model initialization |
+| Backend | `Model registered` | OpenSearch neural model initialization (legacy `opensearch` embedding provider only) |
 | Download Worker | `yt-dlp` errors | Media download failures (auth, geo-restriction) |
 | NLP Worker | `LLM provider` errors | LLM API failures (timeout, rate limit, auth) |
 | OpenSearch | `circuit_breaking_exception` | **Check which breaker before adding heap** — see below |

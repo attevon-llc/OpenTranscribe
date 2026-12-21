@@ -1,8 +1,6 @@
 """Cooperative cancellation of a media file's active task (issue #823)."""
 
 import logging
-from datetime import UTC
-from datetime import datetime
 
 from kombu.exceptions import OperationalError as KombuOperationalError
 from sqlalchemy.exc import SQLAlchemyError
@@ -12,8 +10,10 @@ from app.core.enums import FileStatus
 from app.core.env import env_bool
 from app.db.session_utils import get_refreshed_object
 from app.models.media import MediaFile
+from app.services.files.file_status import set_media_file_status
 from app.services.files.file_status import update_media_file_status
 from app.services.jobs import task_row_queries
+from app.services.jobs.task_status import settle_task_row
 from app.utils.task_utils import TASK_STATUS_FAILED
 
 logger = logging.getLogger(__name__)
@@ -29,11 +29,9 @@ def _finalize_unconfirmed_cancellation(db: Session, media_file: MediaFile, task_
     """
     task = task_row_queries.get_task(db, task_id)
     if task:
-        task.status = TASK_STATUS_FAILED
-        task.error_message = "Task cancelled by user"
-        task.completed_at = datetime.now(UTC)
+        settle_task_row(task, TASK_STATUS_FAILED, error_message="Task cancelled by user")
 
-    media_file.status = FileStatus.CANCELLED
+    set_media_file_status(media_file, FileStatus.CANCELLED)
     media_file.active_task_id = None
     media_file.task_started_at = None
     media_file.cancellation_requested = False

@@ -69,9 +69,9 @@ for the full variable reference, including presigned-URL TTL clamping
 (`PRESIGNED_URL_MAX_SECONDS`) and the multipart-upload threshold.
 
 :::warning[Quarantine and already-issued media URLs on S3]
-On the bundled MinIO backend, quarantining a file immediately revokes presigned media URLs that
+On the bundled object store (Silo), quarantining a file immediately revokes presigned media URLs that
 were already handed out (a restricted signing identity denies reads of quarantined objects). That
-identity is created through MinIO's admin API, which S3 does not have, so on `STORAGE_BACKEND=s3`
+identity is created through the bundled store's MinIO-compatible admin API, which S3 does not have, so on `STORAGE_BACKEND=s3`
 an already-issued URL for a quarantined file **stays valid until it expires**. New URLs are never
 issued for a quarantined file either way.
 
@@ -178,7 +178,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -H 'Range: bytes=0-1' "$URL"     # 206
 If step 2 prints `false`, `media_revocation.reason` and `missing_permissions` say what to fix, and step 3 still returns 206 until you do. The quarantine is audited, so use a file and reason you are happy to keep in the history. On the bundled store the steps work without a bucket policy.
 
 :::note[AWS S3's 5 GiB single-PUT ceiling]
-MinIO accepts a single-PUT object up to 5 TiB; AWS S3 rejects one above 5 GiB. On
+The bundled store (Silo) accepts a single-PUT object up to 5 TiB; AWS S3 rejects one above 5 GiB. On
 `STORAGE_BACKEND=s3`, uploads above that size are always routed through the multipart path, so
 this only affects very large source files, not typical media uploads.
 :::

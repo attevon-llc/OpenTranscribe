@@ -1,0 +1,2 @@
+# SPD-R: the release test leg no longer waits for leg 1.2 to end (release speed).
+backend/tests/unit/tooling/test_pipeline_start_order.py::test_the_release_test_leg_starts_after_the_backend_unit_suite	replaced by test_the_backend_unit_suite_starts_at_once_and_before_the_release_test_leg (prep and round), with test_the_unit_suite_still_starts_first_when_hook_shards_outrank_it and test_a_browser_leg_waits_until_a_ready_wide_leg_has_started: the after = ["1.2"] entry it asserted is gone, and the start order it protected is now held by the scheduler

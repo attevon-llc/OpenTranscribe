@@ -551,3 +551,29 @@ def test_a_one_card_leg_with_no_booked_card_never_fits(tmp_path: Path) -> None:
         scheduler.ResourcePool(table.tracks, {}).never_fits(table.legs["helm"]) or ""
     )
     assert scheduler.ResourcePool(table.tracks, {"1": 1}).never_fits(table.legs["helm"]) is None
+
+
+_PINNED_AND_NOT = (
+    '[tracks]\nA = { cores = "0-3", pin = true }\nD = { cores = "4-5", pin = false }\n'
+)
+
+
+def test_a_leg_with_no_track_takes_cores_of_a_pinned_track_only(tmp_path: Path) -> None:
+    """Best fit alone put hook shards on the stack track, and the build then waited for them."""
+    legs = _leg("loose") + _leg("wide", cpu=4, track="A") + _leg("stack", cpu=2, track="D")
+    table = model.load(write_table(tmp_path / "legs.toml", legs, _PINNED_AND_NOT))
+    pool = scheduler.ResourcePool(table.tracks, {})
+    first = pool.try_acquire(table.legs["loose"])
+    assert first is not None and first.track.name == "A"
+    pool.release(first)
+    assert pool.try_acquire(table.legs["wide"]) is not None
+    assert pool.try_acquire(table.legs["loose"]) is None, "D is free but only its own legs use it"
+    named = pool.try_acquire(table.legs["stack"])
+    assert named is not None and named.track.name == "D"
+
+
+def test_a_leg_with_no_track_that_fits_no_pinned_track_is_a_table_error(tmp_path: Path) -> None:
+    """It would wait for cores it may never be given, for ever."""
+    tracks = '[tracks]\nA = { cores = "0-1", pin = true }\nD = { cores = "2-9", pin = false }\n'
+    with pytest.raises(model.TableError, match="cpu 4 fits no track"):
+        model.load(write_table(tmp_path / "legs.toml", _leg("loose", cpu=4), tracks))

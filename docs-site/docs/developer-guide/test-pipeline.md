@@ -84,11 +84,11 @@ while they run:
 
 ## Resources and scheduling
 
-The scheduler starts each ready leg as soon as its resources are free, longest expected first:
+The scheduler starts each ready leg as soon as its resources are free, legs above 8 cores and browser legs first, then the longest chain first:
 
 | Resource | Meaning |
 |---|---|
-| `cpu` + `track` | cores taken from a CPU track (`[tracks]`: A 0-15, B 16-25, C 26-37, D 38-47); pinned tracks run the leg under `taskset -c` |
+| `cpu` + `track` | cores taken from a CPU track (`[tracks]`: A 0-15, B 16-25, C 26-37, D 38-47); pinned tracks run the leg under `taskset -c`, and a leg that names no track takes a pinned one. A round's rehearsal is one `rh-<scenario>` leg per scenario, two cores of D each, so several run at once: all wait for `3-pki` to end (a scenario stack going up or down is network churn under a browser phase), those with no GPU card (`D`, `C`, `O`, `A-tiny`, which installs with `--cpu`) also wait for `test`, and `rh-H` waits for no other scenario (`gpu:card` gives it a card of its own) |
 | `gpu`, `gpu:N`, `gpu:shards`, `gpu:card+1`, `gpu:card` | one GPU slot, one slot on each of N distinct booked cards, as many slots (4, 2 or 1) as the pool holds (several on one card allowed: each shard is its own stack), every slot of one card plus one slot of another (for a model server that takes most of a card beside an engine; no leg uses it today), or every slot of one wholly free card and no other, the card with the fewest slots first (scenario H: `install-gpu.sh` refuses a card any other process uses). A slot is `own` (the card's engine profile) or `lazy` (the A6000's third, which runs the lazy profile, [details](release-test-shards.md)): only `gpu:shards` takes a lazy slot, own ones first, and `gpu:card+1` and `gpu:card` hold the whole card; every other leg takes an own slot. A leg's `after` list is ordering only (those legs must have ended, whatever their verdict) and holds no resource. The cards are `OT_GPU_BOOKED` (default `1,2`: GPU 1 one own slot, GPU 2 two own and one lazy, so `test` runs 4 shards); `OT_PIPELINE_GPU_SLOTS` (`card:own[+lazy],...`) overrides cards and slots, for tests |
 | `stock` | the stock container names and ports; one leg at a time |
 | `docker-build` | one image build at a time |
@@ -120,7 +120,7 @@ default `host-coord` in the home directory):
   puts one line in `verdict.txt`. Nothing is stopped or signalled;
 - a `browser` leg starts only when the 1-minute load is below `RELEASE_TEST_MAX_LOAD` (40) and
   writes `NO-OVERLAP OT <leg> until <utc>` (at most 90 minutes) while it runs;
-- legs above 8 cores do not start while a browser leg runs (so `test` runs after `1.2`; in a run this gate, not the test's own ceiling, is the load authority);
+- legs above 8 cores do not start while a browser leg runs, and a browser leg whose timeout exceeds the 30 minute wait below starts only after the ready ones (so `test` cannot hold `1.2`; this gate, not the test's own ceiling, is the load authority);
 - legs above 4 cores, GPU legs and browser legs wait while another project's `NO-OVERLAP`
   line is present.
 

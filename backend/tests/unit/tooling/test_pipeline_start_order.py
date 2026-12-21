@@ -9,6 +9,7 @@ counts only load our own legs do not cause.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import os
 import subprocess
 import sys
@@ -114,23 +115,70 @@ def test_the_shipped_release_test_leg_does_not_wait_for_the_frontend_proof() -> 
     assert "build" in leg.deps
 
 
-def test_the_release_test_leg_starts_after_the_backend_unit_suite() -> None:
-    """Pre-review 2026-12-21 F8: a leg above 8 cores waits while a browser leg runs, at most 30 min,
-    then is BLOCKED. ``plan round`` started 1.2 (16 cores) only 70 s before ``test`` (a 2-hour
-    browser leg), so a fast build would hold 1.2 behind it and BLOCK it. Ordered after 1.2, ``test``
-    can never hold it: measured +201 s on the predicted round (11054 to 11255 s), as 1.2's longer
-    chain now starts it at t=0."""
+def _simulated(mode: str, **expected_s: int) -> dict[str, Any]:
+    """The predicted schedule of the shipped table, with some legs' expected times replaced."""
     table = model.load(PIPELINE / "legs.toml")
-    assert "1.2" in table.legs["test"].after
-    rows = {
-        r[0]: r
-        for r in scheduler.simulate(
-            table,
-            [x.id for x in table.in_mode("prep")],
-            scheduler.ResourcePool(table.tracks, {"1": 1, "2": 3}, lazy_slots={"2": 1}),
-        )
+    legs = {
+        k: dataclasses.replace(v, expected_s=expected_s.get(k, v.expected_s))
+        for k, v in table.legs.items()
     }
-    assert rows["test"][1] >= rows["1.2"][2]
+    table = model.Table(legs, table.tracks)
+    pool = scheduler.ResourcePool(table.tracks, {"1": 1, "2": 3}, lazy_slots={"2": 1})
+    rows = scheduler.simulate(table, [x.id for x in table.in_mode(mode)], pool)
+    return {r[0]: r for r in rows}
+
+
+@pytest.mark.parametrize("mode", ["prep", "round"])
+def test_the_backend_unit_suite_starts_at_once_and_before_the_release_test_leg(mode: str) -> None:
+    """Pre-review 2026-12-21 F8: a leg above 8 cores waits while a browser leg runs, at most 30 min,
+    then is BLOCKED, so 1.2 (16 cores) must start before `test` (a browser leg). `test` no longer
+    waits for 1.2 to END (that cost 5 minutes whenever the build was warm): the start order holds it."""
+    table = model.load(PIPELINE / "legs.toml")
+    assert "1.2" not in table.legs["test"].order_deps
+    rows = _simulated(mode)
+    assert rows["1.2"][1] == 0
+    assert rows["1.2"][1] < rows["test"][1]
+
+
+def test_the_unit_suite_still_starts_first_when_hook_shards_outrank_it() -> None:
+    """With recorded times a hook shard's chain (its group and `verify`) outranks 1.2, and shards
+    admitted first fill its track: it started 390 s late and `test` waited behind it."""
+    hooks = [x for x in model.load(PIPELINE / "legs.toml").legs if x.startswith("hooks-")]
+    rows = _simulated("prep", **dict.fromkeys(hooks, 1500))
+    assert rows["1.2"][1] == 0
+    assert rows["test"][1] > 0
+
+
+@pytest.mark.parametrize("mode", ["prep", "round"])
+def test_only_the_legs_that_name_the_stack_track_use_it(mode: str) -> None:
+    """Hook shards on track D took every one of its cores, and the release build waited for them."""
+    legs = model.load(PIPELINE / "legs.toml").legs
+    on_d = {key for key, row in _simulated(mode).items() if "cpu:D/" in row[3]}
+    assert "build" in on_d
+    assert {key for key in on_d if legs[key].track != "D"} == set()
+
+
+def test_a_browser_leg_waits_until_a_ready_wide_leg_has_started(tmp_path: Path) -> None:
+    """The wide leg cannot start (a filler holds one of its cores) while the browser leg could."""
+    legs = (
+        _leg("filler", "sleep 0.6", track="A")
+        + _leg("first", "sleep 0.1", track="B")
+        + _leg("wide", "sleep 0.2", cpu=16, track="A", deps=["first"])
+        + _leg("e2e", "true", track="B", deps=["first"], resources=["browser"])
+    )
+    tracks = '[tracks]\nA = { cores = "0-15", pin = false }\nB = { cores = "16-17", pin = false }\n'
+    got = _run(tmp_path, legs, tracks, load1=lambda: 0.0, own_load=lambda: 0.0)
+    assert {r.verdict for r in got.values()} == {V.PASS}
+    assert got["wide"].start >= got["filler"].end
+    assert got["e2e"].start >= got["wide"].start
+
+
+def test_the_shipped_smoke_and_dev_image_legs_wait_their_turn() -> None:
+    """2d's stack churns the host network beside `test`'s browser phases; the non-root dev image
+    check took the docker-build singleton ahead of the release build."""
+    legs = model.load(PIPELINE / "legs.toml").legs
+    assert legs["2d"].after == ("test",)
+    assert legs["frontend-dev-nonroot"].after == ("build",)
 
 
 def _env_dump(tmp_path: Path, **extra: Any) -> tuple[Any, Path]:

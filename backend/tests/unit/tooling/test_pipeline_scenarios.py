@@ -68,14 +68,14 @@ def test_a_std_waits_for_d_and_b_stock_and_resources_follow_the_brief(tmp_path: 
     legs = table.legs
     assert set(legs["rh-A-std"].after) == {"rh-D", "rh-B-stock"}
     assert legs["rh-A-tiny"].after == ("rh-D",)
-    assert legs["rh-A-tiny"].resources == ("gpu", "ports:rh-a-tiny")
+    assert legs["rh-A-tiny"].resources == ("ports:rh-a-tiny",), "it installs with --cpu"
     assert legs["rh-A-small"].resources == ("gpu", "ports:rh-a-small")
     assert legs["rh-B-v0.6.0"].resources == ("gpu", "ports:rh-b-1")
     assert legs["rh-C"].resources == ("ports:rh-c",)
     assert legs["rh-O"].resources == ("ports:rh-o",)
     assert legs["rh-O"].after == ("rh-D",)
     assert legs["rh-H"].resources == ("gpu:card",), "install-gpu.sh refuses a shared card"
-    assert legs["rh-H"].after == ("rh-A-std",)
+    assert legs["rh-H"].after == ()
     for stock in ("rh-B-stock", "rh-A-std"):
         assert legs[stock].resources == ("stock", "gpu")
     assert legs["rh-A-std"].command == (
@@ -195,3 +195,49 @@ def test_the_verdict_is_recorded_through_release_sh_after_a_reset_of_its_row(
     assert "rehearse-reset" in verdict.after
     got = _run(_fast(scenarios.expand(_table(tmp_path), IDS), "sleep 0.2"), tmp_path)
     assert got["rh-verdict"].start >= got["rehearse-reset"].end
+
+
+def _shipped() -> Any:
+    return scenarios.expand(model.load(PIPELINE / "legs.toml"), IDS)
+
+
+def _takes_a_card(leg: Any) -> bool:
+    return any(res.startswith("gpu") for res in leg.resources)
+
+
+def test_every_shipped_scenario_waits_for_pki_and_the_cpu_only_ones_for_test() -> None:
+    """A scenario stack going up or down is host network churn, which breaks a browser phase that
+    runs beside it: PKI's browser phase runs alone first. A scenario that takes no card could start
+    while `test` holds every GPU slot, so it waits for `test` too."""
+    legs = _shipped().legs
+    cpu_only = set()
+    for key in (f"rh-{i}" for i in IDS):
+        assert "3-pki" in legs[key].after, key
+        assert ("test" in legs[key].after) == (not _takes_a_card(legs[key])), key
+        if not _takes_a_card(legs[key]):
+            cpu_only.add(key)
+    assert cpu_only == {"rh-D", "rh-C", "rh-O", "rh-A-tiny"}
+    for key in ("rehearse-reset", "rh-verdict"):
+        assert not {"3-pki", "test"} & set(legs[key].after), key
+
+
+def test_the_tiny_scenario_runs_on_cpu_so_it_may_hold_no_card() -> None:
+    """``rh-A-tiny`` holds no GPU slot only because the rehearsal turns the GPU off for it."""
+    script = (ROOT / "scripts" / "release" / "rehearse-scenarios.sh").read_text()
+    assert '[[ "$id" == A-tiny ]] && export TEST_USE_GPU=false' in script
+
+
+def test_the_shipped_round_runs_more_than_two_scenarios_at_once_and_h_beside_the_stock_chain() -> (
+    None
+):
+    """Each scenario asks two cores of track D's ten (their work runs in containers), and H reads
+    the live model cache, nothing A-std leaves: only its `gpu:card` keeps others off its card."""
+    table = _shipped()
+    assert {table.legs[f"rh-{i}"].cpu for i in IDS} == {2}
+    pool = scheduler.ResourcePool(table.tracks, {"1": 1, "2": 3}, lazy_slots={"2": 1})
+    ids = [leg.id for leg in table.in_mode("round")]
+    rows = {r[0]: r for r in scheduler.simulate(table, ids, pool)}
+    spans = [rows[f"rh-{i}"][1:3] for i in IDS]
+    assert max(sum(a <= start < b for a, b in spans) for start, _ in spans) >= 4
+    assert rows["rh-H"][1] < rows["rh-A-std"][2]
+    assert rows["rh-D"][1] >= max(rows["test"][2], rows["3-pki"][2])

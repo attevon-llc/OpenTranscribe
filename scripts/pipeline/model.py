@@ -80,6 +80,14 @@ class Track:
     pin: bool
 
 
+def open_tracks(tracks: dict[str, Track]) -> list[str]:
+    """The tracks a leg that names none may use: the pinned ones, or all when none is pinned.
+
+    An unpinned track is the core budget of the legs that name it (the stacks).
+    """
+    return [name for name, track in tracks.items() if track.pin] or list(tracks)
+
+
 @dataclass(frozen=True)
 class Leg:
     """One row of ``legs.toml``."""
@@ -316,7 +324,8 @@ def _resource_problems(leg: Leg, table: Table) -> list[str]:
             found.append(f'{where}: unknown track {leg.track!r}')
         elif leg.cpu > len(track.cores):
             found.append(f'{where}: cpu {leg.cpu} exceeds track {leg.track} ({len(track.cores)})')
-    if leg.cpu < 1 or leg.cpu > max((len(t.cores) for t in table.tracks.values()), default=0):
+    widest = max((len(table.tracks[n].cores) for n in open_tracks(table.tracks)), default=0)
+    if leg.cpu < 1 or (leg.track is None and leg.cpu > widest):
         found.append(f'{where}: cpu {leg.cpu} fits no track')
     return found
 

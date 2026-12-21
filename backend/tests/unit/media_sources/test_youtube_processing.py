@@ -657,12 +657,19 @@ def test_a_row_taken_down_while_it_downloads_is_tagged_and_starts_no_pipeline(
     media_file = _make_media_file(db_session, normal_user)
     db_session.commit()
 
+    from sqlalchemy import text
+
     class _TakenDownMidway(_FakeMediaDownloadService):
+        """The takedown commits from elsewhere: the task's loaded row never sees it."""
+
         def process_media_url_sync(self, **kwargs):
-            row = kwargs["media_file"]
-            row.is_quarantined = True
-            row.pre_quarantine_status = FileStatus(row.status).value
-            row.status = FileStatus.QUARANTINED
+            db_session.connection().execute(
+                text(
+                    "UPDATE media_file SET is_quarantined = true, status = 'quarantined', "
+                    "pre_quarantine_status = 'downloading' WHERE id = :id"
+                ),
+                {"id": media_file.id},
+            )
             return super().process_media_url_sync(**kwargs)
 
     fake_service = _TakenDownMidway()

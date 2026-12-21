@@ -7,7 +7,9 @@ was replaced. Without a check, the original stage then set its failed Task back 
 with the loser's status overwriting the winner's.
 
 Every stage that starts real work calls :func:`superseded_result` first and returns its
-payload unchanged when it is not ``None``. That return acks the message under
+payload unchanged when it is not ``None``. A run whose file was taken down after it was queued
+stands down the same way, parked for its release (D-046): no stage of it runs, cloud ASR
+included. That return acks the message under
 ``acks_late=True`` and flows to ``finalize_transcription``, which no-ops on it. It deliberately
 does **not** travel the cancellation path: ``finish_cancelled`` and the cancelled finalize
 branch release the file's temp audio, which the replacement run is using.
@@ -135,6 +137,22 @@ def _read_db_superseded_reason(task_id: str) -> tuple[str | None, int | None]:
         return None, file_id
 
 
+def _parked_for_takedown(task_id: str) -> bool:
+    """Park run ``task_id`` when its file was taken down after the run was queued (D-046).
+
+    The run is retired and the file records PENDING (``transcription_retry``'s park), so the
+    release starts it again (``takedown.release_restart``); the stage then stands down like a
+    superseded one. Fails open (False) on an unreadable database, like the rest of this module.
+    """
+    from app.services.transcription.transcription_retry import park_quarantined_run
+
+    try:
+        return park_quarantined_run(task_id) is not None
+    except _STATE_READ_ERRORS:  # see docstring
+        logger.warning("Could not check whether run %s is under takedown", task_id, exc_info=True)
+        return False
+
+
 def superseded_result(task_id: str, file_uuid: str, *, stage: str) -> dict | None:
     """The chain payload that ends a superseded run, or ``None`` when the run is current.
 
@@ -144,6 +162,8 @@ def superseded_result(task_id: str, file_uuid: str, *, stage: str) -> dict | Non
         stage: Which stage is checking, for the log line.
     """
     reason, file_id = _superseded_reason(task_id)
+    if reason is None and file_id is not None and _parked_for_takedown(task_id):
+        reason = "its file is under takedown; the run is parked until the release"
     if reason is None:
         return None
     logger.warning(

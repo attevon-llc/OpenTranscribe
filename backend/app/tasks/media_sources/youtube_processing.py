@@ -236,6 +236,21 @@ def _gate_delivery(
     return None
 
 
+def _mark_downloaded(db: Session, file_id: int, downloaded: MediaFile) -> MediaFile:
+    """Stage PENDING on the downloaded row, re-read under its lock first.
+
+    The row was loaded before a download that can take minutes; a takedown that committed
+    meanwhile must not be overwritten by the stale in-memory status (D-046), so the staged write
+    sees the committed ``is_quarantined`` and records PENDING behind QUARANTINED instead.
+    """
+    from app.services.takedown.takedown_record_queries import lock_file_row
+
+    locked = lock_file_row(db, file_id)
+    row = locked if locked is not None else downloaded
+    set_media_file_status(row, FileStatus.PENDING)
+    return row
+
+
 def _hand_off_download(
     db: Session, file_id: int, file_uuid: str, task_id: str
 ) -> YouTubeProcessingResult:
@@ -445,8 +460,7 @@ def process_youtube_url_task(
                     benchmark_task_id=task_id,
                 )
 
-                # Update status to pending for transcription
-                set_media_file_status(updated_media_file, FileStatus.PENDING)
+                updated_media_file = _mark_downloaded(db, file_id, updated_media_file)
                 with benchmark_timing.stage(task_id, "db_commit"):
                     db.commit()
 

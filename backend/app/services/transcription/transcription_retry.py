@@ -474,9 +474,10 @@ def allow_infra_requeue(file_uuid: str) -> tuple[bool, int]:
 
 
 def park_quarantined_run(task_id: str) -> RunOutcome | None:
-    """Park a run of a file under takedown whose message a dead worker left (the broker reaper).
+    """Park a run of a file under takedown, its run left by a dead worker or not started yet.
 
-    None when the run or its file is unknown, or the file is no longer quarantined.
+    Called by the broker reaper and by a stage that starts after the takedown landed
+    (``run_ownership.superseded_result``). None when the run or its file is unknown, or the file is not quarantined.
     """
     with session_scope() as db:
         task = find_task(db, task_id)

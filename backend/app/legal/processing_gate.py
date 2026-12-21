@@ -41,6 +41,7 @@ from app.core.constants.accounts import LEGAL_PROCESSING_REQUIRED_KEYS_KEY
 from app.core.env import testing_mode
 from app.legal import processing_gate_queries as gate_queries
 from app.legal import registry
+from app.services.takedown.takedown_refusal import FILE_UNDER_TAKEDOWN
 
 if TYPE_CHECKING:
     from app.models.media import MediaFile
@@ -64,6 +65,11 @@ class ProcessingRefusal:
     def message(self) -> str:
         """A one-line, stable description stored as a file's last error."""
         return f"{self.code}: {', '.join(self.document_keys) or '-'}"
+
+
+#: What :func:`refusal_for_file` answers for a file under takedown (D-046). The code is the
+#: takedown refusal's own (``takedown_refusal.FILE_UNDER_TAKEDOWN``); no document is involved.
+TAKEDOWN_REFUSAL = ProcessingRefusal(FILE_UNDER_TAKEDOWN, ())
 
 
 @dataclass(frozen=True)
@@ -201,9 +207,10 @@ def require_processing_allowed_for_file(db: Session, media_file: MediaFile) -> N
     """:func:`require_processing_allowed` for a ``MediaFile``'s owner and organization.
 
     A file under takedown is refused first (409 ``file_under_takedown``,
-    ``takedown_processing_hold.refuse_if_under_takedown``): every route that starts processing
-    of an existing file passes here (``test_processing_gate_coverage.py``), so none of them can
-    reprocess, retry or recover a quarantined file.
+    ``takedown_processing_hold.refuse_if_under_takedown``). The single-file reprocess, retry,
+    recover and summary routes call this form; ``test_processing_gate_coverage.py`` only proves
+    that a route reaches SOME gate call (by name), not this one, so the takedown refusal of each
+    route is pinned by ``tests/api/test_takedown_content_refusals.py`` instead.
     """
     from app.services.takedown.takedown_processing_hold import refuse_if_under_takedown
 
@@ -256,17 +263,54 @@ def refusal_for_file(
 ) -> ProcessingRefusal | None:
     """The gate's answer for one file, in a short session of its own (for task bodies).
 
-    ``None`` for a file that does not exist: the task's own not-found handling applies.
+    The ONE task-side backstop of the AI and cloud work on an existing file (summary, topics,
+    speaker identification, a manual speaker re-detection): a file under takedown is refused
+    first (:data:`TAKEDOWN_REFUSAL`, D-046), whatever its legal hold, and the
+    post-transcription sweep produces the missing results after its release. ``None`` for a
+    file that does not exist: the task's own not-found handling applies.
     """
     from app.db.session_utils import session_scope
 
     if (file_uuid is None) == (file_id is None):
         raise TypeError("pass exactly one of file_uuid= / file_id=")
     with session_scope() as db:
-        owner = gate_queries.file_owner(db, file_id=file_id, file_uuid=file_uuid)
+        resolved = _resolve_file_id(db, file_id=file_id, file_uuid=file_uuid)
+        if resolved is None:
+            return None
+        if _under_takedown(db, resolved):
+            return TAKEDOWN_REFUSAL
+        owner = gate_queries.file_owner(db, file_id=resolved)
         if owner is None:
             return None
         return check_processing_allowed(db, owner_user_id=owner[0], organization_id=owner[1])
+
+
+def takedown_refusal_for_file(*, file_uuid: str) -> ProcessingRefusal | None:
+    """Only the takedown half of :func:`refusal_for_file`, for work already past the legal gate.
+
+    A pipeline's own post stage was gated at dispatch, but a takedown can land while it waits.
+    """
+    from app.db.session_utils import session_scope
+
+    with session_scope() as db:
+        resolved = _resolve_file_id(db, file_id=None, file_uuid=file_uuid)
+        if resolved is not None and _under_takedown(db, resolved):
+            return TAKEDOWN_REFUSAL
+        return None
+
+
+def _resolve_file_id(db: Session, *, file_id: int | None, file_uuid: str | None) -> int | None:
+    if file_id is not None:
+        return int(file_id)
+    from app.services.files.file_task_queries import file_id_for_uuid
+
+    return file_id_for_uuid(db, file_uuid)
+
+
+def _under_takedown(db: Session, file_id: int) -> bool:
+    from app.services.takedown.takedown_record_queries import is_quarantined
+
+    return is_quarantined(db, file_id)
 
 
 def skipped_result(refusal: ProcessingRefusal) -> dict:

@@ -1309,6 +1309,7 @@ backend/tests/parity/ledger/speed-l2b.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/sps.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/sql-final.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/stuck-list.tsv	keep	keep	-	-	-	keep	-
+backend/tests/parity/ledger/takedown-races.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/takedown-rules.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/tst-3.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/tst-4.tsv	keep	keep	-	-	-	keep	-

@@ -25,6 +25,7 @@ import pytest
 
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
+from app.models.speaker import Speaker
 from app.models.task import Task
 from tests.unit.support._fake_liveness_redis import install_fake_redis
 
@@ -318,26 +319,96 @@ def test_releasing_a_completed_file_queues_its_held_back_content_work(
     ]
 
 
-def test_the_released_content_task_queues_redaction_and_speaker_attributes(monkeypatch):
+@pytest.fixture
+def released_dispatches(scoped, monkeypatch) -> list[tuple[str, dict[str, Any]]]:
+    """What the released-content task hands to the redaction and speaker-attribute steps."""
+    from app.tasks.redaction.redaction_task import redaction_detect_task
+    from app.tasks.speakers import speaker_attribute_task as sat
+
+    sent: list[tuple[str, dict[str, Any]]] = []
+    monkeypatch.setattr(sat, "session_scope", lambda: contextlib.nullcontext(scoped))
+    monkeypatch.setattr(
+        "app.services.redaction.config.resolve_effective_config",
+        lambda *_a, **_k: SimpleNamespace(enabled=True),
+    )
+    monkeypatch.setattr(
+        redaction_detect_task, "delay", lambda **kwargs: sent.append(("redaction", kwargs))
+    )
+
+    def _speakers(*_args: Any, **_kwargs: Any) -> str:
+        sent.append(("speakers", {}))
+        return "attributes"
+
+    monkeypatch.setattr(sat, "dispatch_speaker_attribute_pipeline", _speakers)
+    return sent
+
+
+@pytest.mark.parametrize(
+    ("predicted", "identified", "auto_identify", "speakers_queued"),
+    [
+        pytest.param(False, False, True, True, id="nothing-ran"),
+        pytest.param(True, False, True, True, id="identification-missing"),
+        pytest.param(True, True, True, False, id="nothing-missing"),
+        pytest.param(False, True, True, False, id="identified-so-attribute-step-ran"),
+        pytest.param(False, False, False, True, id="attributes-missing-identification-off"),
+        pytest.param(True, False, False, False, id="identification-off-attributes-present"),
+    ],
+)
+def test_the_released_content_task_queues_only_what_is_missing(
+    predicted,
+    identified,
+    auto_identify,
+    speakers_queued,
+    scoped,
+    normal_user,
+    released_dispatches,
+    monkeypatch,
+):
     from app.tasks.transcription import enrich
 
-    calls: list[tuple[str, tuple[Any, ...]]] = []
+    monkeypatch.setattr(
+        "app.services.llm.auto_llm_settings.resolve_auto_llm_flags",
+        lambda *_a: SimpleNamespace(speaker_identification=auto_identify),
+    )
+    media_file = _file(scoped, normal_user, quarantined=False)
+    scoped.add(
+        Speaker(
+            user_id=normal_user.id,
+            media_file_id=media_file.id,
+            name="SPEAKER_00",
+            attributes_predicted_at=datetime.now(UTC) if predicted else None,
+        )
+    )
+    if identified:
+        run = _queued_run(scoped, normal_user, media_file)
+        run.task_type = "speaker_identification"
+        run.status = "completed"
+    scoped.commit()
 
-    def _redaction(*args: Any, **_kwargs: Any) -> None:
-        calls.append(("redaction", args))
+    enrich.restart_released_content.run(media_file.id, str(media_file.uuid), normal_user.id)
 
-    def _attributes(*args: Any) -> dict[str, Any]:
-        calls.append(("attributes", args))
-        return {}
+    # only_stale: a full re-scan would withhold a transcript whose scan is current.
+    redaction = (
+        "redaction",
+        {
+            "file_id": media_file.id,
+            "user_id": normal_user.id,
+            "pipeline_task_id": None,
+            "only_stale": True,
+        },
+    )
+    assert released_dispatches == [redaction] + ([("speakers", {})] if speakers_queued else [])
 
-    monkeypatch.setattr(enrich, "_dispatch_redaction", _redaction)
-    monkeypatch.setattr(enrich, "_dispatch_speaker_attributes", _attributes)
 
-    enrich.restart_released_content.run(7, "file-7", 3)
-    enrich.restart_released_content.run(8, "file-8", 3, media=False)
+def test_the_released_content_task_queues_no_speaker_work_without_media(
+    scoped, normal_user, released_dispatches
+):
+    from app.tasks.transcription import enrich
 
-    assert calls == [
-        ("redaction", (7, 3)),
-        ("attributes", ("file-7", 3, None)),
-        ("redaction", (8, 3)),
-    ]
+    media_file = _file(scoped, normal_user, quarantined=False)
+
+    enrich.restart_released_content.run(
+        media_file.id, str(media_file.uuid), normal_user.id, media=False
+    )
+
+    assert [name for name, _ in released_dispatches] == ["redaction"]

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Repair ownership of the pipeline's shared volumes.
 #
-# The backend image reserves /scratch/opentranscribe (with an engine/ subdir) so a
-# freshly created named volume inherits appuser (uid 1000). Volumes created by an older
+# The backend image reserves /scratch/opentranscribe so a freshly created named
+# volume inherits appuser (uid 1000). Volumes created by an older
 # image predate that and are root-owned 0755, which the non-root workers cannot write: the
 # engine's WAV handoff between the GPU and CPU stages then silently degrades to a
 # re-decode.

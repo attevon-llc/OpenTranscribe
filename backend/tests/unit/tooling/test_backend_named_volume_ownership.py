@@ -8,7 +8,8 @@ before `USER appuser` — so a freshly created volume is writable by the non-roo
 that owns the pipeline's stage-to-stage WAV handoff. Issue #661 E2 consolidated what used
 to be three separate volumes/mount points (`pipeline_scratch`, `transcription-temp` at
 `/tmp/transcription`, `diar-native-tmp` at `/tmp/diar-native`) onto this one volume with
-two internal namespaces.
+two internal namespaces, created at runtime: a shared volume's mount point stays empty in
+the image.
 
 A volume mounted at a new path without a matching Dockerfile reservation was reproduced
 live on a fresh `./opentr.sh reset dev` for the original `diar-native-tmp` addition: the
@@ -301,6 +302,45 @@ def test_every_backend_named_volume_is_reserved_with_correct_ownership(
         f"named-volume mount points before USER appuser, so a freshly created volume "
         f"lands root-owned and unwritable by the non-root worker: {missing}"
     )
+
+
+def _shared_backend_mounts() -> set[str]:
+    """Named-volume mount targets that more than one service of a backend image writes."""
+    documents = _compose_documents()
+    backend_names = _backend_service_names(documents)
+    declared = set().union(*(volumes for _, volumes in documents))
+    users: dict[str, set[str]] = {}
+    for services, _ in documents:
+        for name, service in services.items():
+            if name in backend_names:
+                for target in _named_volume_mount_targets(service, declared):
+                    users.setdefault(target, set()).add(name)
+    return {target for target, names in users.items() if len(names) > 1}
+
+
+def test_no_shared_volume_mount_point_ships_content_in_the_image() -> None:
+    """Docker copies image content into an empty volume as each container is created, and two
+    concurrent copies of one directory fail: ``failed to mkdir .../engine: file exists`` on a
+    first ``start``. An empty mount point has nothing to copy."""
+    shared = _shared_backend_mounts()
+    assert {"/scratch/opentranscribe", "/app/data", "/var/log/opentranscribe"} <= shared, shared
+
+    made = {
+        word
+        for commands in _dockerfile_runs(DOCKERFILE_PROD)
+        for command in commands
+        if command.split()[:2] == ["mkdir", "-p"]
+        for word in command.split()[2:]
+    }
+    below = sorted(p for p in made for mount in shared if p.startswith(f"{mount}/"))
+    assert not below, f"Dockerfile.prod creates content under a shared volume: {below}"
+
+    # `COPY . .` puts the build context at /app, the host's untracked folders included.
+    ignored = (REPO_ROOT / "backend" / ".dockerignore").read_text(encoding="utf-8").splitlines()
+    for mount in shared:
+        if mount.startswith("/app/"):
+            folder = mount.removeprefix("/app/").split("/")[0]
+            assert f"{folder}/" in ignored, f"backend/.dockerignore must exclude {folder}/"
 
 
 def test_every_engine_named_volume_is_reserved_in_the_engine_image() -> None:

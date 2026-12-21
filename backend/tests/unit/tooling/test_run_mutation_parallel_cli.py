@@ -74,3 +74,27 @@ def test_the_dirty_file_check_names_a_modified_module_file():
     )
     r = subprocess.run(["bash", "-c", helper], capture_output=True, text=True, timeout=60)
     assert "backend/app/m.py" in r.stdout, r.stderr
+
+
+def test_a_parallel_worktree_holds_every_file_the_module_tests_read(tmp_path):
+    """A parallel copy is sparse; the env reference page under docs-site is read by a module test."""
+    repo = tmp_path / "repo"
+    page = "docs-site/docs/configuration/environment-variables.md"
+    for rel in (page, "backend/x.py", "scripts/x.sh", "frontend/big.bin"):
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_text("x\n")
+    git = ["git", "-C", str(repo), "-c", "user.email=t@example.invalid", "-c", "user.name=t"]
+    for args in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "seed", "--no-gpg-sign"]):
+        subprocess.run([*git, *args], check=True, capture_output=True, timeout=60)
+    wt = tmp_path / "wt"
+    library = _SCRIPT.parents[1] / "lib" / "mutation-stack.sh"
+    script = (
+        f'set -euo pipefail; REPO_ROOT="{repo}"; source "{library}"; '
+        f'_mut_worktree_path() {{ echo "{wt}"; }}; '
+        'mutation_parallel_worktree password_policy "$(git -C "$REPO_ROOT" rev-parse HEAD)"'
+    )
+    proc = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=120)
+    assert proc.returncode == 0, proc.stderr
+    assert (wt / page).is_file()
+    assert (wt / "backend/x.py").is_file()
+    assert not (wt / "frontend/big.bin").exists(), "the copy stays sparse"

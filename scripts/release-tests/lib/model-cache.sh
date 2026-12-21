@@ -29,16 +29,28 @@ source "$(dirname "${BASH_SOURCE[0]}")/main-checkout.sh"
 # Those names are MC_ENGINE_WRITABLE and are always REAL copies. Any other file below
 # MC_LINK_MIN_BYTES is copied too, so a writable file this list does not know about cannot reach
 # `models/`: only a >= 1 MiB file outside the list is linked, and nothing in the engine rewrites one.
-MC_SPLIT_SUBDIRS=("engine")
+#
+# Only MC_LINK_SUBDIRS are linked whole. Every other tree is split like the engine's: a FROM
+# release's own caches (torch, sentence-transformers, opensearch-ml, ...; mc_compose_cache_subdirs)
+# are written by an older release this harness does not audit, so its small files are copies.
+MC_LINK_SUBDIRS=(huggingface nltk_data)
 MC_ENGINE_WRITABLE=(engine-provision.json model-precision.json licences tune cuda-cache)
 MC_LINK_MIN_BYTES=1048576
 
 mc_is_split_subdir() {
     local candidate="$1" sub
-    for sub in "${MC_SPLIT_SUBDIRS[@]}"; do
-        [[ "$candidate" == "$sub" ]] && return 0
+    for sub in "${MC_LINK_SUBDIRS[@]}"; do
+        [[ "$candidate" == "$sub" ]] && return 1
     done
-    return 1
+    return 0
+}
+
+# mc_compose_cache_subdirs COMPOSE_FILE... -> the model-cache trees those compose files bind-mount
+#   (`${MODEL_CACHE_DIR:-./models}/<name>`), one per line, sorted. The FROM release's own files say
+#   which caches its stack reads, so no list of them is kept here.
+mc_compose_cache_subdirs() {
+    { grep -ohE 'MODEL_CACHE_DIR:-[^}]*[}]/[A-Za-z0-9._-]+' "$@" 2>/dev/null || true; } |
+        sed 's|.*}/||' | sort -u
 }
 
 # mc_require_same_fs SRC DST
@@ -274,7 +286,7 @@ mc_topup_from_live() {
     return 0
 }
 
-# mc_prepare_shared_cache SHARED_ROOT
+# mc_prepare_shared_cache SHARED_ROOT [SUBDIR...]
 #
 # test-upgrade.sh's persistent shared cache, which it mounts DIRECTLY as MODEL_CACHE_DIR for the
 # stacks under test: HuggingFace 503s and rate limits repeatedly flaked runs that downloaded,
@@ -283,16 +295,26 @@ mc_topup_from_live() {
 # First use (no `.seeded-from-live` sentinel): seed it from the live cache — hardlinks for the
 # big trees, and for engine's pinned weights; its writable files are REAL copies (MC_ENGINE_WRITABLE).
 # Every later use: top it up (the sentinel means "seeded", not "seeded completely"; see
-# mc_topup_from_live). Then require verified engine models: the TO stack serves nothing
-# without them, and the upgrade would only find out after its transcription wait.
+# mc_topup_from_live). SUBDIRs are the further trees the FROM release mounts
+# (mc_compose_cache_subdirs): without them its own `start` created them empty and its workers and
+# OpenSearch downloaded models from the internet mid-rehearsal (D-050 F10). Then require verified
+# engine models: the TO stack serves nothing without them, and the upgrade would only find out
+# after its transcription wait.
 mc_prepare_shared_cache() {
-    local shared="${1:?mc_prepare_shared_cache SHARED_ROOT}" live
+    local shared="${1:?mc_prepare_shared_cache SHARED_ROOT}" live sub
+    shift
+    local -a subs=(huggingface nltk_data engine)
+    for sub in "$@"; do
+        [[ " ${subs[*]} " == *" $sub "* ]] || subs+=("$sub")
+    done
     live="$(mc_live_cache_dir)"
-    mkdir -p "$shared/huggingface" "$shared/nltk_data" "$shared/engine"
+    for sub in "${subs[@]}"; do
+        mkdir -p "$shared/$sub"
+    done
     if [[ ! -f "$shared/.seeded-from-live" ]]; then
         if [[ -d "$live/huggingface" ]]; then
             gr_log "seeding shared model cache from live cache $live (one-time)"
-            mc_seed_cache "$live" "$shared" huggingface nltk_data engine
+            mc_seed_cache "$live" "$shared" "${subs[@]}"
             gr_ok "shared model cache seeded from live cache"
         else
             gr_warn "no live model cache at $live to seed the shared cache from"
@@ -300,7 +322,7 @@ mc_prepare_shared_cache() {
         touch "$shared/.seeded-from-live" # seeded, or attempted: the top-up repairs it later
     else
         gr_ok "reusing persistent shared model cache at $shared"
-        mc_topup_from_live "$live" "$shared" huggingface nltk_data engine
+        mc_topup_from_live "$live" "$shared" "${subs[@]}"
     fi
     mc_require_engine_models "$shared"
 }

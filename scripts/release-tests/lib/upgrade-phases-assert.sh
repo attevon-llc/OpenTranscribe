@@ -370,20 +370,10 @@ phase_11_new_data_post_upgrade() {
             ;;
     esac
 
-    # And the new content must be reachable through search — proving the
-    # upgraded stack INDEXED it, not merely stored it.
-    local new_hits=0 waited=0
-    while [ "$waited" -lt 300 ]; do
-        new_hits=$(ac_search "the" 2>/dev/null | python3 -c '
-import sys, json
-d = json.load(sys.stdin)
-print(d.get("total_results") or len(d.get("results") or d.get("hits") or []))
-' 2>/dev/null || echo 0)
-        [ "$new_hits" -ge 1 ] && break
-        sleep 2
-        waited=$((waited + 2))
-    done
-    as_assert_ge "NEW content indexed and searchable post-upgrade" "$new_hits" 1
+    # And the new content must be reachable through search, proving the upgraded stack INDEXED
+    # it, not merely stored it: a word of its own transcript must find THIS file. Any hit at all
+    # used to pass, which the pre-upgrade content alone gives (lib/upgrade-search-checks.sh).
+    us_assert_file_searchable "NEW content indexed and searchable post-upgrade" "$fid"
 }
 
 phase_11b_feature_checks() {
@@ -410,6 +400,8 @@ phase_11b_feature_checks() {
     # actually runs (a check for a migration FROM already shipped is recorded N/A, not judged).
     FC_FROM_BACKEND_DIR="$TEST_ROOT/worktree-${FROM_VERSION}/backend"
     export FC_FROM_BACKEND_DIR FROM_VERSION
+    # First, so the checks below that rewrite the chunk index run on the migrated topology.
+    us_assert_chunk_index_migrated
     fc_run_all upgrade \
         "$TEST_ROOT/snapshots/before/speaker_display_names.txt" \
         "$TEST_ROOT/snapshots/after/speaker_display_names.txt" \

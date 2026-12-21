@@ -185,9 +185,12 @@ phase_03_prepare_v033_compose() {
     # test root, so it survives --cleanup), seeded once from this host's live cache, topped up
     # on every later run, and required to hold verified engine models before anything starts.
     # See mc_prepare_shared_cache in lib/model-cache.sh.
+    # The trees the FROM release itself mounts are seeded too, so its stack downloads nothing.
     local shared_cache="$OT_SHARED_MODEL_CACHE"
     local model_cache="$shared_cache"
-    mc_prepare_shared_cache "$model_cache"
+    local -a from_cache_trees=()
+    mapfile -t from_cache_trees < <(mc_compose_cache_subdirs "$worktree/docker-compose.yml" "$worktree/$prod")
+    mc_prepare_shared_cache "$model_cache" "${from_cache_trees[@]}"
 
     docker run --rm -v "$model_cache:/models" busybox:1.37.0@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028 \
         sh -c "$(mc_scoped_chown_script /models 755)" >/dev/null 2>&1 ||

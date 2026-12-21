@@ -98,6 +98,19 @@ _CASES = [
         _ratchet_argv,
         ("_file_writes",),
     ),
+    _Case(
+        "check_plan_coverage.py",
+        {
+            **{
+                f"backend/app/db/dirty_{i}.py": "def rows(db):\n    return db.execute('SELECT 1')\n"
+                for i in range(3)
+            },
+            "backend/tests/test_a.py": "def test_a():\n    assert 1\n",
+            "backend/tests/test_b.py": "import app_plan\n",
+        },
+        _ratchet_argv,
+        ("_layer_sites", "_plan_test_refs"),
+    ),
 ]
 
 

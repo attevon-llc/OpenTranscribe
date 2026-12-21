@@ -204,25 +204,36 @@ def _parse(source: str, rel: str) -> ast.Module:
         raise bl.ScanError(msg) from exc
 
 
+def _layer_sites(job: tuple[str, str]) -> list[str]:
+    """SQL sites of one ``(root, layer module)``. Module level, so a pool worker can run it."""
+    root, rel = job
+    source = _read(Path(root), rel)
+    return sites_of(source, rel, _parse(source, rel))
+
+
+def _plan_test_refs(job: tuple[str, str]) -> set[str]:
+    """What one ``(root, test file)`` names, empty unless it is a plan test."""
+    root, rel = job
+    source = _read(Path(root), rel)
+    if _PLAN_HELPER not in source:
+        return set()
+    tree = _parse(source, rel)
+    origins = _ast_scan.import_origins(
+        tree, module_name(rel), is_package=rel.endswith('/__init__.py')
+    )
+    return _references(tree, origins) if _is_plan_test(origins) else set()
+
+
 def scan(root: Path) -> dict[str, int]:
     """``{path: uncovered public SQL sites}`` for every layer module with at least one."""
-    sites: dict[str, list[str]] = {}
-    refs: set[str] = set()
     app_files = _ast_scan.python_files(root, _APP)
-    for rel in app_files:
-        if is_layer(rel):
-            source = _read(root, rel)
-            sites[rel] = sites_of(source, rel, _parse(source, rel))
-    for rel in _ast_scan.python_files(root, _TESTS):
-        source = _read(root, rel)
-        if _PLAN_HELPER not in source:
-            continue
-        tree = _parse(source, rel)
-        origins = _ast_scan.import_origins(
-            tree, module_name(rel), is_package=rel.endswith('/__init__.py')
-        )
-        if _is_plan_test(origins):
-            refs |= _references(tree, origins)
+    layer = [rel for rel in app_files if is_layer(rel)]
+    layer_sites = _ast_scan.map_files(_layer_sites, [(str(root), rel) for rel in layer])
+    sites = dict(zip(layer, layer_sites, strict=True))
+    tests = _ast_scan.python_files(root, _TESTS)
+    refs: set[str] = set()
+    for found_refs in _ast_scan.map_files(_plan_test_refs, [(str(root), rel) for rel in tests]):
+        refs |= found_refs
     reexports = _Reexports(root, {module_name(r): r for r in app_files})
     named = {_resolve(r, reexports) for r in refs}
     found: dict[str, int] = {}

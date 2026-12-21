@@ -36,7 +36,7 @@ spec:
             - name: DB_MAX_OVERFLOW
               value: "0"
             {{- include "opentranscribe.extraSecretEnv" . | nindent 12 }}
-          {{- include "opentranscribe.probes" (dict "start" 40 "period" 30 "timeout" 10 "retries" 3 "handler" (dict "exec" (dict "command" (list "python3" "-c" "import glob,os,time,sys; files=glob.glob(\"/tmp/celerybeat-schedule*\"); sys.exit(1 if not files else (0 if time.time()-max(os.path.getmtime(f) for f in files)<300 else 1))")))) | nindent 10 }}
+          {{- include "opentranscribe.probes" (dict "start" 120 "period" 30 "timeout" 10 "retries" 3 "handler" (dict "exec" (dict "command" (list "python3" "-c" "import glob,os,time,sys; files=glob.glob(\"/tmp/celerybeat-schedule*\"); sys.exit(1 if not files else (0 if time.time()-max(os.path.getmtime(f) for f in files)<300 else 1))")))) | nindent 10 }}
           securityContext:
             {{- include "opentranscribe.containerSecurity" (dict "readOnly" true) | nindent 12 }}
           {{- with index .Values.resources "beat" }}

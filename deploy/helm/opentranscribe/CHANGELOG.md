@@ -13,6 +13,10 @@ application version is `appVersion` in `Chart.yaml`.
   marker and appends the licence record, as a `--fresh` compose stack does; nothing is copied. It
   fails, naming them, when a set of `engine.models.requiredSets` is missing or no set is verified.
   `engine.models.linkShared=false` turns it off.
+- Every backend-image process (beat, internal-rpc, Flower and the download, cloud-asr, NLP and
+  redaction workers) gets a 120 s startup budget, as the GPU and CPU workers already had. A compose
+  `start_period` only delays the unhealthy mark, but a failed startup probe kills the container, so
+  the old 20 to 60 s budgets could restart a slow boot in a loop.
 
 ### Security
 

@@ -756,6 +756,18 @@ migrate_install_layout() {
     if [ -n "$previous" ] && [ -f "$previous" ]; then mv -f "$previous" "$backup/release-manifest.txt"; fi
     echo -e "${GREEN}✓ Install layout updated; volumes and .env untouched${NC}"
 }
+
+# Seconds postgres gets to finish its shutdown checkpoint: its stop_grace_period in docker-compose.yml.
+OT_STOP_GRACE_DB=120
+
+# ot_stop_database CHAIN -- stop postgres with that grace before a `down`. A container created before
+# the base file declared it keeps Docker's 10 s, and `down` and a recreate use the container's value,
+# not the file's; a SIGKILL mid-checkpoint costs the next start a full crash recovery.
+ot_stop_database() {
+    local -a chain
+    read -r -a chain <<<"$1"
+    docker compose "${chain[@]}" stop -t "$OT_STOP_GRACE_DB" postgres 2>/dev/null || true
+}
 # --- END layout-migration ---
 
 # The manifest an update-full replaced, left for the downloaded manager (`update-full --continue`)
@@ -773,6 +785,7 @@ layout_stop_stack() {
     read -r -a compose_chain <<<"$compose_files"
     ensure_engine_secret
     ot_drain_gpu_workers "$compose_files"
+    ot_stop_database "$compose_files"
     docker compose "${compose_chain[@]}" down --remove-orphans
 }
 
@@ -1359,6 +1372,7 @@ compose_down_for_upgrade() {
     # Drain CUDA-holding workers before `down` reaches them (issue #782) -- the upgrade
     # path this function exists for is exactly the case named in that issue.
     ot_drain_gpu_workers "$compose_files"
+    ot_stop_database "$compose_files"
 
     if docker compose "${compose_chain[@]}" down; then
         return 0
@@ -1683,6 +1697,7 @@ cmd_stop() {
     compose_files=$(get_compose_files)
     read -r -a compose_chain <<<"$compose_files"
     ot_drain_gpu_workers "$compose_files"
+    ot_stop_database "$compose_files"
     docker compose "${compose_chain[@]}" down
     echo -e "${GREEN}✅ OpenTranscribe stopped${NC}"
 }
@@ -1699,6 +1714,7 @@ cmd_restart() {
     compose_files=$(get_compose_files)
     read -r -a compose_chain <<<"$compose_files"
     ot_drain_gpu_workers "$compose_files"
+    ot_stop_database "$compose_files"
     docker compose "${compose_chain[@]}" down
     up_wait_and_tidy "$compose_files" || exit 1
     echo -e "${GREEN}✅ OpenTranscribe restarted!${NC}"

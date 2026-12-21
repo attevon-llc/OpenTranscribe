@@ -30,7 +30,7 @@ def engine_dir(tmp_path, monkeypatch):
     target = tmp_path / "engine"
     monkeypatch.setenv("ENGINE_SHARED_VOLUME_PATH", str(target))
     monkeypatch.setattr(
-        scratch_paths, "ENGINE_SHARED_VOLUME_DEFAULT", str(tmp_path / "no-such-default")
+        scratch_paths, "ENGINE_SHARED_VOLUME_DEFAULT", str(tmp_path / "no-such-mount" / "engine")
     )
     monkeypatch.delenv("ENGINE_SHARED_VOLUME_ENABLED", raising=False)
     monkeypatch.delenv("PIPELINE_SCRATCH_SHARED", raising=False)

@@ -24,6 +24,8 @@ spec:
       {{- include "opentranscribe.podAnnotations" . | nindent 6 }}
     spec:
       {{- include "opentranscribe.podCommon" (dict "root" . "placement" true) | nindent 6 }}
+      # Time for the shutdown checkpoint before SIGKILL (default 30 s), as compose's stop_grace_period.
+      terminationGracePeriodSeconds: 120
       securityContext:
         {{- include "opentranscribe.podSecurity" (dict "user" 70 "group" 70 "fsGroup" 70) | nindent 8 }}
       containers:
@@ -45,7 +47,7 @@ spec:
             {{- include "opentranscribe.secretEnv" (dict "root" . "name" "POSTGRES_DB" "key" "POSTGRES_DB") | nindent 12 }}
             - name: PGDATA
               value: /var/lib/postgresql/data/pgdata
-          {{- include "opentranscribe.probes" (dict "start" 60 "period" 5 "timeout" 5 "retries" 10 "handler" (dict "exec" (dict "command" (list "sh" "-c" "pg_isready -U \"$POSTGRES_USER\"")))) | nindent 10 }}
+          {{- include "opentranscribe.probes" (dict "start" 600 "period" 5 "timeout" 5 "retries" 10 "handler" (dict "exec" (dict "command" (list "sh" "-c" "pg_isready -U \"$POSTGRES_USER\"")))) | nindent 10 }}
           securityContext:
             {{- include "opentranscribe.containerSecurity" (dict "readOnly" true) | nindent 12 }}
           {{- with index .Values.resources "postgres" }}

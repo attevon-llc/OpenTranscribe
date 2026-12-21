@@ -731,6 +731,18 @@ def test_a_cold_run_provisions_every_set_and_its_evidence_is_a_clean_pass_modulo
     assert "models export-whisper whisper-tiny" not in calls
 
 
+def test_a_cold_run_on_a_gpu_host_never_touches_the_card(tmp_path: Path) -> None:
+    """Scenario D is CPU only, but the download's tuning step asks only for ``nvidia-smi``."""
+    smi = tmp_path / "fakebin" / "nvidia-smi"
+    smi.parent.mkdir()
+    smi.write_text("#!/bin/bash\nexit 0\n")
+    smi.chmod(0o755)
+    rc, _, out = _run_scenario(tmp_path)
+    assert rc == 3, out
+    calls = (tmp_path / "docker.log").read_text().splitlines()
+    assert not [c for c in calls if c.startswith("models tune")], calls
+
+
 def test_an_optional_set_the_run_was_asked_for_is_provisioned_and_checked(tmp_path: Path) -> None:
     rc, root, out = _run_scenario(tmp_path, OT_ENGINE_OPTIONAL_SETS="whisper-tiny-native")
     assert rc == 3, out

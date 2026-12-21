@@ -4111,6 +4111,7 @@ backend/tests/unit/tooling/test_offline_build_model_cache_source.py	keep	keep	-	
 backend/tests/unit/tooling/test_offline_install_parallel_load.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_offline_install_permissions.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_offline_package_images.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_offline_package_streaming_models.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_offline_rehearsal_inputs.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_offline_scenario_selftest.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_opentr_help_snapshot.py	keep	keep	-	-	-	keep	-
@@ -4161,6 +4162,7 @@ backend/tests/unit/tooling/test_release_from_tree_version_probe.py	keep	keep	-	-
 backend/tests/unit/tooling/test_release_lite_pins_image_tag.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_raw_mirror.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_rehearse_verdict_ledger.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_release_scenarios_source_what_they_call.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_test_shard_guards.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_test_shard_runners.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_test_shards.py	keep	keep	-	-	-	keep	-

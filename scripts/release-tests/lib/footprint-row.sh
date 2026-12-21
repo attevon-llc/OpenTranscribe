@@ -95,7 +95,8 @@ fpr_assert_docs() {
         as_record FAIL "docs service matches footprint $name" "no docs replica count for it in deploy/footprints.tsv"
         return 0
     fi
-    running="$(docker inspect "$(sc_container docs)" --format '{{.Config.Image}}' 2>/dev/null || echo "<not running>")"
+    # A failed inspect still writes an empty line to stdout, so the fallback replaces the output.
+    running="$(docker inspect "$(sc_container docs)" --format '{{.Config.Image}}' 2>/dev/null)" || running="<not running>"
     if [ "$replicas" -eq 0 ]; then
         as_assert_eq "no docs container runs (footprint $name sets docs=0)" "<not running>" "$running"
         return 0

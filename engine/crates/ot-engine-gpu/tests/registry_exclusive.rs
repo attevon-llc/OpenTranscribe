@@ -5,7 +5,7 @@
 #[expect(dead_code, reason = "helpers of the registry tests")]
 mod common;
 
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError};
 
 use common::{SECOND, World};
 use ot_engine_core::Class;
@@ -35,7 +35,7 @@ fn member(w: &World, name: &'static str, weights_mib: u64) {
             Class::Interactive,
             GROUP,
         )
-        .unwrap();
+        .unwrap_or_else(|e| unreachable!("{e}"));
 }
 
 struct Sized {
@@ -54,13 +54,16 @@ impl ModelLoader for Sized {
     }
     fn load(&self, _weights: &Lease) -> Result<Arc<dyn LoadedModel>, LoadError> {
         self.clock.advance(SECOND);
-        self.log.lock().unwrap().push(format!("load {}", self.name));
+        self.log
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(format!("load {}", self.name));
         Ok(Arc::new(common::FakeModel))
     }
     fn unload(&self, _model: Arc<dyn LoadedModel>) {
         self.log
             .lock()
-            .unwrap()
+            .unwrap_or_else(PoisonError::into_inner)
             .push(format!("unload {}", self.name));
     }
 }

@@ -177,7 +177,7 @@ def test_a_step_that_prints_to_stdout_does_not_corrupt_the_shard_verdict(tmp_pat
     assert proc.returncode == 0, proc.stderr
     assert "unbound variable" not in proc.stderr
     steps = (root / ".release/v9.9.9/shards/s1/steps").read_text().split("\n")
-    assert [ln for ln in steps if ln] == ["wizard 0", "backend-all 0", "e2e-p1-visual 0"]
+    assert [ln for ln in steps if ln] == ["wizard 0", "e2e-p1-visual 0", "backend-all 0"]
     assert "project=otfresh" in (root / ".release/v9.9.9/shards/s1/shard.log").read_text()
 
 
@@ -256,3 +256,72 @@ def test_shards_without_slots_or_with_an_odd_count_are_a_precondition(
     proc, calls, _ = run_stage(tmp_path, env)
     assert proc.returncode == 3 and why in proc.stderr
     assert not _starts(calls)
+
+
+def _span_kinds(line: str) -> set[str]:
+    """What a stub call does to the host: drives a browser, churns its network, or both."""
+    name, args = line.split(" ", 1)[0], line.split(" | ", 1)[0]
+    kinds: set[str] = set()
+    if name in ("run-e2e-first-run.sh", "run-auth-e2e.sh") or (
+        name == "run-dev-tests.sh" and "--e2e-only" in args
+    ):
+        kinds.add("browser")
+    if name == "run-auth-e2e.sh" or (name == "run-dev-tests.sh" and "--backend-only" in args):
+        kinds.add("churn")
+    if name == "opentr.sh" and (" start " in f" {args} " or "fresh-destroy" in args):
+        kinds.add("churn")
+    return kinds
+
+
+@pytest.mark.parametrize(
+    "shards", [FOUR, {"OT_TEST_SHARDS": "2", "OT_TEST_SHARD_CARDS": CARDS_TWO}]
+)
+def test_no_browser_step_overlaps_a_step_that_churns_the_host_network(
+    tmp_path: Path, shards: dict[str, str]
+) -> None:
+    """2026-12-21: shard 2's e2e ran while shard 1's backend gate started containers and networks.
+
+    Chromium aborted requests with net::ERR_NETWORK_CHANGED and three browser tests failed. Every
+    stub call here lasts 0.4 s, so any two the stage lets run at once overlap in the span log.
+    """
+    spans_log = tmp_path / "spans.log"
+    proc, calls, _ = run_stage(tmp_path, {**shards, "SPANS_LOG": str(spans_log)})
+    assert proc.returncode == 0, proc.stderr
+    spans = []
+    for line in spans_log.read_text().splitlines():
+        start, end, call = line.split(" ", 2)
+        spans.append((float(start), float(end), call, _span_kinds(call)))
+    browsers = [s for s in spans if "browser" in s[3]]
+    churns = [s for s in spans if "churn" in s[3]]
+    assert browsers and churns, spans
+    assert len(spans) == len([c for c in calls if _span_kinds(c)]), "every step logged its span"
+    clashes = [
+        (b[2], c[2]) for b in browsers for c in churns if b is not c and b[0] < c[1] and c[0] < b[1]
+    ]
+    assert not clashes, clashes
+
+
+def test_a_shard_that_dies_before_a_barrier_does_not_hold_the_others(tmp_path: Path) -> None:
+    """Shard 4 cannot start; shards 1-3 pass every barrier on its exit marker and run every step."""
+    env = {k: v for k, v in FOUR.items() if k != "STUB_GPUS"}
+    proc, calls, root = run_stage(tmp_path, {**env, "OT_TEST_SHARD_BARRIER_TIMEOUT": "60"})
+    assert proc.returncode == 3, proc.stderr
+    assert "timed out" not in proc.stderr
+    for i, steps in ((1, ["wizard 0", "backend-all 0"]), (3, ["e2e-p1-visual 0"])):
+        text = (root / f".release/v9.9.9/shards/s{i}/steps").read_text()
+        assert text.split() == " ".join(steps).split(), (i, text)
+
+
+def test_a_barrier_that_times_out_is_a_recorded_failure(tmp_path: Path) -> None:
+    """A shard stuck past the barrier bound fails the stage; it is never a silent pass or skip."""
+    env = {
+        "OT_TEST_SHARDS": "2",
+        "OT_TEST_SHARD_CARDS": CARDS_TWO,
+        "OT_TEST_SHARD_BARRIER_TIMEOUT": "1",
+        "SPANS_LOG": str(tmp_path / "spans.log"),
+        "STUB_SPAN_S": "3",
+    }
+    proc, _, root = run_stage(tmp_path, env)
+    assert proc.returncode == 1, proc.stderr
+    assert "integration-gate" in proc.stderr and "barrier-browser" in proc.stderr
+    assert "barrier-browser 1" in (root / ".release/v9.9.9/shards/s2/steps").read_text()

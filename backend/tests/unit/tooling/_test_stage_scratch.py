@@ -40,6 +40,19 @@ _LOG_LINE = (
     + '" >>"$CALLS_LOG"'
 )
 
+# With SPANS_LOG set, a stub also appends `<start> <end> <its call line>` when it ends, and every
+# call but a `--print-overlay-flags` probe lasts STUB_SPAN_S seconds: wide enough that two steps
+# the stage lets run at once are seen overlapping.
+_SPAN_START = (
+    'span_start="$(date +%s.%N)"; [[ -n "${SPANS_LOG:-}" ]] && sleep "${STUB_SPAN_S:-0.4}"'
+)
+_SPAN_END = (
+    '[[ -n "${SPANS_LOG:-}" ]] && printf "%s %s %s %s |%s\\n" "$span_start" "$(date +%s.%N)" '
+    '"$(basename "$0")" "$*" "'
+    + "".join(f" {v}=${{{v}:-}}" for v in LOGGED_ENV)
+    + '" >>"$SPANS_LOG"'
+)
+
 # run-dev-tests.sh: answers --print-overlay-flags, exits $STUB_RC_<slice> and, for a split slice,
 # writes the shard manifests and junit the shard verdict reads (STUB_OVERLAP plants a duplicate).
 _RUN_DEV_TESTS = (
@@ -47,6 +60,8 @@ _RUN_DEV_TESTS = (
 for a in "$@"; do [[ "$a" == --print-overlay-flags ]] && { echo "--with-mock-llm --with-mock-asr"; exit 0; }; done
 """
     + _LOG_LINE
+    + "\n"
+    + _SPAN_START
     + """
 [[ -n "${STUB_NOISE:-}" ]] && echo "stack-target: project=otfresh-rel-9-9-9 source=project 1 2"
 ids=(t1 t2 t3 t4)
@@ -62,11 +77,14 @@ if [[ -n "${E2E_SPLIT:-}" ]]; then
     printf '<testsuites><testsuite skipped="%s" tests="2"/></testsuites>' "${STUB_SKIPPED:-0}" \\
         >"$OT_ARTIFACTS_DIR/e2e/e2e-phase1.xml"
 fi
+"""
+    + _SPAN_END
+    + """
 exit "${STUB_RC:-0}"
 """
 )
 
-_PLAIN = "#!/bin/bash\n" + _LOG_LINE + "\nexit 0\n"
+_PLAIN = "#!/bin/bash\n" + _LOG_LINE + "\n" + _SPAN_START + "\n" + _SPAN_END + "\nexit 0\n"
 
 _STACK_TARGET = """
 st_target() { ST_PROJECT="otfresh-$2"; }
@@ -133,6 +151,7 @@ def scratch_stage(tmp_path: Path, stage_text: str | None = None) -> Path:
         "fresh-stack-claim.sh",
         "gpu-slots.sh",
         "gpu_slots.py",
+        "host_churn.py",
         "port-blocks.sh",
         "port_blocks.py",
     ):

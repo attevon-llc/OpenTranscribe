@@ -184,6 +184,21 @@ fi
 
 # ===== platform and GPU detection =====
 
+# Windows installs go through WSL 2, where `uname -s` says Linux. Git Bash, MSYS2 and Cygwin run
+# bash on Windows itself, where this installer's file modes and Docker mounts do not hold.
+require_wsl_on_windows() {
+    case "$(uname -s)" in
+        MINGW* | MSYS* | CYGWIN*)
+            {
+                echo -e "${RED}❌ On Windows, use WSL 2: run this installer inside a WSL 2 Linux terminal (Ubuntu, for example),${NC}"
+                echo -e "${RED}   not in Git Bash, MSYS2 or Cygwin. Nothing was changed.${NC}"
+                echo "   https://docs.opentranscribe.app/docs/installation/gpu-setup#windows-wsl2-installation"
+            } >&2
+            exit 1
+            ;;
+    esac
+}
+
 # cpu_forced: the one answer to "did the operator choose CPU-only", whether by --cpu, by
 # OPENTRANSCRIBE_FORCE_CPU, or because --lite implies it. Detection, the summary and the
 # announcements all ask this instead of comparing FORCE_CPU themselves.
@@ -205,10 +220,6 @@ detect_platform() {
         "darwin")
             DETECTED_PLATFORM="macos"
             echo "✓ Detected: macOS ($ARCH)"
-            ;;
-        "mingw"* | "msys"* | "cygwin"*)
-            DETECTED_PLATFORM="windows"
-            echo "✓ Detected: Windows ($ARCH)"
             ;;
         *)
             echo "⚠️  Unknown platform: $DETECTED_PLATFORM ($ARCH)"
@@ -2920,6 +2931,8 @@ enable_unattended_without_tty() {
 
 main() {
     parse_installer_args "$@"
+
+    require_wsl_on_windows
 
     # Decide WHAT to install before downloading anything.
     resolve_install_ref

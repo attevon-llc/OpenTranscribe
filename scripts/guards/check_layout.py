@@ -140,7 +140,7 @@ FRONTEND_SEAM_MODULES = {
 }
 #: L2 rule 2: files SvelteKit and the test set-up read from the top of ``src/``.
 FRONTEND_SRC_FILES = frozenset(
-    {'app.html', 'hooks.client.ts', 'test-setup.ts', 'test-network-guard.ts', *GUIDES}
+    {'app.html', 'env.ts', 'hooks.client.ts', 'test-setup.ts', 'test-network-guard.ts', *GUIDES}
 )
 FRONTEND_SRC_DIRS = frozenset(
     {

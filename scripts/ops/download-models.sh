@@ -9,6 +9,7 @@
 #        ./scripts/ops/download-models.sh --describe-int8 <model>
 #        ./scripts/ops/download-models.sh --no-streaming-models [model_cache_dir]
 #        ./scripts/ops/download-models.sh --describe-streaming
+#        ./scripts/ops/download-models.sh --streaming-off-reason
 #
 # Options:
 #   --int8 <models>          also write the INT8 copy of these Whisper models (engine ids, comma
@@ -19,6 +20,8 @@
 #   --no-streaming-models    do not install the NVIDIA streaming models for live transcription;
 #                            same as OT_ENGINE_STREAMING_MODELS=false
 #   --describe-streaming     print their licences, links, download and disk sizes and exit
+#   --streaming-off-reason   print why this deployment would not opt them in (nothing: it would) and
+#                            exit; the offline package builder asks this
 #
 # What it provisions, and nothing else (the Rust engine is the only processing path; there is no
 # Python speech or ML model to fetch):
@@ -71,6 +74,7 @@ usage() { sed -n '/^# Usage:/,/^# neural model is downloaded\./p' "${BASH_SOURCE
 
 DESCRIBE_INT8=""
 DESCRIBE_STREAMING=""
+STREAMING_OFF_REASON=""
 while [ $# -gt 0 ]; do
     case "$1" in
         -h | --help)
@@ -90,6 +94,10 @@ while [ $# -gt 0 ]; do
             ;;
         --describe-streaming)
             DESCRIBE_STREAMING=true
+            shift
+            ;;
+        --streaming-off-reason)
+            STREAMING_OFF_REASON=true
             shift
             ;;
         -*)
@@ -561,6 +569,10 @@ if [ -n "$DESCRIBE_INT8" ]; then
 fi
 if [ -n "$DESCRIBE_STREAMING" ]; then
     describe_streaming_models
+    exit 0
+fi
+if [ -n "$STREAMING_OFF_REASON" ]; then
+    streaming_off_reason
     exit 0
 fi
 main

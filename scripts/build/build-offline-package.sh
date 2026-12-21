@@ -103,29 +103,13 @@ preflight_checks() {
 # IMAGE EXTRACTION
 #######################
 
-extract_infrastructure_images() {
-    local compose_file="docker-compose.yml"
-
-    if [ ! -f "$compose_file" ]; then
-        print_error "docker-compose.yml not found!"
-        exit 1
-    fi
-
-    # Extract infrastructure service images (postgres, redis, minio, opensearch)
-    # These are the same in both dev and production
-    grep -E "^\s*image:\s*" "$compose_file" |
-        sed -E 's/^\s*image:\s*//; s/\s*$//' |
-        grep -v "^#" |
-        sort -u
-}
-
 extract_docker_images() {
     print_header "Extracting Docker Images from Configuration"
 
     print_info "Source: docker-compose.yml (single source of truth)"
 
     # Get infrastructure images from main docker-compose.yml
-    mapfile -t INFRASTRUCTURE_IMAGES < <(extract_infrastructure_images)
+    mapfile -t INFRASTRUCTURE_IMAGES < <(offline_infrastructure_images docker-compose.yml)
 
     # Add production application images (these use 'build:' in dev, pre-built images in prod)
     #

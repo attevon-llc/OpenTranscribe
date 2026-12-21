@@ -24,6 +24,22 @@ create_checksums() {
 # IMAGE HANDLING
 #######################
 
+# offline_infrastructure_images [COMPOSE_FILE] -- the literal `image:` references of the base compose
+#   file (default docker-compose.yml), one per line. A line that interpolates a variable, such as the
+#   engine's `${OT_ENGINE_IMAGE:-opentranscribe-engine:dev}`, names no image until compose resolves it,
+#   so it is skipped: the application images come from each packager's APPLICATION_IMAGES.
+offline_infrastructure_images() {
+    local compose_file="${1:-docker-compose.yml}"
+    if [ ! -f "$compose_file" ]; then
+        print_error "$compose_file not found!"
+        exit 1
+    fi
+    awk '/^[[:space:]]*image:/ {
+        sub(/^[[:space:]]*image:[[:space:]]*/, ""); sub(/[[:space:]]+$/, ""); gsub(/["\047]/, "")
+        if ($0 != "" && $0 !~ /^#/ && index($0, "$") == 0) print
+    }' "$compose_file" | sort -u
+}
+
 pull_and_save_images() {
     print_header "Pulling and Saving Docker Images"
 

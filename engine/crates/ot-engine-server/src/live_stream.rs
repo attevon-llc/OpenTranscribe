@@ -15,8 +15,9 @@
 //! weights leased from the card's VRAM governor like every other model's. With
 //! `live.streaming.residency = "lazy"` it loads when a session's first audio needs it and is given
 //! back once no session holds it and it has been idle (the card's idle reaper, or another model
-//! needing the room). With `"pinned"` the default lookahead's model loads at start and stays, so a
-//! first session never waits for the load; other lookaheads stay lazy.
+//! needing the room). With `"pinned"` the default set's model at the default lookahead loads at
+//! start and stays, so a first session never waits for the load; other lookaheads and the other
+//! set stay lazy.
 //!
 //! Docs: <https://docs.rs/scriptrs/0.5.1/scriptrs/struct.StreamingModel.html>,
 //! <https://docs.rs/scriptrs/0.5.1/scriptrs/struct.StreamingConfig.html>.
@@ -68,7 +69,8 @@ pub struct StreamingSettings {
     /// Device bytes the weights are leased for while the model is loaded.
     pub weights_bytes: u64,
     /// `Pinned`: the model loads when it is registered and is never evicted. Only the default
-    /// lookahead is pinned (`for_lookahead`); the others a session may ask for stay lazy.
+    /// set (`served_all`) at its default lookahead is pinned (`for_lookahead`); the others a
+    /// session may ask for stay lazy.
     pub residency: Residency,
 }
 
@@ -198,11 +200,19 @@ pub(crate) fn served_all(cfg: &EngineConfig) -> Result<Vec<StreamingSettings>, S
             .iter()
             .find(|c| c.name == "model.safetensors")
             .map_or(configured.weights_bytes, |c| c.size.div_ceil(MIB) * MIB);
+        // Only the set the engine runs by default, the first served, keeps the configured pin:
+        // each set is its own copy of the weights and the budget commits one.
+        let residency = if found.is_empty() {
+            configured.residency
+        } else {
+            Residency::Lazy
+        };
         found.push(StreamingSettings {
             set,
             dir,
             lookahead: nearest_lookahead(set, configured.lookahead),
             weights_bytes,
+            residency,
             ..configured.clone()
         });
     }
@@ -502,6 +512,27 @@ mod tests {
         let one = tempfile::tempdir().unwrap();
         provision(one.path(), LiveStreamingSet::NemotronEn);
         assert_eq!(served_all(&config_under(one.path())).unwrap().len(), 1);
+    }
+
+    /// `live.streaming.residency = "pinned"` pins the set the engine runs by default, the first
+    /// served, and no other: each set is its own copy of the weights and the budget commits one.
+    #[test]
+    fn with_both_sets_installed_only_the_default_set_is_pinned() {
+        let root = tempfile::tempdir().unwrap();
+        provision(root.path(), LiveStreamingSet::NemotronEn);
+        provision(root.path(), LiveStreamingSet::Nemotron35);
+        let mut cfg = config_under(root.path());
+        cfg.live.streaming.residency = ot_engine_config::Residency::Pinned;
+        let all = served_all(&cfg).unwrap();
+        let pinned: Vec<(LiveStreamingSet, Residency)> =
+            all.iter().map(|s| (s.set, s.residency)).collect();
+        assert_eq!(
+            pinned,
+            [
+                (LiveStreamingSet::NemotronEn, Residency::Pinned),
+                (LiveStreamingSet::Nemotron35, Residency::Lazy),
+            ]
+        );
     }
 
     /// The set named by the environment alone (the table's `dir` still the English one's) is found

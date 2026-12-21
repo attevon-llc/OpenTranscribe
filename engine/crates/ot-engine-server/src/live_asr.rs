@@ -201,13 +201,15 @@ fn streaming(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAs
     };
     // Every installed set, the configured one (English by default) first: a session runs on the
     // first that serves its language. None installed yet still mounts the kind, with no room (no
-    // slot offered) until the model library installs one.
-    let mut engines = Vec::new();
-    for settings in live_stream::served_all(cfg).unwrap_or_default() {
-        engines.push((settings.set, build(settings.set)?));
-    }
-    Ok(Arc::new(live_stream::StreamingSets::new(
-        engines,
+    // slot offered) until the model library installs one; a set that does not start (a pinned
+    // model that did not load) is left out and the others still serve.
+    let sets = live_stream::served_all(cfg)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|s| s.set)
+        .collect();
+    Ok(Arc::new(live_stream::StreamingSets::start(
+        sets,
         Box::new(build),
     )))
 }

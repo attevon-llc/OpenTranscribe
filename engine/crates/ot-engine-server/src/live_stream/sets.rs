@@ -50,6 +50,29 @@ impl StreamingSets {
         }))
     }
 
+    /// The engines of `sets`, the default first, built by `make`, which also builds a set
+    /// installed later. A set whose engine does not start is left out, with the reason in the log.
+    #[cfg_attr(
+        not(any(test, feature = "parakeet")),
+        expect(
+            dead_code,
+            reason = "only the streaming (scriptrs) build makes the sets"
+        )
+    )]
+    pub(crate) fn start(sets: Vec<LiveStreamingSet>, make: MakeSet) -> Self {
+        let mut engines = Vec::new();
+        for set in sets {
+            // One set that does not start (its pinned model did not load) leaves the others serving.
+            match make(set) {
+                Ok(engine) => engines.push((set, engine)),
+                Err(e) => {
+                    tracing::error!(set = set.name(), error = %e, "a streaming model set is not served");
+                }
+            }
+        }
+        Self::new(engines, make)
+    }
+
     fn engines(&self) -> Vec<(LiveStreamingSet, Arc<dyn LiveAsr>)> {
         self.0
             .engines
@@ -358,5 +381,15 @@ mod tests {
             "only the multilingual set runs 3"
         );
         assert!(!sets.has_room_for(&ask("ja", None)), "no set serves it");
+    }
+
+    /// A set whose engine does not start (a pinned model that did not load) is left out with the
+    /// reason in the log; the other set still serves, so one failed load does not turn streaming
+    /// off.
+    #[test]
+    fn a_set_that_does_not_start_leaves_the_other_serving() {
+        let sets = StreamingSets::start(vec![NemotronEn, Nemotron35], make());
+        assert_eq!(sets.sets(), [Nemotron35]);
+        assert!(sets.serves("de"));
     }
 }

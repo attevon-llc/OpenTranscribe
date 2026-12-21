@@ -302,7 +302,7 @@ uv_overlay_uncovered() {
         printf '%s\n' "$services"
         return 0
     }
-    covered="$(sed -n 's/^  \([^ :]*\):$/\1/p' "$1/.variant-overlay.yml" 2>/dev/null | sort)"
+    covered="$(sed -n 's/^  \([^ :]*\):$/\1/p' "$1/.variant-overlay.yml" 2>/dev/null | sort)" || covered=""
     comm -23 <(printf '%s\n' "$services") <(printf '%s\n' "$covered")
 }
 

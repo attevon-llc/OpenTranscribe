@@ -36,6 +36,9 @@ case "$1 $2" in
             python3 -c 'import json,sys; print("\n".join(json.load(open(sys.argv[1]))["services"]))' \
                 "$FAKE_COMPOSE_JSON"
         fi ;;
+    "exec -e" | "exec "*)
+        [[ " $* " == *" psql "* ]] && printf '%s\n' "${FAKE_PSQL_ROWS:-}"
+        exit 0 ;;
     "run --rm")
         # The live-data marker probe: no marker (1) unless FAKE_MARKER_RC says otherwise.
         [[ " $* " == *"/.opentranscribe-live-data "* ]] && exit "${FAKE_MARKER_RC:-1}"
@@ -69,6 +72,7 @@ gr_assert_not_repo_cwd() {{ :; }}
 gr_assert_target_is_test_database() {{ :; }}
 ac_wait_for_health() {{ :; }}
 source "{lib}/guardrails-stock-volumes.sh"
+RB_MEDIA_ROWS_SQL="SELECT id, filename, status FROM media_file ORDER BY id;"
 source "{lib}/upgrade-variants.sh"
 """
 

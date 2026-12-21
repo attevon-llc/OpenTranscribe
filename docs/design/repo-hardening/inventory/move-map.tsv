@@ -837,6 +837,7 @@ scripts/release-tests/lib/install-source.sh	keep	keep	-	-	-	keep	-	confirmed (ol
 scripts/release-tests/lib/main-checkout.sh	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/release-tests/lib/model-cache.sh	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/release-tests/lib/model-mirror.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+scripts/release-tests/lib/offline-db-read.sh	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/release-tests/lib/os-probe.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/release-tests/lib/parse-chat-sse.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/release-tests/lib/protected-paths.sh	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)

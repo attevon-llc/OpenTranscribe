@@ -56,9 +56,10 @@ class EngineJobInputs:
     family: str
     #: Engine model id inside the family; empty = the family's default.
     model: str = ""
-    #: The deployment's chosen model name even when ``model`` is empty (family ``auto``): which
-    #: Whisper the engine runs for a translation, since it never reroutes between Whisper models.
-    deployment_model: str = ""
+    #: Engine id of the Whisper a job that names no ``model`` runs whenever the engine routes it
+    #: to Whisper (family ``auto`` or ``parakeet``): the deployment's chosen size
+    #: (``AsrOptions.whisper_model``). Empty = the engine's slot model.
+    whisper_model: str = ""
     #: ``False`` when the user named the model: the engine then fails instead of rerouting.
     allow_reroute: bool = True
     audio_stream_index: int | None = None
@@ -145,17 +146,15 @@ def build_job_request(
 
 
 def translation_available(inputs: EngineJobInputs) -> bool:
-    """Whether the Whisper the engine will run for this job can translate (the catalog's ``tasks``).
+    """Whether the model the engine will run for a translation can translate (catalog ``tasks``).
 
     A named model is judged as itself. With none named (family ``auto``), a translation runs on
-    the deployment's Whisper (``family.rs`` row 2: ``whisper_run`` refuses a model that cannot
-    translate), so the deployment's chosen model is judged when it is a Whisper one. Nothing
-    known, a Parakeet name, or a name outside the catalog is left to the engine to judge.
+    the Whisper the job names in ``whisper_model`` (``family.rs`` row 2), which the engine runs
+    and never swaps for another, so that model is judged. Nothing named, or a name outside the
+    catalog, is left to the engine to judge.
     """
-    entry = local_asr_catalog.find(inputs.model or inputs.deployment_model)
-    if entry is None or (not inputs.model and entry.family != "whisper"):
-        return True
-    return entry.supports_translation
+    entry = local_asr_catalog.find(inputs.model or inputs.whisper_model)
+    return entry is None or entry.supports_translation
 
 
 def _task(inputs: EngineJobInputs) -> pb.AsrTask:
@@ -170,7 +169,7 @@ def _task(inputs: EngineJobInputs) -> pb.AsrTask:
         return pb.ASR_TASK_TRANSLATE
     logger.warning(
         "Model %r cannot translate; transcribing job %s instead of translating to English",
-        inputs.model or inputs.deployment_model,
+        inputs.model or inputs.whisper_model,
         inputs.job_id,
     )
     return pb.ASR_TASK_TRANSCRIBE
@@ -181,6 +180,7 @@ def _asr(inputs: EngineJobInputs, snap: Mapping[str, Any]) -> pb.AsrOptions:
     asr = pb.AsrOptions(
         family=_FAMILIES[inputs.family],
         model=inputs.model,
+        whisper_model=inputs.whisper_model,
         on_unsupported=pb.ON_UNSUPPORTED_REROUTE
         if inputs.allow_reroute
         else pb.ON_UNSUPPORTED_FAIL,

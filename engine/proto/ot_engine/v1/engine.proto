@@ -339,6 +339,13 @@ message AsrOptions {
   // recognition (feature `jobs.align`). Applied when the transcript's language is listed and the
   // engine serves an alignment model for it; otherwise the recogniser's own word times stand.
   repeated string align_languages = 14;
+  // The Whisper model that runs whenever the route of a job that names no `model` settles on
+  // Whisper (family AUTO, or PARAKEET rerouted): an engine id of a Whisper model this engine
+  // serves, its slot's or an on-demand one. That model also identifies the language for the
+  // route, so the slot's model is not loaded for the job. Empty: the slot's model. A model this
+  // engine does not serve is refused with FAILED_PRECONDITION whatever `on_unsupported` says;
+  // ignored when `model` is set. Feature `jobs.asr.whisper_model`.
+  string whisper_model = 15;
 }
 
 // Voice activity detection settings. Unset optional fields take the engine's defaults.

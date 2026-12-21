@@ -1,0 +1,2 @@
+# D-062: a language-routed job names the chosen Whisper in AsrOptions.whisper_model; the test of the old deployment_model input was rewritten for it.
+backend/tests/unit/diarization/test_engine_request_builder.py::test_the_auto_family_judges_the_deployments_whisper_not_the_catalog_default	replaced by test_a_routed_job_names_its_whisper_and_judges_translation_by_it: the same three translation cases, judged by the whisper_model the request now carries (deployment_model is gone); the Parakeet-name case is gone because whisper_model only ever names a Whisper

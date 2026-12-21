@@ -26,6 +26,7 @@ fn want(asked: Asked) -> Want {
     Want {
         asked,
         model: String::new(),
+        whisper: String::new(),
         reroute: true,
         language: None,
         task: Task::Transcribe,
@@ -403,4 +404,35 @@ fn the_vocabulary_is_unapplied_only_where_the_model_cannot_boost() {
     assert!(!vocabulary_dropped(true, true));
     assert!(!vocabulary_dropped(false, true));
     assert!(vocabulary_dropped(true, false));
+}
+
+#[test]
+fn the_deployments_whisper_is_chosen_only_where_no_model_is_named() -> Res {
+    let s = set()?;
+    let named = |whisper: &str, model: &str| Want {
+        whisper: whisper.into(),
+        model: model.into(),
+        ..want(Asked::Auto)
+    };
+    // An on-demand model the engine serves (index 2 of its on-demand list) runs the Whisper leg.
+    assert_eq!(
+        whisper_choice(&named("whisper-small", ""), &s.turbo, Some(2))?,
+        Some(2)
+    );
+    // The slot's own model, no name, or a request that names its model keep the slot.
+    for w in [
+        named("whisper-large-v3-turbo", ""),
+        named("", ""),
+        named("whisper-small", "parakeet-tdt-0_6b-v3"),
+    ] {
+        assert_eq!(whisper_choice(&w, &s.turbo, Some(2))?, None, "{w:?}");
+    }
+    // A chosen model that is not served fails, even where the request allows a reroute.
+    let missing = named("whisper-medium", "");
+    assert!(missing.reroute);
+    assert!(matches!(
+        whisper_choice(&missing, &s.turbo, None),
+        Err(EngineError::FailedPrecondition(_))
+    ));
+    Ok(())
 }

@@ -346,7 +346,7 @@ class SubmitRequest(_message.Message):
     def __init__(self, job_id: _Optional[str] = ..., file_ref: _Optional[str] = ..., source: _Optional[_Union[Source, _Mapping]] = ..., audio_stream_index: _Optional[int] = ..., declared_duration_s: _Optional[float] = ..., asr: _Optional[_Union[AsrOptions, _Mapping]] = ..., diarization: _Optional[_Union[DiarizationOptions, _Mapping]] = ..., external_transcript: _Optional[_Union[ExternalTranscript, _Mapping]] = ..., assembly: _Optional[_Union[AssemblyOptions, _Mapping]] = ..., priority: _Optional[_Union[Priority, str]] = ..., fairness_key: _Optional[bytes] = ..., deadline_s: _Optional[int] = ..., required_features: _Optional[_Iterable[str]] = ..., return_waveform: _Optional[bool] = ..., catalog_profile: _Optional[_Union[CatalogProfile, str]] = ...) -> None: ...
 
 class AsrOptions(_message.Message):
-    __slots__ = ("family", "model", "on_unsupported", "language", "task", "beam", "batch_class_cap", "vad", "hotwords", "initial_prompt", "hallucination_silence_threshold", "repetition_penalty", "word_timestamps", "align_languages")
+    __slots__ = ("family", "model", "on_unsupported", "language", "task", "beam", "batch_class_cap", "vad", "hotwords", "initial_prompt", "hallucination_silence_threshold", "repetition_penalty", "word_timestamps", "align_languages", "whisper_model")
     FAMILY_FIELD_NUMBER: _ClassVar[int]
     MODEL_FIELD_NUMBER: _ClassVar[int]
     ON_UNSUPPORTED_FIELD_NUMBER: _ClassVar[int]
@@ -361,6 +361,7 @@ class AsrOptions(_message.Message):
     REPETITION_PENALTY_FIELD_NUMBER: _ClassVar[int]
     WORD_TIMESTAMPS_FIELD_NUMBER: _ClassVar[int]
     ALIGN_LANGUAGES_FIELD_NUMBER: _ClassVar[int]
+    WHISPER_MODEL_FIELD_NUMBER: _ClassVar[int]
     family: AsrFamily
     model: str
     on_unsupported: OnUnsupported
@@ -375,7 +376,8 @@ class AsrOptions(_message.Message):
     repetition_penalty: float
     word_timestamps: bool
     align_languages: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, family: _Optional[_Union[AsrFamily, str]] = ..., model: _Optional[str] = ..., on_unsupported: _Optional[_Union[OnUnsupported, str]] = ..., language: _Optional[str] = ..., task: _Optional[_Union[AsrTask, str]] = ..., beam: _Optional[int] = ..., batch_class_cap: _Optional[int] = ..., vad: _Optional[_Union[Vad, _Mapping]] = ..., hotwords: _Optional[_Iterable[str]] = ..., initial_prompt: _Optional[str] = ..., hallucination_silence_threshold: _Optional[float] = ..., repetition_penalty: _Optional[float] = ..., word_timestamps: _Optional[bool] = ..., align_languages: _Optional[_Iterable[str]] = ...) -> None: ...
+    whisper_model: str
+    def __init__(self, family: _Optional[_Union[AsrFamily, str]] = ..., model: _Optional[str] = ..., on_unsupported: _Optional[_Union[OnUnsupported, str]] = ..., language: _Optional[str] = ..., task: _Optional[_Union[AsrTask, str]] = ..., beam: _Optional[int] = ..., batch_class_cap: _Optional[int] = ..., vad: _Optional[_Union[Vad, _Mapping]] = ..., hotwords: _Optional[_Iterable[str]] = ..., initial_prompt: _Optional[str] = ..., hallucination_silence_threshold: _Optional[float] = ..., repetition_penalty: _Optional[float] = ..., word_timestamps: _Optional[bool] = ..., align_languages: _Optional[_Iterable[str]] = ..., whisper_model: _Optional[str] = ...) -> None: ...
 
 class Vad(_message.Message):
     __slots__ = ("enabled", "onset", "offset", "min_silence_ms", "min_speech_ms", "speech_pad_ms")

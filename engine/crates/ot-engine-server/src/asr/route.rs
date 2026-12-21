@@ -119,6 +119,7 @@ pub(super) fn ask(req: &pb::AsrOptions) -> Result<Ask, EngineError> {
     let want = Want {
         asked: family,
         model: req.model.clone(),
+        whisper: req.whisper_model.clone(),
         reroute,
         language: opts.language.clone(),
         task,
@@ -178,6 +179,7 @@ mod tests {
             Want {
                 asked: Asked::Whisper,
                 model: "whisper-large-v3-turbo".into(),
+                whisper: String::new(),
                 reroute: false,
                 language: None,
                 task: Task::Transcribe,

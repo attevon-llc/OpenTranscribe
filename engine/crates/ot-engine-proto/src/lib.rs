@@ -62,6 +62,9 @@ pub const FEATURES: &[&str] = &[
     "embed.windows",
     "jobs.align",
     "jobs.asr",
+    // `AsrOptions.whisper_model`: the Whisper model a job routed by language runs when the route
+    // settles on Whisper.
+    "jobs.asr.whisper_model",
     "jobs.assembly",
     "jobs.assembly.assigned",
     "jobs.catalog_profile",

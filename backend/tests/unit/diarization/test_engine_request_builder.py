@@ -158,21 +158,32 @@ def test_translation_on_a_model_that_cannot_translate_falls_back_to_transcribe(m
     assert _build(inputs).asr.task == pb.ASR_TASK_TRANSCRIBE
 
 
+ROUTED = FEATURES | {"jobs.asr.whisper_model"}
+
+
 @pytest.mark.parametrize(
-    ("deployment_model", "expected"),
+    ("whisper_model", "expected"),
     [
-        ("large-v3", pb.ASR_TASK_TRANSLATE),  # the deployment's Whisper translates
-        ("large-v3-turbo", pb.ASR_TASK_TRANSCRIBE),  # it cannot: the engine would refuse
-        ("", pb.ASR_TASK_TRANSLATE),  # nothing known: the engine routes it (family.rs row 2)
-        ("parakeet-tdt-0.6b-v3", pb.ASR_TASK_TRANSLATE),  # auto sends a translation to Whisper
+        ("whisper-large-v3", pb.ASR_TASK_TRANSLATE),  # the chosen Whisper translates
+        ("whisper-large-v3-turbo", pb.ASR_TASK_TRANSCRIBE),  # it cannot: the engine would refuse
+        ("", pb.ASR_TASK_TRANSLATE),  # none named: the engine judges its slot (family.rs row 2)
     ],
 )
-def test_the_auto_family_judges_the_deployments_whisper_not_the_catalog_default(
-    deployment_model, expected
-):
-    inputs = _inputs(snapshot=TRANSLATE, family="auto", model="", deployment_model=deployment_model)
-    assert _build(inputs).asr.task == expected
+def test_a_routed_job_names_its_whisper_and_judges_translation_by_it(whisper_model, expected):
+    inputs = _inputs(snapshot=TRANSLATE, family="auto", model="", whisper_model=whisper_model)
+    request = _build(inputs, features=ROUTED)
+    assert request.asr.whisper_model == whisper_model and request.asr.model == ""
+    assert request.asr.task == expected
     assert rb.translation_available(inputs) == (expected == pb.ASR_TASK_TRANSLATE)
+
+
+def test_the_routed_whisper_needs_its_feature_so_an_older_engine_cannot_ignore_it():
+    inputs = _inputs(family="auto", model="", whisper_model="whisper-small")
+    assert "jobs.asr.whisper_model" in _build(inputs, features=ROUTED).required_features
+    with pytest.raises(EngineFeatureMissingError, match="jobs.asr.whisper_model"):
+        _build(inputs)
+    # A job that names its model sends no routed Whisper and needs no feature for it.
+    assert "jobs.asr.whisper_model" not in _build().required_features
 
 
 def test_an_unknown_model_is_left_for_the_engine_to_judge():

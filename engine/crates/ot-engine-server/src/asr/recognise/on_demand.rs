@@ -50,6 +50,11 @@ impl WhisperModel {
     pub(crate) fn engine_id(&self) -> &str {
         &self.backend.descriptor().engine_id
     }
+
+    /// The model's own language identification.
+    pub(super) fn identifier(&self) -> &Arc<dyn LanguageIdentifier> {
+        &self.lid
+    }
 }
 
 impl Recogniser {

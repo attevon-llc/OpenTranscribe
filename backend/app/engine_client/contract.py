@@ -105,6 +105,8 @@ FIELD_FEATURES: dict[str, FeatureEntry] = {
         "jobs.asr",
     ),
     f"{_PKG}.AsrOptions.align_languages": "jobs.align",
+    # An engine that cannot see the field would run its slot's model instead of the chosen one.
+    f"{_PKG}.AsrOptions.whisper_model": "jobs.asr.whisper_model",
     **_same(
         "Vad",
         ("enabled", "onset", "offset", "min_silence_ms", "min_speech_ms", "speech_pad_ms"),

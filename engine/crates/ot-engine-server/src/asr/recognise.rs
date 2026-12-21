@@ -146,6 +146,9 @@ pub(crate) struct Accepted {
     opts: AsrOptions,
     want: Want,
     first: First,
+    /// The on-demand Whisper model the request chose for a route that settles on Whisper
+    /// (`AsrOptions.whisper_model`); `None` for the slot's.
+    whisper_on: Option<usize>,
     /// `AsrOptions.align_languages`: the languages whose words are re-timed when served.
     align_languages: Vec<String>,
     /// The VAD scan the ingest started while the recording was decoding, when it did.
@@ -354,6 +357,7 @@ impl Recogniser {
     /// against that model instead.
     pub(crate) fn accept(&self, req: &pb::AsrOptions) -> Result<Accepted, EngineError> {
         let Ask { opts, want } = route::ask(req)?;
+        let mut whisper_on = None;
         let first = match self.on_demand_index(&want.model) {
             Some(index) => {
                 let model = self.on_demand_model(index)?;
@@ -368,20 +372,25 @@ impl Recogniser {
                 )?
             }
             None => {
-                self.backend.admit()?;
+                let served = self.on_demand_index(&want.whisper);
+                whisper_on = family::whisper_choice(&want, self.descriptor(), served)?;
+                let chosen = whisper_on.map(|i| self.on_demand_model(i)).transpose()?;
+                let whisper = chosen.as_ref().map_or(&self.backend, |m| &m.backend);
+                whisper.admit()?;
                 let (parakeet, parakeet_boost) = self.parakeet_routing();
                 let parakeet: Vec<&ModelDescriptor> = parakeet.iter().collect();
                 let boost = family::Boost {
-                    whisper: self.backend.capabilities().vocabulary_boost,
+                    whisper: whisper.capabilities().vocabulary_boost,
                     parakeet: &parakeet_boost,
                 };
-                family::first(&want, self.descriptor(), &parakeet, boost)?
+                family::first(&want, whisper.descriptor(), &parakeet, boost)?
             }
         };
         Ok(Accepted {
             opts,
             want,
             first,
+            whisper_on,
             align_languages: req.align_languages.clone(),
             scan: None,
         })
@@ -420,6 +429,7 @@ impl Recogniser {
             opts,
             want,
             first,
+            whisper_on,
             scan,
             ..
         } = job;
@@ -433,7 +443,10 @@ impl Recogniser {
             opts,
             decoding,
         };
-        match self.recognise(run, want, first, &mut plan).await {
+        match self
+            .recognise(run, want, (first, whisper_on), &mut plan)
+            .await
+        {
             Ok(transcript) => {
                 ctx.meter.add_stage(StageName::Asr, plan.asr_seconds());
                 Ok(transcript)
@@ -450,23 +463,31 @@ impl Recogniser {
         PlanStream::new(PlannedScan { task, windows })
     }
 
-    /// The route, then the transcript of the model it settled on.
+    /// The route, then the transcript of the model it settled on: a route to Whisper runs the
+    /// on-demand model the request chose (`whisper_on`) when it chose one.
     async fn recognise(
         &self,
         run: Run,
         want: Want,
-        first: First,
+        (first, whisper_on): (First, Option<usize>),
         plan: &mut PlanStream,
     ) -> Result<Transcript, EngineError> {
         let hotwords = want.hotwords;
-        let (choice, lid) = self.settle(&run.ctx, &run.pcm, plan, first).await?;
+        let lid_model = self.identifier(whisper_on)?;
+        let (choice, lid) = self
+            .settle(&run.ctx, &run.pcm, plan, (first, &lid_model))
+            .await?;
+        let target = match (choice.target, whisper_on) {
+            (Target::Whisper, Some(index)) => Target::WhisperOn(index),
+            (target, _) => target,
+        };
         let verdict = Verdict {
             reason: choice.reason,
             lid,
             named: want.language,
         };
-        let run = match (choice.target, choice.redetect) {
-            (Target::Whisper, true) => Run {
+        let run = match (target, choice.redetect) {
+            (Target::Whisper | Target::WhisperOn(_), true) => Run {
                 opts: AsrOptions {
                     language: None,
                     ..run.opts
@@ -475,8 +496,8 @@ impl Recogniser {
             },
             _ => run,
         };
-        let boosts = self.boosts_vocabulary(choice.target)?;
-        let mut transcript = match choice.target {
+        let boosts = self.boosts_vocabulary(target)?;
+        let mut transcript = match target {
             Target::Whisper => self.whisper(run, plan, verdict).await?,
             Target::WhisperOn(index) => {
                 let frames = plan.finish(&run.ctx).await?;
@@ -503,13 +524,13 @@ impl Recogniser {
         ctx: &JobCtx,
         pcm: &Arc<dyn JobPcm>,
         plan: &mut PlanStream,
-        first: First,
+        (first, identifier): (First, &Arc<dyn LanguageIdentifier>),
     ) -> Result<(Choice, Option<LanguageScore>), EngineError> {
         let probe = match first {
             First::Done(choice) => return Ok((choice, None)),
             First::Probe(probe) => probe,
         };
-        let probes = plan.probes(ctx, &*self.lid, true).await?;
+        let probes = plan.probes(ctx, &**identifier, true).await?;
         if plan.windows().is_empty() {
             // No speech to identify; whatever transcribes it finds none.
             let choice = Choice {
@@ -519,14 +540,19 @@ impl Recogniser {
             };
             return Ok((choice, None));
         }
-        let lid = self.identify(ctx, pcm, probes).await?;
+        let lid = identify_with(identifier, ctx, pcm, probes).await?;
         let model = self.parakeet_model(probe.parakeet())?;
         let min = self.settings.min_confidence;
         let mut choice = family::after_probe(&probe, &lid, model.backend.descriptor(), min)?;
         if matches!(choice.target, Target::Parakeet(_)) {
             plan.finish(ctx).await?;
             if self
-                .recheck(ctx, pcm, plan.windows(), model.backend.descriptor())
+                .recheck(
+                    (ctx, pcm),
+                    identifier,
+                    plan.windows(),
+                    model.backend.descriptor(),
+                )
                 .await?
             {
                 choice = Choice {
@@ -550,8 +576,8 @@ impl Recogniser {
     /// Whether probes spread over the recording say the language is not the model's.
     async fn recheck(
         &self,
-        ctx: &JobCtx,
-        pcm: &Arc<dyn JobPcm>,
+        (ctx, pcm): (&JobCtx, &Arc<dyn JobPcm>),
+        identifier: &Arc<dyn LanguageIdentifier>,
         windows: &[WindowSpec],
         model: &ModelDescriptor,
     ) -> Result<bool, EngineError> {
@@ -562,13 +588,25 @@ impl Recogniser {
         let mut found = Vec::with_capacity(n);
         for i in 1..=n {
             let at = windows.len() * i / (n + 1);
-            found.push(self.identify(ctx, pcm, windows[at..].to_vec()).await?);
+            found.push(identify_with(identifier, ctx, pcm, windows[at..].to_vec()).await?);
         }
         Ok(family::contradicts(
             model,
             &found,
             self.settings.min_confidence,
         ))
+    }
+
+    /// The language identification a route uses: the chosen on-demand Whisper model's, so the
+    /// slot's model is not needed for the job, else the slot's.
+    fn identifier(
+        &self,
+        whisper_on: Option<usize>,
+    ) -> Result<Arc<dyn LanguageIdentifier>, EngineError> {
+        Ok(match whisper_on {
+            Some(index) => Arc::clone(self.on_demand_model(index)?.identifier()),
+            None => Arc::clone(&self.lid),
+        })
     }
 
     /// Whisper's identification of the language of `probes`, laid end to end.

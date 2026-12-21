@@ -24,6 +24,9 @@ from types import ModuleType
 
 import pytest
 
+from tests.unit.tooling._pipeline_pkg import load
+from tests.unit.tooling._pipeline_pkg import write_table
+
 REPO_ROOT = Path(__file__).resolve().parents[4]
 HOOKS_PY = REPO_ROOT / "scripts" / "pipeline" / "hooks.py"
 CONFIG = REPO_ROOT / ".pre-commit-config.yaml"
@@ -247,3 +250,35 @@ def test_every_leg_caps_the_pooled_guards_at_the_cores_it_holds(
     monkeypatch.setitem(hooks.HEAVY, ("pre-commit", "audit-tests"), (6, 9))
     wider = next(x for x in hooks.hook_legs(stage="pre-commit") if x.hook_id == "audit-tests")
     assert "OT_AUDIT_WORKERS=6" in wider.argv, "the variable follows the leg's cores"
+
+
+def test_the_git_index_is_refreshed_once_before_any_leg_starts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A racily clean index makes every hook's `git diff` re-hash the tree, and legs that run at
+    once on their own locks do not refresh it themselves (scripts/dev/safe-precommit.sh)."""
+    cli, durations = load("cli"), load("durations")
+    marker = tmp_path / "leg-ran"
+    rows = "".join(
+        f'[[leg]]\nid = "{name}"\ncommand = "{command}"\nmodes = ["check"]\n'
+        "expected_s = 1\ntimeout_s = 60\n"
+        for name, command in (("a", f"touch {marker}"), ("b", "true"))
+    )
+    table = write_table(tmp_path / "legs.toml", rows)
+    seen: list[tuple[tuple[str, ...], bool]] = []
+    real_git = cli._git
+
+    def git(*args: str) -> str:
+        if args[0] == "update-index":
+            seen.append((args, marker.exists()))
+            return ""
+        return str(real_git(*args))
+
+    monkeypatch.setattr(cli, "_git", git)
+    monkeypatch.setattr(durations, "default_path", lambda repo: tmp_path / "durations.json")
+    monkeypatch.setenv("OT_PIPELINE_GPU_SLOTS", "1:1")
+    code = cli.main(
+        ["check", "--only", "a,b", "--legs", str(table), "--out", str(tmp_path / "out")]
+    )
+    assert code == 0 and marker.exists(), "the control: the legs ran"
+    assert seen == [(("update-index", "-q", "--refresh"), False)]

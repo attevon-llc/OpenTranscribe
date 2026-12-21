@@ -13,12 +13,13 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._guard_harness import load_guard
+
 _REPO = Path(__file__).resolve().parents[4]
 _SCRIPT = _REPO / "scripts" / "guards" / "check_test_skips.py"
-sys.path.insert(0, str(_SCRIPT.parent))
-
-import _ast_scan
-import check_test_skips
+check_test_skips = load_guard("check_test_skips.py")
+# The guard puts its own folder on the path, so this is the module it calls the pool through.
+_ast_scan = check_test_skips._ast_scan
 
 # Built from pieces so this file carries no skip site of its own.
 _PY_SKIP = "import pytest\ndef test_a():\n    pytest." + "skip()\n"

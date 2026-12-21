@@ -134,6 +134,40 @@ def _ensure_neural_ready() -> None:
     from app.services.search.neural_bootstrap import ensure_neural_search_bootstrap
 
     ensure_neural_search_bootstrap()
+    assert_app_embedder_usable()
+
+
+def assert_app_embedder_usable() -> None:
+    """Fail at once when this process cannot embed through the app-side provider (D-044).
+
+    The corpus is indexed IN this process, so it embeds through whatever endpoint this process
+    resolves (``OT_ENGINE_URL``, default ``http://ot-engine:8710``). When that is unreachable
+    from here (a gate container on the host network without the stack's engine address) every
+    file parks ``waiting`` and the failure surfaces later as "no chunks". Asking the provider
+    first names the real cause. Nothing to ask under ``SEARCH_EMBEDDING_PROVIDER=opensearch``:
+    OpenSearch embeds server-side.
+
+    It asks ``configured_provider()``, the endpoint indexing writes through, not
+    ``search_embedder.probe_app_embedder``: that one reads ``get_embedding_provider()``, which
+    reports the server-side provider until this process sees the stack's parity verdict.
+    """
+    from app.core.config import settings
+    from app.engine_client.location import engine_base_url
+    from app.services.embeddings.factory import configured_provider
+    from app.services.embeddings.types import PROVIDER_OPENSEARCH
+
+    if settings.SEARCH_EMBEDDING_PROVIDER == PROVIDER_OPENSEARCH:
+        return
+    provider = configured_provider()
+    health = provider.health()
+    if not health.ok:
+        pytest.fail(
+            f"the search embedder ({provider.spec.model}) is not usable from this test process: "
+            f"{health.detail}. Engine address here: {engine_base_url()} "
+            "(run-integration-tests.sh hands the stack's engine to this phase via ENGINE_ENV; "
+            "a bare pytest needs OT_ENGINE_URL and OT_ENGINE_INTERNAL_SECRET_FILE set).",
+            pytrace=False,
+        )
 
 
 @pytest.fixture(scope="session")

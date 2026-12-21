@@ -150,7 +150,16 @@ class RemoteEmbeddingProvider:
         with self._lock:
             if self._served is not None and self._truncator is not None:
                 return self._served, self._truncator
-            match = next((s for s in self.served_models() if s.model_id == self.spec.model), None)
+            served = self.served_models()
+            if not served:
+                # No URL answered at all: the server is unreachable from here, which says
+                # nothing about which model it serves (D-044). `_embed` counts it, as it
+                # counts a refused POST.
+                raise EmbeddingProviderError(
+                    f"No configured embedding server answered GET /info for {self.spec.model}",
+                    reason="connection",
+                )
+            match = next((s for s in served if s.model_id == self.spec.model), None)
             if match is None:
                 telemetry.count_embedding_error(PROVIDER_REMOTE, "model_not_served")
                 raise EmbeddingProviderError(

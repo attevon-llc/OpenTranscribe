@@ -4,7 +4,7 @@
 # checks can FAIL and that its cleanup stays inside the ot-reltest-o namespace.
 #
 # Cases: 1 a planted pull (or a dead event stream) fails the scenario - 2 a missing load event, an image id that differs from the package (or is
-# missing) fails it - 3 cleanup touches only ot-reltest-o resources (the fake records every call) -
+# missing) fails it - 2b an archive with no tag, or a compose image no archive names, fails it - 3 cleanup touches only ot-reltest-o resources (the fake records every call) -
 # 4 the harness guard still refuses a leftover namespace container - 5 the overlay covers every service.
 # OI_SCRIPT points the test at another copy of the scenario (used to watch a case go red against a
 # copy with its check mutated off).
@@ -66,15 +66,20 @@ FAKE
 chmod +x "$SCRATCH/bin/docker"
 export PATH="$SCRATCH/bin:$PATH"
 
-python3 -I - "$SCRATCH/pkg/docker-images/b.tar" <<'PY'
+# image_tar FILE CONFIG [TAG...] -- a docker-save-shaped tar whose manifest names TAGs (none: null).
+image_tar() {
+    python3 -I - "$@" <<'PY'
 import io, json, sys, tarfile
 
-data = json.dumps([{"Config": "blobs/sha256/cafe", "RepoTags": ["a/b:latest"]}]).encode()
+tags = sys.argv[3:] or None
+data = json.dumps([{"Config": f"blobs/sha256/{sys.argv[2]}", "RepoTags": tags}]).encode()
 with tarfile.open(sys.argv[1], "w") as tar:
     info = tarfile.TarInfo("manifest.json")
     info.size = len(data)
     tar.addfile(info, io.BytesIO(data))
 PY
+}
+image_tar "$SCRATCH/pkg/docker-images/b.tar" cafe a/b:latest
 
 # shellcheck source=scripts/release-tests/test-offline-install.sh
 source "${OI_SCRIPT:-$SCRIPT_DIR/test-offline-install.sh}"
@@ -127,6 +132,28 @@ FAKE_IMAGE_ID=""
 FAKE_CONTAINERD=1 FAKE_IMAGE_ID="sha256:manifestdigest"
 [[ "$(fails oi_check_image_ids "$SCRATCH/pkg")" == 0 ]] && ok "containerd store: id compare skipped, no false FAIL" || bad "containerd store produced a false FAIL"
 FAKE_CONTAINERD=""
+
+echo "2b. an archive with no tag, or a compose image no archive names, fails"
+mkdir -p "$SCRATCH/pkg2/docker-images" "$TEST_ROOT/install/deploy/compose"
+image_tar "$SCRATCH/pkg2/docker-images/b.tar" cafe a/b:latest
+image_tar "$SCRATCH/pkg2/docker-images/silo.tar" beef pgsty/silo:R1
+FAKE_EVENTS="load sha256:cafe a/b:latest
+load sha256:beef pgsty/silo:R1" watched
+FAKE_IMAGE_ID="" FAKE_CONTAINERD=1
+[[ "$(fails oi_check_image_ids "$SCRATCH/pkg2")" == 0 ]] && ok "tagged archives pass" || bad "tagged archives recorded a FAIL"
+image_tar "$SCRATCH/pkg2/docker-images/redis.tar" d00d
+[[ "$(fails oi_check_image_ids "$SCRATCH/pkg2")" -ge 1 ]] && ok "an archive with no tag fails" || bad "an untagged archive passed"
+rm -f "$SCRATCH/pkg2/docker-images/redis.tar"
+FAKE_CONTAINERD=""
+printf 'services:\n  b:\n    image: a/b:latest\n  s:\n    image: docker.io/pgsty/silo:R1\n  e:\n    image: ${OT_ENGINE_IMAGE:-x:dev}\n' >"$TEST_ROOT/install/docker-compose.yml"
+printf 'services:\n  b:\n    image: "a/b:latest"\n' >"$TEST_ROOT/install/deploy/compose/docker-compose.offline.yml"
+[[ "$(fails oi_check_compose_refs "$SCRATCH/pkg2")" == 0 ]] && ok "compose images the package names pass (docker.io/ prefix, quotes, interpolation)" ||
+    bad "a compose file the package satisfies recorded a FAIL"
+printf '  r:\n    image: redis:8@sha256:%064d\n' 0 >>"$TEST_ROOT/install/docker-compose.yml"
+[[ "$(fails oi_check_compose_refs "$SCRATCH/pkg2")" -ge 1 ]] && ok "a digest-pinned compose image no archive names fails" || bad "a digest-pinned compose image passed"
+: >"$TEST_ROOT/install/docker-compose.yml"
+: >"$TEST_ROOT/install/deploy/compose/docker-compose.offline.yml"
+[[ "$(fails oi_check_compose_refs "$SCRATCH/pkg2")" -ge 1 ]] && ok "no compose image read fails" || bad "an empty compose set passed"
 
 echo "3. cleanup touches only ot-reltest-o resources"
 : >"$FAKE_LOG"

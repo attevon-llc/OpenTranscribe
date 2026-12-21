@@ -197,6 +197,12 @@ EXIT_HARNESS=70
 E2E_ARTIFACT_DIR="${E2E_ARTIFACT_DIR:-$(artifacts_dir e2e "${REPORT_DIR:-/tmp/ot-e2e-gate}")}"
 mkdir -p "$E2E_ARTIFACT_DIR"
 # Each phase gets its OWN Playwright --output (playwright-<phase>/ under the dir above).
+# ⚠️ A plugin option's path value travels in ONE token (`--output=<dir>`, `--durations-path=<f>`).
+# pytest picks its rootdir and ini file before plugins load, from every free argument that names
+# an existing path, and a plugin's option is not known yet then: `--output <dir>` makes <dir> such
+# an argument. Once the dir (or a stored durations file) existed under the repo root, the root
+# pyproject.toml became the config and every e2e-only marker a collection error (D-055,
+# backend/tests/unit/tooling/test_shard_split_keeps_suite_config.py).
 # pytest-playwright deletes its output directory when a session starts, so with the shared
 # default `test-results/` the chat and visual phases wiped every trace and screenshot phase 1
 # had just kept for its failures, and a timeout there left nothing to read.
@@ -391,7 +397,7 @@ if $HAS_CUSTOM || [[ "$WORKERS" == "0" ]]; then
     custom_rc=0
     "$VENV_PY" -m pytest "${SKIP_REASONS[@]}" \
         --base-url "$E2E_FRONTEND_URL" --backend-url "$E2E_BACKEND_URL" \
-        --output "$E2E_ARTIFACT_DIR/playwright-custom" \
+        --output="$E2E_ARTIFACT_DIR/playwright-custom" \
         --junitxml="$E2E_ARTIFACT_DIR/e2e-custom.xml" "${ARGS[@]}" || custom_rc=$?
     if [[ $custom_rc -eq $EXIT_NOT_MEASURED ]]; then
         echo -e "${RED}pytest exited ${custom_rc} — a USAGE ERROR, not a measurement." \
@@ -530,7 +536,7 @@ if [[ -n "${E2E_SPLIT:-}" ]]; then
     fi
     PHASE1_SPLIT=(-p tests.shard_manifest --splits "${BASH_REMATCH[2]}" --group "${BASH_REMATCH[1]}"
         --splitting-algorithm duration_based_chunks
-        --durations-path "${E2E_DURATIONS_PATH:-$E2E_ARTIFACT_DIR/no-durations.json}")
+        "--durations-path=${E2E_DURATIONS_PATH:-$E2E_ARTIFACT_DIR/no-durations.json}")
     if [[ "${OT_TEST_STORE_DURATIONS:-}" == 1 ]]; then
         # pytest-split opens the path for writing at session finish and creates no directory.
         mkdir -p -- "$(dirname -- "${E2E_DURATIONS_PATH:-$E2E_ARTIFACT_DIR/no-durations.json}")"
@@ -543,7 +549,7 @@ if [[ -n "${E2E_SPLIT:-}" ]]; then
     # mismatch that fails the shard coverage check, and test_release_test_shard_runners.py pins it).
     if ! OT_SHARD_MANIFEST="$E2E_ARTIFACT_DIR/e2e-phase1.full.manifest" \
         "$VENV_PY" -m pytest --base-url "$E2E_FRONTEND_URL" --backend-url "$E2E_BACKEND_URL" \
-        --output "$E2E_ARTIFACT_DIR/playwright-phase1-collect" \
+        --output="$E2E_ARTIFACT_DIR/playwright-phase1-collect" \
         -m "not visual and not chat and not support_access and not first_run" "${ARGS[@]}" \
         -p tests.shard_manifest --collect-only -q \
         "${SKIP_REASONS[@]}" --junitxml="$E2E_ARTIFACT_DIR/e2e-phase1-collect.xml" >/dev/null; then
@@ -557,7 +563,7 @@ status=0
 if e2e_phase_on phase1; then
     echo -e "${GREEN}Running E2E (parallel, ${WORKERS} workers, visual+chat excluded):${NC} pytest ${ARGS[*]} ${PHASE1_SPLIT[*]}"
     "$VENV_PY" -m pytest --base-url "$E2E_FRONTEND_URL" --backend-url "$E2E_BACKEND_URL" \
-        --output "$E2E_ARTIFACT_DIR/playwright-phase1" \
+        --output="$E2E_ARTIFACT_DIR/playwright-phase1" \
         "${ARGS[@]}" -m "not visual and not chat and not support_access and not first_run" -n "$WORKERS" --dist loadfile \
         "${SKIP_REASONS[@]}" --junitxml="$E2E_ARTIFACT_DIR/e2e-phase1.xml" ${PHASE1_SPLIT[@]+"${PHASE1_SPLIT[@]}"} || status=$?
     unset OT_SHARD_MANIFEST
@@ -578,7 +584,7 @@ chat_status=0
 if e2e_phase_on chat; then
     echo -e "${GREEN}Running E2E (chat, two lanes: turns serial, ingest beside them):${NC}"
     "$VENV_PY" -m pytest --base-url "$E2E_FRONTEND_URL" --backend-url "$E2E_BACKEND_URL" \
-        --output "$E2E_ARTIFACT_DIR/playwright-chat" \
+        --output="$E2E_ARTIFACT_DIR/playwright-chat" \
         "${ARGS[@]}" -m chat -n 2 --dist loadgroup \
         "${SKIP_REASONS[@]}" --junitxml="$E2E_ARTIFACT_DIR/e2e-chat.xml" || chat_status=$?
     chat_status=$(resolve_phase "$chat_status" "Phase 2 (-m chat)")
@@ -590,7 +596,7 @@ visual_status=0
 if e2e_phase_on visual; then
     echo -e "${GREEN}Running E2E (visual regression, serial):${NC}"
     "$VENV_PY" -m pytest --base-url "$E2E_FRONTEND_URL" --backend-url "$E2E_BACKEND_URL" \
-        --output "$E2E_ARTIFACT_DIR/playwright-visual" \
+        --output="$E2E_ARTIFACT_DIR/playwright-visual" \
         "${ARGS[@]}" -m "visual and not visual_corpus" \
         "${SKIP_REASONS[@]}" --junitxml="$E2E_ARTIFACT_DIR/e2e-visual.xml" || visual_status=$?
     visual_status=$(resolve_phase "$visual_status" "Phase 3 (-m visual, corpus surfaces deselected)")
@@ -644,7 +650,7 @@ PYEOF
         fi
         echo -e "${GREEN}Running E2E (watch sources, serial):${NC}"
         "$VENV_PY" -m pytest --base-url "$E2E_FRONTEND_URL" --backend-url "$E2E_BACKEND_URL" \
-            --output "$E2E_ARTIFACT_DIR/playwright-watch" \
+            --output="$E2E_ARTIFACT_DIR/playwright-watch" \
             backend/tests/e2e/test_watch_sources_e2e.py backend/tests/e2e/test_watch_sources_import_e2e.py \
             "${SKIP_REASONS[@]}" --junitxml="$E2E_ARTIFACT_DIR/e2e-watch.xml" || watch_status=$?
         watch_status=$(resolve_phase "$watch_status" "Watch phase (test_watch_sources_e2e.py, test_watch_sources_import_e2e.py)")

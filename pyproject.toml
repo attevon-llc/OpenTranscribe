@@ -212,6 +212,7 @@ module = [
     "media_matrix.*",
     "media_player.*",
     "meeteval.*",
+    "navigation_retry.*",
     "nlp_to_rttm.*",
     "oracle_common.*",
     "oracle_pii_units.*",

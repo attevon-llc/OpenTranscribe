@@ -444,25 +444,54 @@ accept_engine_licences() {
     done < <("${run[@]}" "$image" models list --gated)
 }
 
+# own_model_cache -- models/ belongs to the container user (appuser 1000:999, issue #580): the engine
+#   runs as it with /models/engine read-write (precision choice, licence acceptances, tune and CUDA
+#   caches) and the backend writes the search synonyms file under it.
+own_model_cache() {
+    print_info "Setting model cache permissions for container compatibility..."
+    chown -R "$CONTAINER_UID_GID" "$INSTALL_DIR/models" 2>/dev/null || {
+        print_warning "Could not set ownership to UID 1000 - you may need to run:"
+        echo "  sudo chown -R $CONTAINER_UID_GID $INSTALL_DIR/models"
+        echo "  Or use: $INSTALL_DIR/scripts/ops/fix-model-permissions.sh"
+    }
+    chmod -R 755 "$INSTALL_DIR/models"
+}
+
+# own_engine_secret -- the engine secret file is bind-mounted as one file into the engine, the backend
+#   and the workers ("Compose delivers each secret by bind-mounting a single file into the container",
+#   https://docs.docker.com/compose/how-tos/use-secrets/), so its host owner and mode are what they
+#   see: readable by the container user they all run as, and by no one else.
+own_engine_secret() {
+    local dir="$INSTALL_DIR/secrets" file
+    [ -d "$dir" ] || return 0
+    chown -R "$CONTAINER_UID_GID" "$dir"
+    chmod 700 "$dir"
+    for file in "$dir"/*; do
+        [ -f "$file" ] && chmod 600 "$file"
+    done
+    return 0
+}
+
 install_models() {
     print_header "Installing AI Models"
 
     local model_dir="$SCRIPT_DIR/models"
 
+    # Every folder a container writes, made here: a bind source that does not exist is created by
+    # dockerd, root-owned, and the container user cannot write it.
+    mkdir -p "$INSTALL_DIR/models/huggingface" "$INSTALL_DIR/models/nltk_data" \
+        "$INSTALL_DIR/models/password-blocklist" "$INSTALL_DIR/models/opensearch-synonyms" \
+        "$INSTALL_DIR/models/engine/licences"
+
     if [ ! -d "$model_dir" ]; then
         print_warning "Models directory not found - skipping"
         print_info "You will need to download models on first use"
+        own_model_cache
         return
     fi
 
     print_info "Copying AI models to $INSTALL_DIR/models"
     print_warning "This may take 10-20 minutes (copying ~38GB)..."
-
-    # Create model cache directories with proper structure
-    mkdir -p "$INSTALL_DIR/models/huggingface"
-    mkdir -p "$INSTALL_DIR/models/nltk_data"
-    mkdir -p "$INSTALL_DIR/models/password-blocklist"
-    mkdir -p "$INSTALL_DIR/models/engine"
 
     # Copy models
     if [ -d "$model_dir/huggingface" ]; then
@@ -484,8 +513,6 @@ install_models() {
         print_warning "The engine will NOT become ready and no media can be processed until they are added."
     fi
 
-    accept_engine_licences
-
     if [ -d "$model_dir/password-blocklist" ]; then
         print_info "Copying breached-password list..."
         cp -R "$model_dir/password-blocklist" "$INSTALL_DIR/models/"
@@ -496,14 +523,9 @@ install_models() {
         cp "$model_dir/model_manifest.json" "$INSTALL_DIR/models/"
     fi
 
-    # Set proper permissions for non-root container user (UID 1000)
-    print_info "Setting model cache permissions for container compatibility..."
-    chown -R "$CONTAINER_UID_GID" "$INSTALL_DIR/models" 2>/dev/null || {
-        print_warning "Could not set ownership to UID 1000 - you may need to run:"
-        echo "  sudo chown -R $CONTAINER_UID_GID $INSTALL_DIR/models"
-        echo "  Or use: $INSTALL_DIR/scripts/ops/fix-model-permissions.sh"
-    }
-    chmod -R 755 "$INSTALL_DIR/models"
+    # Owned by the container user BEFORE the engine records a licence acceptance under engine/.
+    own_model_cache
+    accept_engine_licences
 
     print_success "AI models installed"
 }
@@ -672,11 +694,21 @@ set_permissions() {
 
     print_info "Setting directory permissions..."
 
-    chown -R root:root "$INSTALL_DIR"
-    chmod -R 755 "$INSTALL_DIR"
+    # Everything is root's except what the containers write or read as their own user: models/
+    # (install_models gave it to the container user) and secrets/ (own_engine_secret).
+    local entry
+    chown root:root "$INSTALL_DIR"
+    chmod 755 "$INSTALL_DIR"
+    for entry in "$INSTALL_DIR"/* "$INSTALL_DIR"/.[!.]*; do
+        [ -e "$entry" ] || continue
+        case "${entry##*/}" in models | secrets) continue ;; esac
+        chown -R root:root "$entry"
+        chmod -R 755 "$entry"
+    done
     # .env holds generated secrets — lock it down to owner-only AFTER the recursive
     # 755 above so it isn't re-loosened to world-readable.
     chmod 600 "$INSTALL_DIR/.env"
+    own_engine_secret
 
     print_success "Permissions set"
 }

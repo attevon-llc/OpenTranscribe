@@ -511,3 +511,43 @@ def test_a_whole_card_leg_on_one_booked_card_is_not_run(tmp_path: Path) -> None:
     got = _run(tmp_path, _leg("llm", resources=["gpu:card+1"]), gpu={"1": 3})
     assert got["llm"].verdict == V.NOT_RUN
     assert "a whole GPU card plus one slot on another card; 1 card(s) booked" in got["llm"].note
+
+
+def test_a_one_card_leg_holds_every_slot_of_the_smallest_wholly_free_card(tmp_path: Path) -> None:
+    """Pre-review 2026-12-21 F6: Scenario H's install-gpu.sh refuses a card with any other compute
+    process, but its leg held one slot of a shared card. `gpu:card` holds a whole card (its lazy
+    slots included) and grants it alone, so the leg gets that card's UUID; the card with the fewest
+    slots is taken first, so the fewest other legs wait."""
+    table = model.load(write_table(tmp_path / "legs.toml", _leg("helm", resources=["gpu:card"])))
+    leg = table.legs["helm"]
+    other = model.Leg("g", "", "true", ("check",), 10, 1, resources=("gpu",))
+    pool = scheduler.ResourcePool(table.tracks, {"1": 1, "2": 3}, lazy_slots={"2": 1})
+    grant = pool.try_acquire(leg)
+    assert grant is not None and grant.cards == ("1",), grant
+    env = runner.leg_env({}, "rh-H", tmp_path, "otp-x", grant.cards, {"1": "GPU-b"}, 0)
+    assert env["OT_HELM_GPU_UUID"] == "GPU-b"
+    pool.release(grant)
+    busy = pool.try_acquire(other)
+    assert busy is not None and busy.cards == ("2",)
+    grant = pool.try_acquire(leg)
+    assert grant is not None and grant.cards == ("1",)
+    assert pool.try_acquire(other) is not None, "an own slot of GPU 2 is still free"
+    pool.release(grant)
+    pool = scheduler.ResourcePool(table.tracks, {"2": 3}, lazy_slots={"2": 1})
+    busy = pool.try_acquire(other)
+    assert pool.try_acquire(leg) is None, "a card with a slot in use is never the whole card"
+    pool.release(busy)
+    grant = pool.try_acquire(leg)
+    assert grant is not None
+    assert grant.cards == ("2", "2", "2") and grant.kinds == ("own", "own", "lazy")
+    env = runner.leg_env({}, "rh-H", tmp_path, "otp-x", grant.cards, {"2": "GPU-c"}, 0)
+    assert env["OT_HELM_GPU_UUID"] == "GPU-c" and env["TEST_GPU_DEVICE_ID"] == "2"
+    assert pool.try_acquire(other) is None, "no slot of the whole card is left for another leg"
+
+
+def test_a_one_card_leg_with_no_booked_card_never_fits(tmp_path: Path) -> None:
+    table = model.load(write_table(tmp_path / "legs.toml", _leg("helm", resources=["gpu:card"])))
+    assert "a whole GPU card" in (
+        scheduler.ResourcePool(table.tracks, {}).never_fits(table.legs["helm"]) or ""
+    )
+    assert scheduler.ResourcePool(table.tracks, {"1": 1}).never_fits(table.legs["helm"]) is None

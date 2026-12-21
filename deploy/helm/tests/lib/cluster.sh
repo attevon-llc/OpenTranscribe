@@ -20,6 +20,8 @@ HT_LABEL_KEY="org.opentranscribe.test"
 HT_LABEL_VALUE="helm-chart"
 HT_NAMESPACE="ot"
 HT_RELEASE="ot"
+# The Secret testSecret.create renders (opentranscribe.secretName in the chart's _helpers.tpl).
+HT_SECRET="$HT_RELEASE-opentranscribe-test"
 # shellcheck source=deploy/helm/tests/tool-versions.env
 source "$HT_DIR/tool-versions.env"
 
@@ -184,8 +186,11 @@ ht_import_images() {
     timeout 1800 k3d image import "${given[@]}" -c "$HT_NAME" >&2 || ht_die 1 "k3d image import failed"
 }
 
-# The two claims the ci/ values name: ot-models-ro (the host cache, read-only, a cluster object so the
-# chart's pods stay free of hostPath) and ot-models (writable, k3s's local-path class).
+# The two claims the ci/ values name: ot-models-ro (the host cache's engine/ directory, read-only, a
+# cluster object so the chart's pods stay free of hostPath) and ot-models (writable, k3s's local-path
+# class). The read-only volume is <cache>/engine, as compose mounts it at /models/engine-shared, so the
+# chart's link-models init container finds each set at /models/engine-shared/<set>
+# (https://kubernetes.io/docs/concepts/storage/volumes/#hostpath).
 ht_model_claims() {
     timeout 120 kubectl create namespace "$HT_NAMESPACE" >/dev/null || ht_die 1 "namespace"
     timeout 120 kubectl apply -n "$HT_NAMESPACE" -f - >/dev/null <<YAML || ht_die 1 "model claims"
@@ -199,7 +204,7 @@ spec:
   persistentVolumeReclaimPolicy: Retain
   storageClassName: ""
   claimRef: {namespace: $HT_NAMESPACE, name: ot-models-ro}
-  hostPath: {path: /ot-models, type: Directory}
+  hostPath: {path: /ot-models/engine, type: Directory}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -240,47 +245,81 @@ ht_port_forward() {
     HT_PORT="$(sed -nE 's/^Forwarding from 127\.0\.0\.1:([0-9]+).*/\1/p' "$out" | head -n 1)"
 }
 
+# The chart sets no ENVIRONMENT, so the backend runs hardened and creates the admin with the Secret's
+# random INITIAL_ADMIN_PASSWORD (backend/app/initial_data.py), not a development default. Printed only
+# to the caller's command substitution, never logged.
+ht_admin_password() {
+    local encoded
+    encoded="$(timeout 30 kubectl -n "$HT_NAMESPACE" get secret "$HT_SECRET" \
+        -o jsonpath='{.data.INITIAL_ADMIN_PASSWORD}')" || ht_die 1 "cannot read secret $HT_SECRET"
+    [[ -n "$encoded" ]] || ht_die 1 "secret $HT_SECRET has no INITIAL_ADMIN_PASSWORD"
+    base64 -d <<<"$encoded" || ht_die 1 "INITIAL_ADMIN_PASSWORD of $HT_SECRET is not base64"
+}
+
+# ht_smoke_checks FILE_UUID: the transcript has segments and a speaker, and a search for one of its
+# words returns the file. Indexing is a follow-on task, so search is polled 20 x 3 s as the other
+# scenarios do (scripts/release-tests/test-fresh-install.sh); an empty index still fails, with the
+# last answer.
+ht_smoke_checks() {
+    local fid="$1" segments parsed segs speakers word results="" try
+    segments="$(ac_get_segments "$fid")" || ht_die 1 "cannot read the segments of $fid"
+    parsed="$(python3 -c '
+import json, re, sys
+d = json.load(sys.stdin)
+segs = d if isinstance(d, list) else d.get("transcript_segments") or d.get("segments") or []
+speakers = {s.get("speaker_id") or s.get("speaker_label") for s in segs} - {None}
+words = [w for s in segs for w in re.findall(r"[A-Za-z]{5,}", s.get("text") or "")]
+print(len(segs), len(speakers), words[0] if words else "")' <<<"$segments")" ||
+        ht_die 1 "the segments of $fid are not JSON: ${segments:0:300}"
+    read -r segs speakers word <<<"$parsed"
+    ((segs >= 1)) || ht_die 1 "no transcript segments for $fid"
+    ((speakers >= 1)) || ht_die 1 "no speaker in the $segs segments of $fid"
+    [[ -n "$word" ]] || ht_die 1 "the transcript has no word to search for"
+    for try in $(seq 1 20); do
+        results="$(ac_search "$word" 2>&1)" || true
+        grep -qF "$fid" <<<"$results" && return 0
+        ((try == 20)) || sleep 3
+    done
+    ht_die 1 "search for '$word' did not return $fid in 20 tries over 60 s; last answer: ${results:0:500}"
+}
+
 # The smoke: upload one clip through the API, wait for completed, assert segments, a speaker and a
-# search hit. Reuses scripts/release-tests/lib/{api-client,assertions}.sh unchanged.
+# search hit. Reuses scripts/release-tests/lib/api-client.sh unchanged.
 ht_smoke() {
-    local port="$1" media fid segs speakers word
+    local port="$1" media fid password
     # shellcheck source=scripts/release-tests/lib/api-client.sh
     source "$HT_REPO_ROOT/scripts/release-tests/lib/api-client.sh"
-    # shellcheck source=scripts/release-tests/lib/assertions.sh
-    source "$HT_REPO_ROOT/scripts/release-tests/lib/assertions.sh"
     timeout 600 "$HT_REPO_ROOT/scripts/release-tests/provision-test-media.sh" >&2 || ht_die 3 "test media"
     media="$(find "${TEST_MEDIA_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/test-media}" \
         -maxdepth 1 -type f \( -name '*.mp3' -o -name '*.wav' -o -name '*.m4a' \) | sort | head -n 1)"
     [[ -n "$media" ]] || ht_die 3 "no audio clip in the test media directory"
     export API_BASE="http://127.0.0.1:$port/api" API_TIMEOUT=10
-    ac_login "${OT_HELM_ADMIN_EMAIL:-admin@example.com}" "${OT_HELM_ADMIN_PASSWORD:-password}"
+    password="${OT_HELM_ADMIN_PASSWORD:-}"
+    [[ -n "$password" ]] || password="$(ht_admin_password)"
+    ac_login "${OT_HELM_ADMIN_EMAIL:-admin@example.com}" "$password"
     fid="$(ac_upload_file "$media")" || ht_die 1 "upload refused"
     ac_wait_for_file_status "$fid" "${OT_HELM_JOB_TIMEOUT_S:-900}"
-    segs="$(ac_segment_count "$fid")"
-    as_assert_ge "transcript segments" 1 "$segs"
-    speakers="$(ac_curl "$API_BASE/files/$fid/segments" | python3 -c '
-import json, sys
-d = json.load(sys.stdin)
-segs = d if isinstance(d, list) else d.get("transcript_segments") or d.get("segments") or []
-print(len({s.get("speaker_id") or s.get("speaker_label") for s in segs} - {None}))')"
-    as_assert_ge "speakers" 1 "$speakers"
-    word="$(ac_get_segments "$fid" | python3 -c '
-import json, re, sys
-d = json.load(sys.stdin)
-segs = d if isinstance(d, list) else d.get("transcript_segments") or d.get("segments") or []
-words = [w for s in segs for w in re.findall(r"[A-Za-z]{5,}", s.get("text", ""))]
-print(words[0] if words else "")')"
-    [[ -n "$word" ]] || ht_die 1 "the transcript has no word to search for"
-    grep -qF "$fid" <<<"$(ac_search "$word")" || ht_die 1 "search for '$word' did not return $fid"
+    ht_smoke_checks "$fid"
     printf '%s\n' "$fid"
 }
 
+# Helm deletes with background cascading by default: the Deployments and StatefulSets go at once and
+# their pods (30 s grace) and the StatefulSets' claims (removed after their pods) linger as
+# Terminating, labelled with the release. `--cascade foreground` with `--wait` returns once the
+# owners' dependents are gone (https://helm.sh/docs/helm/helm_uninstall/,
+# https://kubernetes.io/docs/concepts/architecture/garbage-collection/), and `kubectl wait
+# --for=delete` bounds the claims' removal (https://kubernetes.io/docs/reference/kubectl/generated/kubectl_wait/).
+# A selector that matches nothing makes some kubectl versions exit non-zero, so the wait only
+# delays: the listing after it is the check.
 ht_test_and_uninstall() {
-    local left
+    local left selector="app.kubernetes.io/instance=$HT_RELEASE"
     timeout 600 helm test "$HT_RELEASE" -n "$HT_NAMESPACE" || ht_die 1 "helm test failed"
-    timeout 600 helm uninstall "$HT_RELEASE" -n "$HT_NAMESPACE" --wait || ht_die 1 "helm uninstall failed"
+    timeout 600 helm uninstall "$HT_RELEASE" -n "$HT_NAMESPACE" --wait --cascade foreground ||
+        ht_die 1 "helm uninstall failed"
+    timeout 200 kubectl wait --for=delete pod,pvc -n "$HT_NAMESPACE" -l "$selector" --timeout=180s \
+        >&2 || ht_log "kubectl wait --for=delete did not confirm; listing what is left"
     left="$(timeout 60 kubectl get all,pvc,configmap,secret -n "$HT_NAMESPACE" \
-        -l "app.kubernetes.io/instance=$HT_RELEASE" -o name 2>/dev/null)"
+        -l "$selector" -o name 2>/dev/null)"
     [[ -z "$left" ]] || ht_die 1 "uninstall left: $left"
 }
 

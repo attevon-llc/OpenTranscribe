@@ -152,7 +152,9 @@ parity() {
         config --format json >"$WORK/compose.json" 2>/dev/null || return 1
     "$PYTHON" -I "$TESTS_DIR/check_parity.py" --rendered "$WORK/default.yaml" \
         --compose "$WORK/compose.json" --version "$(tr -d '[:space:]' <"$REPO_ROOT/VERSION")" \
-        --minio-init "$REPO_ROOT/$CHART_REL/files/minio-init.sh" >&2
+        --minio-init "$REPO_ROOT/$CHART_REL/files/minio-init.sh" \
+        --link-models "$REPO_ROOT/$CHART_REL/files/link-shared-models.sh" \
+        --engine-overlay "$REPO_ROOT/scripts/lib/engine-overlay.sh" >&2
 }
 
 run_check "helm lint --strict (Helm $CT_HELM_MAJOR, every values set)" lint_all

@@ -252,7 +252,12 @@ preflight → bump → verify → build → test → scan → rehearse
   `full-test-matrix.md`'s coverage table for what each leg does and does not prove.
 - **Scenario B variants** (phase 17b of `test-upgrade.sh`, `release-tests/lib/upgrade-variants.sh`), once per
   source release (`v0.6.1`, `v0.6.0` for a 0.7.0 TO), against the tree under test served by
-  `rehearse-local-source.sh` (`rls_start`; started by the phase itself when `rehearse` did not):
+  `rehearse-local-source.sh` (`rls_start`; started by the phase itself when `rehearse` did not).
+  Each variant starts on every named volume of the seeded FROM install as phase 06c copied it with that
+  stack down (`release-tests/lib/volume-snapshot.sh`): a database dump alone left `opensearch_data` opened by
+  the newer OpenSearch, which the older one cannot read (D-050). A reset that fails is a FAIL row and a
+  `fail` verdict, never an exit, and a namespaced hop's overlay carries its own `container_name`s, because
+  `update-full` downloads the stock ones and starts the stack in the same command:
   **B-doc** runs the release note's steps (backup, stop, fetch the new manager through the curl wrapper
   `lib/raw-mirror.sh`, edit `.env`, `update-full`, restart) with `OT_IMAGE_TAG` unset and pinned
   (unset runs with no `OPENTRANSCRIBE_BRANCH`, as a user's does: the manager resolves the latest

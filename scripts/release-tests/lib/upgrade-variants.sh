@@ -3,9 +3,11 @@
 #
 # The 0.6.x `update-full` cannot upgrade to 0.7.0 (it keeps running its own old code after it
 # downloads the new files), so a 0.6.x user follows the release note. Both variants start from the
-# FROM install the scenario staged and seeded (TEST_ROOT/before), with its database put back to the
-# pre-upgrade dump, and run against the tree under test served locally by rehearse-local-source.sh
-# (rls_start). They run last (phase 17b), when the TO stack is up in TEST_ROOT/after:
+# FROM install the scenario staged and seeded (TEST_ROOT/before), on every named volume as phase 06c
+# copied it with the FROM stack down (lib/volume-snapshot.sh), and run against the tree under test
+# served locally by rehearse-local-source.sh (rls_start). A database dump alone is not enough: the TO
+# release's OpenSearch has opened opensearch_data by then, and the FROM release's cannot open it.
+# They run last (phase 17b), when the TO stack is up in TEST_ROOT/after:
 #
 #   B-doc, twice: the documented steps, with OT_IMAGE_TAG unset in .env, and with it pinned to the
 #     source release until the user edits it to the new one (the release note's step 4).
@@ -39,8 +41,12 @@ source "$(dirname "${BASH_SOURCE[0]}")/raw-mirror.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/contracts.sh"
 # shellcheck source=upgrade-layout.sh
 source "$(dirname "${BASH_SOURCE[0]}")/upgrade-layout.sh"
+# shellcheck source=volume-snapshot.sh
+source "$(dirname "${BASH_SOURCE[0]}")/volume-snapshot.sh"
 
-UV_PROJECT="${UV_PROJECT:-opentranscribe}"
+# The scenario's own compose project (scenario-targeting.sh): a namespaced hop's namespace, else the
+# installer's stock project. The variants judge the project and its volumes through this name.
+UV_PROJECT="${UV_PROJECT:-${GR_SCENARIO_PROJECT:-opentranscribe}}"
 UV_SOURCE_STARTED=0
 UV_VARIANTS="${UPGRADE_VARIANTS:-1}"
 
@@ -70,17 +76,32 @@ uv_verdict() {
     printf '%s\t%s\t%s\t%s\n' "$variant" "$FROM_VERSION" "$outcome" "$detail" >>"$UPGRADE_VARIANT_VERDICT_FILE"
 }
 
-# uv_write_overlay FILE: pull_policy never and the release-test label on every service of the base file.
+# uv_write_overlay FILE: pull_policy never and the release-test label on every service of the base
+# file; in a namespaced hop also the namespace's container_name on each service that has one.
+# update-full downloads the stock compose files (container_name: opentranscribe-*) and starts the
+# stack in the same command, so the namespace sc_apply_namespace wrote into the installed files is
+# gone before anything could write it again. This overlay rides on every compose call the manager
+# makes (OPENTRANSCRIBE_EXTRA_COMPOSE_FILES), so it carries the names instead (D-050 F3).
 uv_write_overlay() {
-    local out="$1" svc
-    {
-        echo "services:"
-        while IFS= read -r svc; do
-            [[ -n "$svc" ]] || continue
-            printf '  %s:\n    pull_policy: never\n    labels:\n      %s: "%s"\n' \
-                "$svc" "${TEST_LABEL%%=*}" "${TEST_LABEL#*=}"
-        done < <(docker compose -p "$UV_PROJECT" -f "$REPO_ROOT/docker-compose.yml" config --services)
-    } >"$out"
+    local out="$1" config
+    config="$(docker compose -p "$UV_PROJECT" -f "$REPO_ROOT/docker-compose.yml" config --format json)" || return 1
+    printf '%s' "$config" | python3 -I -c '
+import json, sys
+key, value, ns, stock = sys.argv[1:5]
+print("services:")
+for name, svc in json.load(sys.stdin)["services"].items():
+    print(f"  {name}:\n    pull_policy: never\n    labels:\n      {key}: \"{value}\"")
+    cname = (svc or {}).get("container_name") or ""
+    if ns and cname.startswith(f"{stock}-"):
+        print(f"    container_name: {ns}{cname[len(stock):]}")
+' "${TEST_LABEL%%=*}" "${TEST_LABEL#*=}" "${OT_SCENARIO_NS:-}" "${SC_STOCK_PREFIX:-opentranscribe}" >"$out"
+}
+
+# uv_stock_named_containers -> containers of a namespaced hop's project that carry a stock name.
+uv_stock_named_containers() {
+    [[ -n "${OT_SCENARIO_NS:-}" ]] || return 0
+    docker ps -a --filter "label=com.docker.compose.project=${UV_PROJECT}" --format '{{.Names}}' 2>/dev/null |
+        grep "^${SC_STOCK_PREFIX:-opentranscribe}-" || true
 }
 
 uv_media_rows() { rb_media_rows | sort; }
@@ -88,32 +109,76 @@ uv_volumes() {
     docker volume ls --filter "label=com.docker.compose.project=${UV_PROJECT}" --format '{{.Name}}' | sort
 }
 
-# uv_reset_to_from NAME -> prints TEST_ROOT/variant-NAME: the FROM install with its stack up on the
-# pre-upgrade database. The database goes back through the TO manager's `restore`, the way phase 15
-# does it, and the TO stack is stopped before the FROM stack starts.
+# The phase 06c record: `<volume> TAB <snapshot volume>` per named volume of the FROM install.
+uv_snapshot_record() { printf '%s' "$TEST_ROOT/preupgrade-volumes.tsv"; }
+
+# phase 06c: copy every named volume of the seeded FROM install, with its stack down, for the
+# variants to start from. Stopped and started with the FROM release's own manager, so phase 08 still
+# upgrades a running install as a user does. A failed copy is written down for the variants, which
+# record it as FAIL rows; the upgrade itself goes on.
+uv_phase_snapshot_volumes() {
+    local stage="$TEST_ROOT/before" record err
+    record="$(uv_snapshot_record)"
+    err="${record%.tsv}.err"
+    rm -f "$record" "$err"
+    if [[ "$UV_VARIANTS" != "1" ]]; then
+        gr_log "phase 06c: no volume copy, the B-doc and B-legacy variants are off"
+        return 0
+    fi
+    gr_assert_not_repo_cwd "$stage"
+    (cd "$stage" && ./opentranscribe.sh stop) || gr_die "'${FROM_VERSION} opentranscribe.sh stop' failed"
+    if vs_snapshot "$UV_PROJECT" "$record"; then
+        gr_ok "copied $(wc -l <"$record") named volume(s) of ${UV_PROJECT} for the upgrade variants"
+    else
+        printf '%s\n' "$(vs_error)" >"$err"
+        rm -f "$record"
+        gr_warn "phase 06c: the pre-upgrade volume copy failed, the variants will record it: $(vs_error)"
+    fi
+    (cd "$stage" && ./opentranscribe.sh start) || gr_die "'${FROM_VERSION} opentranscribe.sh start' failed after the volume copy"
+    API_BASE="http://localhost:${TEST_BACKEND_PORT}/api"
+    export API_BASE
+    ac_wait_for_health 900
+}
+
+# uv_reset_to_from NAME -- sets UV_DIR to TEST_ROOT/variant-NAME: the FROM install, its stack up on
+# the volumes phase 06c copied. The running stack is stopped with the TO manager first. Never exits:
+# a step that fails returns 1 with the reason in UV_RESET_ERR, so the variant records it and the run
+# still reaches its summary (a gr_die here, inside a command substitution, used to end the hop).
 uv_reset_to_from() {
-    local name="$1" dir="$TEST_ROOT/variant-$1" pg dump="$TEST_ROOT/backups/pre-upgrade-${FROM_VERSION}.sql"
-    local manager_stage
-    [[ -s "$dump" ]] || gr_die "pre-upgrade backup missing: $dump (phase 06b did not complete)"
+    local name="$1" dir="$TEST_ROOT/variant-$1" pg manager_stage record err
+    UV_DIR="" UV_RESET_ERR=""
+    record="$(uv_snapshot_record)"
+    err="${record%.tsv}.err"
+    if [[ ! -s "$record" ]]; then
+        UV_RESET_ERR="no pre-upgrade volume copy: $(cat "$err" 2>/dev/null || echo "phase 06c did not complete")"
+        return 1
+    fi
     pg="$(sc_container postgres)"
-    [[ -n "$pg" ]] || gr_die "no postgres container of project ${UV_PROJECT} to restore into"
-    gr_assert_target_is_test_database "$pg" opentranscribe "$TEST_ROOT/after/.env"
+    [[ -z "$pg" ]] || gr_assert_target_is_test_database "$pg" opentranscribe "$TEST_ROOT/after/.env"
     manager_stage="$(_stage_manager_at "$TEST_ROOT/after")"
     gr_assert_not_repo_cwd "$manager_stage"
-    pushd "$manager_stage" >/dev/null || gr_die "cannot enter ${manager_stage}"
-    ./opentranscribe.sh restore --yes "$dump" >&2 || gr_die "variant ${name}: restoring the pre-upgrade database failed"
-    ./opentranscribe.sh stop >&2 || gr_die "variant ${name}: stopping the TO stack failed"
-    popd >/dev/null || true
+    if ! (cd "$manager_stage" && ./opentranscribe.sh stop) >&2; then
+        UV_RESET_ERR="stopping the running stack with the ${TO_VERSION} manager failed"
+        return 1
+    fi
+    if ! vs_restore "$UV_PROJECT" "$record"; then
+        UV_RESET_ERR="putting back the pre-upgrade volumes failed: $(vs_error)"
+        return 1
+    fi
     rm -rf "$dir"
     cp -a "$TEST_ROOT/before" "$dir"
     gr_assert_not_repo_cwd "$dir"
-    pushd "$dir" >/dev/null || gr_die "cannot enter ${dir}"
-    ./opentranscribe.sh start >&2 || gr_die "variant ${name}: ${FROM_VERSION}'s own start failed on the restored database"
-    popd >/dev/null || true
+    if ! (cd "$dir" && ./opentranscribe.sh start) >&2; then
+        UV_RESET_ERR="${FROM_VERSION}'s own start failed on the pre-upgrade volumes"
+        return 1
+    fi
     API_BASE="http://localhost:${TEST_BACKEND_PORT}/api"
     export API_BASE
-    ac_wait_for_health 900 >&2
-    printf '%s\n' "$dir"
+    if ! (ac_wait_for_health 900) >&2; then
+        UV_RESET_ERR="${FROM_VERSION}'s backend never became healthy on the pre-upgrade volumes"
+        return 1
+    fi
+    UV_DIR="$dir"
 }
 
 # uv_pin_env DIR TAG|-: set OT_IMAGE_TAG in DIR/.env, or remove the line with "-" (the user's own edit).
@@ -166,7 +231,10 @@ uv_new_update_full() {
     if [[ -n "$(python3 "$REPO_ROOT/scripts/lib/env_reader.py" "$dir/.env" OT_IMAGE_TAG)" ]]; then
         branch_env=("OPENTRANSCRIBE_BRANCH=$ref")
     fi
-    uv_write_overlay "$overlay"
+    if ! uv_write_overlay "$overlay"; then
+        as_record FAIL "${label}: write the variant overlay" "docker compose config of the base file failed"
+        return 0
+    fi
     cp_stage_docs_context "$REPO_ROOT/docs-site" "$dir/docs-site"
     pushd "$dir" >/dev/null || gr_die "cannot enter ${dir}"
     env "${branch_env[@]}" OT_IMAGE_TAG="$LOCAL_IMAGE_TAG" \
@@ -227,6 +295,10 @@ uv_assert_upgraded() {
     as_assert_eq "${label}: backups/layout-* holds every file the target manifest dropped" "" \
         "$(uv_layout_unbacked "$source_dir" "$dir" "$manifest")"
     as_assert_eq "${label}: no container of a removed service" "" "$(uv_removed_services "$dir")"
+    if [[ -n "${OT_SCENARIO_NS:-}" ]]; then
+        as_assert_eq "${label}: every container keeps the ${OT_SCENARIO_NS} name" "" \
+            "$(uv_stock_named_containers | tr '\n' ' ')"
+    fi
     if ac_wait_for_engine_ready; then
         as_record PASS "${label}: the engine is ready"
     else
@@ -269,7 +341,12 @@ uv_run_variant() {
         *) gr_die "unknown upgrade variant: $name" ;;
     esac
     gr_log "variant ${label}: ${FROM_VERSION} -> ${LOCAL_IMAGE_TAG}"
-    dir="$(uv_reset_to_from "$name")"
+    if ! uv_reset_to_from "$name"; then
+        as_record FAIL "${label}: start from the ${FROM_VERSION} install on its pre-upgrade volumes" "$UV_RESET_ERR"
+        uv_verdict "$name" fail "${label}: ${UV_RESET_ERR}"
+        return 0
+    fi
+    dir="$UV_DIR"
     vols="$(uv_volumes)"
     media="$(uv_media_rows)"
     pushd "$dir" >/dev/null || gr_die "cannot enter ${dir}"

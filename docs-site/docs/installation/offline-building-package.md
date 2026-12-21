@@ -110,7 +110,10 @@ opentranscribe-offline-v{version}/
 │   ├── deploy/compose/docker-compose.gpu-scale.yml
 │   ├── deploy/compose/docker-compose.engine-gpu.yml
 │   └── nginx.conf
-├── scripts/common.sh
+├── scripts/
+│   ├── lib/                            # common.sh and the helpers it and install.sh source
+│   ├── ops/fix-model-permissions.sh
+│   └── layout-migration.sh
 ├── .env.example
 ├── checksums.sha256
 ├── package-info.json

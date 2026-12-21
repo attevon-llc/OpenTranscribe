@@ -105,6 +105,8 @@ def scratch_repo(tmp_path: Path) -> tuple[Path, Path]:
     (release_dir / "65-rehearse.sh").chmod(0o755)
     shutil.copy(CRITERIA_LIB_SH, release_dir / "criteria-lib.sh")
     shutil.copy(CRITERIA_LIB_SH.with_name("live-stack-lib.sh"), release_dir / "live-stack-lib.sh")
+    (repo / "scripts" / "lib").mkdir()
+    shutil.copy(REPO_ROOT / "scripts" / "lib" / "fresh-stack-claim.sh", repo / "scripts" / "lib")
     shutil.copy(
         CRITERIA_LIB_SH.with_name("rehearse-local-source.sh"),
         release_dir / "rehearse-local-source.sh",

@@ -178,6 +178,8 @@ source "$LIB_DIR/compose-chain.sh"
 source "$LIB_DIR/feature-checks.sh"
 # shellcheck source=lib/footprint-row.sh
 source "$LIB_DIR/footprint-row.sh"
+# shellcheck source=scripts/lib/footprint.sh
+source "$REPO_ROOT/scripts/lib/footprint.sh"
 
 # Resolve the version under test now that versions.sh is available.
 if [[ -z "$LOCAL_IMAGE_TAG" ]]; then
@@ -578,16 +580,9 @@ phase_06_api_smoke() {
     # be broken and go unnoticed until a user hit it: never built (phase 01 skipped it),
     # never pinned (the per-service pin list omitted it, so it ran a stale `:latest`),
     # and never asserted. REHEARSAL_ALIGNMENT_PLAN.md finding D.
-    local docs_image docs_code
-    docs_image="$(docker inspect "$(sc_container docs)" --format '{{.Config.Image}}' 2>/dev/null || echo "<not running>")"
-    as_assert_eq "docs container runs the version under test" \
-        "davidamacey/opentranscribe-docs:${LOCAL_IMAGE_TAG}" "$docs_image"
-    if docs_code=$(curl -o /dev/null -s -w '%{http_code}' --max-time 15 \
-        "http://localhost:${TEST_DOCS_PORT}/docs/"); then
-        as_assert_http "docs site serves /docs/" 200 "$docs_code"
-    else
-        as_record FAIL "docs site serves /docs/" "curl failed against http://localhost:${TEST_DOCS_PORT}/docs/"
-    fi
+    # The tiny footprint runs no docs container (deploy/footprints.tsv docs=0): there the check
+    # is that none runs.
+    fpr_assert_docs "${FOOTPRINT_ARG:-standard}" "davidamacey/opentranscribe-docs:${LOCAL_IMAGE_TAG}" "$TEST_DOCS_PORT"
 
     # API docs are a SECURITY surface, not a liveness check.
     #

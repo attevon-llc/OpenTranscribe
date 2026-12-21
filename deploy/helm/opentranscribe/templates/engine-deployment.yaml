@@ -3,6 +3,7 @@
 {{- $minioPort := include "opentranscribe.port" (dict "root" . "svc" "minio") -}}
 {{- $provision := and .Values.minio.enabled .Values.engine.liveArchive.provision -}}
 {{- $gpu := .Values.gpu -}}
+{{- $link := and .Values.engine.models.sharedExistingClaim .Values.engine.models.linkShared -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -36,8 +37,34 @@ spec:
       {{- end }}
       securityContext:
         {{- include "opentranscribe.podSecurity" (dict "user" 1000 "group" 999 "fsGroup" 999) | nindent 8 }}
-      {{- if $provision }}
+      {{- if or $link $provision }}
       initContainers:
+      {{- end }}
+      {{- if $link }}
+        {{- /* The engine serves only from /models/engine; the provisioned sets arrive read-only at
+        /models/engine-shared. Linked here, before the engine starts, so `helm install --wait` sees
+        a ready engine. Writes only to the models claim: the root filesystem stays read-only. */}}
+        - name: link-models
+          image: {{ include "opentranscribe.image" (dict "root" . "repo" .Values.image.engine) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/bin/bash", "/scripts/link-shared-models.sh", "/models/engine", "/models/engine-shared"]
+          env:
+            - name: OT_LINK_REQUIRED_SETS
+              value: {{ join " " .Values.engine.models.requiredSets | quote }}
+          securityContext:
+            {{- include "opentranscribe.containerSecurity" (dict "readOnly" true) | nindent 12 }}
+          volumeMounts:
+            - name: models
+              mountPath: /models/engine
+              subPath: engine
+            - name: models-shared
+              mountPath: /models/engine-shared
+              readOnly: true
+            - name: link-models
+              mountPath: /scripts
+              readOnly: true
+      {{- end }}
+      {{- if $provision }}
         - name: archive-credentials
           image: {{ .Values.image.minio | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
@@ -213,6 +240,11 @@ spec:
           persistentVolumeClaim:
             claimName: {{ . | quote }}
             readOnly: true
+        {{- end }}
+        {{- if $link }}
+        - name: link-models
+          configMap:
+            name: {{ include "opentranscribe.fullname" . }}-engine-link-models
         {{- end }}
         - name: engine-spool
           persistentVolumeClaim:

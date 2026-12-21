@@ -4,11 +4,13 @@
 Every service of the chain has a workload or a reasoned exemption; third-party image references are
 equal; first-party repositories are equal and the chart's tag is VERSION; the engine pod's init
 script is the compose minio-init entrypoint (whitespace-normalised: the chart copy went through shfmt,
-and compose writes "$$" for "$").
+and compose writes "$$" for "$"); the engine pod's link-models script runs the same
+engine_link_shared_models as scripts/lib/engine-overlay.sh (the --fresh compose stack's model links).
 
 Inputs are files, so the unit test runs it on fixtures with no Helm and no Docker:
     helm template ot deploy/helm/opentranscribe > rendered.yaml
     docker compose -f docker-compose.yml -f deploy/compose/docker-compose.prod.yml config --format json
+    plus files/minio-init.sh, files/link-shared-models.sh and scripts/lib/engine-overlay.sh
 Exit: 0 parity, 1 a finding (each printed), 2 usage.
 """
 
@@ -51,6 +53,7 @@ EXEMPT: dict[str, str] = {
 }
 FIRST_PARTY = re.compile(r'^(?:docker\.io/)?(davidamacey/opentranscribe-[a-z-]+):([\w.-]+)$')
 WORKLOAD_KINDS = {'Deployment', 'StatefulSet', 'DaemonSet', 'Job'}
+LINK_FUNCTION = 'engine_link_shared_models'
 
 
 def normalise_image(ref: str) -> str:
@@ -65,6 +68,27 @@ def shell_words(text: str) -> str:
     """The script with comment lines and every whitespace character removed."""
     lines = [ln for ln in text.splitlines() if not ln.lstrip().startswith('#')]
     return re.sub(r'\s+', '', '\n'.join(lines))
+
+
+def shell_function(text: str, name: str) -> str:
+    """The text of the top-level function NAME, from `NAME() {` to its closing `}`; '' if absent."""
+    match = re.search(rf'^{re.escape(name)}\(\) \{{\n.*?^\}}$', text, flags=re.M | re.S)
+    return match.group(0) if match else ''
+
+
+def check_link_models(chart_script: str, overlay: str) -> list[str]:
+    """The chart's link-models script must run the compose host's linking function unchanged."""
+    chart_fn = shell_function(chart_script, LINK_FUNCTION)
+    compose_fn = shell_function(overlay, LINK_FUNCTION)
+    if not chart_fn or not compose_fn:
+        return [
+            f'link-models: {LINK_FUNCTION} is missing from the chart script or engine-overlay.sh'
+        ]
+    if shell_words(chart_fn) != shell_words(compose_fn):
+        return [
+            f'link-models: files/link-shared-models.sh {LINK_FUNCTION} differs from engine-overlay.sh'
+        ]
+    return []
 
 
 def chart_workloads(rendered: str) -> dict[str, set[str]]:
@@ -123,13 +147,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--compose', type=Path, required=True, help='compose config JSON')
     parser.add_argument('--version', required=True, help='VERSION, e.g. v0.7.0')
     parser.add_argument('--minio-init', type=Path, required=True, help='chart files/minio-init.sh')
+    parser.add_argument(
+        '--link-models', type=Path, required=True, help='chart files/link-shared-models.sh'
+    )
+    parser.add_argument(
+        '--engine-overlay', type=Path, required=True, help='scripts/lib/engine-overlay.sh'
+    )
     args = parser.parse_args(argv)
     findings = check(
         args.rendered.read_text(),
         json.loads(args.compose.read_text()),
         args.version,
         args.minio_init.read_text(),
-    )
+    ) + check_link_models(args.link_models.read_text(), args.engine_overlay.read_text())
     for finding in findings:
         print(f'parity: {finding}', file=sys.stderr)
     if not findings:

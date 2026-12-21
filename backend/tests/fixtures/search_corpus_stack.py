@@ -11,7 +11,9 @@ freshly indexed chunks are never orphaned.
 from __future__ import annotations
 
 import os
+import time
 import uuid
+from typing import Any
 
 import pytest
 import requests
@@ -223,17 +225,102 @@ def search_corpus(search_corpus_user, search_corpus_token):
             db.close()
 
 
-@pytest.fixture(scope="session")
-def neural_available(search_corpus_token):
-    """Skip the calling (semantic) test rather than fail if no neural model is deployed."""
-    headers = {"Authorization": f"Bearer {search_corpus_token}"}
-    resp = requests.get(f"{BASE}/search/models/neural", headers=headers, timeout=10)
-    resp.raise_for_status()
-    data = resp.json()
-    if not data.get("neural_enabled"):
-        pytest.skip("Neural search disabled in this environment")
-    active = [m for m in data.get("models", []) if m.get("model_id") == data.get("active_model_id")]
-    state = (active[0].get("model_state") or active[0].get("state")) if active else None
+#: How long the semantic half may take to come up on a fresh stack (the health test's window).
+SEMANTIC_READY_S = 90
+
+
+def semantic_search_problem(status: dict[str, Any]) -> str | None:
+    """Why ``GET /search/models/neural`` says the semantic half is not serving, or None.
+
+    Two shapes are healthy (D-044). The default app-side provider (``SEARCH_EMBEDDING_PROVIDER=
+    remote``, the engine's ``/v1/embeddings``) never registers an ML Commons model, so
+    ``active_model_id`` is None BY DESIGN and every registry row reads ``NOT_REGISTERED``; there
+    ``semantic_available`` (the search path's own decision) is the signal. Under ``opensearch``
+    the active ML Commons model must also be DEPLOYED. Matching rows on ``active_model_id`` when it
+    is None picked an unregistered row (``None == None``) and skipped every semantic test on a
+    healthy default stack (D-055).
+    """
+    active_id = status.get("active_model_id")
+    if not status.get("semantic_available"):
+        return (
+            "GET /search answers BM25 only "
+            f"(semantic_available=false, active_model_id={active_id!r})"
+        )
+    if active_id is None:
+        return None
+    active = [m for m in status.get("models", []) if m.get("model_id") == active_id]
+    if not active:
+        return f"the active model id {active_id!r} is not in the model list"
+    state = active[0].get("model_state") or active[0].get("state")
     if state != "DEPLOYED":
-        pytest.skip(f"Neural model not deployed (state={state!r}) — semantic search unavailable")
+        return f"the active ML Commons model is {state!r}, not DEPLOYED"
+    return None
+
+
+def _unembedded_chunks(file_uuids: list[str]) -> dict[str, int]:
+    """Chunk-plane documents per file that carry no vector (the app's own degraded predicate)."""
+    from app.core.config import settings
+    from app.services.opensearch_service import get_opensearch_client
+    from app.services.search.embedding_provenance import DEGRADED_PREDICATE_MUST_NOT
+    from app.services.search.plane_queries import chunk_plane_query
+
+    client = get_opensearch_client()
+    if client is None:
+        raise AssertionError("OpenSearch client unavailable: cannot verify the corpus vectors")
+    client.indices.refresh(index=settings.OPENSEARCH_CHUNKS_INDEX)
+    counts: dict[str, int] = {}
+    for file_uuid in file_uuids:
+        body = {
+            "query": {
+                "bool": {
+                    "filter": [chunk_plane_query(file_uuid)],
+                    "must_not": DEGRADED_PREDICATE_MUST_NOT,
+                }
+            }
+        }
+        unembedded = int(
+            client.count(index=settings.OPENSEARCH_CHUNKS_INDEX, body=body).get("count", 0)
+        )
+        if unembedded:
+            counts[file_uuid] = unembedded
+    return counts
+
+
+@pytest.fixture(scope="session")
+def neural_available(search_corpus_token, search_corpus):
+    """The semantic half of search serves this corpus; FAIL (never skip) when it does not.
+
+    A run that asked for search quality measures the semantic tests or fails them: a skip here
+    made the phase NOT MEASURED on every healthy stack (D-055). The signal is the one this
+    architecture serves search with: ``semantic_available`` (plus a DEPLOYED model under the
+    ``opensearch`` provider, :func:`semantic_search_problem`), the engine embedder answering this
+    process (:func:`assert_app_embedder_usable`), and every corpus chunk carrying a vector. Only
+    ``neural_enabled=false``, the operator's own choice, still skips.
+    """
+    headers = {"Authorization": f"Bearer {search_corpus_token}"}
+    deadline = time.monotonic() + SEMANTIC_READY_S
+    while True:
+        resp = requests.get(f"{BASE}/search/models/neural", headers=headers, timeout=10)
+        resp.raise_for_status()
+        data = resp.json()
+        if not data.get("neural_enabled"):
+            pytest.skip("Neural search disabled in this environment")
+        problem = semantic_search_problem(data)
+        if problem is None or time.monotonic() >= deadline:
+            break
+        time.sleep(3)
+    if problem is not None:
+        pytest.fail(
+            f"semantic search is not serving after {SEMANTIC_READY_S}s: {problem}", pytrace=False
+        )
+    if data.get("active_model_id") is None:
+        assert_app_embedder_usable()
+    file_uuids = list(search_corpus["meeting_id_to_file_uuid"].values())
+    unembedded = _unembedded_chunks(file_uuids)
+    if unembedded:
+        pytest.fail(
+            f"corpus chunks indexed with no vector (file uuid: count): {unembedded}; a semantic "
+            "query cannot find them, so the semantic tests would measure BM25",
+            pytrace=False,
+        )
     return True

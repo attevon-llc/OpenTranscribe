@@ -17,12 +17,15 @@ const TAG = '0f0f0f0f-1111-2222-3333-444444444444';
 const OTHER = '9e9e9e9e-5555-6666-7777-888888888888';
 const FILE = 'f00dface-0000-4000-8000-000000000001';
 
-/** The query string axios itself builds from the config a call handed to the transport. */
+/** The query string axios itself builds from the path and config a call handed to the transport. */
 function sentQuery(mock: ReturnType<typeof vi.fn>): string {
-  const [, config] = mock.mock.calls[0] as [string, AxiosRequestConfig];
-  return axios
-    .getUri({ params: config.params, paramsSerializer: config.paramsSerializer })
-    .replace(/^\?/, '');
+  const [path, config] = mock.mock.calls[0] as [string, AxiosRequestConfig];
+  const uri = axios.getUri({
+    url: path,
+    params: config.params,
+    paramsSerializer: config.paramsSerializer,
+  });
+  return uri.includes('?') ? uri.slice(uri.indexOf('?') + 1) : '';
 }
 
 beforeEach(() => {

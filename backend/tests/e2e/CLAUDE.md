@@ -32,7 +32,7 @@ Also: corpus-injected files tear down through `purge_injected`; an IdP overlay i
 
 ## ⚠️ Before debugging a "flaky" test, rule out the STACK (issue #431; `backend/tests/e2e/notes/stack-preflight.md`)
 
-A flapping backend (the SPA renders only after `GET /auth/session`, behind a 60 s timeout) or a split Vite module graph mimics order-dependent flakiness; the session preflight (`session_guards.py`, cases in `test_preflight_guard.py`) catches both. **Running `pre-commit` while E2E runs manufactures E2E failures.** An absence-asserting sibling test cannot catch a broken store, because breakage produces absence too.
+A flapping backend (the SPA renders only after `GET /auth/session`, behind a 60 s timeout) or a split Vite module graph mimics order-dependent flakiness; the session preflight (`session_guards.py`, cases in `test_preflight_guard.py`) catches both. **Running `pre-commit` while E2E runs manufactures E2E failures.** An absence-asserting sibling test cannot catch a broken store, because breakage produces absence too. Host interface churn (compose projects starting or stopping) makes Chromium cancel a load with `net::ERR_NETWORK_CHANGED` (D-043); Chromium has no switch to disable that, so `navigation_retry.py` retries `page.goto`/`page.reload` once for exactly that error and raises every other failure at once.
 
 ## Evidence and special phases
 

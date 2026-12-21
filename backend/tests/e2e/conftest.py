@@ -69,6 +69,7 @@ if _backend_dir not in sys.path:
 # only** (setting `os.environ` before any `app.*` import happens), not registered as a plugin,
 # so its own fixtures / its own `pytest_plugins` entries don't leak into this rootdir.
 from frontend_warm import find_entry_modules
+from navigation_retry import install as install_navigation_retry
 from session_guards import ControllerPreflight
 from session_guards import WorkerExitReporter
 from stack_urls import mixed_stack_problem
@@ -151,6 +152,7 @@ def pytest_configure(config: pytest.Config) -> None:
     value.
     """
     config.pluginmanager.register(TraceCapturePlugin(), "e2e-trace-capture")  # all processes
+    install_navigation_retry(Page)  # D-043: one retry on ERR_NETWORK_CHANGED, all processes
     if hasattr(config, "workerinput"):
         config.pluginmanager.register(WorkerExitReporter(), "e2e-worker-exit-reporter")
         return

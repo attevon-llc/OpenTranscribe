@@ -150,6 +150,33 @@ def test_run_container_retries_before_giving_up(monkeypatch: pytest.MonkeyPatch)
     assert result.stdout == "ok"
 
 
+def test_a_timed_out_run_removes_its_named_container_before_the_retry(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """A client-side timeout can leave the daemon creating the container.
+
+    2026-12-20 (release test, 7 live archive store tests): attempt 1 timed out after 120 s and
+    attempt 2 died on 'The container name is already in use', so a slow daemon turned one retry
+    into a whole module of setup errors. The retry must find the name free.
+    """
+    from tests.fixtures import docker_ops
+
+    commands: list[list[str]] = []
+
+    def fake_run(cmd, **kwargs):
+        commands.append(list(cmd))
+        if len(commands) == 1:
+            raise subprocess.TimeoutExpired(cmd, kwargs.get("timeout", 0))
+        return subprocess.CompletedProcess(cmd, 0, "ok", "")
+
+    monkeypatch.setattr(docker_ops.subprocess, "run", fake_run)
+    monkeypatch.setattr(docker_ops, "DOCKER_RETRY_PAUSE_S", 0.0)
+
+    docker_ops.run_container(["run", "-d", "--name", "ot-test-silo-x", "silo:1"])
+    assert commands[1][:4] == ["docker", "rm", "-f", "ot-test-silo-x"], commands
+    assert commands[2][:2] == ["docker", "run"], commands
+
+
 def test_run_container_labels_every_container_it_starts(monkeypatch: pytest.MonkeyPatch):
     """A container whose teardown never ran (SIGKILL, a hung retry) must still be findable.
 

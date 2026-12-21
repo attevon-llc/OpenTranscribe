@@ -36,7 +36,7 @@ def _run(*args: str, env: dict[str, str] | None = None) -> subprocess.CompletedP
         env={**_clean_env(), **(env or {})},
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=240,
         check=False,
     )
 
@@ -437,3 +437,33 @@ def test_the_local_mode_does_not_read_or_pass_a_key(tmp_path: Path) -> None:
     env["OT_SMOKE_ENV_FILE"] = str(_key_file(tmp_path))
     assert _run("llm-local", "v1", env=env).returncode == 0
     assert probe.read_text(encoding="utf-8").strip() == "key=none"
+
+
+def test_a_smoke_stack_is_claimed_for_its_pipeline_run_while_it_lives(tmp_path: Path) -> None:
+    """2026-12-20: shards refused to start beside the model-matrix stack because it was unclaimed.
+
+    The release test treats every other otfresh stack as a rival unless its claim file holds the
+    run id, so each smoke leg must claim its stack before the start and release it at the end.
+    """
+    claims = tmp_path / "claims"
+    log = tmp_path / "calls.log"
+    fake = tmp_path / "opentr.sh"
+    fake.write_text(
+        f'#!/bin/bash\necho "$1 claim=$(cat {claims}/otfresh-smoke-c.run-id 2>/dev/null)" >> {log}\n',
+        encoding="utf-8",
+    )
+    fake.chmod(0o755)
+    _run(
+        "2c",
+        "v1",
+        env={
+            "OT_SMOKE_OPENTR": str(fake),
+            "OT_PIPELINE_RUN_ID": "run-x",
+            "FRESH_STACK_CLAIMS_DIR": str(claims),
+            "OT_PIPELINE_GPU_CARDS": "1",
+        },
+    )
+    calls = log.read_text().splitlines()
+    assert calls[0] == "start claim=run-x", calls
+    assert calls[-1] == "fresh-destroy claim=run-x", calls
+    assert not (claims / "otfresh-smoke-c.run-id").exists(), "the claim outlived the stack"

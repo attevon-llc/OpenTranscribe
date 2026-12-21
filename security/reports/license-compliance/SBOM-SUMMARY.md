@@ -45,7 +45,7 @@ since it is functionally load-bearing, not incidental.
 |---|---|---|---|---|---|---|
 | Backend Python packages (production image) | 159 | 5 | 2 | 0 | 0 | 166 |
 | Backend OS packages (Debian, base image) | 6 | 4 | 0 | 111 | 11 | 132 |
-| Frontend npm packages (production, bundled into SPA) | 99 | 3 | 0 | 0 | 0 | 102 |
+| Frontend npm packages (production, bundled into SPA) | 98 | 3 | 0 | 0 | 0 | 101 |
 | Frontend OS packages (Alpine, base image) | 27 | 4 | 0 | 15 | 19 | 65 |
 
 ## Application-level dependencies flagged BLOCKER (GPL/AGPL library imported directly into app code)

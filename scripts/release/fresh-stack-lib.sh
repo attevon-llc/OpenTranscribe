@@ -31,6 +31,7 @@
 
 # shellcheck source=../lib/model-cache-dir.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib/model-cache-dir.sh"
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib/fresh-stack-claim.sh"
 
 # fresh_stack_step <label> [command...]
 #   Time one setup step: a UTC start line, then `done duration_s=<n>` (stderr, so it never mixes
@@ -97,6 +98,19 @@ fresh_stack_teardown() {
     fresh_stack_unclaim "$name"
 }
 
+# fresh_stack_export_lazy_slot: export what `gpu_slots.py slot-env <card> --kind lazy` prints (the lazy
+# profile, ENGINE_RESERVED_EXTERNAL_MB and the raised OT_ENGINE__GPU__VRAM_BUDGET_MB). A card with no
+# lazy slot, or GPUs that cannot be read, fail: a pinned engine is never started in a lazy slot.
+fresh_stack_export_lazy_slot() {
+    local card="${ENGINE_GPU_DEVICE_ID:?unset: the lazy slot is on the engine card}" out kv
+    out="$(python3 "${REPO_ROOT:-.}/scripts/lib/gpu_slots.py" slot-env "$card" --kind lazy)" || return 1
+    [[ -n "$out" ]] || return 1
+    while IFS= read -r kv; do
+        [[ -n "$kv" ]] && export "${kv?}"
+        echo "   ${kv}" >&2
+    done <<<"$out"
+}
+
 # fresh_stack_up <name> <offset>
 # Destroys any leftover deployment of that name first (stale state => identical seed every
 # run), exports the offset ports + COMPOSE_PROJECT_NAME for the gate, then starts it.
@@ -120,6 +134,11 @@ fresh_stack_up() {
     # The engine takes its card's profile budget; an inherited one is wrong on one card class or
     # the other (scripts/lib/gpu_slots.py header).
     unset OT_ENGINE__GPU__VRAM_BUDGET_MB
+    # A stack in a lazy slot (FRESH_STACK_ENGINE_SLOT=lazy, test-shards.sh) is the one exception: it
+    # runs the lazy profile with its neighbours reserved, as gpu_slots.py computes for its card.
+    if [[ "${FRESH_STACK_ENGINE_SLOT:-own}" == lazy ]]; then
+        fresh_stack_step "lazy engine slot on GPU ${ENGINE_GPU_DEVICE_ID:-?}" fresh_stack_export_lazy_slot || return 1
+    fi
     for spec in $(fresh_stack_fast_volumes); do
         fresh_stack_step "volume ${spec%%:*}" docker volume create --driver local --opt type=tmpfs \
             --opt device=tmpfs --opt "o=size=${spec##*:},mode=1777" "otfresh-${name}_${spec%%:*}" >&2 || return 1
@@ -184,33 +203,6 @@ fresh_stack_complete_first_run() {
 #   RELEASE_TEST_MAX_LOAD        1-min load ceiling              default 40
 #   RELEASE_TEST_OS_MAX_SECONDS  create+delete index ceiling     default 5
 #   RELEASE_TEST_LOADAVG_FILE    where to read load from         default /proc/loadavg
-
-# Sibling stacks of one pipeline run (OT_PIPELINE_RUN_ID, exported by the pipeline runner and by
-# 60-test.sh for its shards). A stack is a sibling only when its claim file holds this run's id:
-# identity, not a name pattern, so a stack of another run or a leftover is still a competitor.
-#   FRESH_STACK_CLAIMS_DIR  default <repo>/.release/.fresh-claims (git-ignored)
-fresh_stack_claims_dir() {
-    echo "${FRESH_STACK_CLAIMS_DIR:-${REPO_ROOT:-.}/.release/.fresh-claims}"
-}
-
-# fresh_stack_claim <name>: record that this run owns otfresh-<name> (no-op without a run id).
-fresh_stack_claim() {
-    [[ -n "${OT_PIPELINE_RUN_ID:-}" ]] || return 0
-    mkdir -p "$(fresh_stack_claims_dir)" &&
-        printf '%s\n' "$OT_PIPELINE_RUN_ID" >"$(fresh_stack_claims_dir)/otfresh-$1.run-id"
-}
-
-fresh_stack_unclaim() {
-    rm -f "$(fresh_stack_claims_dir)/otfresh-$1.run-id"
-}
-
-# fresh_stack_is_sibling <project>: 0 when <project>'s claim holds this run's OT_PIPELINE_RUN_ID.
-fresh_stack_is_sibling() {
-    local claim
-    [[ -n "${OT_PIPELINE_RUN_ID:-}" ]] || return 1
-    claim="$(fresh_stack_claims_dir)/$1.run-id"
-    [[ -f "$claim" && "$(head -n1 "$claim")" == "$OT_PIPELINE_RUN_ID" ]]
-}
 
 # fresh_stack_proc_in_run <pid>: 0 when the process carries this run's OT_PIPELINE_RUN_ID.
 fresh_stack_proc_in_run() {
@@ -340,33 +332,42 @@ fresh_stack_check_load() {
 # is still refused, while a 48 GB card takes several. Runs after the stack is up: that is when its
 # device requests exist. Only containers of an OpenTranscribe image count as holders; other
 # software on the card is the slot formula's foreign memory. A `count: all` reservation is ignored
-# on both sides (a release that still gave one to a stats worker; it loads no model). A card whose slots cannot be read, or that is not booked,
-# refuses too (never read as "free").
+# on both sides (a release that still gave one to a stats worker; it loads no model). A card whose
+# slots cannot be read, or that is not booked, refuses too (never read as "free").
+# A holder whose engine runs the lazy profile (OT_ENGINE__GPU__PROFILE in its environment) is counted
+# as lazy, so the A6000 takes two pinned stacks and a lazy third, never three pinned. A stack started
+# for a lazy slot (FRESH_STACK_ENGINE_SLOT=lazy) whose engine did not get the lazy profile refuses.
 fresh_stack_check_gpu_capacity() {
-    local name="$1" rows holders card count who rc why=""
+    local name="$1" rows holders card count lazy mine_lazy who rc why="" lazy_profile
     # shellcheck source=scripts/lib/gpu-slots.sh
     source "${REPO_ROOT:-.}/scripts/lib/gpu-slots.sh"
+    lazy_profile="$(gpu_slots_lazy_profile)"
     rows="$(docker ps -q 2>/dev/null | xargs -r docker inspect --format \
-        '{{index .Config.Labels "com.docker.compose.project"}}|{{.Config.Image}}|{{range .HostConfig.DeviceRequests}}{{if .DeviceIDs}}{{join .DeviceIDs ","}}{{else}}all{{end}}{{end}}' \
+        '{{index .Config.Labels "com.docker.compose.project"}}|{{.Config.Image}}|{{range .HostConfig.DeviceRequests}}{{if .DeviceIDs}}{{join .DeviceIDs ","}}{{else}}all{{end}}{{end}}|{{json .Config.Env}}' \
         2>/dev/null || true)"
-    # One line per card this stack uses: <card> <holder count> <holder projects, comma-joined>.
-    holders="$(awk -F'|' -v ours="otfresh-${name}" '
+    # One line per card this stack uses: <card> <holders> <lazy holders> <ours lazy 0|1> <projects>.
+    holders="$(awk -F'|' -v ours="otfresh-${name}" -v lazyenv="\"OT_ENGINE__GPU__PROFILE=${lazy_profile}\"" '
         $3 == "" || $3 == "all" { next }
         $1 == ours || $2 ~ /opentranscribe/ {
             n = split($3, d, ",")
+            is_lazy = index($4, lazyenv) > 0
             for (i = 1; i <= n; i++) {
                 if (!((d[i], $1) in seen)) { seen[d[i], $1] = 1; cnt[d[i]]++; who[d[i]] = who[d[i]] $1 "," }
-                if ($1 == ours) mine[d[i]] = 1
+                if (is_lazy && !((d[i], $1) in lz)) { lz[d[i], $1] = 1; lazy[d[i]]++ }
+                if ($1 == ours) { mine[d[i]] = 1; if (is_lazy) minelazy[d[i]] = 1 }
             }
         }
-        END { for (c in mine) printf "%s %d %s\n", c, cnt[c], who[c] }' <<<"$rows")"
-    while read -r card count who; do
+        END { for (c in mine) printf "%s %d %d %d %s\n", c, cnt[c], lazy[c], minelazy[c], who[c] }' <<<"$rows")"
+    while read -r card count lazy mine_lazy who; do
         [[ -n "$card" ]] || continue
+        if [[ "${FRESH_STACK_ENGINE_SLOT:-own}" == lazy && "$mine_lazy" != 1 ]]; then
+            why+="GPU ${card}: this stack was started for a lazy slot but its engine does not run the lazy profile ${lazy_profile} (an .env value wins over the export?); "
+        fi
         rc=0
-        gpu_slots_check "$card" "$count" 2>/dev/null || rc=$?
+        gpu_slots_check "$card" "$count" "$lazy" 2>/dev/null || rc=$?
         case "$rc" in
             0) ;;
-            1) why+="GPU ${card} holds ${count} OpenTranscribe stacks (${who%,}), more than its $(gpu_slots_count "$card" 2>/dev/null || echo '?') slot(s); " ;;
+            1) why+="GPU ${card} holds ${count} OpenTranscribe stacks, ${lazy} lazy (${who%,}), more than its $(gpu_slots_count "$card" 2>/dev/null || echo '?') slot(s) ($(gpu_slots_layout "$card" 2>/dev/null || echo '?')); " ;;
             3) why+="GPU ${card} is not usable for this run (not booked in OT_GPU_BOOKED, or GPU 0 without OT_GPU0_RELAY_REF); " ;;
             *) why+="GPU ${card}: its slots could not be read (nvidia-smi); " ;;
         esac

@@ -89,7 +89,7 @@ The scheduler starts each ready leg as soon as its resources are free, longest e
 | Resource | Meaning |
 |---|---|
 | `cpu` + `track` | cores taken from a CPU track (`[tracks]`: A 0-15, B 16-25, C 26-37, D 38-47); pinned tracks run the leg under `taskset -c` |
-| `gpu`, `gpu:N`, `gpu:shards`, `gpu:card+1` | one GPU slot, one slot on each of N distinct booked cards, as many slots (4, 2 or 1) as the pool holds (several on one card allowed: each shard is its own stack), or every slot of one card plus one slot of another (for a model server that takes most of a card beside an engine; no leg uses it today). A leg's `after` list is ordering only (those legs must have ended, whatever their verdict) and holds no resource. The cards are `OT_GPU_BOOKED` (default `1,2`); `OT_PIPELINE_GPU_SLOTS` (`card:slots,...`) overrides cards and slots, for tests |
+| `gpu`, `gpu:N`, `gpu:shards`, `gpu:card+1` | one GPU slot, one slot on each of N distinct booked cards, as many slots (4, 2 or 1) as the pool holds (several on one card allowed: each shard is its own stack), or every slot of one card plus one slot of another (for a model server that takes most of a card beside an engine; no leg uses it today). A slot is `own` (the card's engine profile) or `lazy` (the A6000's third, which runs the lazy profile, [details](release-test-shards.md)): only `gpu:shards` takes a lazy slot, own ones first, and `gpu:card+1` holds the whole card; every other leg takes an own slot. A leg's `after` list is ordering only (those legs must have ended, whatever their verdict) and holds no resource. The cards are `OT_GPU_BOOKED` (default `1,2`: GPU 1 one own slot, GPU 2 two own and one lazy, so `test` runs 4 shards); `OT_PIPELINE_GPU_SLOTS` (`card:own[+lazy],...`) overrides cards and slots, for tests |
 | `stock` | the stock container names and ports; one leg at a time |
 | `docker-build` | one image build at a time |
 | `browser` | a Playwright phase (see below) |
@@ -162,13 +162,13 @@ interrupt, running legs are recorded ABORT and legs that never started NOT-RUN.
 (`OT_GPU_BOOKED=1,2`), so a `gpu:2` leg such as `2b` has two distinct cards (two slots of one A6000 never
 place it). With one booked card (`OT_GPU_BOOKED=1`) it is NOT-RUN with that reason and `prep` exits 5; the
 single-card legs still run. `smoke-on-built.sh 2b` exits 4 (not measured) when given fewer than two
-distinct cards. `OT_PIPELINE_GPU_SLOTS=1:1,2:1` overrides the cards and slots, for tests.
+distinct cards. `OT_PIPELINE_GPU_SLOTS=1:1,2:2+1` (own+lazy) overrides the cards and slots, for tests.
 
 ### Environment of a leg
 
 | Variable | Meaning |
 |---|---|
-| `OT_PIPELINE_GPU_SLOTS` | input: booked cards and slots, `card:slots,...` |
+| `OT_PIPELINE_GPU_SLOTS` | input: booked cards and slots, `card:own[+lazy],...`; a `gpu:shards` leg gets `OT_TEST_SHARD_CARDS` and `OT_TEST_SHARD_KINDS` |
 | `OT_PIPELINE_LEG`, `OT_PIPELINE_OUT` | set for every leg: its id and the run directory |
 | `OT_PIPELINE_GPU_CARDS` | read by `smoke-on-built.sh`: the granted cards, a space list (default `1 2` for `2b`, `1` for `2e` and `llm`) |
 | `OT_ARTIFACTS_DIR` | read by `scripts/lib/artifacts-dir.sh`: where a runner writes its artifacts |

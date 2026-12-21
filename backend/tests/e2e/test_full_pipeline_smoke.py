@@ -66,6 +66,9 @@ from pipeline_upload import distinctive_word
 from pipeline_upload import transcribed_upload
 from playwright.sync_api import Page
 from playwright.sync_api import expect
+from search_readiness import VISIBLE_AFTER_INDEX_S
+from search_readiness import search_until_found
+from search_readiness import wait_for_search_index
 
 pytestmark = pytest.mark.pipeline_smoke
 
@@ -80,6 +83,8 @@ SMOKE_MODEL_NAME = pipeline_llm.model_name(LLM_KIND)
 # Summary and topic suggestions are separate NLP tasks queued after the transcript.
 POST_PROCESSING_TIMEOUT_S = 600
 CHAT_STREAM_TIMEOUT_MS = 180_000
+# Search indexing is queued after the file completes; a 10 s clip indexes in a few seconds.
+SEARCH_INDEX_WAIT_S = 60
 
 
 def _pipeline_smoke_requested() -> bool:
@@ -241,24 +246,12 @@ def test_search_finds_the_freshly_transcribed_file(
     file_uuid, segments = transcribed_file
     word = distinctive_word(segments)
 
-    body: dict = {}
-    deadline = time.time() + 60
-    while time.time() < deadline:
-        resp = api_session.get(
-            f"{backend_url}/api/search",
-            params={"q": word, "file_uuid": file_uuid},
-            timeout=20,
-        )
-        assert resp.ok, f"search request failed: {resp.status_code} {resp.text[:300]}"
-        body = resp.json()
-        if body.get("total_results", 0) > 0:
-            break
-        time.sleep(3)
-        continue
+    wait_for_search_index(api_session, backend_url, file_uuid, timeout_s=SEARCH_INDEX_WAIT_S)
+    body = search_until_found(api_session, backend_url, file_uuid, word)
 
     assert body.get("total_results", 0) > 0, (
-        f"search never found {file_uuid} for its own transcript word {word!r} "
-        f"within 60s (last response: {body})"
+        f"{file_uuid} is indexed, yet search never found it for its own transcript word "
+        f"{word!r} within {VISIBLE_AFTER_INDEX_S}s (last response: {body})"
     )
     result_uuids = [hit.get("file_uuid") for hit in body.get("results", [])]
     assert file_uuid in result_uuids, (

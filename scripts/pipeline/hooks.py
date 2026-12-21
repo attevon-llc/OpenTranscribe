@@ -54,7 +54,8 @@ LEG_PREFIX = {'pre-commit': 'hooks-commit', 'pre-push': 'hooks-push'}
 HEAVY: dict[tuple[str, str], tuple[int, int]] = {
     ('pre-push', 'frontend-build'): (8, 444),
     ('pre-push', 'eslint-typed'): (4, 398),
-    ('pre-commit', 'audit-tests'): (4, 287),
+    # 18-21 s with 4 workers on 4 pinned cores, load 27 (2026-12-20); 9 s with 8 workers.
+    ('pre-commit', 'audit-tests'): (4, 20),
     ('pre-commit', 'shellcheck'): (4, 269),
     ('pre-push', 'guard-rust-unused-pub'): (2, 226),
     ('pre-push', 'gitleaks'): (2, 195),

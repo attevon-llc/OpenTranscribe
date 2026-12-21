@@ -201,7 +201,6 @@ def test_every_heavy_entry_names_a_hook_that_runs_at_that_stage(hooks: ModuleTyp
     [
         ("pre-push", "frontend-build"),
         ("pre-push", "eslint-typed"),
-        ("pre-commit", "audit-tests"),
         ("pre-commit", "shellcheck"),
         ("pre-push", "gitleaks"),
     ],
@@ -231,3 +230,9 @@ def test_a_second_caller_of_a_hook_takes_its_own_lock(hooks: ModuleType) -> None
     leg = hooks.hook_legs(stage="pre-push")[0]
     assert leg.argv != leg.argv_on("pre")
     assert f"locks/pre-{leg.hook_id}.lock" in " ".join(leg.argv_on("pre"))
+
+
+def test_audit_tests_is_no_longer_ranked_as_a_minutes_long_leg(hooks: ModuleType) -> None:
+    """The pooled scan took it from minutes to seconds; a stale estimate starts it far too early."""
+    leg = next(x for x in hooks.hook_legs(stage="pre-commit") if x.hook_id == "audit-tests")
+    assert (leg.cpu, leg.expected_s <= 30) == (4, True), leg

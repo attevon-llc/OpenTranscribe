@@ -417,10 +417,11 @@ def _cancel_requested(media_file: MediaFile | None, run_id: str) -> bool:
 
 
 def run_status(run_id: str) -> str:
-    """Classify a run as current, finished, cancelled or unknown.
+    """Classify a run as current, finished, cancelled, parked or unknown.
 
     ``"current"``, ``"finished"`` (terminal, or replaced by a newer run), ``"cancelled"`` (its file
-    is being cancelled) or ``"unknown"``.
+    is being cancelled), ``"parked"`` (its file is under takedown: :func:`park_quarantined_run`,
+    never requeued, D-046) or ``"unknown"``.
 
     ``unknown`` covers a missing Task row and an unreadable database alike: the broker reaper
     leaves such a message alone rather than act on a guess. ``cancelled`` must never be run
@@ -444,6 +445,8 @@ def run_status(run_id: str) -> str:
                 and has_newer_transcription(db, task.media_file_id, run_id, task.created_at)
             ):
                 return "finished"
+            if media_file is not None and media_file.is_quarantined:
+                return "parked"
             return "current"
     except SQLAlchemyError as e:  # see docstring
         logger.warning("Could not read the state of run %s: %s", run_id, e, exc_info=True)
@@ -460,6 +463,21 @@ def allow_infra_requeue(file_uuid: str) -> tuple[bool, int]:
     if count is None:
         return True, 0
     return count <= task_recovery_config.TRANSCRIPTION_MAX_INFRA_REQUEUES, count
+
+
+def park_quarantined_run(task_id: str) -> RunOutcome | None:
+    """Park a run of a file under takedown whose message a dead worker left (the broker reaper).
+
+    None when the run or its file is unknown, or the file is no longer quarantined.
+    """
+    with session_scope() as db:
+        task = find_task(db, task_id)
+        if task is None or task.media_file_id is None:
+            return None
+        media_file = get_file_by_id(db, task.media_file_id)
+        if media_file is None or not media_file.is_quarantined:
+            return None
+        return _park_quarantined(db, media_file, task_id)
 
 
 def fail_interrupted_run(task_id: str) -> RunOutcome | None:

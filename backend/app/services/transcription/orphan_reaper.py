@@ -37,6 +37,12 @@ def _requeue_or_fail(delivery: UnackedDelivery, client: Any, connection: Any) ->
         # cancelling: never redeliver it. ``reconcile_cancellation`` resolves the latter.
         broker_orphans.discard_delivery(client, delivery.tag)
         return "discarded"
+    if status == "parked":
+        # The file is under takedown: no automatic path runs it again (D-046). Retire the run;
+        # its release restarts the file (``takedown.release_restart``).
+        broker_orphans.discard_delivery(client, delivery.tag)
+        transcription_retry.park_quarantined_run(run_id)
+        return "parked"
     allowed, count = transcription_retry.allow_infra_requeue(delivery.file_uuid or run_id)
     if not allowed:
         broker_orphans.discard_delivery(client, delivery.tag)
@@ -125,6 +131,7 @@ def reclaim_orphaned_deliveries(
         "orphaned": 0,
         "requeued": 0,
         "discarded": 0,
+        "parked": 0,
         "exhausted": 0,
         "skipped": 0,
         "lost_runs": 0,

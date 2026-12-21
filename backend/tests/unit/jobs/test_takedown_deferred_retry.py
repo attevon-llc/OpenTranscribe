@@ -238,3 +238,45 @@ def test_a_run_that_fails_on_a_quarantined_file_is_parked_not_retried(
     stored = _reload(db_session, media_file)
     assert stored.status == FileStatus.QUARANTINED
     assert stored.pre_quarantine_status == FileStatus.PENDING.value
+
+
+def test_the_broker_reaper_parks_a_quarantined_files_orphaned_stage(
+    db_session, normal_user, admin_user, world, monkeypatch
+):
+    """R4: the dead worker's stage message is discarded, not put back at the queue's front."""
+    from app.core import broker_orphans
+    from app.core.broker_orphans import UnackedDelivery
+    from app.services.transcription import orphan_reaper
+
+    restored: list[str] = []
+    discarded: list[str] = []
+    monkeypatch.setattr(
+        broker_orphans, "restore_to_front", lambda tag, connection=None: restored.append(tag)
+    )
+    monkeypatch.setattr(
+        broker_orphans, "discard_delivery", lambda client, tag: discarded.append(tag)
+    )
+    media_file = _file(db_session, normal_user)
+    run = _run(db_session, normal_user, media_file)
+    _take_down(db_session, media_file, admin_user)
+    delivery = UnackedDelivery(
+        tag="tag-1",
+        queue="gpu",
+        exchange="gpu",
+        task_name="transcription.gpu_transcribe",
+        stage_id="stage-1",
+        run_id=str(run.id),
+        file_uuid=str(media_file.uuid),
+        delivered_at=None,
+        eta=None,
+    )
+
+    outcome = orphan_reaper._requeue_or_fail(delivery, client=None, connection=None)
+
+    assert outcome == "parked"
+    assert (restored, discarded, world) == ([], ["tag-1"], [])
+    db_session.expire_all()
+    assert db_session.get(Task, run.id).status == "failed"
+    stored = _reload(db_session, media_file)
+    assert stored.status == FileStatus.QUARANTINED
+    assert stored.pre_quarantine_status == FileStatus.PENDING.value

@@ -140,6 +140,18 @@ fi
 # cannot. A shallow clone has no history to walk, so that is NOT MEASURED
 # rather than a silent zero.
 VISUAL_BASELINE_DIR="backend/tests/e2e/__screenshots__"
+# The UI the baselines picture: frontend/src minus files that render nothing (unit tests, their
+# snapshots, mocks and setup), so a test-only commit cannot make the evidence look expired.
+# A commit touching a component and its test still counts: the exclusion is per path.
+VISUAL_UI_PATHSPEC=(
+    frontend/src/
+    ':(exclude,glob)frontend/src/**/*.test.ts'
+    ':(exclude,glob)frontend/src/**/*.spec.ts'
+    ':(exclude,glob)frontend/src/**/__snapshots__/**'
+    ':(exclude,glob)frontend/src/**/__mocks__/**'
+    ':(exclude,glob)frontend/src/test-mocks/**'
+    ':(exclude)frontend/src/test-setup.ts'
+)
 if [[ "${SKIP_VISUAL_BASELINE_FRESHNESS:-false}" == "true" ]]; then
     record visual-baselines-fresh not-measured \
         "SKIP_VISUAL_BASELINE_FRESHNESS=true — the operator opted out" \
@@ -161,7 +173,7 @@ else
     else
         # Count only commits that are ANCESTORS of HEAD, so a stale branch
         # cannot look fresh by having the baselines committed on some other line.
-        ui_drift="$(git log --oneline "${baseline_commit}..HEAD" -- frontend/src/ 2>/dev/null | wc -l | tr -d ' ')"
+        ui_drift="$(git log --oneline "${baseline_commit}..HEAD" -- "${VISUAL_UI_PATHSPEC[@]}" 2>/dev/null | wc -l | tr -d ' ')"
         if [[ "$ui_drift" -eq 0 ]]; then
             record visual-baselines-fresh pass
         else

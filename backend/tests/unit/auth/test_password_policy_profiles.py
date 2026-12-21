@@ -12,7 +12,6 @@ import logging
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 from typing import cast
@@ -35,23 +34,8 @@ from app.core.config import settings
 from app.core.security import get_password_hash
 from app.core.security import normalize_password
 from app.core.security import verify_password
+from tests.fixtures.env_documented import ENV_EXAMPLE
 from tests.fixtures.env_documented import reference_rows
-
-
-def _find_repo_root() -> Path:
-    """The directory holding ``.env.example``.
-
-    Walked up rather than a fixed ``parents[3]``: the mutation harness runs these tests
-    from a copy under ``backend/mutants/``, one level deeper, where a fixed index lands
-    on ``backend/`` and the file is not there.
-    """
-    for parent in Path(__file__).resolve().parents:
-        if (parent / ".env.example").is_file():
-            return parent
-    raise FileNotFoundError(".env.example not found above " + __file__)
-
-
-REPO_ROOT = _find_repo_root()
 
 #: Unlisted, composition-free (all lowercase) passphrase; 24 characters.
 PASSPHRASE = "marble tractor quietly up"
@@ -109,7 +93,7 @@ class TestDefaultProfile:
         assert Settings.model_fields["PASSWORD_POLICY_PROFILE"].default == "hardened"
 
     def test_env_example_opts_new_installs_into_standard(self):
-        text = (REPO_ROOT / ".env.example").read_text()
+        text = ENV_EXAMPLE.read_text()
         assert "\nPASSWORD_POLICY_PROFILE=standard" in text
 
     def test_unset_profile_behaves_as_hardened(self, monkeypatch):

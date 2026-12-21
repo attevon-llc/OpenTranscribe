@@ -1,16 +1,11 @@
 # Lite parity: do lite (CPU) voiceprints land in the GPU voiceprint space?
 
-Status: **protocol and bars fixed 2026-12-20, before any run. No result yet.**
+Status: **bars fixed 2026-12-20 before the run; run 2026-12-21 on an RTX 3080 Ti: every lite bar passes.**
 
-A lite install has no GPU: a cloud provider returns the speaker turns and the lite engine (the `cpu`
-build) embeds the audio of those turns (`backend/app/services/speakers/voiceprint_extractor.py`). A
-full install stores the GPU diarizer's centroids. Both write `speakers_v5` under one model identity
-(`engine/crates/ot-engine-diar/src/recipe.rs`, checked by
-`backend/app/services/opensearch_service/speaker_space.py`) from the same FP32 weights, so a library
-built on a GPU system and switched to lite is matched with lite vectors against GPU profiles. Nothing
-re-embeds on the switch. Not yet measured: that the CPU kernels give the GPU's vectors, and that
-`Embed` over provider turns (mean of whole 10 s windows) gives the diarizer centroid's vector (mean of
-per-chunk masked embeddings).
+A lite install (no GPU) embeds the audio of a cloud provider's speaker turns on the CPU engine; a full
+install stores the GPU diarizer's centroids. Both write `speakers_v5` under one model identity
+(`engine/crates/ot-engine-diar/src/recipe.rs`) from the same FP32 weights, and nothing re-embeds when
+a GPU library switches to lite. This measures whether the two land in the same space.
 
 ## Legs (set `xs8`: 8 AMI meetings, 8 participants who each speak in 4; CC BY 4.0)
 
@@ -21,8 +16,7 @@ per-chunk masked embeddings).
 | B | the same as A2 | CPU, FP32 (lite) |
 | C | `EmbedStage` over simulated vendor turns: `clean`, `shift:+0.25`, `shift:-0.25`, `late_off:0.5`, `coarse:1.0` (seed 1) | CPU, FP32 (lite) |
 
-A2, B and C run `diar_bank embed` (`engine/crates/ot-engine-diar/examples/diar_bank_embed/mod.rs`);
-the vectors are speaker bank keys scored by `scripts/bench/speaker_bank/space.py`.
+A2, B and C run `engine/crates/ot-engine-diar/examples/diar_bank_embed/mod.rs`; `scripts/bench/speaker_bank/space.py` scores them.
 
 ## Bars (`lite.*` in `docs/results/benchmark-corpus/parity_thresholds.json`)
 
@@ -38,16 +32,28 @@ Speakers with at least 30 s of speech; mapping purity at least 0.7 for separatio
 | control | A against A, different participants | highest cosine at most 0.7499 |
 | S-4 (context) | A against A2 | existing `sx3.s4` bar |
 
-Pass = every L row passes. An L-3 or L-6 failure on a pair that also fails the control is
-inconclusive (the corpus, not lite). L-2 failing while L-1 passes points at the pooling, which a full
-install already mixes (the voiceprint upgrade writes `Embed` vectors), not at the CPU.
+Pass = every L row passes; a different-participant failure that the control shares is inconclusive.
 
-## Run and results
+## Results (2026-12-21; 31 speakers of at least 30 s, 31 enrol-and-query decisions)
 
-```bash
-scripts/bench/lite_parity/run-lite-parity.sh --gpu <booked card> --models-dir <speakrs model dir>
-```
+| Row | Measured | Bar | Result |
+|---|---|---|---|
+| L-1 CPU against GPU `Embed` | min cosine 1.000000 (every one of 36 speakers at least 0.999999) | 0.999 | pass |
+| L-2 GPU centroid against CPU `Embed` | min 0.911, p1 0.914, mean 0.970 | 0.75 | pass |
+| L-3 different participants | max 0.530 | 0.7499 | pass |
+| L-4 decisions | 0 changes of 31 (own-profile cosine moves up to 0.081) | 0 | pass |
+| L-5 vendor turns, same participant | min 0.911 to 0.922 over the five recipes | 0.75 | pass |
+| L-6 vendor turns, different participants | max 0.606 (clean) to 0.707 (`late_off:0.5`) | 0.7499 | pass |
+| L-7 vendor-turn decisions | 0 changes of 31 for each recipe | 0 | pass |
+| control (GPU alone) | different-participant max 0.568 | 0.7499 | pass |
+| S-4 (context) GPU centroid against GPU `Embed` | min 0.911 | 0.95 stand-in | fail |
 
-`--dry-run` prints every step. Output, git-ignored, in `benchmark/results/v080/lite-parity/<date>/`:
-`scores/<row>/*.score.json` (`ot-parity-score/v1`), `*.speakers.json` (per pair), `gate.md` per row
-and `verdicts.tsv` (row, rule prefix, gate exit, scores file). Aggregates are copied here after the run.
+The device changes nothing. The pooling (centroid against `Embed`) costs about 0.03 of cosine on
+average, which is why S-4 misses its provisional 0.95; it is the same gap a full install already has
+when the voiceprint upgrade writes `Embed` vectors. Not covered by the bars: speakers under 30 s
+(lowest centroid-against-lite cosine 0.698 over all 36), and vendor turns that end late narrow the
+gap between the lowest same-participant and highest different-participant cosine to below zero
+(`late_off:0.5`: 0.572 against 0.707) without changing a decision. Keys: `docs/results/benchmark-corpus/speaker_bank_keys.json`.
+
+Rerun: `scripts/bench/lite_parity/run-lite-parity.sh --gpu <booked card> --models-dir <speakrs model dir>`
+(`--dry-run` prints every step). Per-pair detail stays in the git-ignored `benchmark/results/`.

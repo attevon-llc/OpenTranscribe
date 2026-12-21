@@ -23,6 +23,7 @@ from app.services.access.uuid_helpers import get_user_by_uuid
 from app.services.jobs.task_detection_service import task_detection_service
 from app.services.jobs.task_endpoint_queries import get_task
 from app.services.jobs.task_recovery_service import task_recovery_service
+from app.services.takedown.takedown_refusal import FileUnderTakedownError
 
 logger = logging.getLogger(__name__)
 
@@ -52,8 +53,13 @@ def recover_all_stuck_tasks(
 
         recovered_count = 0
         retried_count = 0
+        under_takedown = 0
         retry_failures: list[dict[str, str]] = []
         for task in stuck_tasks:
+            if task.media_file is not None and task.media_file.is_quarantined:
+                # Left to the health check, which parks it until release (D-046).
+                under_takedown += 1
+                continue
             # requeue=False: this endpoint dispatches the replacement itself, inline, so it
             # can report a failed dispatch (issue #906).
             if not task_recovery_service.recover_stuck_task(db, task, requeue=False):
@@ -95,6 +101,7 @@ def recover_all_stuck_tasks(
             "count": recovered_count,
             "total": len(stuck_tasks),
             "retried": retried_count,
+            "under_takedown": under_takedown,
             "retry_failures": retry_failures,
             "message": (
                 f"Successfully recovered {recovered_count} of {len(stuck_tasks)} tasks"
@@ -256,6 +263,8 @@ def recover_task(
         task = get_task(db, task_id)
         if not task:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
+        if task.media_file is not None and task.media_file.is_quarantined:
+            raise FileUnderTakedownError()
 
         # Attempt recovery
         # requeue=False: the replacement is dispatched inline below, so the response can

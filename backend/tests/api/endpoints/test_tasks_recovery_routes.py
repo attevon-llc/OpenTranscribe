@@ -31,6 +31,8 @@ from unittest.mock import patch
 import pytest
 from fastapi import status
 
+from app.core.enums import FileStatus
+from app.models.media import MediaFile
 from app.models.task import Task as TaskModel
 from tests.fixtures.user_owned_rows import make_media_file
 
@@ -375,3 +377,65 @@ def test_recovering_a_stuck_transcription_requeues_the_pipeline(
 def test_recovering_an_unknown_task_is_404(client, admin_token_headers):
     response = client.post(f"{RECOVER_TASK}/pytest-no-such-task", headers=admin_token_headers)
     assert response.status_code == status.HTTP_404_NOT_FOUND
+
+
+# ---------------------------------------------------------------------------
+# A file under takedown is not re-dispatched by the admin recovery routes (D-046 review S1)
+# ---------------------------------------------------------------------------
+def _record_dispatches() -> tuple[list[str], object]:
+    dispatched: list[str] = []
+
+    def _record(*, file_uuid: str, reuse_requested_options: bool = False) -> str:
+        dispatched.append(file_uuid)
+        return "stand-in-pipeline-id"
+
+    return dispatched, _record
+
+
+def _quarantined_stuck_transcription(db_session, normal_user) -> tuple[MediaFile, TaskModel]:
+    media_file = make_media_file(db_session, int(normal_user.id))
+    media_file.is_quarantined = True
+    media_file.status = FileStatus.QUARANTINED
+    media_file.pre_quarantine_status = "processing"
+    db_session.commit()
+    return media_file, _stuck_task(db_session, normal_user, media_file, task_type="transcription")
+
+
+def test_recovering_a_task_of_a_file_under_takedown_is_refused_and_changes_nothing(
+    client, db_session, admin_token_headers, normal_user
+):
+    media_file, task = _quarantined_stuck_transcription(db_session, normal_user)
+    dispatched, record = _record_dispatches()
+
+    with patch("app.tasks.transcription.dispatch_transcription_pipeline", record):
+        response = client.post(f"{RECOVER_TASK}/{task.id}", headers=admin_token_headers)
+
+    assert response.status_code == status.HTTP_409_CONFLICT
+    assert response.json()["detail"]["error"] == "file_under_takedown"
+    assert dispatched == []
+    db_session.expire_all()
+    assert db_session.query(TaskModel).filter(TaskModel.id == task.id).one().status == (
+        "in_progress"
+    )
+
+
+def test_recovering_all_stuck_tasks_leaves_a_file_under_takedown_to_the_automatic_policy(
+    client, db_session, admin_token_headers, normal_user, monkeypatch
+):
+    from tests.unit.support._fake_liveness_redis import install_fake_redis
+
+    # No lease and no queued marker: the run reads as dead, so the route sees it as stuck.
+    install_fake_redis(monkeypatch)
+    media_file, task = _quarantined_stuck_transcription(db_session, normal_user)
+    dispatched, record = _record_dispatches()
+
+    with patch("app.tasks.transcription.dispatch_transcription_pipeline", record):
+        response = client.post("/api/tasks/recover-stuck-tasks", headers=admin_token_headers)
+
+    assert response.status_code == status.HTTP_200_OK
+    assert str(media_file.uuid) not in dispatched
+    assert response.json()["under_takedown"] >= 1
+    db_session.expire_all()
+    assert db_session.query(TaskModel).filter(TaskModel.id == task.id).one().status == (
+        "in_progress"
+    )

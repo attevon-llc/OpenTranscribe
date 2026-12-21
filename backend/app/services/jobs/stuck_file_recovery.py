@@ -22,6 +22,7 @@ from app.services.jobs import file_job_queries
 from app.services.jobs.file_retry import reset_file_for_retry
 from app.services.jobs.task_cancel import cancel_active_task
 from app.services.system import system_settings_service
+from app.services.takedown.takedown_refusal import FileUnderTakedownError
 from app.services.transcripts.transcript_segment_queries import file_has_transcript
 from app.utils.error_classification import ErrorCategory
 
@@ -242,6 +243,9 @@ def recover_stuck_file(db: Session, file_id: int) -> bool:
 
     Returns:
         True if recovery was successful, False otherwise
+
+    Raises:
+        FileUnderTakedownError: The file is quarantined; nothing was changed.
     """
     media_file = get_refreshed_object(db, MediaFile, file_id)
     if not media_file:
@@ -251,7 +255,7 @@ def recover_stuck_file(db: Session, file_id: int) -> bool:
         # must not dispatch the file or reset it (the ERROR branch deletes the transcript, the
         # takedown's evidence). The sweeps pick it up again after release (D-046).
         logger.warning(f"Not recovering file {file_id}: it is under takedown")
-        return False
+        raise FileUnderTakedownError()
 
     try:
         # Cancel any active task

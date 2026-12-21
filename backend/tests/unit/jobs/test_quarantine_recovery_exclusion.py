@@ -33,6 +33,7 @@ from app.services.jobs.task_detection_service import TaskDetectionService
 from app.services.media_sources.media_download_playlist import DOWNLOAD_DUE_AT_KEY
 from app.services.media_sources.media_download_playlist import DOWNLOAD_STARTED_KEY
 from app.services.media_sources.media_download_playlist import DOWNLOAD_TASK_ID_KEY
+from app.services.takedown.takedown_refusal import FileUnderTakedownError
 from app.utils.error_classification import ErrorCategory
 from tests.fixtures.media_rows import add_media_file
 
@@ -207,8 +208,10 @@ def test_recovering_a_quarantined_file_dispatches_nothing_and_keeps_its_transcri
     failed = _candidate(db_session, normal_user.id, "stuck_scan_error", quarantined=True)
     db_session.commit()
 
-    assert recover_stuck_file(db_session, int(pending.id)) is False
-    assert recover_stuck_file(db_session, int(failed.id)) is False
+    with pytest.raises(FileUnderTakedownError):
+        recover_stuck_file(db_session, int(pending.id))
+    with pytest.raises(FileUnderTakedownError):
+        recover_stuck_file(db_session, int(failed.id))
 
     assert dispatched == []
     db_session.expire_all()

@@ -33,8 +33,11 @@ source "$REPO_ROOT/scripts/release-tests/lib/test-runs-dir.sh"
 
 rh_head() { git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo unknown; }
 
-# The Scenario B sources, newest first, as test-upgrade.sh derives them (cached for the run).
-rh_upgrade_sources() {
+# The Scenario B sources, newest first, as test-upgrade.sh derives them (cached for the run). The
+# cache keeps each line as listed, `<tag>[<TAB><substitution note>]`; only the tag is printed, since
+# it names the scenario (B-<tag>), its port block and FROM_VERSIONS (D-053: a note made B-v0.6.0
+# find no block). test-upgrade.sh's REPORT.md and hops.tsv carry the notes.
+rh_upgrade_sources_raw() {
     local file="$RH_STATE_DIR/upgrade-sources"
     if [[ ! -s "$file" ]]; then
         mkdir -p "$RH_STATE_DIR"
@@ -43,6 +46,7 @@ rh_upgrade_sources() {
     fi
     cat "$file"
 }
+rh_upgrade_sources() { rh_upgrade_sources_raw | cut -f1; }
 
 # Every scenario id of this release, in the serial order (the stock chain first, B-stock then A-std).
 rh_scenario_ids() {

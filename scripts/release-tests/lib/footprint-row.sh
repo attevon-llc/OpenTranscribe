@@ -18,6 +18,10 @@
 #                                          with no record for the commit is a fail, never a pass
 #   fpr_publish <file> <dest>              install a round's records where the docs generator reads them
 #                                          (the `_generated` folder of the operations docs)
+#   fpr_assert_docs <footprint> <image> <docs port>
+#                                          assert the docs service as the footprint lays it out
+#                                          (needs scripts/lib/footprint.sh, assertions.sh and
+#                                          sc_container sourced by the caller)
 #
 # Bash 3.2 compatible on purpose: nothing here needs a newer shell.
 
@@ -56,6 +60,28 @@ fpr_publish() {
         echo "fpr_publish: no footprint records at $file" >&2; return 1
     }
     mkdir -p "$(dirname "$dest")" && cp "$file" "$dest"
+}
+
+# The `docs` column of deploy/footprints.tsv is the docs replica count (tiny runs none). With one or
+# more, the docs container runs <image> and /docs/ answers 200 on <docs port>; with none, no docs
+# container may run. A footprint the data file cannot answer for is a FAIL, never a skip.
+fpr_assert_docs() {
+    local name="${1:-standard}" image="$2" port="$3" replicas running code
+    if ! replicas="$(footprint_value "$name" docs)" || ! [ "$replicas" -ge 0 ] 2>/dev/null; then
+        as_record FAIL "docs service matches footprint $name" "no docs replica count for it in deploy/footprints.tsv"
+        return 0
+    fi
+    running="$(docker inspect "$(sc_container docs)" --format '{{.Config.Image}}' 2>/dev/null || echo "<not running>")"
+    if [ "$replicas" -eq 0 ]; then
+        as_assert_eq "no docs container runs (footprint $name sets docs=0)" "<not running>" "$running"
+        return 0
+    fi
+    as_assert_eq "docs container runs the version under test" "$image" "$running"
+    if code=$(curl -o /dev/null -s -w '%{http_code}' --max-time 15 "http://localhost:${port}/docs/"); then
+        as_assert_http "docs site serves /docs/" 200 "$code"
+    else
+        as_record FAIL "docs site serves /docs/" "curl failed against http://localhost:${port}/docs/"
+    fi
 }
 
 fpr_outcome() {

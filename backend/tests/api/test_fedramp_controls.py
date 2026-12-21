@@ -402,15 +402,13 @@ class TestAuditLogQueryExportAU6:
         )
         assert response.status_code == 400
 
-    def test_audit_log_retention_config(self, monkeypatch):
+    def test_audit_log_retention_config(self):
         """Retention is keep-forever by default and can never be configured below the floor."""
         import pytest
 
         from app.core.config import Settings
         from app.core.constants.audit import AUDIT_RETENTION_FLOOR_DAYS
 
-        # The coded default: whatever the test process inherited must not stand in for it.
-        monkeypatch.delenv("AUDIT_LOG_RETENTION_DAYS", raising=False)
         assert Settings().AUDIT_LOG_RETENTION_DAYS == 0
         assert AUDIT_RETENTION_FLOOR_DAYS >= 365
         assert Settings(AUDIT_LOG_RETENTION_DAYS=AUDIT_RETENTION_FLOOR_DAYS)

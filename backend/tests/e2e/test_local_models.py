@@ -259,12 +259,13 @@ def test_install_activate_and_uninstall_a_model(library_page) -> None:
     row = page.get_by_test_id(f"local-model-{MODEL}")
     tiny = page.get_by_test_id("local-model-tiny")
 
-    # Not on the engine: Install is offered and nothing to activate or remove. The active model
-    # has neither Install nor Remove.
+    # Not on the engine: Install is offered, and the activate control downloads first ("Download
+    # and use", in place of a "Set active" there is nothing to set yet); nothing to remove. The
+    # active model has neither Install nor Remove.
     expect(_status(row)).to_have_text("Not installed")
     expect(_button(row, "Install")).to_be_enabled()
-    expect(_button(row, "Set active")).to_have_count(1)
-    expect(_button(row, "Set active")).to_be_disabled()
+    expect(_button(row, "Download and use")).to_be_enabled()
+    expect(_button(row, "Set active")).to_have_count(0)
     expect(_button(row, "Remove")).to_have_count(0)
     expect(_button(tiny, "Install")).to_have_count(0)
     expect(_button(tiny, "Remove")).to_have_count(0)

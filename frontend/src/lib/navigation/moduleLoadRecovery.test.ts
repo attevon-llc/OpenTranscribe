@@ -6,25 +6,12 @@ import {
   isModuleLoadFailure,
   recoverFromModuleLoadFailure,
 } from './moduleLoadRecovery';
+import { memoryStorage } from '$testMocks/memoryStorage';
 
 const PAGE = 'http://localhost:5173/';
 const CHROMIUM = new TypeError(
   'Failed to fetch dynamically imported module: http://localhost:5173/_app/immutable/nodes/2.js'
 );
-
-function memoryStorage(): Storage {
-  const data = new Map<string, string>();
-  return {
-    get length() {
-      return data.size;
-    },
-    clear: () => data.clear(),
-    getItem: (key: string) => data.get(key) ?? null,
-    key: (index: number) => [...data.keys()][index] ?? null,
-    removeItem: (key: string) => void data.delete(key),
-    setItem: (key: string, value: string) => void data.set(key, value),
-  };
-}
 
 function fakeWindow(href = PAGE, storage: Storage | null = memoryStorage()) {
   const reload = vi.fn();

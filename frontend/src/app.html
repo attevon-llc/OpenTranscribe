@@ -9,6 +9,9 @@
          ?v= digest (content hash of theme.js, computed in vite.config.ts) is what
          stops a stale copy from being pinned in browser caches. -->
     <script src="/theme.js?v=%sveltekit.env.PUBLIC_THEME_VERSION%"></script>
+    <!-- Reloads once when the app's start-up modules fail to download (static/boot-recovery.js).
+         Must load before the body, whose inline start-up import it watches. -->
+    <script src="/boot-recovery.js?v=%sveltekit.env.PUBLIC_BOOT_RECOVERY_VERSION%"></script>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/x-icon" href="/favicon.ico?v=2" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=2" />

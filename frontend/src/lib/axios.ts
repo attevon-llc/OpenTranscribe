@@ -9,6 +9,17 @@ import {
 import { SUPPORT_GRANT_HEADER, getSupportAccessHeaders } from '$lib/supportAccess/headers';
 import { replayAfterTransportFailure } from '$lib/utils/networkRetry';
 
+/**
+ * The transport for one request: axios's default (XHR in a browser), except that a request
+ * asking for `fetchOptions.keepalive` goes over fetch, because XHR has no keepalive and is
+ * cancelled when the page unloads. The session refresh relies on it
+ * (`$lib/auth/sessionRefresh`): its answer carries the only copy of the rotated cookie.
+ */
+export function pickAdapter(config: InternalAxiosRequestConfig) {
+  const keepalive = (config.fetchOptions as { keepalive?: unknown } | undefined)?.keepalive;
+  return axios.getAdapter(keepalive === true ? 'fetch' : axios.defaults.adapter, config)(config);
+}
+
 // Create axios instance with consistent base URL for all environments
 // This ensures the same behavior in development and production with nginx
 //
@@ -30,6 +41,7 @@ const axiosInstance = axios.create({
   // Community: httpOnly auth cookies. Cloud: not used for auth (bearer instead),
   // but harmless to keep enabled.
   withCredentials: true,
+  adapter: pickAdapter,
 });
 
 export default axiosInstance;

@@ -23,6 +23,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/../lib/offline-common.sh"
 # shellcheck source=scripts/lib/streaming-optin.sh
 source "${SCRIPT_DIR}/../lib/streaming-optin.sh"
+# shellcheck source=scripts/lib/search-tokenizer.sh
+source "${SCRIPT_DIR}/../lib/search-tokenizer.sh"
 
 # Parse command line arguments
 # shellcheck disable=SC2034 # used by sourced offline-common.sh
@@ -253,6 +255,18 @@ require_streaming_models_choice() {
     exit 1
 }
 
+# Offline, the backend reads the search embedder's tokenizer.json only from the engine's verified set
+# (scripts/lib/search-tokenizer.sh): a package without it transcribes but never finds anything.
+require_search_tokenizer_in_package() {
+    local problems line
+    problems="$(ot_search_tokenizer_problems "${PACKAGE_DIR}/models/engine")"
+    [ -n "$problems" ] || return 0
+    print_error "The package cannot serve search embeddings offline:"
+    while IFS= read -r line; do print_error "  $line"; done <<<"$problems"
+    print_info "Re-run scripts/ops/download-models.sh against the build cache, then rebuild the package."
+    exit 1
+}
+
 require_streaming_models_in_package() {
     [ "$PACKAGE_STREAMING_MODELS" = true ] || return 0
     local missing
@@ -292,6 +306,7 @@ download_models() {
     rm -rf "${PACKAGE_DIR}/models/engine/licences"
     print_info "  Copied verified engine models"
     require_streaming_models_in_package
+    require_search_tokenizer_in_package
 
     if [ -d "${model_cache}/nltk_data" ] && [ "$(ls -A "${model_cache}/nltk_data" 2>/dev/null)" ]; then
         cp -R "${model_cache}/nltk_data"/. "${PACKAGE_DIR}/models/nltk_data/"
@@ -418,6 +433,7 @@ copy_configuration() {
     cp scripts/lib/host.sh "${PACKAGE_DIR}/scripts/lib/"
     cp scripts/lib/secrets.sh "${PACKAGE_DIR}/scripts/lib/"
     cp scripts/lib/streaming-optin.sh "${PACKAGE_DIR}/scripts/lib/"
+    cp scripts/lib/search-tokenizer.sh "${PACKAGE_DIR}/scripts/lib/"
     # The installer tells the operator to run this when it cannot chown the models folder.
     cp scripts/ops/fix-model-permissions.sh "${PACKAGE_DIR}/scripts/ops/"
     write_layout_migration "${PACKAGE_DIR}/scripts/layout-migration.sh"

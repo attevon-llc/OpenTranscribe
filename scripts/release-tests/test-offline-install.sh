@@ -72,6 +72,8 @@ source "$LIB_DIR/scenario-models.sh"
 source "$LIB_DIR/model-cache.sh"
 # shellcheck source=../lib/streaming-optin.sh
 source "$REPO_ROOT/scripts/lib/streaming-optin.sh"
+# shellcheck source=../lib/search-tokenizer.sh
+source "$REPO_ROOT/scripts/lib/search-tokenizer.sh"
 # shellcheck source=lib/versions.sh
 source "$LIB_DIR/versions.sh"
 # shellcheck source=lib/test-secrets.sh
@@ -421,8 +423,21 @@ oi_check_streaming_sets() {
     fi
 }
 
+# oi_check_search_tokenizer DIR -- the package's engine models hold the search embedder's verified
+#   tokenizer.json, the only source an offline backend has (phase 06's search assertion needs it).
+oi_check_search_tokenizer() {
+    local out
+    out="$(ot_search_tokenizer_problems "$1/models/engine")"
+    if [[ -z "$out" ]]; then
+        as_record PASS "the package carries the search embedder's tokenizer" "$OT_SEARCH_TOKENIZER_SETS"
+    else
+        as_record FAIL "the package carries the search embedder's tokenizer" "${out//$'\n'/; }"
+    fi
+}
+
 phase_03_image_ids() {
     oi_check_streaming_sets "$OI_PACKAGE"
+    oi_check_search_tokenizer "$OI_PACKAGE"
     oi_check_image_ids "$OI_PACKAGE"
     oi_check_compose_refs "$OI_PACKAGE"
 }

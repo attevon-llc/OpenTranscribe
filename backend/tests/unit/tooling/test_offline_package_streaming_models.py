@@ -37,7 +37,17 @@ case "$*" in
     *"models pull --set "*)
         line="$*"; name="${line##*models pull --set }"; name="${name%% *}"
         mkdir -p "$engine/$name/rev1" && echo weights > "$engine/$name/rev1/model.safetensors" ;;
-    *"models verify"*) echo '{}' > "$engine/engine-provision.json" ;;
+    *"models verify"*)
+        # The record `models verify` writes, with the search embedder's tokenizer verified unless
+        # the test says the downloader never delivered it.
+        tok="$engine/embed-minilm-l6/rev1/tokenizer.json"
+        if [ "${FAKE_NO_SEARCH_TOKENIZER:-}" = 1 ]; then
+            echo '{}' > "$engine/engine-provision.json"
+        else
+            mkdir -p "${tok%/*}" && echo '{}' > "$tok"
+            printf '{\n  "schema": 1,\n  "sets": {\n    "embed-minilm-l6": {\n      "revision": "rev1",\n      "files": {\n        "tokenizer.json": "%s"\n      }\n    }\n  }\n}\n' \
+                "$(sha256sum "$tok" | cut -d' ' -f1)" > "$engine/engine-provision.json"
+        fi ;;
 esac
 """
 
@@ -63,10 +73,12 @@ def _build(
             "set -e",
             f'source "{REPO_ROOT}/scripts/lib/log.sh"',
             f'source "{REPO_ROOT}/scripts/lib/streaming-optin.sh"',
+            f'source "{REPO_ROOT}/scripts/lib/search-tokenizer.sh"',
             "get_dir_size() { echo 1K; }",
             "PACKAGE_STREAMING_MODELS=true",
             extract_function(BUILDER, "require_streaming_models_choice"),
             extract_function(BUILDER, "require_streaming_models_in_package"),
+            extract_function(BUILDER, "require_search_tokenizer_in_package"),
             extract_function(BUILDER, "download_models"),
             "require_streaming_models_choice",
             "download_models",

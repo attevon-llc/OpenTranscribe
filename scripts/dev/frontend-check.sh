@@ -288,11 +288,19 @@ run_all_checks() {
     CHECK_FAILED=false
     CHECK_OUTPUT=""
 
+    # eslint, i18n parity, svelte-check, vitest (+ the auditors) and vite build are independent:
+    # each reads the sources and writes its own output (`.cache/eslint/`, `coverage/`, `dist/`,
+    # nothing). They all run as background jobs and are collected in this order, so the wall time
+    # is the slowest step and not the sum. `.svelte-kit` is synced ONCE, first, so no step
+    # regenerates it while another reads it (`pretest:coverage` would otherwise run
+    # `svelte-kit sync` beside svelte-check).
+    (cd "$FRONTEND_DIR" && npx svelte-kit sync >/dev/null 2>&1) || print_warning "svelte-kit sync failed, continuing anyway..."
+
     # ESLint (lint gate — passes on warnings, fails only on errors)
     # Content-keyed result cache (base config only; never the type-aware lint:types). The lockfile
     # hash partitions it so a plugin upgrade cannot replay stale findings.
     if [ "$ESLINT_ENABLED" = true ]; then
-        ESLINT_CACHE_KEY=$(sha256sum "$FRONTEND_DIR/package-lock.json" | cut -c1-12) run_step "eslint" "" npm run lint
+        ESLINT_CACHE_KEY=$(sha256sum "$FRONTEND_DIR/package-lock.json" | cut -c1-12) start_step "eslint" "" npm run lint
     else
         print_info "eslint: skipped (--no-eslint); guard-eslint-ratchet lints the tree in this stage"
     fi
@@ -303,14 +311,7 @@ run_all_checks() {
     # needs the i18n check, so it belongs in the same local gate as eslint/svelte-check.
     # NOTE: this enforces key PARITY, not translation — a key copied into all 12 files with
     # English text passes here and ships untranslated. Parity is the floor, not the goal.
-    run_step "i18n parity check" "" npm run check:i18n
-
-    # svelte-check, vitest (+ the auditors) and vite build are independent: each reads the
-    # sources and writes its own output (`coverage/`, `dist/`, nothing). They run as background
-    # jobs and are collected in this order after the fast fail-early steps above. `.svelte-kit`
-    # is synced ONCE here so none of the three regenerates it while another reads it
-    # (`pretest:coverage` would otherwise run `svelte-kit sync` beside svelte-check).
-    (cd "$FRONTEND_DIR" && npx svelte-kit sync >/dev/null 2>&1) || print_warning "svelte-kit sync failed, continuing anyway..."
+    start_step "i18n parity check" "" npm run check:i18n
 
     start_step "svelte-check" "svelte-check found|Error:" \
         npx svelte-check --tsconfig ./tsconfig.json --threshold warning --fail-on-warnings

@@ -20,7 +20,6 @@ import argparse
 import os
 import subprocess
 import sys
-import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -83,7 +82,7 @@ def scripts_errors(root: Path) -> dict[str, int]:
                 '--cache-dir',
                 # One cache per package layout: mypy reports a module under the path its
                 # cache entry was written for, so a moved package kept its old path.
-                str(state / f'mypy-{zlib.crc32(" ".join(targets).encode()):08x}'),
+                str(state / hidden.mypy_cache_name(*targets)),
                 '--no-color-output',
                 '--no-error-summary',
                 '--show-error-codes',

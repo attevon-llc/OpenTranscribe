@@ -31,7 +31,7 @@ def _repo(tmp_path: Path, body: str | None, package: str = "guards") -> Path:
     pin = subprocess.run(
         [sys.executable, "-m", "mypy", "--version"], capture_output=True, text=True, check=True
     ).stdout.split()[1]
-    (tmp_path / "backend").mkdir()
+    (tmp_path / "backend").mkdir(parents=True)
     (tmp_path / "backend" / "requirements-dev.txt").write_text(f"mypy=={pin}\n")
     (tmp_path / "pyproject.toml").write_text("[tool.mypy]\ncheck_untyped_defs = true\n")
     if body is not None:
@@ -110,3 +110,20 @@ def test_empty_reports_the_baselined_error_and_writes_nothing(
         captured.out + captured.err
     )
     assert (root / "b.txt").read_text() == line
+
+
+@pytest.mark.unit
+def test_each_interpreter_gets_its_own_cache_and_a_linked_venv_shares_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The hook environment and backend/venv have different site-packages paths; sharing one cache
+    # made every switch between them re-check every third-party module (80 s against 3 s).
+    root = _repo(tmp_path / "r", "x: int = 1\n")
+    caches = root / ".cache/ot-guards/scripts-mypy"
+    real = tmp_path / "venv"
+    real.mkdir()
+    (tmp_path / "linked-venv").symlink_to(real)
+    for prefix in (real, tmp_path / "linked-venv", tmp_path / "hook-env"):
+        monkeypatch.setattr(sys, "prefix", str(prefix))
+        assert guard.scripts_errors(root) == {}
+    assert len(list(caches.glob("mypy-*"))) == 2

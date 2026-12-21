@@ -26,10 +26,12 @@ import argparse
 import contextlib
 import fcntl
 import io
+import os
 import re
 import subprocess
 import sys
 import tokenize
+import zlib
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -128,6 +130,17 @@ def guard_cache_dir(root: Path, guard: str) -> Path:
     return path
 
 
+def mypy_cache_name(*key: str) -> str:
+    """``mypy-<crc32>``: one cache per interpreter environment (and per ``key``).
+
+    The pre-commit hook environment and ``backend/venv`` hold their packages at different paths,
+    so a shared cache was re-checked and rewritten on every switch. The resolved prefix lets a
+    lane's linked venv share the main checkout's entry.
+    """
+    identity = ' '.join((*key, os.path.realpath(sys.prefix)))
+    return f'mypy-{zlib.crc32(identity.encode()):08x}'
+
+
 @contextlib.contextmanager
 def exclusive(state: Path) -> Iterator[None]:
     """Serialise runs of one guard in one checkout; they share a mypy cache and a stripped tree."""
@@ -180,7 +193,7 @@ def hidden_errors(root: Path) -> dict[str, int]:
                 '--config-file',
                 'pyproject.toml',
                 '--cache-dir',
-                str(state / 'mypy'),
+                str(state / mypy_cache_name()),
                 '--no-color-output',
                 '--no-error-summary',
                 '--show-error-codes',

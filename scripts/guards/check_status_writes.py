@@ -160,23 +160,26 @@ def count_writes(source: str, rel: str) -> int:
     return total
 
 
+def _file_writes(job: tuple[str, str]) -> int:
+    """Direct writes of one ``(root, module)``. Module level, so a pool worker can run it."""
+    root, rel = job
+    try:
+        source = (Path(root) / rel).read_text(encoding='utf-8')
+        # A module without the word cannot hold a write: skip the parse for speed.
+        return count_writes(source, rel) if 'status' in source else 0
+    except (SyntaxError, ValueError, UnicodeDecodeError) as exc:
+        msg = f'cannot parse {rel}: {exc}'
+        raise _baseline.ScanError(msg) from exc
+
+
 def scan(root: Path) -> dict[str, int]:
     """Baseline-shaped findings (path -> writes) for every module under ``backend/app``."""
     if not (root / APP_DIR).is_dir():
         msg = f'{root / APP_DIR} is not a directory'
         raise _baseline.ScanError(msg)
-    findings: dict[str, int] = {}
-    for rel in _ast_scan.python_files(root, APP_DIR):
-        try:
-            source = (root / rel).read_text(encoding='utf-8')
-            # A module without the word cannot hold a write: skip the parse for speed.
-            count = count_writes(source, rel) if 'status' in source else 0
-        except (SyntaxError, ValueError, UnicodeDecodeError) as exc:
-            msg = f'cannot parse {rel}: {exc}'
-            raise _baseline.ScanError(msg) from exc
-        if count:
-            findings[rel] = count
-    return findings
+    rels = _ast_scan.python_files(root, APP_DIR)
+    counts = _ast_scan.map_files(_file_writes, [(str(root), rel) for rel in rels])
+    return {rel: count for rel, count in zip(rels, counts, strict=True) if count}
 
 
 def main(argv: list[str] | None = None) -> int:

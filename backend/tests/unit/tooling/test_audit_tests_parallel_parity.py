@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import importlib
 import json
 import os
 import subprocess
@@ -18,6 +19,9 @@ sys.path.insert(0, str(_REPO / "scripts" / "guards"))
 from audit_tests import cli
 from audit_tests.scan import scan_file
 from audit_tests.selftest_cases import SELFTEST_CASES
+
+# ``cli`` imported it already; by name, so mypy is not asked to resolve a guards-folder module.
+_ast_scan = importlib.import_module("_ast_scan")
 
 
 def _plant(root: Path) -> None:
@@ -50,9 +54,9 @@ def test_serial_and_parallel_json_identical_with_every_category_firing(tmp_path:
 @pytest.mark.unit
 def test_memoized_walk_matches_ast_walk_node_for_node() -> None:
     tree = ast.parse(SELFTEST_CASES[0][1] + SELFTEST_CASES[5][1])
-    expected = [id(n) for n in cli._ORIG_WALK(tree)]
-    assert [id(n) for n in cli._memoized_walk(tree)] == expected
-    assert [id(n) for n in cli._memoized_walk(tree)] == expected
+    expected = [id(n) for n in _ast_scan._ORIG_WALK(tree)]
+    assert [id(n) for n in _ast_scan.memoized_walk(tree)] == expected
+    assert [id(n) for n in _ast_scan.memoized_walk(tree)] == expected
 
 
 @pytest.mark.unit

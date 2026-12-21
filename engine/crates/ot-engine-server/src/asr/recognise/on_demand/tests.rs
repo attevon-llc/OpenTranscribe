@@ -276,3 +276,32 @@ async fn a_chosen_whisper_that_is_not_served_fails_and_nothing_else_runs() -> Re
     );
     Ok(())
 }
+
+/// Live Whisper follows the model the app chose: after a job on the on-demand model, the live
+/// picker names that model and its language identification; after a job on the slot's model, the
+/// slot's. So a live session never holds a second Whisper model beside the file model.
+#[test]
+fn live_whisper_follows_the_model_the_last_job_ran_on() -> Res {
+    let rig = rig()?;
+    let pick = rig.recogniser.live_whisper();
+    let ids = || {
+        let (backend, _) = pick();
+        backend.descriptor().engine_id.clone()
+    };
+    assert_eq!(ids(), "whisper-large-v3-turbo", "before any job: the slot");
+    rig.recogniser
+        .accept(&named("whisper-small", "en", pb::AsrTask::Transcribe))?;
+    assert_eq!(ids(), "whisper-small");
+    let (_, lid) = pick();
+    assert!(Arc::ptr_eq(
+        &lid,
+        &(rig.small_lid.clone() as Arc<dyn ot_engine_asr::LanguageIdentifier>)
+    ));
+    rig.recogniser.accept(&named(
+        "whisper-large-v3-turbo",
+        "en",
+        pb::AsrTask::Transcribe,
+    ))?;
+    assert_eq!(ids(), "whisper-large-v3-turbo");
+    Ok(())
+}

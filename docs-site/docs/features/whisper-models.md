@@ -82,8 +82,9 @@ model is downloaded, unless you set `OT_ENGINE__GPU__CLASSES` yourself). That st
 the slot's model.
 
 No recognition model is pinned (loaded at start and never evicted) on any shipped profile. Parakeet
-and the live streaming model load on the first job or session that needs them and are given back
-once idle (`text.idle_evict_s`, 900 s) or when another model needs the room. A lazy model costs its
+loads on the first job that needs it and is given back once idle (`text.idle_evict_s`, 900 s) or
+when another model needs the room; the live streaming model loads with the first live session and
+is given back when the last one ends. Live Whisper captions run on the chosen model too. A lazy model costs its
 load on the first file after it was given back; on an RTX 3080 Ti (December 2026)
 `ot_engine_model_load_seconds` recorded 1.9 to 2.5 s for large-v3-turbo (nine starts) and 1.0 and
 4.3 s for Parakeet v3 (two starts). An operator can still pin a model in the operator file

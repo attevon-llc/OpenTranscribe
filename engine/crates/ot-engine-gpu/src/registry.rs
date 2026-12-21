@@ -72,6 +72,7 @@ mod live_yield;
 mod policy;
 mod reaper;
 mod regrow;
+mod room;
 mod wait_log;
 
 use std::any::Any;

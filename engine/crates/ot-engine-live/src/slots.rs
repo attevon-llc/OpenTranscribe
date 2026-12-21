@@ -43,12 +43,24 @@ impl<K: Ord + Copy> Inner<K> {
     }
 }
 
+/// Whether a kind's model has room on the card now ([`SlotTable::gate`]).
+type Room = Arc<dyn Fn() -> bool + Send + Sync>;
+
 /// The slot table. Cheap to clone; every clone is the same table.
-#[derive(Debug)]
 pub struct SlotTable<K> {
     inner: Arc<Mutex<Inner<K>>>,
     in_use: Arc<watch::Sender<usize>>,
     idle: Duration,
+    rooms: Arc<Mutex<BTreeMap<K, Room>>>,
+}
+
+impl<K: std::fmt::Debug> std::fmt::Debug for SlotTable<K> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SlotTable")
+            .field("inner", &self.inner)
+            .field("idle", &self.idle)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<K> Clone for SlotTable<K> {
@@ -57,6 +69,7 @@ impl<K> Clone for SlotTable<K> {
             inner: Arc::clone(&self.inner),
             in_use: Arc::clone(&self.in_use),
             idle: self.idle,
+            rooms: Arc::clone(&self.rooms),
         }
     }
 }
@@ -105,15 +118,41 @@ impl<K: Ord + Copy> SlotTable<K> {
             })),
             in_use: Arc::new(watch::Sender::new(0)),
             idle,
+            rooms: Arc::default(),
         }
+    }
+
+    /// Makes `kind`'s slots depend on its model having room on the card (`room`): while it has
+    /// none, the kind has no free slot and a reservation is [`Busy`], so a session is placed on
+    /// another kind (live captions on the offline model) instead of waiting for room. `room` is
+    /// asked outside the table's lock.
+    pub fn gate(&self, kind: K, room: impl Fn() -> bool + Send + Sync + 'static) {
+        self.rooms
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(kind, Arc::new(room));
+    }
+
+    /// Whether `kind`'s model has room, `true` for an ungated kind.
+    fn has_room(&self, kind: K) -> bool {
+        let room = self
+            .rooms
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&kind)
+            .cloned();
+        room.is_none_or(|room| room())
     }
 
     /// START: reserves a slot of `kind` for the sequence `corrid`, never waiting.
     ///
     /// # Errors
     ///
-    /// [`Busy`] when every slot of that kind is held.
+    /// [`Busy`] when every slot of that kind is held, or its model has no room ([`Self::gate`]).
     pub fn reserve(&self, kind: K, corrid: &str, now: Instant) -> Result<SlotLease<K>, Busy> {
+        if !self.has_room(kind) {
+            return Err(Busy);
+        }
         let mut inner = self.lock();
         let cap = inner.capacity.get(&kind).copied().unwrap_or(0);
         let id = inner.next_id;
@@ -182,6 +221,9 @@ impl<K: Ord + Copy> SlotTable<K> {
     /// Free slots of `kind`.
     #[must_use]
     pub fn free(&self, kind: K) -> u32 {
+        if !self.has_room(kind) {
+            return 0;
+        }
         let inner = self.lock();
         let cap = inner.capacity.get(&kind).copied().unwrap_or(0);
         let used = inner.held.get(&kind).map_or(0, BTreeMap::len);
@@ -205,10 +247,8 @@ impl<K: Ord + Copy> SlotTable<K> {
     /// Free slots over every kind (`CapacityReply.live_slots_free`).
     #[must_use]
     pub fn free_total(&self) -> u32 {
-        self.snapshot()
-            .iter()
-            .map(|(_, used, cap)| cap.saturating_sub(*used))
-            .sum()
+        let kinds: Vec<K> = self.lock().capacity.keys().copied().collect();
+        kinds.into_iter().map(|k| self.free(k)).sum()
     }
 
     /// Slots in use over every kind; changes on every reserve, release and sweep. While it is

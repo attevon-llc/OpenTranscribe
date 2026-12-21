@@ -23,7 +23,7 @@ use ot_engine_live::asr::parakeet::ParakeetDecoder;
 use ot_engine_live::asr::redecode::{RedecodeEngine, SpeechFactory, WindowTimesObserver};
 use ot_engine_live::asr::speech::EndpointSpeech;
 use ot_engine_live::asr::streaming::TickObserver;
-use ot_engine_live::asr::whisper::{LanguageLock, WhisperDecoder};
+use ot_engine_live::asr::whisper::{LanguageLock, WhisperDecoder, WhisperPick};
 use ot_engine_live::asr::window::{Policy, RedecodeConfig};
 use ot_engine_live::asr::{LanguageCover, LiveAsr};
 use ot_engine_live::error::LiveError;
@@ -41,6 +41,10 @@ pub struct LiveAsrSource {
     pub identifier: Arc<dyn LanguageIdentifier>,
     /// The VAD models the sessions' endpointers lease.
     pub vad: Arc<VadPool>,
+    /// For the Whisper source, the model live Whisper decodes and identifies on, asked at each
+    /// decode: the engine's chosen offline model (`Recogniser::live_whisper`).
+    /// `None`: `backend` and `identifier`.
+    pub whisper: Option<WhisperPick>,
 }
 
 impl std::fmt::Debug for LiveAsrSource {
@@ -224,13 +228,12 @@ fn start(
                 .batching
                 .live_open_max_batch;
             let lock = LanguageLock::after_voiced(live.redecode.language_lock_voiced_s);
-            let d = WhisperDecoder::new(
-                Arc::clone(&source.backend),
-                Arc::clone(&source.identifier),
-                jobs,
-                max as usize,
-                lock,
-            )?;
+            let pick = source.whisper.clone().unwrap_or_else(|| {
+                let (backend, identifier) =
+                    (Arc::clone(&source.backend), Arc::clone(&source.identifier));
+                Arc::new(move || (Arc::clone(&backend), Arc::clone(&identifier)))
+            });
+            let d = WhisperDecoder::following(pick, jobs, max as usize, lock)?;
             (Arc::new(d), LanguageCover::every())
         }
     };
@@ -469,6 +472,7 @@ mod tests {
                 )
                 .unwrap(),
             ),
+            whisper: None,
         }
     }
 

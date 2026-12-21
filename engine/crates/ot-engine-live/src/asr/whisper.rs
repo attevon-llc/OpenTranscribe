@@ -66,10 +66,15 @@ impl LanguageLock {
     }
 }
 
+/// The Whisper model a decode runs on and its language identification, asked at every decode
+/// and identification: the engine's chosen offline model, so live captions follow the model
+/// choice of the app without a restart and never hold a second Whisper model.
+pub type WhisperPick =
+    Arc<dyn Fn() -> (Arc<dyn AsrBackend>, Arc<dyn LanguageIdentifier>) + Send + Sync>;
+
 /// Whisper on the engine's Whisper backend.
 pub struct WhisperDecoder {
-    backend: Arc<dyn AsrBackend>,
-    identifier: Arc<dyn LanguageIdentifier>,
+    pick: WhisperPick,
     jobs: JobSource,
     model: String,
     max_batch: usize,
@@ -101,6 +106,22 @@ impl WhisperDecoder {
         max_batch: usize,
         lock: LanguageLock,
     ) -> Result<Self, LiveError> {
+        let pick: WhisperPick = Arc::new(move || (Arc::clone(&backend), Arc::clone(&identifier)));
+        Self::following(pick, jobs, max_batch, lock)
+    }
+
+    /// As [`Self::new`] on the model `pick` names at each decode (the engine's chosen model).
+    ///
+    /// # Errors
+    ///
+    /// [`LiveError::Failed`] when the model `pick` names now is not a Whisper model.
+    pub fn following(
+        pick: WhisperPick,
+        jobs: JobSource,
+        max_batch: usize,
+        lock: LanguageLock,
+    ) -> Result<Self, LiveError> {
+        let (backend, _) = pick();
         let d = backend.descriptor();
         if d.family != Family::Whisper {
             return Err(LiveError::Failed(format!(
@@ -110,8 +131,7 @@ impl WhisperDecoder {
         }
         let model = d.engine_id.clone();
         Ok(Self {
-            backend,
-            identifier,
+            pick,
             jobs,
             model,
             max_batch: max_batch.max(1),
@@ -150,7 +170,8 @@ impl WhisperDecoder {
         let ctx = (self.jobs)(seconds_of(samples))?;
         let pcm = WindowPcm::new(samples);
         let spec = pcm.spec();
-        let detected = self.identifier.detect(&ctx, PcmSource::Host(&pcm), &[spec]);
+        let (_, identifier) = (self.pick)();
+        let detected = identifier.detect(&ctx, PcmSource::Host(&pcm), &[spec]);
         ctx.cancel.cancel();
         let scores = detected.map_err(|e| failed(&e))?;
         scores
@@ -238,7 +259,8 @@ impl FamilyDecoder for WhisperDecoder {
                 Err(e) => answers[i] = Err(e),
             }
         }
-        let results = run_windows(&*self.backend, &self.jobs, &windows);
+        let (backend, _) = (self.pick)();
+        let results = run_windows(&*backend, &self.jobs, &windows);
         for (i, result) in at.into_iter().zip(results) {
             answers[i] = result.map(|r| Decoded {
                 alignatt: r.alignatt,
@@ -253,7 +275,8 @@ impl FamilyDecoder for WhisperDecoder {
     }
 
     fn hold(&self) -> Result<Option<ModelHold>, LiveError> {
-        self.backend
+        (self.pick)()
+            .0
             .hold()
             .map_err(|e| LiveError::Failed(format!("the Whisper model cannot be held: {e}")))
     }

@@ -173,6 +173,13 @@ def merged(engines: Iterable[LiveCapacity]) -> LiveCapacity:
     )
 
 
+#: The live kind whose model is loaded only while it has room on the card: the engine reads its
+#: free slots as 0 while the card's room is taken by work in flight.
+STREAMING = "nvidia_streaming"
+#: Where a streaming session runs when the streaming model has no room: re-decode on the offline
+#: Whisper model the app chose, which the engine already holds for file transcription.
+OFFLINE_FALLBACK = "whisper"
+
 #: The kinds that can identify the language themselves: ``auto`` language resolves to Whisper
 #: only in the engine's table (``ot-engine-live`` ``asr::resolve_auto``).
 AUTO_LANGUAGE_KINDS: tuple[str, ...] = ("whisper",)
@@ -187,6 +194,10 @@ def choose_engine(requested: str, default: str, capacity: LiveCapacity, language
         capacity: What the engine reported.
         language: The session language, ``auto`` for "detect automatically".
 
+    A streaming request (named, or the operator's default) whose slots read 0 (no free slot, or no
+    room on the card for the model) runs on the offline Whisper model instead, so live captions
+    work on a small card; the session's resolved engine says which one runs.
+
     Raises:
         EngineNotOfferedError: A named kind is not offered, or cannot serve the language.
         NoFreeSlotError: Nothing is offered, or no slot of the kind is free.
@@ -199,9 +210,12 @@ def choose_engine(requested: str, default: str, capacity: LiveCapacity, language
                 f"The engine '{requested}' cannot detect the language by itself."
             )
     open_kinds = tuple(kind for kind in capacity.offered if capacity.free(kind) >= 1)
+    fallback = OFFLINE_FALLBACK if OFFLINE_FALLBACK in open_kinds else None
     if requested != "auto":
         if requested in open_kinds:
             return requested
+        if requested == STREAMING and fallback:
+            return fallback
         raise NoFreeSlotError(
             "No live transcription slot is free. Try again shortly.",
             retry_after_s=RETRY_AFTER_S,
@@ -213,6 +227,8 @@ def choose_engine(requested: str, default: str, capacity: LiveCapacity, language
         )
     if default in open_kinds:
         return default
+    if default == STREAMING and fallback:
+        return fallback
     return open_kinds[0]
 
 

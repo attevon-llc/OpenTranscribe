@@ -81,6 +81,12 @@ pub trait LiveAsr: Send + Sync {
     /// Whether the engine transcribes `language` (a BCP-47 tag, or `auto` for language
     /// identification). An engine that is not usable now (licence not accepted) serves none.
     fn serves(&self, language: &str) -> bool;
+    /// Whether the engine's model has room on the card now (loaded, or loadable without waiting
+    /// for work in flight). The slot table offers the kind's slots only while it has
+    /// ([`crate::slots::SlotTable::gate`]); an engine on the shared offline models always has.
+    fn has_room(&self) -> bool {
+        true
+    }
     /// Whether the engine runs a session that asks for `lookahead` encoder frames
     /// (`start.lookahead`); an engine that ignores the lookahead runs every one.
     fn offers_lookahead(&self, _lookahead: u32) -> bool {

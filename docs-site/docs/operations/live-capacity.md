@@ -144,13 +144,19 @@ labels on time while a batch queue runs:
 - **The streaming model loads when live captions start.** The NVIDIA streaming model
   (Nemotron Speech Streaming EN at lookahead 6, 2358 MiB of weights, `live.streaming.weights_mb`)
   is lazy on every profile (`live.streaming.residency`): it loads when the first session opens and
-  is given back once no session uses it and it has been idle (`text.idle_evict_s`), or when another
-  model needs the room. Measured on an RTX 3080 Ti (2026-12-13), a cold first session waits about
+  is given back as soon as the last session ends, or when another model needs the room. Measured on an RTX 3080 Ti (2026-12-13), a cold first session waits about
   1.1 s for the load, plus about 1.2 s for room under batch load. No profile holds it for nobody:
   while a session runs beside file jobs both models are loaded, and once captions stop the card
   goes back to the file model alone. An operator who wants it resident sets
   `OT_ENGINE__LIVE__STREAMING__RESIDENCY=pinned`; `ot-engine config check` then counts its weights
   in the pinned sum.
+- **Live captions work without room for the streaming model.** The engine offers a streaming slot
+  only while the card has room for the model now: it is loaded, or idle models can give way to it.
+  On a 12 GB or smaller card the room is often taken by a file being transcribed; the engine then
+  offers no streaming slot and a session asking for NVIDIA streaming (or a deployment whose
+  default it is) runs on the offline Whisper model the app chose, re-decoding windows. The status
+  bar names the engine in use (Live: Whisper). Live Whisper decodes and identifies the language on
+  the same model files are transcribed with, so it never loads a second Whisper model.
 - **Live memory is reserved, and batch work makes room.** The engine holds
   `live.reserved_streams` × `live.stream_vram_mb` of the card for live sessions from the moment it
   opens the card (4 × 15 = 60 MB shipped; `reserved_streams` is `max_streams` when unset, at most

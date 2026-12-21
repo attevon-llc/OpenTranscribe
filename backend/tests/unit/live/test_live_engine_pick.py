@@ -76,6 +76,26 @@ def test_auto_skips_a_full_kind_even_when_it_is_the_operator_default(monkeypatch
     assert engine_pick.choose_engine("auto", "parakeet", capacity, "en") == "whisper"
 
 
+def test_streaming_without_room_runs_on_the_offline_whisper_model(monkeypatch) -> None:
+    """No room for the streaming model (its slots read 0): captions re-decode on Whisper.
+
+    Whether the operator's default or the user's own choice named streaming, the session runs on
+    the offline model the app chose rather than failing or going to Parakeet first.
+    """
+    capacity = _capacity(monkeypatch, nvidia_streaming=0, parakeet=1, whisper=1)
+
+    assert engine_pick.choose_engine("auto", "nvidia_streaming", capacity, "en") == "whisper"
+    assert engine_pick.choose_engine("nvidia_streaming", "auto", capacity, "en") == "whisper"
+
+
+def test_streaming_without_room_and_no_whisper_slot_is_no_free_slot(monkeypatch) -> None:
+    capacity = _capacity(monkeypatch, nvidia_streaming=0, parakeet=1, whisper=0)
+
+    with pytest.raises(NoFreeSlotError):
+        engine_pick.choose_engine("nvidia_streaming", "auto", capacity, "en")
+    assert engine_pick.choose_engine("auto", "nvidia_streaming", capacity, "en") == "parakeet"
+
+
 def test_every_kind_full_is_no_free_slot_for_auto(monkeypatch) -> None:
     capacity = _capacity(monkeypatch, parakeet=0, whisper=0)
 

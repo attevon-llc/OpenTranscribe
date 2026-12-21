@@ -1,5 +1,5 @@
 //! The registry tests' world: fake loaders on a fake probe and a manual clock, over a
-//! 10 000 MiB budget (policy in section 3.2).
+//! 10 000 MiB budget unless a test names another (policy in section 3.2).
 
 use std::any::Any;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -67,10 +67,15 @@ pub(crate) struct World {
 
 impl World {
     pub(crate) fn new(load_order: &[&str]) -> Result<Self, VramError> {
+        Self::with_budget(10_000, load_order)
+    }
+
+    /// As [`World::new`] over a budget of `budget_mb`.
+    pub(crate) fn with_budget(budget_mb: u64, load_order: &[&str]) -> Result<Self, VramError> {
         let clock = Arc::new(ManualClock::default());
         let events = Arc::new(RecordingEvents::default());
         let budget = VramBudget {
-            vram_budget_mb: 10_000,
+            vram_budget_mb: budget_mb,
             headroom_mb: 0,
             reserved_external_mb: 0,
             pcm_arena_mb: 0,

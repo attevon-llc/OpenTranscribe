@@ -14,9 +14,11 @@
 //!   While the model is still loading the open answers `busy`, `model_loading`, and the session's
 //!   audio waits for it; without a tokio runtime (no preload) the first stream loads the model
 //!   there.
-//! - Once no session holds it, the model is evicted like any lazy model: by the card's idle
-//!   reaper ([`ModelRegistry::idle_reaper`]) or when another model needs the room, past
-//!   `registry.min_residency_s`.
+//! - Once no session holds it, a lazy model is given back at once ([`Release`],
+//!   [`ModelRegistry::release_if_idle`]): live captions load it only while they are used.
+//! - It offers sessions only while it has room ([`ModelRegistry::has_room`]): with the card's room
+//!   taken by work in flight, the slot table refuses its kind and live captions run on the offline
+//!   model instead of waiting.
 
 use std::any::Any;
 use std::marker::PhantomData;
@@ -150,6 +152,8 @@ pub(crate) struct Claim {
     /// (`admission.load_wait_s`).
     since: Instant,
     _work: WorkGuard,
+    /// Dropped after the work guard: the model goes when nothing else holds it.
+    _release: Release,
 }
 
 /// A stream with the model it runs on, holding the model on the card while it is open.
@@ -157,6 +161,30 @@ pub(crate) struct Held<S, M> {
     stream: S,
     model: M,
     handle: ModelHandle,
+    _release: Release,
+}
+
+/// Gives the model back once the last claim or stream on it ends, so it is loaded only while
+/// live captions use it. The unload runs on the blocking pool when there is a tokio runtime (a
+/// session task must not block), else on the dropping thread.
+struct Release {
+    registry: ModelRegistry,
+    id: ModelId,
+}
+
+impl Drop for Release {
+    fn drop(&mut self) {
+        let (registry, id) = (self.registry.clone(), self.id.clone());
+        let release = move || {
+            if registry.release_if_idle(&id) {
+                tracing::info!(model = %id, "the streaming model was given back: no live session uses it");
+            }
+        };
+        match tokio::runtime::Handle::try_current() {
+            Ok(runtime) => drop(runtime.spawn_blocking(release)),
+            Err(_) => release(),
+        }
+    }
 }
 
 impl std::fmt::Debug for Claim {
@@ -178,6 +206,13 @@ fn failed(e: &RegistryError) -> LiveError {
 }
 
 impl<M> RegistryStreaming<M> {
+    fn release(&self) -> Release {
+        Release {
+            registry: self.registry.clone(),
+            id: self.id.clone(),
+        }
+    }
+
     /// Starts loading the model on the tokio blocking pool when it is absent and no load of it is
     /// running; the claim's [`WorkGuard`] keeps it loaded afterwards. Outside a tokio runtime
     /// nothing starts, and the first stream loads it. A failed load is logged; the first stream
@@ -244,6 +279,10 @@ where
         self.chunk
     }
 
+    fn has_room(&self) -> bool {
+        self.registry.has_room(&self.id)
+    }
+
     fn hold(&self) -> Result<Claim, LiveError> {
         self.registry.admit(&self.id).map_err(|e| match e {
             RegistryError::NoRoom { .. } => LiveError::Busy(BusyReason::Vram),
@@ -252,7 +291,11 @@ where
         let work = self.registry.work(&self.id).map_err(|e| failed(&e))?;
         let since = self.registry.now();
         self.preload(since);
-        Ok(Claim { since, _work: work })
+        Ok(Claim {
+            since,
+            _work: work,
+            _release: self.release(),
+        })
     }
 
     fn open_stream(&self, claim: &Claim, prompt: Option<&str>) -> Result<Self::Stream, LiveError> {
@@ -270,6 +313,7 @@ where
             stream,
             model,
             handle,
+            _release: self.release(),
         })
     }
 
@@ -529,10 +573,12 @@ mod tests {
                 .state(&model_id("nemotron-speech-streaming-en-0_6b", 6)),
             Some(ModelState::Ready)
         );
+        // The session's end gives it back at once: live captions load it only while used.
         drop(claim);
         assert_eq!(
-            card.registry.evict_idle(Duration::ZERO),
-            [model_id("nemotron-speech-streaming-en-0_6b", 6)]
+            card.registry
+                .state(&model_id("nemotron-speech-streaming-en-0_6b", 6)),
+            Some(ModelState::Absent)
         );
         assert_eq!(card.governor.snapshot().leased_weights_bytes, 0);
         // The next session loads it again.

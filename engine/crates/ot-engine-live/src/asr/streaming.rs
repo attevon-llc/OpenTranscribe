@@ -79,6 +79,11 @@ pub trait StreamingBackend: Send + Sync + 'static {
     /// [`LiveError::Busy`] when the model cannot take the session (every slot taken, or a card
     /// that can never hold the model), [`LiveError::Failed`] otherwise.
     fn hold(&self) -> Result<Self::Hold, LiveError>;
+    /// Whether the model has room on the card now: loaded, or loadable without waiting for
+    /// other work to end. A model outside a card registry always has.
+    fn has_room(&self) -> bool {
+        true
+    }
     /// Opens a stream for a session holding `hold`, in the language prompt `prompt` (a
     /// multilingual model's locale tag or `auto`; `None` for a single-language model), loading
     /// the model first when it is not loaded. Called only from the tick thread, which may block
@@ -713,6 +718,12 @@ impl<B: StreamingBackend> StreamingEngine<B> {
 impl<B: StreamingBackend> LiveAsr for StreamingEngine<B> {
     fn kind(&self) -> LiveEngineKind {
         LiveEngineKind::NvidiaStreaming
+    }
+
+    /// The default lookahead's model, the one a session opens on unless it asks for another.
+    fn has_room(&self) -> bool {
+        self.lane(None)
+            .is_ok_and(|lane| lane.engine.backend.has_room())
     }
 
     /// The default lookahead's.

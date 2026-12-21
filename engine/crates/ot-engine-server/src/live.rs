@@ -221,6 +221,12 @@ fn build(
         .any(|a| a.kind() == LiveEngineKind::NvidiaStreaming);
     let counts = slot_counts(cfg, streaming);
     let slots = SlotTable::new(counts, idle);
+    // A kind whose model has no room now offers no slot, so the API places the session on the
+    // offline model (re-decode) instead of making it wait for room.
+    for asr in &parts.asr {
+        let asr = Arc::clone(asr);
+        slots.gate(asr.kind(), move || asr.has_room());
+    }
     let cap = card.map(|c| {
         // The card opened with the configured reserve; the slots served may be fewer.
         c.governor

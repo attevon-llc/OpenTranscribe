@@ -47,3 +47,31 @@ fn an_idle_slot_is_swept_after_the_idle_limit() {
         "dropping a swept lease frees nothing twice"
     );
 }
+
+/// A kind whose model has no room on the card offers no slot and refuses a reservation, so the
+/// API places the session on the offline model; once the room is back, its slots are free again.
+#[test]
+fn a_gated_kind_without_room_offers_no_slot_and_is_busy() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    use ot_engine_live::protocol::LiveEngineKind::NvidiaStreaming;
+
+    let t = SlotTable::new(
+        [(NvidiaStreaming, 4), (Whisper, 1)],
+        Duration::from_secs(30),
+    );
+    let room = Arc::new(AtomicBool::new(false));
+    let seen = Arc::clone(&room);
+    t.gate(NvidiaStreaming, move || seen.load(Ordering::SeqCst));
+    let now = Instant::now();
+    assert_eq!(
+        (t.free(NvidiaStreaming), t.free(Whisper), t.free_total()),
+        (0, 1, 1)
+    );
+    assert_eq!(t.reserve(NvidiaStreaming, "a", now).unwrap_err(), Busy);
+    assert!(t.reserve(Whisper, "b", now).is_ok());
+    room.store(true, Ordering::SeqCst);
+    assert_eq!(t.free(NvidiaStreaming), 4);
+    assert!(t.reserve(NvidiaStreaming, "c", now).is_ok());
+}

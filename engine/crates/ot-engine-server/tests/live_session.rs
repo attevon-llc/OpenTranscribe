@@ -122,6 +122,7 @@ async fn serve_live_with(
         )),
         identifier: Arc::new(NoIdentification),
         vad: Arc::new(VadPool::new(Box::new(Silero(AtomicUsize::new(vad_models))), 4).unwrap()),
+        whisper: None,
     };
     let engine = common::start_with(s, move |c: &mut Components| {
         c.live_asr.push(source);

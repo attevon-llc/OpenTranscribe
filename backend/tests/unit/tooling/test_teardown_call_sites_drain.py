@@ -52,7 +52,10 @@ _SCRIPTS = (
 )
 
 _DRAIN_CALL_RE = re.compile(r"\bot_drain_gpu_workers(?:_by_container)?\b")
-_DIRECT_TIMEOUT_RE = re.compile(r'-t\s+"?\$\{?OT_STOP_GRACE_GPU\b')
+#: ...or the database's own, on a call that stops only postgres (it holds no CUDA context).
+_DIRECT_TIMEOUT_RE = re.compile(
+    r'-t\s+"?\$\{?OT_STOP_GRACE_GPU\b|-t\s+"\$OT_STOP_GRACE_DB"\s+postgres\b'
+)
 
 # Boundary lines that close off the backward "same scope" walk: a function's own closing
 # brace, the end of a `case` arm, a function opening (walking further back would leave

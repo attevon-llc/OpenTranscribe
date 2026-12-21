@@ -4,7 +4,7 @@
   # Backend
 </div>
 
-The FastAPI API, Celery workers and PostgreSQL / OpenSearch / MinIO plumbing behind OpenTranscribe.
+The FastAPI API, Celery workers and PostgreSQL / OpenSearch / Silo object storage plumbing behind OpenTranscribe.
 The backend installs no ML runtime: transcription, diarization, speaker embeddings, search
 embeddings and redaction run in the Rust engine (`engine/`). The current release version is in the
 repository-root `VERSION` file.

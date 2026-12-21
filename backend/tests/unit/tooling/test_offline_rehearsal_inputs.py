@@ -20,13 +20,20 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.support._shell_extract import extract_function
+
 REPO_ROOT = Path(__file__).resolve().parents[4]
 
 #: The package builder stand-in: logs what the rehearsal hands it, builds nothing.
+STREAMING_SETS = ("nemotron-speech-streaming-en-0_6b", "nemotron-3_5-asr-streaming-0_6b")
+
 _BUILD_STUB = """#!/bin/bash
 { echo "blocklist=${INCLUDE_PASSWORD_BLOCKLIST:-<unset>}"; echo "tag=${OT_IMAGE_TAG:-<unset>}"; \
   echo "args=$*"; echo "whisper=${WHISPER_MODEL:-<unset>}"; \
   echo "optional=${OT_ENGINE_OPTIONAL_SETS:-<unset>}"; echo "int8=${OT_ENGINE_INT8_MODELS:-<unset>}"; \
+  echo "streaming=${OT_ENGINE_STREAMING_MODELS:-<unset>}"; echo "hub=${HF_ENDPOINT:-<unset>}"; \
+  echo "device=${DEPLOYMENT_MODE:-}/${FORCE_CPU_MODE:-}/${DETECTED_DEVICE:-}"; \
+  for f in "$MODEL_CACHE_DIR"/engine/*/*/model.safetensors; do echo "seeded=${f#"$MODEL_CACHE_DIR"/engine/}"; done; \
   } > "$BUILD_LOG"
 """
 
@@ -63,6 +70,10 @@ def _scratch(tmp_path: Path) -> tuple[Path, dict[str, str]]:
     (test_root / "install").mkdir(parents=True)
     (tmp_path / "docker-runs").mkdir()
     (tmp_path / "docker-env").mkdir()
+    for name in STREAMING_SETS:
+        weights = tmp_path / "cache" / "engine" / name / "rev1" / "model.safetensors"
+        weights.parent.mkdir(parents=True)
+        weights.write_text("weights")
     env = {
         "PATH": f"{bin_dir}:/usr/bin:/bin",
         "HOME": str(tmp_path),
@@ -77,6 +88,9 @@ def _scratch(tmp_path: Path) -> tuple[Path, dict[str, str]]:
         "DOCKER_RUNS": str(tmp_path / "docker-runs"),
         "DOCKER_ENV": str(tmp_path / "docker-env"),
         "OFFLINE_MODEL_CACHE_SOURCE": str(tmp_path / "cache"),
+        # This host's real caches must never stand in for the scratch ones.
+        "MC_LIVE_CACHE_DIR": str(tmp_path / "live-cache"),
+        "OT_SHARED_MODEL_CACHE": str(tmp_path / "shared-cache"),
     }
     return repo, env
 
@@ -152,6 +166,95 @@ def test_a_build_without_the_release_tag_is_refused_before_building(
     assert proc.returncode != 0, proc.stdout
     assert not (tmp_path / "build.log").exists(), "the package was built from :latest"
     assert "OT_IMAGE_TAG" in proc.stdout + proc.stderr
+
+
+@pytest.mark.unit
+def test_the_package_build_keeps_the_system_tools_and_never_tunes_the_gpu(tmp_path: Path) -> None:
+    """On a host whose ``nvidia-smi`` is in ``/usr/bin``, hiding it by dropping its ``PATH``
+    directory also dropped ``dirname`` and the build died at its first line. Here ``nvidia-smi``
+    shares the only directory with ``dirname``, and the real tuning step runs inside the build."""
+    repo, env = _scratch(tmp_path)
+    bin_dir = tmp_path / "bin"
+    for tool in ("bash", "cp", "date", "dirname", "ls", "mkdir", "tee", "timeout"):
+        found = shutil.which(tool)
+        assert found, tool
+        (bin_dir / tool).symlink_to(found)
+    smi = bin_dir / "nvidia-smi"
+    smi.write_text("#!/bin/bash\nexit 0\n")
+    smi.chmod(0o755)
+    tune = extract_function(REPO_ROOT / "scripts/ops/download-models.sh", "tune_engine_diar")
+    (repo / "scripts" / "build" / "build-offline-package.sh").write_text(
+        "#!/bin/bash\nset -e\n"
+        'here="$(dirname "$0")"\n'
+        'echo "here=$here" > "$BUILD_LOG"\n'
+        "print_info() { :; }\nprint_warning() { :; }\n"
+        f'{tune}\ntune_engine_diar img "$MODEL_CACHE_DIR/engine"\n'
+    )
+    env = {**env, "PATH": str(bin_dir), "OT_IMAGE_TAG": "v9.9.9"}
+    proc = _run(repo, env, "DO_BUILD=1; phase_01_build_package")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert (tmp_path / "build.log").read_text().startswith("here="), "the build did not run"
+    docker_log = tmp_path / "docker.log"
+    calls = docker_log.read_text() if docker_log.exists() else ""
+    assert "models tune" not in calls, calls
+
+
+@pytest.mark.unit
+def test_the_package_is_built_with_the_streaming_sets_and_downloads_nothing(tmp_path: Path) -> None:
+    repo, env = _scratch(tmp_path)
+    env = {
+        **env,
+        "OT_IMAGE_TAG": "v9.9.9",
+        "OT_ENGINE_STREAMING_MODELS": "false",
+        "FORCE_CPU_MODE": "true",
+    }
+    proc = _run(repo, env, "DO_BUILD=1; phase_01_build_package")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    build = (tmp_path / "build.log").read_text().splitlines()
+    assert "streaming=true" in build, build
+    assert "device=full/false/cuda" in build, build
+    assert "hub=http://127.0.0.1:9" in build, build
+    for name in STREAMING_SETS:
+        assert f"seeded={name}/rev1/model.safetensors" in build, build
+
+
+@pytest.mark.unit
+def test_a_seed_without_the_streaming_sets_takes_them_from_the_hosts_cache(tmp_path: Path) -> None:
+    repo, env = _scratch(tmp_path)
+    (tmp_path / "cache").rename(tmp_path / "live-cache")
+    (tmp_path / "cache").mkdir()
+    proc = _run(repo, {**env, "OT_IMAGE_TAG": "v9.9.9"}, "DO_BUILD=1; phase_01_build_package")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    build = (tmp_path / "build.log").read_text()
+    assert f"seeded={STREAMING_SETS[1]}/rev1/model.safetensors" in build, build
+    linked = Path(env["TEST_ROOT"]) / "models/engine" / STREAMING_SETS[1] / "rev1/model.safetensors"
+    assert linked.stat().st_nlink == 2, "a multi-gigabyte set was copied, not linked"
+
+
+@pytest.mark.unit
+def test_no_local_streaming_sets_fails_before_the_build(tmp_path: Path) -> None:
+    repo, env = _scratch(tmp_path)
+    shutil.rmtree(tmp_path / "cache" / "engine" / STREAMING_SETS[0])
+    proc = _run(repo, {**env, "OT_IMAGE_TAG": "v9.9.9"}, "DO_BUILD=1; phase_01_build_package")
+    assert proc.returncode != 0, proc.stdout
+    assert not (tmp_path / "build.log").exists(), "the build would have downloaded them"
+    assert "streaming sets" in proc.stdout + proc.stderr
+
+
+@pytest.mark.unit
+def test_a_package_without_the_streaming_sets_fails_the_scenario(tmp_path: Path) -> None:
+    repo, env = _scratch(tmp_path)
+    (repo / "engine").symlink_to(REPO_ROOT / "engine")
+    package = tmp_path / "package"
+    (package / "models" / "engine").mkdir(parents=True)
+    proc = _run(
+        repo,
+        env,
+        f'as_record() {{ echo "$1|$2|${{3:-}}"; }}; oi_check_streaming_sets "{package}"',
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert proc.stdout.startswith("FAIL|the package carries the NVIDIA streaming models|")
+    assert STREAMING_SETS[0] in proc.stdout
 
 
 def _start_stack(tmp_path: Path, repo: Path, env: dict[str, str], body: str = "") -> str:

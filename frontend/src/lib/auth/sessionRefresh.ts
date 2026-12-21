@@ -52,7 +52,7 @@ export interface ChannelLike {
 }
 
 /** The subset of `Storage` used for the in-flight mark (`localStorage`, shared by every page). */
-export type PendingStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+type PendingStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 export interface RefreshDeps {
   /** POST /auth/token/refresh; rejects when the server refuses. */

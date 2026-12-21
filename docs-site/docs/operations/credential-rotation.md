@@ -142,8 +142,8 @@ Establish a rotation schedule for all credentials:
 | `JWT_SECRET_KEY` | 90 days | Update in `.env`, restart backend (invalidates all sessions) |
 | `ENCRYPTION_KEY` | Do not rotate by editing `.env` | It decrypts every secret stored in the database (API keys, MFA secrets, backup and watch-source credentials). Changing it makes them permanently undecryptable; there is no automatic re-encryption. Back it up with your database backups |
 | Database password | 90 days | Update in PostgreSQL and `.env`, restart all services |
-| MinIO credentials | 90 days | Update in MinIO and `.env`, restart all services |
-| Engine live-archive MinIO user (`ot-engine-archive`) | As needed; generated per deployment | Not in `.env`: `minio-init` generates it into the `engine_archive_credentials` volume and the engine reads it as a file. It can only write objects under `live-parts/` in the media bucket. Stop the stack, `docker volume rm <project>_engine_archive_credentials`, start it: a new secret is generated and set ([The session archive](./live-engine.md#the-session-archive)) |
+| Object store (Silo) credentials (`MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`) | 90 days | Update in `.env`, restart all services |
+| Engine live-archive object store user (`ot-engine-archive`) | As needed; generated per deployment | Not in `.env`: `minio-init` generates it into the `engine_archive_credentials` volume and the engine reads it as a file. It can only write objects under `live-parts/` in the media bucket. Stop the stack, `docker volume rm <project>_engine_archive_credentials`, start it: a new secret is generated and set ([The session archive](./live-engine.md#the-session-archive)) |
 | LLM API keys | Per provider policy | Update in **Settings → LLM Provider Configuration** |
 
 ### Avoiding Secrets in Logs

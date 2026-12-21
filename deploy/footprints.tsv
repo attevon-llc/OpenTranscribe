@@ -8,6 +8,9 @@
 # proposals read from the code (FP-1's runs merged-c2, merged-c4, heap-1g, heap-2g, optional and
 # standard are still to be made). No OT_FOOTPRINT in .env means `standard` (C11).
 #
+# min_vram_gb is the card the row assumes (the smallest with a measured engine profile), not the
+# engine's floor: docs-site installation/hardware-requirements.md states that.
+#
 # layout: home = deploy/compose/docker-compose.home.yml last in the chain; split = today's chain.
 # The home overlay's written defaults equal the `small` row (tests/unit/tooling/test_footprints.py).
 # Profile columns name a file under engine/config/profiles/ without `.toml`.

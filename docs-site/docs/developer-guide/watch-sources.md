@@ -60,7 +60,7 @@ Adding a new source type is purely additive: implement the interface and extend 
 ## Import pipeline
 
 `services/watch_sources/processing.py:import_single_file` materializes the file (no-op for
-local), then `ingest_prepared_file` runs: magic-byte validate → imohash → 3-layer dedup → MinIO
+local), then `ingest_prepared_file` runs: magic-byte validate → imohash → 3-layer dedup → object storage
 upload (`user_{id}/file_{id}/{name}`) → create `MediaFile` (owned by the source's user) →
 collections/tags → commit → `file_created` WS event → `dispatch_upload_pipeline` (the *same*
 post-upload tail manual uploads use: thumbnail + waveform + transcription chain). This reuse is
@@ -172,7 +172,7 @@ facts would be unavailable for exactly the rows whose warnings need them.
   `backend/scripts/e2e_watch_sources.py` inside the backend container (the host harness sets
   `SKIP_CELERY/REDIS/S3`). It synthesizes speech with ffmpeg's `flite` filter, imports it, waits
   for the `MediaFile` to reach `COMPLETED`, and asserts the transcript contains the spoken
-  words — plus beat due-logic, dedup, S3 (self-seeded MinIO bucket), and multi-part stitching.
+  words — plus beat due-logic, dedup, S3 (self-seeded bucket on the bundled store), and multi-part stitching.
 
 ## Infrastructure
 

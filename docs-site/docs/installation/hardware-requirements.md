@@ -37,7 +37,7 @@ For regular use and production deployments:
 
 - **CPU**: Modern multi-core processor (8+ cores recommended)
 - **RAM**: 16GB minimum, 32GB recommended
-- **GPU**: NVIDIA GPU with 8GB+ VRAM
+- **GPU**: NVIDIA GPU with 8GB+ VRAM (the minimum for the default models; 12GB is the smallest card measured)
   - RTX 30/40 series (12-24GB), Tesla T4 (16GB), RTX A4000/A5000/A6000 (16-48GB)
 - **NVIDIA driver**: 570 or newer (the engine image bundles its CUDA runtime libraries; no host CUDA toolkit is needed). See [GPU Setup](./gpu-setup.md)
 - **Storage**: 50GB+ free space
@@ -51,19 +51,18 @@ For regular use and production deployments:
 - Suitable for: Production use, high-volume transcription
 
 :::tip[GPU memory]
-The engine leases VRAM to each model from one budget, evicts idle models to make room and refuses a job that cannot fit, with the reason. Measured on a 12 GB card with the budget set to simulate smaller cards:
+The engine leases VRAM to each model from one budget, evicts idle models to make room and refuses what cannot fit, with the reason. For the default models (Whisper `large-v3-turbo` with speaker detection):
 
-- **8 GB**: the whole engine runs at full speed, with three jobs at once.
-- **About 6.6 GB**: runs with a lane of 4 groups, 10 to 20 percent slower for one job.
-- **About 6.2 GB**: runs with a lane of 2 groups, about 1.5 to 1.7 times slower for one job. Both slow down further when jobs share the lane.
-- **6 GB or less**: no Whisper transcription; the engine refuses the job instead of running out of memory.
-- **4 GB**: speaker detection alone fits; transcription does not.
+- **12 GB or more**: the engine was measured on a 12 GB card (RTX 3080 Ti), with the full Whisper lane.
+- **8 GB**: the minimum. The budget holds a smaller Whisper lane than on 12 GB, and leaves out the device audio buffer and live diarization's own model copy. This is computed from the engine's memory leases and has not been measured on an 8 GB card. When the lane size was lowered in a measurement on the 12 GB card, a lane of 4 groups was 10 to 20 percent slower for one job and a lane of 2 groups about 1.5 to 1.7 times slower, both slower again when jobs share the lane. Little memory is left over, so another program on the card, a desktop session included, can leave too little for transcription.
+- **6 GB or less**: the default models do not fit, and the engine fails its budget check at start, naming `gpu.vram_budget_mb`.
+- **4 GB**: a light Whisper model fits through the [4 GB class](../operations/engine-preview.md#classes-a-4-gb-budget-and-the-light-whisper-models), for transcription only; speaker detection does not fit on the card.
 
-A card shared with another program (a local LLM, for example) is fine: the engine reads what other processes hold and takes only the rest. See [Engine](../operations/engine-preview.md) for the budget and profiles.
+A card with memory to spare can be shared with another program (a local LLM, for example): the engine reads what other processes hold and takes only the rest. See [Engine](../operations/engine-preview.md) for the budget and profiles.
 :::
 
 :::info[Low-VRAM cards and macOS]
-There is no hybrid mode any more: a card too small for Whisper is refused for transcription rather than switching to a CPU model behind your back. Choose a cloud transcription provider for it (speaker detection still runs on the card), or run the CPU path.
+There is no hybrid mode any more: a card too small for the default models is refused rather than switched to a CPU model behind your back. Use the 4 GB class with a light Whisper model, run the CPU path, or use the lite image with a cloud provider.
 
 On **macOS (Apple Silicon)**, Docker Desktop has no Metal/GPU passthrough, so every container is CPU-only there, and the image built for Apple Silicon is the `--lite` image, which transcribes and detects speakers with cloud providers only; see [Deployment Variants](./deployment-variants.md).
 :::

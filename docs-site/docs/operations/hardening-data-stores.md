@@ -54,7 +54,7 @@ Check as any role: `SELECT extname, extversion FROM pg_extension WHERE extname =
 `./opentranscribe.sh backup` writes a timestamped SQL dump and a matching `.voiceprints.ndjson` (speaker voiceprints are not in PostgreSQL) to `backups/`; keep the two together. See [Backup & Restore](./backup-restore.md) for the built-in scheduled backups. For OS-level scheduling: `0 2 * * * cd /opt/opentranscribe && ./opentranscribe.sh backup`.
 
 
-5. Object Store Security (Silo / MinIO): see [Object store security, quarantine and revocation](./s3-quarantine.md).
+5. Object Store Security (Silo): see [Object store security, quarantine and revocation](./s3-quarantine.md).
 
 ## 6. Redis Security
 

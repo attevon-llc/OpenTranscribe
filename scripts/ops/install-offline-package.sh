@@ -192,6 +192,12 @@ offline_stop_stack() {
         echo "$INSTALL_DIR/opentr.sh is missing, so the running stack cannot be stopped by the script that started it" >&2
         return 1
     fi
+    # The installed opentr.sh and its containers may predate the database's stop grace, so its
+    # `down` would SIGKILL postgres after 10 s: stop that one container first.
+    local database
+    database=$(docker ps -q --filter "label=com.docker.compose.project.working_dir=$INSTALL_DIR" \
+        --filter label=com.docker.compose.service=postgres)
+    [ -z "$database" ] || docker stop -t "$OT_STOP_GRACE_DB" "$database" >/dev/null || return 1
     "$INSTALL_DIR/opentr.sh" stop
 }
 

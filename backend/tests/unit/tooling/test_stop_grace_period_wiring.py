@@ -190,6 +190,27 @@ def test_the_engine_grace_is_fixed_and_outlasts_its_drain():
     assert "unless-stopped" in str(engine.get("restart", ""))
 
 
+@pytest.mark.unit
+def test_postgres_has_time_to_shut_down_and_to_recover():
+    """A recreate on a slow disk SIGKILLed postgres after Docker's 10 s, and the crash recovery
+    that followed (over 110 s) outlived the healthcheck window: the upgrade and lite rehearsals
+    failed. The manager's bridge and the chart carry the same numbers."""
+    postgres = yaml.safe_load(COMPOSE_YML.read_text(encoding="utf-8"))["services"]["postgres"]
+    grace = int(str(postgres["stop_grace_period"]).removesuffix("s"))
+    start = int(str(postgres["healthcheck"]["start_period"]).removesuffix("s"))
+    assert grace >= 90, "docker-library postgres: even 90 seconds may not be long enough"
+    assert start >= 600, "crash recovery fsyncs the whole data directory first"
+
+    manager = (REPO_ROOT / "opentranscribe.sh").read_text(encoding="utf-8")
+    assert re.search(rf"^OT_STOP_GRACE_DB={grace}$", manager, re.MULTILINE)
+
+    chart = REPO_ROOT / "deploy" / "helm" / "opentranscribe" / "templates"
+    statefulset = (chart / "postgres-statefulset.yaml").read_text(encoding="utf-8")
+    assert f"terminationGracePeriodSeconds: {grace}\n" in statefulset
+    # A failed Kubernetes startup probe KILLS the container, restarting recovery from the start.
+    assert f'(dict "start" {start} ' in statefulset
+
+
 # -----------------------------------------------------------------------------------
 # The drift guard: three sources of the SAME default, parsed independently.
 # -----------------------------------------------------------------------------------

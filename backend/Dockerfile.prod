@@ -251,33 +251,21 @@ COPY --chown=appuser:appuser . .
 ARG APP_VERSION=unknown
 ENV APP_VERSION=${APP_VERSION}
 
-# Reserve the pipeline's shared-volume mount point. A named volume inherits the image
-# directory's ownership at creation, so without this it lands root-owned and the non-root
-# worker cannot write the stage-to-stage WAV handoff. Existing deployments predate this and
-# need scripts/ops/fix-shared-volume-perms.sh once.
+# Reserve the pipeline's shared-volume mount point. A named volume takes the image directory's
+# ownership at creation, so without this it lands root-owned and the non-root worker cannot write
+# the stage-to-stage WAV handoff. Existing deployments predate this and need
+# scripts/ops/fix-shared-volume-perms.sh once. One volume since issue #661 E2, with two namespaces
+# (<file_uuid>/, engine/); test_chown_script_targets.py reads this mount point from the first RUN.
 #
-# Issue #661 E2: this used to be THREE separate mount points/volumes
-# (pipeline_scratch, transcription-temp and a sidecar scratch volume) — consolidated onto one
-# volume, pipeline_scratch, with two namespaces (<file_uuid>/, engine/). Kept as two RUN
-# blocks, mount point first: backend/tests/unit/tooling/test_chown_script_targets.py's
-# ``_RESERVED_PATHS_RE`` greps the FIRST ``RUN mkdir -p ... &&`` line for the volume's own
-# mount point (what fix-shared-volume-perms.sh chowns) and ``_compose_volumes_for`` maps it
-# to a compose mount line; the namespace subdirs below are not compose mounts, so folding
-# them into the same line would make that derivation compare apples to oranges.
+# ⚠️ KEEP EVERY MOUNT POINT OF A SHARED VOLUME EMPTY IN THE IMAGE; the namespaces are created at
+# runtime. Docker copies an image directory's content into an empty volume when EACH container is
+# created, and Compose creates them concurrently: two copies of engine/ raced and the first start
+# failed with `failed to mkdir .../_data/engine: file exists` (moby's copyExistingContents checks
+# the volume is empty, then continuity's fs.CopyDir does stat-then-mkdir). An empty directory only
+# has its ownership and mode applied, which is safe to repeat.
+# https://docs.docker.com/engine/storage/volumes/#mounting-a-volume-over-existing-data
 RUN mkdir -p /scratch/opentranscribe && \
     chown appuser:appuser /scratch/opentranscribe
-
-# The engine/ namespace. Ownership note (both directions, issue #661 E2):
-# - FRESH volume: Docker initialises the new named volume from the image's CONTENT at the
-#   mount point, preserving ownership, so these subdirs come up appuser-owned for free.
-# - EXISTING volume (upgrade): Docker does NOT re-copy into an already-populated volume, so
-#   this subdir won't exist yet — runtime `os.makedirs(exist_ok=True)` creates it under
-#   an already-appuser-owned parent, so it lands appuser too. This is NOT issue #580 (that was a
-#   runtime mkdir of a MOUNT POINT Docker had already made root-owned) — a subdir of an appuser-owned parent is different,
-#   UNLESS the parent itself is root-owned, which is exactly what
-#   scripts/ops/fix-shared-volume-perms.sh (2.7) exists to repair on an upgrading install.
-RUN mkdir -p /scratch/opentranscribe/engine && \
-    chown appuser:appuser /scratch/opentranscribe/engine
 
 # Reserve the two durable-state mount points added for issues #870/#877. Neither is
 # backed by a compose volume in ANY overlay today, so `docker compose up -d
@@ -293,6 +281,13 @@ RUN mkdir -p /scratch/opentranscribe/engine && \
 # volume created against this image starts out correctly owned.
 RUN mkdir -p /app/data /var/log/opentranscribe && \
     chown appuser:appuser /app/data /var/log/opentranscribe
+
+# The image fails to build if anything sits under a named-volume mount point, whatever put it
+# there (a new step, or an untracked host folder that `COPY . .` brought in). Content here is
+# what two containers copy into one new volume at once (see the first mount point above).
+# test_backend_named_volume_ownership.py keeps this list equal to what compose mounts.
+RUN found="$(find /scratch/opentranscribe /app/data /app/temp /var/log/opentranscribe -mindepth 1 -print -quit)" && \
+    [ -z "$found" ] || { echo "image content under a volume mount point: $found" >&2; exit 1; }
 
 # Remove pip from the runtime image. Nothing runs pip after the build, and pip vendors
 # its own urllib3/requests that lag the app's pinned versions, so every vulnerability

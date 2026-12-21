@@ -38,7 +38,7 @@ def test_link_produces_one_inode_when_scratch_available(tmp_path, monkeypatch):
     # container and points at the live shared volume) — point it at a tmp path guaranteed
     # absent, so this test's destination is deterministic regardless of the host layout.
     monkeypatch.setattr(
-        scratch_paths, "ENGINE_SHARED_VOLUME_DEFAULT", str(tmp_path / "no-such-default")
+        scratch_paths, "ENGINE_SHARED_VOLUME_DEFAULT", str(tmp_path / "no-such-mount" / "engine")
     )
 
     file_uuid = "22222222-2222-2222-2222-222222222222"
@@ -62,7 +62,7 @@ def test_falls_back_to_copy_when_scratch_unavailable(tmp_path, monkeypatch):
     monkeypatch.setattr(scratch_volume, "_scratch_is_shared", lambda: False)
     monkeypatch.setenv("ENGINE_SHARED_VOLUME_PATH", str(engine_dir))
     monkeypatch.setattr(
-        scratch_paths, "ENGINE_SHARED_VOLUME_DEFAULT", str(tmp_path / "no-such-default")
+        scratch_paths, "ENGINE_SHARED_VOLUME_DEFAULT", str(tmp_path / "no-such-mount" / "engine")
     )
 
     file_uuid = "33333333-3333-3333-3333-333333333333"

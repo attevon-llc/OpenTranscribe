@@ -68,6 +68,14 @@ TEST_REPORT_FILE="${TEST_REPORT_FILE:-$TEST_ROOT/REPORT.md}"
 source "$LIB_DIR/assertions.sh"
 # shellcheck source=lib/scenario-models.sh
 source "$LIB_DIR/scenario-models.sh"
+# shellcheck source=lib/model-cache.sh
+source "$LIB_DIR/model-cache.sh"
+# shellcheck source=../lib/streaming-optin.sh
+source "$REPO_ROOT/scripts/lib/streaming-optin.sh"
+# shellcheck source=lib/versions.sh
+source "$LIB_DIR/versions.sh"
+# shellcheck source=lib/test-secrets.sh
+source "$LIB_DIR/test-secrets.sh"
 # shellcheck source=lib/feature-checks.sh
 source "$LIB_DIR/feature-checks.sh"
 
@@ -347,14 +355,23 @@ phase_00_preflight() {
     gr_preflight
 }
 
-# oi_path_without_nvidia_smi -- PATH with every directory that holds nvidia-smi removed.
-oi_path_without_nvidia_smi() {
-    local dir out=""
-    local IFS=:
-    for dir in $PATH; do
-        [[ -x "$dir/nvidia-smi" ]] || out+="${out:+:}$dir"
+# oi_seed_streaming_sets CACHE -- hard-link the NVIDIA streaming sets, which the package must carry,
+#   into the build's cache from the first local cache that has them: the seed source (Scenario D's
+#   CPU-only cache has none), else this host's verified caches. Nothing is downloaded.
+oi_seed_streaming_sets() {
+    local cache="$1" source entry
+    for source in "$OFFLINE_MODEL_CACHE_SOURCE" "$(mc_live_cache_dir)" "$OT_SHARED_MODEL_CACHE"; do
+        [[ -z "$(ot_streaming_missing_sets "$source/engine")" ]] || continue
+        mkdir -p "$cache/engine"
+        for entry in $OT_STREAMING_OPTIN_SETS; do
+            cp -aln "$source/engine/${entry%%:*}" "$cache/engine/" 2>/dev/null ||
+                cp -an "$source/engine/${entry%%:*}" "$cache/engine/" ||
+                gr_die "could not copy the streaming set ${entry%%:*} from $source"
+        done
+        gr_log "NVIDIA streaming sets for the package taken from $source"
+        return 0
     done
-    printf '%s\n' "$out"
+    gr_die "no local model cache holds the NVIDIA streaming sets ($OFFLINE_MODEL_CACHE_SOURCE, $(mc_live_cache_dir), $OT_SHARED_MODEL_CACHE): provision one with scripts/ops/download-models.sh on a GPU deployment"
 }
 
 phase_01_build_package() {
@@ -363,18 +380,20 @@ phase_01_build_package() {
     # Without the release's tag the package saves, and the stack runs, whatever :latest is on this host.
     [[ -n "${OT_IMAGE_TAG:-}" && "$OT_IMAGE_TAG" != latest ]] ||
         gr_die "--build needs OT_IMAGE_TAG set to the release's image tag (e.g. v0.7.0), not '${OT_IMAGE_TAG:-}': the package would carry :latest, not the images under test"
-    # The build provisions a model cache: keep it inside this run (never the live ./models), and hide
-    # nvidia-smi so download-models.sh does not start its GPU tuning run on a card nobody booked. No
-    # breached-password list: building it is about a million requests to the internet over hours (the
-    # rehearsal uses no internet and the leg has 7200 s); the backend skips the check without it. The
-    # NVIDIA streaming models are left out for the same reason: a source cache without them would
-    # download them. The Whisper model, optional sets and INT8 copies are the scenario's own, never
-    # this host's .env (lib/scenario-models.sh, pre-flight R3).
-    local no_gpu_path
-    no_gpu_path="$(oi_path_without_nvidia_smi)"
+    # The build provisions a model cache: keep it inside this run (never the live ./models), and set
+    # OT_ENGINE_TUNE=false so download-models.sh does not start its GPU tuning run on a card nobody
+    # booked. No breached-password list: building it is about a million requests to the internet over
+    # hours (the rehearsal uses no internet and the leg has 7200 s); the backend skips the check
+    # without it. The package carries the NVIDIA streaming models, as a release's does, whatever this
+    # host's .env says about its own deployment; HF_ENDPOINT points at a closed loopback port, so a
+    # set the local caches lack fails the build instead of being downloaded. The Whisper model,
+    # optional sets and INT8 copies are the scenario's own, never this host's .env
+    # (lib/scenario-models.sh, pre-flight R3).
+    oi_seed_streaming_sets "$TEST_ROOT/models"
     (cd "$REPO_ROOT" && rsm_export_scenario_models && printf 'n\n' |
-        INCLUDE_PASSWORD_BLOCKLIST=false MODEL_CACHE_DIR="$TEST_ROOT/models" PATH="$no_gpu_path" \
-            OT_ENGINE_STREAMING_MODELS="${OT_ENGINE_STREAMING_MODELS:-false}" \
+        INCLUDE_PASSWORD_BLOCKLIST=false MODEL_CACHE_DIR="$TEST_ROOT/models" OT_ENGINE_TUNE=false \
+            OT_ENGINE_STREAMING_MODELS=true DEPLOYMENT_MODE=full FORCE_CPU_MODE=false \
+            DETECTED_DEVICE=cuda HF_ENDPOINT=http://127.0.0.1:9 \
             scripts/build/build-offline-package.sh --local "${OI_VERSION:-offline-rehearsal}") ||
         gr_die "build-offline-package.sh failed"
     OI_PACKAGE="$REPO_ROOT/offline-package-build/linux/opentranscribe-offline-v${OI_VERSION:-offline-rehearsal}"
@@ -389,7 +408,21 @@ phase_02_install_no_network() {
         as_record FAIL "install.sh ran to completion with no network" "see the installer output above"
 }
 
+# oi_check_streaming_sets DIR -- the package carries the NVIDIA streaming sets at the manifest's pinned
+#   sizes and marked verified: the Scenario D oracle, asked for them by name.
+oi_check_streaming_sets() {
+    local wanted="" entry out
+    for entry in $OT_STREAMING_OPTIN_SETS; do wanted+="${wanted:+,}${entry%%:*}"; done
+    if out="$(python3 "$LIB_DIR/cold-model-download.py" verify --cache "$1/models" --units engine \
+        --manifest "$REPO_ROOT/engine/models/manifest.toml" --optional-sets "$wanted" 2>&1)"; then
+        as_record PASS "the package carries the NVIDIA streaming models" "$wanted"
+    else
+        as_record FAIL "the package carries the NVIDIA streaming models" "${out//$'\n'/; }"
+    fi
+}
+
 phase_03_image_ids() {
+    oi_check_streaming_sets "$OI_PACKAGE"
     oi_check_image_ids "$OI_PACKAGE"
     oi_check_compose_refs "$OI_PACKAGE"
 }

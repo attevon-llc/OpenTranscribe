@@ -113,11 +113,11 @@ demo_leg_run() {
     fi
 
     local base="http://localhost:${TEST_FRONTEND_PORT}" code body
-    code=$(curl -s -o /dev/null -m 20 -w '%{http_code}' "$base/api/health" || echo 000)
+    code=$(curl -s -o /dev/null -m 20 -w '%{http_code}' "$base/health" || echo 000)
     if [[ "$code" == "200" ]]; then
-        as_record PASS "demo leg: /api/health is 200 through the frontend"
+        as_record PASS "demo leg: /health is 200 through the frontend"
     else
-        as_record FAIL "demo leg: /api/health through the frontend" "got HTTP $code"
+        as_record FAIL "demo leg: /health through the frontend" "got HTTP $code"
     fi
 
     # Writes are refused before routing, so no credential is needed and nothing can be mutated.
@@ -132,7 +132,7 @@ demo_leg_run() {
         as_record FAIL "demo leg: a write is refused with $DEMO_REFUSAL_CODE" "got HTTP $code: ${body:0:120}"
     fi
     if ((as_fail == fails_before)); then
-        demo_leg_verdict pass "frontend healthy, /api/health 200, write refused with $DEMO_REFUSAL_CODE"
+        demo_leg_verdict pass "frontend healthy, /health 200, write refused with $DEMO_REFUSAL_CODE"
     else
         demo_leg_verdict fail "$((as_fail - fails_before)) demo-leg assertion(s) failed"
     fi

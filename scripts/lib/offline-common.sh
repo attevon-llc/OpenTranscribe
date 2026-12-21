@@ -40,6 +40,34 @@ offline_infrastructure_images() {
     }' "$compose_file" | sort -u
 }
 
+# offline_saved_reference IMAGE -- the name an image is saved and loaded under. `docker save` of a
+#   digest reference (repo:tag@sha256:...) records no tag ("RepoTags": null), and `docker load`
+#   restores only what the archive names (https://docs.docker.com/reference/cli/docker/image/load/),
+#   so on a clean host nothing would name postgres, redis, opensearch or silo. A pinned image is saved
+#   as its repo:tag instead (https://docs.docker.com/reference/cli/docker/image/save/), and the
+#   packaged compose file asks for that name (offline_strip_image_digests).
+offline_saved_reference() {
+    local image="$1" named="${1%@sha256:*}"
+    if [ "$named" != "$image" ]; then
+        case "${named##*/}" in
+            *:*) ;;
+            *)
+                print_error "  $image pins a digest without a tag: give it one in docker-compose.yml"
+                return 1
+                ;;
+        esac
+    fi
+    printf '%s\n' "$named"
+}
+
+# offline_strip_image_digests FILE -- drop `@sha256:<digest>` from FILE's image: lines, so the packaged
+#   compose file names each image as the package loads it. The digest is checked where the package is
+#   built (pull_and_save_images tags the pinned image itself, by ID); the package's checksums cover
+#   the archives from there on.
+offline_strip_image_digests() {
+    sed -i -E 's/^([[:space:]]*image:[[:space:]]*[^@[:space:]$]+)@sha256:[0-9a-f]{64}[[:space:]]*$/\1/' "$1"
+}
+
 pull_and_save_images() {
     print_header "Pulling and Saving Docker Images"
 
@@ -48,8 +76,9 @@ pull_and_save_images() {
 
     for image in "${IMAGES[@]}"; do
         current=$((current + 1))
-        local image_file
-        image_file=$(echo "$image" | tr '/:' '__')
+        local image_file saved id
+        saved="$(offline_saved_reference "$image")" || exit 1
+        image_file=$(echo "$saved" | tr '/:' '__')
         local output_path="${PACKAGE_DIR}/docker-images/${image_file}.tar"
 
         print_info "[$current/$total_images] Processing: $image"
@@ -70,9 +99,18 @@ pull_and_save_images() {
             fi
         fi
 
+        # A pinned image is tagged by ID ("Tag an image referenced by ID",
+        # https://docs.docker.com/reference/cli/docker/image/tag/) so the archive names it.
+        if [ "$saved" != "$image" ]; then
+            if ! id="$(docker image inspect --format '{{.Id}}' "$image")" || ! docker tag "$id" "$saved"; then
+                print_error "  Could not tag $image as $saved"
+                exit 1
+            fi
+        fi
+
         # Save image
         print_info "  Saving image to tar..."
-        if ! docker save "$image" -o "$output_path"; then
+        if ! docker save "$saved" -o "$output_path"; then
             print_error "  Failed to save $image"
             exit 1
         fi

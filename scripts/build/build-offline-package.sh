@@ -304,6 +304,7 @@ copy_configuration() {
     # Copy base docker-compose.yml
     print_info "Copying base docker-compose.yml..."
     cp docker-compose.yml "${PACKAGE_DIR}/config/docker-compose.yml"
+    offline_strip_image_digests "${PACKAGE_DIR}/config/docker-compose.yml"
     # The package's config/ folder mirrors the repo and the install (decision D2): overlays
     # sit under deploy/compose/ beside the base file.
     mkdir -p "${PACKAGE_DIR}/config/deploy/compose"

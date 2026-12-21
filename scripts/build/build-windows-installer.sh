@@ -261,6 +261,7 @@ copy_configuration() {
     # Copy docker-compose for Windows (base + offline overlay + gpu-scale)
     print_info "Copying docker-compose configuration..."
     cp docker-compose.yml "${PACKAGE_DIR}/config/docker-compose.yml"
+    offline_strip_image_digests "${PACKAGE_DIR}/config/docker-compose.yml"
     cp deploy/compose/docker-compose.offline.yml "${PACKAGE_DIR}/config/docker-compose.offline.yml"
 
     # Copy gpu-scale.yml for multi-GPU Windows systems

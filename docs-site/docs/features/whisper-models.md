@@ -62,28 +62,33 @@ not serve fails the file at once with a message that it is not installed; it nev
 model. The model download (`download-models`, `update`) fetches the model `WHISPER_MODEL` names,
 and the launchers warn at start when it is missing.
 
-The engine keeps one Whisper model in its slot. At every start, `./opentr.sh` and
-`./opentranscribe.sh` put the model `WHISPER_MODEL` names in the slot when the engine ships a
-`light-*` class for it (Tiny, Base, Small, their English builds and Distil Large V3) and the model
-is downloaded, unless you set `OT_ENGINE__GPU__CLASSES` yourself. Every other size (Medium, Large
-V1, V2, V3, CrisperWhisper and the other distil builds) runs on demand beside the slot's Large V3
-Turbo. So does a model chosen in the settings: the slot follows `WHISPER_MODEL` only, and a restart
-does not move a settings choice into it. To make such a model the resident one, set
-`WHISPER_MODEL` to it (Tiny to Small, Distil Large V3), or point the slot at it in the operator file
-(`native.model` and `native.dir`), then restart the engine. A CPU engine runs only the slot's
-model.
+**Changing the model applies live.** Choosing another model in **Settings > Transcription > Model
+library** takes effect from the next file, with nothing restarted: every job names the model the
+settings choose, and the engine holds one Whisper model at a time. The first file on the new model
+loads it (about 2 s for Large V3 Turbo on an RTX 3080 Ti) after the engine has given the previous
+model back; a file still running on the previous model finishes on it first, and that model is
+given back once its work is done. The chosen model then stays loaded until another is chosen, or
+until another model (speaker detection, search, redaction) needs its room. When the engine
+restarts, or with one engine per card (`--gpu-scale`), each engine loads the chosen model on its
+first file, so every engine follows the setting without a restart. A model that is not installed
+shows **Download and use**: it downloads and verifies the model, then makes it the active one; if
+the download fails, the model that was active stays active and the library says so.
 
-At most one offline recognition model is pinned (loaded at start, never evicted). On the
-`a10g-24g`, `l4-24g` and `a6000-48g` profiles, and on a card the engine derives a profile for with
-22,000 MiB or more, it is the Whisper slot; the smaller profiles pin none. Every other model loads
-on the first job that needs it and is given back once idle (`text.idle_evict_s`, 900 s) or when
-another model needs the room. A lazy model costs its load on the first file after it was given
-back; on an RTX 3080 Ti (December 2026) `ot_engine_model_load_seconds` recorded 1.9 to 2.5 s for
-large-v3-turbo (nine starts) and 1.0 and 4.3 s for Parakeet v3 (two starts). To keep Parakeet
-resident instead, set `residency = "pinned"` under `[models.parakeet-tdt-0_6b-v3]` and
-`residency = "lazy"` under `[models.whisper-large-v3-turbo]` in the operator file (model tables
-cannot be set from the environment); `ot-engine config check` sums the pinned leases against the
-budget.
+`WHISPER_MODEL` only decides the model the engine starts with when nothing was chosen in the
+settings, and which model the slot is built for at start (`./opentr.sh` and `./opentranscribe.sh`
+pick a `light-*` class for Tiny, Base, Small, their English builds and Distil Large V3 when that
+model is downloaded, unless you set `OT_ENGINE__GPU__CLASSES` yourself). That still matters on a
+4 GB card, where the slot must hold a light model to start, and on a CPU engine, which runs only
+the slot's model.
+
+No recognition model is pinned (loaded at start and never evicted) on any shipped profile. Parakeet
+and the live streaming model load on the first job or session that needs them and are given back
+once idle (`text.idle_evict_s`, 900 s) or when another model needs the room. A lazy model costs its
+load on the first file after it was given back; on an RTX 3080 Ti (December 2026)
+`ot_engine_model_load_seconds` recorded 1.9 to 2.5 s for large-v3-turbo (nine starts) and 1.0 and
+4.3 s for Parakeet v3 (two starts). An operator can still pin a model in the operator file
+(`residency = "pinned"` under its model table; model tables cannot be set from the environment);
+`ot-engine config check` sums the pinned leases against the budget.
 
 **More capability: Auto and Parakeet.** The settings **Auto** (Parakeet for the languages it
 covers, Whisper otherwise) and **Parakeet** are opt-in. They keep a Parakeet model and a Whisper

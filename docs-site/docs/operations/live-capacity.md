@@ -141,18 +141,16 @@ labels on time while a batch queue runs:
   leases 903 MB and `ot-engine config check` counts it in the pinned sum. Set it to `0` to keep one copy of the weights: ticks then queue on the
   batch runner and can wait for the unit in flight (seconds for a long recording). The engine
   refuses to start when the ledger cannot hold the lease; lower it, or set `0`, on a small card.
-- **The streaming model is pinned on 24 GB cards and larger, lazy below.** The NVIDIA streaming
-  model (Nemotron Speech Streaming EN at lookahead 6, 2358 MiB of weights, `live.streaming.weights_mb`)
-  is loaded when the first session opens and given back when idle if `live.streaming.residency`
-  is `lazy`. Measured on an RTX 3080 Ti (2026-12-13), a cold first session then waits about 1.1 s
-  for the load, plus about 1.2 s for room under batch load. With `pinned` the default lookahead's
-  model loads at start and is never evicted, so that wait is gone, at the price of 2358 MiB of the
-  budget: `ot-engine config check` counts it in the pinned sum. The `a10g-24g`, `l4-24g` and
-  `a6000-48g` profiles ship `pinned`, as does a card the engine derives a profile for with a
-  24 GB class memory (22,000 MiB NVML total or more) and a budget that holds every pinned lease
-  with it; `rtx3080ti-12g`, `t4-16g` and smaller derived cards ship `lazy`, so batch work keeps
-  the room. A lookahead other than the default is always lazy. Set
-  `OT_ENGINE__LIVE__STREAMING__RESIDENCY=lazy` to give the memory back on a big card.
+- **The streaming model loads when live captions start.** The NVIDIA streaming model
+  (Nemotron Speech Streaming EN at lookahead 6, 2358 MiB of weights, `live.streaming.weights_mb`)
+  is lazy on every profile (`live.streaming.residency`): it loads when the first session opens and
+  is given back once no session uses it and it has been idle (`text.idle_evict_s`), or when another
+  model needs the room. Measured on an RTX 3080 Ti (2026-12-13), a cold first session waits about
+  1.1 s for the load, plus about 1.2 s for room under batch load. No profile holds it for nobody:
+  while a session runs beside file jobs both models are loaded, and once captions stop the card
+  goes back to the file model alone. An operator who wants it resident sets
+  `OT_ENGINE__LIVE__STREAMING__RESIDENCY=pinned`; `ot-engine config check` then counts its weights
+  in the pinned sum.
 - **Live memory is reserved, and batch work makes room.** The engine holds
   `live.reserved_streams` × `live.stream_vram_mb` of the card for live sessions from the moment it
   opens the card (4 × 15 = 60 MB shipped; `reserved_streams` is `max_streams` when unset, at most

@@ -113,8 +113,9 @@ def set_active_local_model(
 ) -> Any:
     """Set the active local Whisper model (admin only).
 
-    Stores the model name in SystemSettings. The engine loads the model for each job, so
-    the change applies from the next file and nothing is restarted. Lite has no local
+    Stores the model name in SystemSettings, the one source of truth: every job names it, and
+    each engine swaps the Whisper model it holds for it (one at a time, the previous one given
+    back once idle), so the change applies from the next file and nothing is restarted. Lite has no local
     Whisper: 409 ``local_asr_unavailable`` (#1228).
     """
     refuse_on_lite("local_asr_unavailable")
@@ -146,7 +147,7 @@ def set_active_local_model(
             },
         )
     # A model the engine does not serve now would fail the next job: install it from the model
-    # library (the engine serves a newly installed set from its next start).
+    # library first (the engine serves a set as soon as it verifies; "Download and use" does both).
     if not engine_install.is_served(entry):
         raise HTTPException(
             status_code=409,

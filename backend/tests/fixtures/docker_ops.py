@@ -93,6 +93,9 @@ def run_container(
             )
         except subprocess.TimeoutExpired:
             problems.append(f"attempt {attempt}: timed out after {timeout}s")
+            # The daemon may still be creating the container: free its name for the retry.
+            if attempt < attempts and "--name" in args:
+                remove_container(args[args.index("--name") + 1], timeout=timeout)
         except subprocess.CalledProcessError as exc:
             elapsed = time.monotonic() - started
             problems.append(

@@ -18,7 +18,6 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 OVERLAY = REPO_ROOT / "deploy" / "compose" / "docker-compose.offline.yml"
 SCRIPTS = [
     REPO_ROOT / "scripts" / "ops" / "install-offline-package.sh",
-    REPO_ROOT / "scripts" / "build" / "build-windows-installer.sh",
 ]
 SED_RE = re.compile(r'sed -i "(s\|[^"\n]*HF_HUB_OFFLINE[^"\n]*)"')
 

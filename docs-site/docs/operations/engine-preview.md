@@ -26,7 +26,7 @@ description: The v0.7.0 Rust engine that runs every stack, how it picks its GPU,
 
 ## The internal secret
 
-The engine refuses an HTTP call without `Authorization: Bearer <secret>`. The secret is a file, `./secrets/ot_engine_internal_secret` (32 random bytes as hex, mode 0600, created only when missing and never printed; `OT_ENGINE_SECRET_FILE` moves it). Every launcher (`opentr.sh`, `opentranscribe.sh`, `setup-opentranscribe.sh`, the offline installer, the Windows `run_opentranscribe.bat`) creates it before `docker compose up`, which fails if it is missing. Compose mounts it as a secret on the engine and on every caller; it is never an environment variable.
+The engine refuses an HTTP call without `Authorization: Bearer <secret>`. The secret is a file, `./secrets/ot_engine_internal_secret` (32 random bytes as hex, mode 0600, created only when missing and never printed; `OT_ENGINE_SECRET_FILE` moves it). Every launcher (`opentr.sh`, `opentranscribe.sh`, `setup-opentranscribe.sh`, the offline installer) creates it before `docker compose up`, which fails if it is missing. Compose mounts it as a secret on the engine and on every caller; it is never an environment variable.
 
 ## Models, offline
 

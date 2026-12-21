@@ -29,13 +29,12 @@
 # set from the single source of truth, verify presence AND content, and never treat "could not
 # check" as "nothing to check".
 #
-# `dist/opentranscribe-offline-*.tar.gz` / `dist/opentranscribe-windows-*.zip` are gone
-# entirely, not fixed: `dist/` was referenced by that one line and created by nothing (the
-# offline package actually lands at offline-package-build/linux/*.tar.**xz**, and the Windows
-# builder produces no archive at all — it stages a directory for Inno Setup on Windows). The
-# owner's standing decision is that both packages are developer-built and NOT distributed via
-# the GitHub Release — see releasing.md and the two `warn`-severity, `waived` criteria in
-# release-criteria.yaml. This file therefore only ever derives SBOM + checksum assets.
+# The `dist/` package patterns in that glob are gone entirely, not fixed: `dist/` was
+# referenced by that one line and created by nothing (the offline package actually lands at
+# offline-package-build/linux/*.tar.**xz**). The owner's standing decision is that the package
+# is developer-built and NOT distributed via the GitHub Release: see releasing.md and the
+# `warn`-severity, `waived` criterion in release-criteria.yaml. This file therefore only ever
+# derives SBOM + checksum assets.
 
 # Emit `<component>-<arch>-sbom.json` for every (component, platform) leg that BOTH:
 #   * is declared by `docker-build-push.sh list-platforms` (the same source 40-build.sh and

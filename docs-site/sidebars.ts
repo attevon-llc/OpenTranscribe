@@ -149,7 +149,6 @@ const sidebars: SidebarsConfig = {
         'installation/offline-building-package',
         'installation/offline-install-and-manage',
         'installation/offline-troubleshooting',
-        'installation/offline-windows-installer',
         'configuration/nginx-setup',
         'configuration/multi-gpu-scaling',
         'operations/production-deployment',

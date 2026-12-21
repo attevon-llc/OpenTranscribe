@@ -1,5 +1,5 @@
 old_path	new_path	action	work_item	contract_row	self_paths	status	reason
-backend/tests/.test_durations	backend/tests/fixtures/.test_durations	move	TST-8	-	no	proposed	rule: helper of 3 folders across tiers (4 users)
+backend/tests/.test_durations	backend/tests/fixtures/.test_durations	move	TST-8	-	no	proposed	rule: helper of 3 folders across tiers (5 users)
 backend/tests/AUTH_TEST_SETUP.md	backend/tests/notes/AUTH_TEST_SETUP.md	move	TST-8	-	no	applied	by hand: a guide for the auth suites; notes/ holds the test guides
 backend/tests/CLAUDE.md	keep	keep	-	-	-	keep	-
 backend/tests/README.md	keep	keep	-	-	-	keep	-
@@ -1313,6 +1313,7 @@ backend/tests/parity/ledger/wavefix-3a.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/wavefix-3b.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/wavefix-7.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/wavem-fix.tsv	keep	keep	-	-	-	keep	-
+backend/tests/parity/ledger/windows-sunset.tsv	keep	keep	-	-	-	keep	-
 backend/tests/pki_auth/conftest.py	keep	keep	-	-	-	keep	-
 backend/tests/pki_auth/test_pki_endpoints.py	keep	keep	-	-	-	keep	-
 backend/tests/pki_auth/test_pki_parsing.py	keep	keep	-	-	-	keep	-
@@ -3942,7 +3943,6 @@ backend/tests/unit/test_waveform_generation.py	backend/tests/unit/media/test_wav
 backend/tests/unit/test_websocket_gpu_admin_only.py	backend/tests/unit/system/test_websocket_gpu_admin_only.py	move	TST-8	-	no	applied	rule: imports system x1
 backend/tests/unit/test_websocket_session_revocation_fanout.py	backend/tests/unit/auth/test_websocket_session_revocation_fanout.py	move	TST-8	-	no	applied	rule: imports auth x3
 backend/tests/unit/test_whisper_family_catalog.py	backend/tests/unit/core/test_whisper_family_catalog.py	move	TST-8	-	yes:parents	applied	rule: imports core x1; self-paths: parents x1
-backend/tests/unit/test_windows_installer_license.py	backend/tests/unit/tooling/test_windows_installer_license.py	move	TST-8	-	yes:parents	applied	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_wn_baseline3.py	backend/tests/unit/tooling/test_wn_baseline3.py	move	TST-8	-	yes:parents	applied	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_wn_engine_baseline3.py	backend/tests/unit/engine_client/test_wn_engine_baseline3.py	move	TST-8	-	yes:parents	applied	rule: imports engine_client x7; self-paths: parents x1
 backend/tests/unit/test_wn_engine_probe.py	backend/tests/unit/tooling/test_wn_engine_probe.py	move	TST-8	-	yes:parents	applied	rule: imports nothing from app; self-paths: parents x1
@@ -4183,6 +4183,7 @@ backend/tests/unit/tooling/test_uninstall_image_list.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_upgrade_layout_assertions.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_upgrade_page_migration_range.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_user_contracts.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_windows_installer_removed.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/transcript_document/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/transcript_document/test_document_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/transcript_import/__init__.py	keep	keep	-	-	-	keep	-

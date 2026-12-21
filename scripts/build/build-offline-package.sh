@@ -81,7 +81,6 @@ preflight_checks() {
     print_success "Docker is running"
 
     # Check disk space (need at least 80GB free for build)
-    # Note: Windows check-prerequisites.ps1 requires 100GB for the installed system (includes runtime overhead)
     local available_space
     available_space=$(df -BG . | tail -1 | awk '{print $4}' | sed 's/G//')
     if [ "$available_space" -lt 80 ]; then
@@ -598,9 +597,8 @@ main() {
 
     echo -e "Build output structure:"
     echo -e "  ${CYAN}./offline-package-build/${NC}"
-    echo -e "  ├── ${CYAN}linux/${NC}     (Linux offline package)"
-    echo -e "  │   └── ${YELLOW}opentranscribe-offline-v${VERSION}/${NC}"
-    echo -e "  └── ${CYAN}windows/${NC}   (Windows installer, if built)\n"
+    echo -e "  └── ${CYAN}linux/${NC}     (Linux offline package)"
+    echo -e "      └── ${YELLOW}opentranscribe-offline-v${VERSION}/${NC}\n"
 
     if [ "$PACKAGE_COMPRESSED" = true ]; then
         # Compressed package summary

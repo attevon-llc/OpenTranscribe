@@ -277,12 +277,10 @@ def test_complete_sbom_set_passes(tmp_path: Path) -> None:
     assert outcomes.get("sbom-per-published-leg") == "pass", records
     assert outcomes.get("sbom-describes-this-version") == "pass", records
     assert outcomes.get("asset-checksums") == "pass", records
-    # The two developer-built packages are waived, not silently absent from the ledger.
+    # The developer-built package is waived, not silently absent from the ledger.
     assert outcomes.get("offline-package-attached") == "not-measured", records
-    assert outcomes.get("windows-package-attached") == "not-measured", records
     waived = {r[0]: r[4] for r in records}
     assert waived.get("offline-package-attached") == "waived", records
-    assert waived.get("windows-package-attached") == "waived", records
     assert not any(o == "fail" for o in outcomes.values()), (
         f"the clean control must not record ANY failure:\n{records}"
     )

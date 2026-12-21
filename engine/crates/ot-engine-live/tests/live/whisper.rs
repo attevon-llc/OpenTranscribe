@@ -2,21 +2,20 @@
 //! Whisper model): the options each window's job carries (language, prompt), the language lock
 //! per session, and how a batch maps back to its windows.
 
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use ot_engine_asr::testing::{FakeBackend, fake_descriptor, job_ctx_for, word_per_second};
+use ot_engine_asr::testing::{FakeBackend, fake_descriptor, word_per_second};
 use ot_engine_asr::{
     AlignAttRequest, AsrBackend, AsrCapabilities, AsrError, AsrOptions, Family, LanguageIdentifier,
     LanguageScore, ModelDescriptor, PcmSource, Submission, WindowPlanner, WindowSpec,
 };
-use ot_engine_core::{Class, FairnessKey, JobCtx};
-use ot_engine_live::asr::backend_windows::JobSource;
+use ot_engine_core::JobCtx;
 use ot_engine_live::asr::decoder::{DecodeRequest, FamilyDecoder};
 use ot_engine_live::asr::whisper::{LanguageLock, MAX_PROMPT_CHARS, WhisperDecoder};
 use ot_engine_live::error::LiveError;
-use tokio_util::sync::CancellationToken;
+
+use crate::common::live_jobs;
 
 /// The fake backend, remembering the options of every job it was given.
 struct Recording {
@@ -92,22 +91,6 @@ fn recording(descriptor: ModelDescriptor) -> Arc<Recording> {
     })
 }
 
-/// Each window's job, of class `Live`.
-fn jobs() -> JobSource {
-    let next = AtomicU64::new(1);
-    Arc::new(move |_seconds| {
-        let id = u128::from(next.fetch_add(1, Ordering::Relaxed));
-        job_ctx_for(
-            id,
-            Class::Live,
-            FairnessKey::default(),
-            CancellationToken::new(),
-        )
-        .map(|(ctx, _permit)| ctx)
-        .map_err(|e| LiveError::Failed(format!("{e:?}")))
-    })
-}
-
 fn rig_of(family: Family) -> Result<Rig, LiveError> {
     let backend = recording(ModelDescriptor {
         family,
@@ -117,7 +100,7 @@ fn rig_of(family: Family) -> Result<Rig, LiveError> {
     let decoder = WhisperDecoder::new(
         Arc::clone(&backend) as Arc<dyn AsrBackend>,
         Arc::clone(&identifier) as Arc<dyn LanguageIdentifier>,
-        jobs(),
+        live_jobs(),
         4,
         LanguageLock::after_voiced(1.0),
     )?;
@@ -364,7 +347,7 @@ fn a_session_runs_on_the_model_it_names_and_reports_it() {
         },
     );
     let decoder =
-        WhisperDecoder::following(pick, jobs(), 4, LanguageLock::after_voiced(1.0)).unwrap();
+        WhisperDecoder::following(pick, live_jobs(), 4, LanguageLock::after_voiced(1.0)).unwrap();
     let slot_id = fake_descriptor().engine_id;
     assert_eq!(
         decoder.session_model(Some("whisper-other")),

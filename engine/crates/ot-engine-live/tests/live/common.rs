@@ -201,3 +201,19 @@ pub(crate) fn collect_until(
     }
     got
 }
+
+/// Each live window's job, of class `Live`, numbered from 1.
+pub(crate) fn live_jobs() -> ot_engine_live::asr::backend_windows::JobSource {
+    let next = std::sync::atomic::AtomicU64::new(1);
+    Arc::new(move |_seconds| {
+        let id = u128::from(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
+        ot_engine_asr::testing::job_ctx_for(
+            id,
+            ot_engine_core::Class::Live,
+            ot_engine_core::FairnessKey::default(),
+            CancellationToken::new(),
+        )
+        .map(|(ctx, _permit)| ctx)
+        .map_err(|e| ot_engine_live::error::LiveError::Failed(format!("{e:?}")))
+    })
+}

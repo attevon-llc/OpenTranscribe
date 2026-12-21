@@ -5,17 +5,16 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use ot_engine_asr::testing::{FakeBackend, fake_descriptor, job_ctx_for, word_per_second};
+use ot_engine_asr::testing::{FakeBackend, fake_descriptor, word_per_second};
 use ot_engine_asr::{
     AsrBackend, AsrCapabilities, AsrError, AsrOptions, Family, LanguageSet, ModelDescriptor,
     ModelHold, PcmSource, Submission, WindowPlanner,
 };
-use ot_engine_core::{Class, FairnessKey, JobCtx};
-use ot_engine_live::asr::backend_windows::JobSource;
+use ot_engine_core::JobCtx;
 use ot_engine_live::asr::decoder::{DecodeRequest, FamilyDecoder};
 use ot_engine_live::asr::parakeet::ParakeetDecoder;
-use ot_engine_live::error::LiveError;
-use tokio_util::sync::CancellationToken;
+
+use crate::common::live_jobs;
 
 struct AsParakeet {
     inner: FakeBackend,
@@ -71,24 +70,9 @@ fn backend(family: Family) -> Arc<AsParakeet> {
     })
 }
 
-fn jobs() -> JobSource {
-    let next = AtomicU64::new(1);
-    Arc::new(move |_seconds| {
-        let id = u128::from(next.fetch_add(1, Ordering::Relaxed));
-        job_ctx_for(
-            id,
-            Class::Live,
-            FairnessKey::default(),
-            CancellationToken::new(),
-        )
-        .map(|(ctx, _permit)| ctx)
-        .map_err(|e| LiveError::Failed(format!("{e:?}")))
-    })
-}
-
 #[test]
 fn a_batch_of_windows_comes_back_as_trimmed_words_and_segment_ends() {
-    let decoder = ParakeetDecoder::new(backend(Family::Parakeet), jobs(), 4).unwrap();
+    let decoder = ParakeetDecoder::new(backend(Family::Parakeet), live_jobs(), 4).unwrap();
     let a = vec![0_i16; 56_000];
     let b = vec![0_i16; 32_000];
     let batch = [
@@ -122,7 +106,7 @@ fn a_batch_of_windows_comes_back_as_trimmed_words_and_segment_ends() {
 #[test]
 fn the_decoder_holds_the_backend_model() {
     let backend = backend(Family::Parakeet);
-    let decoder = ParakeetDecoder::new(Arc::clone(&backend) as _, jobs(), 4).unwrap();
+    let decoder = ParakeetDecoder::new(Arc::clone(&backend) as _, live_jobs(), 4).unwrap();
     let hold = decoder.hold().unwrap();
     assert!(hold.is_some());
     assert_eq!(backend.held.load(Ordering::SeqCst), 1);
@@ -132,8 +116,8 @@ fn the_decoder_holds_the_backend_model() {
 
 #[test]
 fn only_a_parakeet_model_is_accepted_and_its_languages_are_the_models() {
-    assert!(ParakeetDecoder::new(backend(Family::Whisper), jobs(), 4).is_err());
-    let decoder = ParakeetDecoder::new(backend(Family::Parakeet), jobs(), 4).unwrap();
+    assert!(ParakeetDecoder::new(backend(Family::Whisper), live_jobs(), 4).is_err());
+    let decoder = ParakeetDecoder::new(backend(Family::Parakeet), live_jobs(), 4).unwrap();
     let cover = decoder.languages();
     assert!(cover.covers("de-AT") && !cover.covers("ja") && !cover.covers("auto"));
 }

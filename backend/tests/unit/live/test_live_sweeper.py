@@ -484,3 +484,22 @@ def test_a_refused_assembly_leaves_the_file_in_error_with_the_fixed_sentence(
     assert media.last_error_message == LIVE_RECORDING_FAILED_MESSAGE
     assert media.error_category == "invalid_media"
     assert media.completed_at is not None
+
+
+def test_a_quarantined_files_session_is_not_owed_an_assembly_until_its_release(
+    db_session, normal_user
+) -> None:
+    """D-046 (needs Postgres): the re-dispatch sweep leaves a file under takedown alone."""
+    from app.services.live import assembly_queries as aq
+
+    held_row, free_row = (_make(db_session, normal_user, "ended", 0) for _ in range(2))
+    held, free = _end(held_row, db_session, "ended"), _end(free_row, db_session, "ended")
+    held.is_quarantined = True
+    db_session.commit()
+
+    owed = aq.pending_assemblies(db_session, [held.uuid, free.uuid])
+
+    assert {p.session_id for p in owed} == {free_row.id}
+    held.is_quarantined = False
+    db_session.commit()
+    assert {p.session_id for p in aq.pending_assemblies(db_session, [held.uuid])} == {held_row.id}

@@ -280,3 +280,55 @@ def test_the_broker_reaper_parks_a_quarantined_files_orphaned_stage(
     stored = _reload(db_session, media_file)
     assert stored.status == FileStatus.QUARANTINED
     assert stored.pre_quarantine_status == FileStatus.PENDING.value
+
+
+def test_a_released_live_file_whose_assembly_was_held_back_is_assembled(
+    db_session, normal_user, admin_user, world, monkeypatch
+):
+    """D-046 S6: release queues the assembly the takedown held back; nothing else is started."""
+    from types import SimpleNamespace
+
+    from sqlalchemy import update
+
+    from app.core.celery import celery_app
+    from app.models.live_session import LiveSession
+    from app.services.live import session_queries as live_q
+    from app.services.takedown.release_restart import ASSEMBLE_TASK
+    from app.tasks.live.live_assembly import assemble_live_archive
+
+    assert assemble_live_archive.name == ASSEMBLE_TASK
+    queued: list[str] = []
+
+    def _send(name: str, args: list[str], **_options: Any) -> SimpleNamespace:
+        if name == ASSEMBLE_TASK:
+            queued.extend(args)
+        return SimpleNamespace(id="task")
+
+    monkeypatch.setattr(celery_app, "send_task", _send)
+    media_file = live_q.create_live_file(
+        db_session, user_id=normal_user.id, organization_id=None, title="live"
+    )
+    session = live_q.create_session(
+        db_session,
+        media_file_id=media_file.id,
+        user_id=normal_user.id,
+        organization_id=None,
+        engine_id="e",
+        language="en",
+        engine_requested="auto",
+        engine_resolved="parakeet",
+    )
+    db_session.execute(
+        update(LiveSession)
+        .where(LiveSession.id == session.id)
+        .values(state="ended", end_reason="client_stop")
+    )
+    db_session.commit()
+    _take_down(db_session, media_file, admin_user)
+
+    release_file(
+        db_session, _reload(db_session, media_file), actor=TakedownActor.platform(admin_user)
+    )
+
+    assert queued == [str(session.uuid)]
+    assert world == []

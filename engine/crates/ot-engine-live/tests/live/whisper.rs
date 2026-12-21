@@ -83,18 +83,19 @@ struct Rig {
     identifier: Arc<Identifier>,
 }
 
-fn rig_of(family: Family) -> Result<Rig, LiveError> {
-    let backend = Arc::new(Recording {
+/// A recording fake backend described by `descriptor`.
+fn recording(descriptor: ModelDescriptor) -> Arc<Recording> {
+    Arc::new(Recording {
         inner: FakeBackend::new(Arc::new(word_per_second), 8, Duration::ZERO),
-        descriptor: ModelDescriptor {
-            family,
-            ..fake_descriptor()
-        },
+        descriptor,
         seen: Mutex::default(),
-    });
-    let identifier = Arc::new(Identifier::default());
+    })
+}
+
+/// Each window's job, of class `Live`.
+fn jobs() -> JobSource {
     let next = AtomicU64::new(1);
-    let jobs: JobSource = Arc::new(move |_seconds| {
+    Arc::new(move |_seconds| {
         let id = u128::from(next.fetch_add(1, Ordering::Relaxed));
         job_ctx_for(
             id,
@@ -104,11 +105,19 @@ fn rig_of(family: Family) -> Result<Rig, LiveError> {
         )
         .map(|(ctx, _permit)| ctx)
         .map_err(|e| LiveError::Failed(format!("{e:?}")))
+    })
+}
+
+fn rig_of(family: Family) -> Result<Rig, LiveError> {
+    let backend = recording(ModelDescriptor {
+        family,
+        ..fake_descriptor()
     });
+    let identifier = Arc::new(Identifier::default());
     let decoder = WhisperDecoder::new(
         Arc::clone(&backend) as Arc<dyn AsrBackend>,
         Arc::clone(&identifier) as Arc<dyn LanguageIdentifier>,
-        jobs,
+        jobs(),
         4,
         LanguageLock::after_voiced(1.0),
     )?;
@@ -338,13 +347,9 @@ fn a_batch_comes_back_in_order_one_answer_per_window() {
 #[test]
 fn a_session_runs_on_the_model_it_names_and_reports_it() {
     let slot = rig();
-    let other = Arc::new(Recording {
-        inner: FakeBackend::new(Arc::new(word_per_second), 8, Duration::ZERO),
-        descriptor: ModelDescriptor {
-            engine_id: "whisper-other".into(),
-            ..fake_descriptor()
-        },
-        seen: Mutex::default(),
+    let other = recording(ModelDescriptor {
+        engine_id: "whisper-other".into(),
+        ..fake_descriptor()
     });
     let other_lid = Arc::new(Identifier::default());
     let (b, l) = (Arc::clone(&slot.backend), Arc::clone(&slot.identifier));
@@ -358,20 +363,8 @@ fn a_session_runs_on_the_model_it_names_and_reports_it() {
             }
         },
     );
-    let next = AtomicU64::new(1);
-    let jobs: JobSource = Arc::new(move |_seconds| {
-        let id = u128::from(next.fetch_add(1, Ordering::Relaxed));
-        job_ctx_for(
-            id,
-            Class::Live,
-            FairnessKey::default(),
-            CancellationToken::new(),
-        )
-        .map(|(ctx, _permit)| ctx)
-        .map_err(|e| LiveError::Failed(format!("{e:?}")))
-    });
     let decoder =
-        WhisperDecoder::following(pick, jobs, 4, LanguageLock::after_voiced(1.0)).unwrap();
+        WhisperDecoder::following(pick, jobs(), 4, LanguageLock::after_voiced(1.0)).unwrap();
     let slot_id = fake_descriptor().engine_id;
     assert_eq!(
         decoder.session_model(Some("whisper-other")),

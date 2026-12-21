@@ -33,15 +33,16 @@ FUNCTIONS = (
 )
 SECRET = "secrets/ot_engine_internal_secret"
 
-#: chown only logs. docker offers one engine image and one pending licence set, and logs the accept.
+#: chown only logs. docker offers one engine image and two pending licence sets, logs each accept and
+#: keeps whatever the accept could read from stdin.
 _CHOWN = '#!/bin/bash\necho "chown $*" >> "$CALL_LOG"\n'
 _DOCKER = """#!/bin/bash
 case "$1" in
   images) echo davidamacey/opentranscribe-engine:v9.9.9 ;;
   run)
     case " $* " in
-      *" list --gated "*) printf 'nvidia-x\\tnv@0123456789ab\\tpending\\tpresent\\n' ;;
-      *" models accept "*) echo "docker accept" >> "$CALL_LOG" ;;
+      *" list --gated "*) printf 'nvidia-x\\tnv@0123456789ab\\tpending\\tpresent\\nb\\tl@ba9876543210\\tpending\\tpresent\\n' ;;
+      *" models accept "*) echo "docker accept" >> "$CALL_LOG"; cat >> "$CALL_LOG.stdin" ;;
     esac ;;
 esac
 exit 0
@@ -74,6 +75,7 @@ def _install(tmp_path: Path, *, package_models: bool = True) -> tuple[Path, list
 set -euo pipefail
 print_header() {{ :; }}; print_info() {{ :; }}; print_success() {{ :; }}
 print_warning() {{ :; }}; print_error() {{ :; }}
+. "{REPO_ROOT / "scripts" / "lib" / "streaming-optin.sh"}"
 SCRIPT_DIR="{package}"; INSTALL_DIR="{install}"; CONTAINER_UID_GID=1000:999
 {funcs}
 install_models
@@ -137,3 +139,11 @@ def test_the_licence_is_recorded_in_a_folder_the_engine_already_owns(tmp_path: P
         if c.startswith("chown ") and c.endswith(f"1000:999 {install / 'models'}")
     ]
     assert owned and owned[0] < accept, calls
+
+
+def test_the_licence_step_keeps_the_installers_own_stdin(tmp_path: Path) -> None:
+    """`docker run -it` fed the list of sets fails with "the input device is not a TTY", so a typed
+    `accept` never reaches the engine."""
+    _, calls = _install(tmp_path)
+    assert calls.count("docker accept") == 2, calls
+    assert (tmp_path / "calls.log.stdin").read_text() == ""

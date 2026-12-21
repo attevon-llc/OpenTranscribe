@@ -49,7 +49,8 @@
     "node": ">=24.0"
   },
   "//overrides": [
-    "websocket-driver ^0.8.3: GHSA-v36f-rjg3-3v46, GHSA-c4gv-fww2-jp3r and six more (critical/high DoS). Parent faye-websocket@0.11 (via sockjs, webpack-dev-server inside @docusaurus/core 3.10.2) pins ^0.7 and has no release that does not; the 0.8 line is API-compatible (sockjs + faye-websocket handshake verified). Drop when Docusaurus moves to a webpack-dev-server that no longer uses sockjs."
+    "websocket-driver ^0.8.3: GHSA-v36f-rjg3-3v46, GHSA-c4gv-fww2-jp3r and six more (critical/high DoS). Parent faye-websocket@0.11 (via sockjs, webpack-dev-server inside @docusaurus/core 3.10.2) pins ^0.7 and has no release that does not; the 0.8 line is API-compatible (sockjs + faye-websocket handshake verified). Drop when Docusaurus moves to a webpack-dev-server that no longer uses sockjs.",
+    "css-what ^8.1.0: GHSA-2xp8-p559-r942, GHSA-4x64-245j-54h4, GHSA-9j36-46c5-8qff (medium, call-stack overflow and selector re-emit). Consumers css-select@5, cheerio-select, svgo@3 and renderkid pin ^6; the 8.x line exports the parse, stringify, isTraversal, SelectorType and AttributeAction used by them. 8.x is ESM-only and needs Node >=20.19 (require(esm)); the docs-site engine is Node >=24. Drop when svgo, css-select and cheerio-select move to a release that depends on css-what 8."
   ],
   "overrides": {
     "nanoid": "^3.3.18",
@@ -61,6 +62,7 @@
     "tinypool": "^2.1.2",
     "uuid": "^11.1.1",
     "katex": "^0.18.2",
-    "websocket-driver": "^0.8.3"
+    "websocket-driver": "^0.8.3",
+    "css-what": "^8.1.0"
   }
 }

@@ -13,7 +13,10 @@ import subprocess
 from pathlib import Path
 
 from tests.unit.support._shell_extract import DOWNLOADER
+from tests.unit.support._shell_extract import REPO_ROOT
 from tests.unit.support._shell_extract import extract_function
+
+OPTIN_LIB = REPO_ROOT / "scripts" / "lib" / "streaming-optin.sh"
 
 SETS = ["diar", "gender", "vad", "whisper-large-v3-turbo-native", "gliner-pii"]
 
@@ -62,7 +65,9 @@ def _step(tmp_path: Path, stub: Path, env: dict[str, str] | None = None):
             'print_error() { echo "ERR $*"; }',
             'read_env_value() { echo ""; }',
             f'REPO_ROOT="{tmp_path}"',
+            f'. "{OPTIN_LIB}"',
             extract_function(DOWNLOADER, "resolve_engine_image"),
+            extract_function(DOWNLOADER, "streaming_off_reason"),
             extract_function(DOWNLOADER, "pull_licensed_engine_sets"),
             extract_function(DOWNLOADER, "pull_optional_engine_sets"),
             extract_function(DOWNLOADER, "tune_engine_diar"),
@@ -156,6 +161,19 @@ def test_a_licensed_set_is_skipped_unattended_and_pulled_once_named_or_accepted(
         "models pull --set nvidia-stream" in c
         for c in (tmp_path / "calls").read_text().splitlines()
     )
+
+
+def test_a_licence_pull_keeps_the_scripts_own_stdin(tmp_path: Path) -> None:
+    """The pull runs inside the loop over the licensed sets. Fed that list as its stdin,
+    `docker run -it` fails with "the input device is not a TTY", so a typed `accept` never reaches
+    the engine, and a container that reads stdin eats the sets still to be asked about."""
+    gated = ["a\tlic@0123456789ab\taccepted", "b\tlic@ba9876543210\taccepted"]
+    body = 'case "$*" in *" models pull --set "*) cat >> "$(dirname "$0")/../stdin" ;; esac\n'
+    done = _step(tmp_path, _stub_docker(tmp_path, body, gated=gated))
+    assert done.returncode == 0, done.stdout + done.stderr
+    calls = (tmp_path / "calls").read_text()
+    assert "models pull --set a " in calls and "models pull --set b " in calls, calls
+    assert (tmp_path / "stdin").read_text() == ""
 
 
 def test_an_optional_set_is_left_out_unless_named_and_then_provisioned_like_any_other(

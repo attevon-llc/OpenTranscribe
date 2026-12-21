@@ -36,7 +36,7 @@
 | agent-base | 6.0.2 | MIT | OK |
 | aria-query | 5.3.1 | Apache-2.0 | OK |
 | asynckit | 0.4.0 | MIT | OK |
-| axios | 1.21.1 | MIT | OK |
+| axios | 1.22.0 | MIT | OK |
 | axobject-query | 4.1.0 | Apache-2.0 | OK |
 | call-bind-apply-helpers | 1.0.2 | MIT | OK |
 | clsx | 2.1.1 | MIT | OK |
@@ -89,7 +89,6 @@
 | picocolors | 1.1.1 | ISC | OK |
 | picomatch | 4.0.7 | MIT | OK |
 | postcss | 8.5.35 | MIT | OK |
-| proxy-from-env | 2.1.0 | MIT | OK |
 | react-compiler-runtime | 1.0.0 | MIT | OK |
 | react | 19.3.1 | MIT | OK |
 | rolldown | 1.5.1 | MIT | OK |

@@ -48,7 +48,7 @@ npm,frontend,acorn,8.19.0,MIT,lockfile,OK,no
 npm,frontend,agent-base,6.0.2,MIT,lockfile,OK,no
 npm,frontend,aria-query,5.3.1,Apache-2.0,lockfile,OK,no
 npm,frontend,asynckit,0.4.0,MIT,lockfile,OK,no
-npm,frontend,axios,1.21.1,MIT,lockfile,OK,no
+npm,frontend,axios,1.22.0,MIT,lockfile,OK,no
 npm,frontend,axobject-query,4.1.0,Apache-2.0,lockfile,OK,no
 npm,frontend,call-bind-apply-helpers,1.0.2,MIT,lockfile,OK,no
 npm,frontend,clsx,2.1.1,MIT,lockfile,OK,no
@@ -112,7 +112,6 @@ npm,frontend,napi-windows-process-start-time,0.1.0,MIT,lockfile,OK,no
 npm,frontend,picocolors,1.1.1,ISC,lockfile,OK,no
 npm,frontend,picomatch,4.0.7,MIT,lockfile,OK,no
 npm,frontend,postcss,8.5.35,MIT,lockfile,OK,no
-npm,frontend,proxy-from-env,2.1.0,MIT,lockfile,OK,no
 npm,frontend,react,19.3.1,MIT,lockfile,OK,no
 npm,frontend,react-compiler-runtime,1.0.0,MIT,lockfile,OK,no
 npm,frontend,rolldown,1.5.1,MIT,lockfile,OK,no

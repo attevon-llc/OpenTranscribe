@@ -16,6 +16,7 @@ const sidebars: SidebarsConfig = {
         'getting-started/quick-start',
         'getting-started/first-transcription',
         'installation/docker-compose',
+        'installation/windows-wsl',
         'installation/deployment-variants',
         'installation/hardware-requirements',
         'installation/gpu-setup',

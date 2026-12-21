@@ -13,6 +13,9 @@ from pathlib import Path
 import pytest
 
 from tests.unit.support._shell_extract import INSTALLER
+from tests.unit.support._shell_extract import REPO_ROOT
+
+WSL_PAGE = REPO_ROOT / "docs-site" / "docs" / "installation" / "windows-wsl.md"
 
 
 def _install(tmp_path: Path, kernel: str) -> tuple[subprocess.CompletedProcess[str], str]:
@@ -51,7 +54,8 @@ def test_a_windows_shell_is_told_to_use_wsl_before_anything_happens(
     done, calls = _install(tmp_path, kernel)
     assert done.returncode == 1, done.stdout + done.stderr
     assert "use WSL 2" in done.stderr, done.stdout + done.stderr
-    assert "https://docs.opentranscribe.app/docs/installation/gpu-setup" in done.stderr
+    assert "https://docs.opentranscribe.app/docs/installation/windows-wsl\n" in done.stderr
+    assert WSL_PAGE.is_file(), "the message links to a docs page that does not exist"
     assert calls == "", "nothing is downloaded or asked of Docker"
     assert not (tmp_path / "opentranscribe").exists()
 

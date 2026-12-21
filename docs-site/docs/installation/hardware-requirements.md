@@ -15,7 +15,7 @@ For small-scale testing or low-volume transcription work with the full image run
 - **CPU**: Modern x86-64 processor (4+ cores)
 - **RAM**: 8GB minimum
 - **Storage**: 20GB free space (10GB for Docker images, 10GB for models and data)
-- **Operating System**: Linux, macOS, or Windows with WSL2
+- **Operating System**: Linux, macOS, or Windows with [WSL 2](./windows-wsl.md)
 - **Docker**: Docker Engine with the Docker Compose v2 plugin (`docker compose`)
 
 **Performance**:
@@ -130,7 +130,7 @@ The Ports reference is on [Ports, services and proxy routes](../configuration/po
 
 ## Operating system support
 
-Linux (Ubuntu 20.04+, Debian 11+, RHEL 8+) with an NVIDIA GPU is the best-supported platform; Windows 10/11 works through WSL2 CUDA. macOS has no GPU passthrough in Docker, so use the `--lite` image there (see [Deployment Variants](./deployment-variants.md)). To scale up, see [Multi-GPU Scaling](../configuration/multi-gpu-scaling.md); for a NAS, the overlay is `deploy/compose/docker-compose.nas.yml` ([Fresh Deployments](../operations/fresh-deployments.md)).
+Linux (Ubuntu 20.04+, Debian 11+, RHEL 8+) with an NVIDIA GPU is the best-supported platform; Windows 10/11 works through [WSL 2](./windows-wsl.md) CUDA. macOS has no GPU passthrough in Docker, so use the `--lite` image there (see [Deployment Variants](./deployment-variants.md)). To scale up, see [Multi-GPU Scaling](../configuration/multi-gpu-scaling.md); for a NAS, the overlay is `deploy/compose/docker-compose.nas.yml` ([Fresh Deployments](../operations/fresh-deployments.md)).
 
 ## Next Steps
 

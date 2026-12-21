@@ -211,6 +211,25 @@ def test_postgres_has_time_to_shut_down_and_to_recover():
     assert f'(dict "start" {start} ' in statefulset
 
 
+@pytest.mark.unit
+def test_the_upgrade_notes_tell_old_installs_to_stop_the_database_first() -> None:
+    """A 0.6.x script runs its own old code and gives postgres Docker's 10 s: only the operator
+    can give it longer, by name, before upgrading."""
+    postgres = yaml.safe_load(COMPOSE_YML.read_text(encoding="utf-8"))["services"]["postgres"]
+    seconds = str(postgres["stop_grace_period"]).removesuffix("s")
+    command = f"docker stop -t {seconds} {postgres['container_name']}"
+
+    changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    release = changelog.split("\n## [0.7.0]", 1)[1].split("\n## [", 1)[0]
+    notes = release.split("\n### Upgrade Notes", 1)[1].split("\n### ", 1)[0]
+    assert command in notes
+
+    page = REPO_ROOT / "docs-site" / "docs" / "operations" / "upgrading-to-0-7-0.md"
+    steps = page.read_text(encoding="utf-8").split("### Upgrade from 0.6.x", 1)[1]
+    steps = steps.split("```bash", 1)[1].split("```", 1)[0]
+    assert steps.index("backup") < steps.index(command) < steps.index("opentranscribe.sh stop")
+
+
 # -----------------------------------------------------------------------------------
 # The drift guard: three sources of the SAME default, parsed independently.
 # -----------------------------------------------------------------------------------

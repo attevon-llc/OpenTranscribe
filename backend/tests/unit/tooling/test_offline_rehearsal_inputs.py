@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -26,6 +27,11 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 
 #: The package builder stand-in: logs what the rehearsal hands it, builds nothing.
 STREAMING_SETS = ("nemotron-speech-streaming-en-0_6b", "nemotron-3_5-asr-streaming-0_6b")
+_PINNED = tomllib.loads((REPO_ROOT / "engine/models/manifest.toml").read_text(encoding="utf-8"))
+#: Each set's weights, at the revision the manifest pins.
+WEIGHTS = {
+    name: f"{name}/{_PINNED['sets'][name]['revision']}/model.safetensors" for name in STREAMING_SETS
+}
 
 _BUILD_STUB = """#!/bin/bash
 { echo "blocklist=${INCLUDE_PASSWORD_BLOCKLIST:-<unset>}"; echo "tag=${OT_IMAGE_TAG:-<unset>}"; \
@@ -57,6 +63,7 @@ def _scratch(tmp_path: Path) -> tuple[Path, dict[str, str]]:
     shutil.copy(REPO_ROOT / "scripts/release-tests/test-offline-install.sh", tests_dir)
     (tests_dir / "lib").symlink_to(REPO_ROOT / "scripts/release-tests/lib")
     (repo / "scripts" / "lib").symlink_to(REPO_ROOT / "scripts/lib")
+    (repo / "engine").symlink_to(REPO_ROOT / "engine")
     build = repo / "scripts" / "build" / "build-offline-package.sh"
     build.parent.mkdir()
     build.write_text(_BUILD_STUB)
@@ -71,7 +78,7 @@ def _scratch(tmp_path: Path) -> tuple[Path, dict[str, str]]:
     (tmp_path / "docker-runs").mkdir()
     (tmp_path / "docker-env").mkdir()
     for name in STREAMING_SETS:
-        weights = tmp_path / "cache" / "engine" / name / "rev1" / "model.safetensors"
+        weights = tmp_path / "cache" / "engine" / WEIGHTS[name]
         weights.parent.mkdir(parents=True)
         weights.write_text("weights")
     env = {
@@ -175,7 +182,7 @@ def test_the_package_build_keeps_the_system_tools_and_never_tunes_the_gpu(tmp_pa
     shares the only directory with ``dirname``, and the real tuning step runs inside the build."""
     repo, env = _scratch(tmp_path)
     bin_dir = tmp_path / "bin"
-    for tool in ("bash", "cp", "date", "dirname", "ls", "mkdir", "tee", "timeout"):
+    for tool in ("awk", "bash", "cp", "date", "dirname", "ls", "mkdir", "tee", "timeout"):
         found = shutil.which(tool)
         assert found, tool
         (bin_dir / tool).symlink_to(found)
@@ -215,7 +222,7 @@ def test_the_package_is_built_with_the_streaming_sets_and_downloads_nothing(tmp_
     assert "device=full/false/cuda" in build, build
     assert "hub=http://127.0.0.1:9" in build, build
     for name in STREAMING_SETS:
-        assert f"seeded={name}/rev1/model.safetensors" in build, build
+        assert f"seeded={WEIGHTS[name]}" in build, build
 
 
 @pytest.mark.unit
@@ -226,8 +233,8 @@ def test_a_seed_without_the_streaming_sets_takes_them_from_the_hosts_cache(tmp_p
     proc = _run(repo, {**env, "OT_IMAGE_TAG": "v9.9.9"}, "DO_BUILD=1; phase_01_build_package")
     assert proc.returncode == 0, proc.stdout + proc.stderr
     build = (tmp_path / "build.log").read_text()
-    assert f"seeded={STREAMING_SETS[1]}/rev1/model.safetensors" in build, build
-    linked = Path(env["TEST_ROOT"]) / "models/engine" / STREAMING_SETS[1] / "rev1/model.safetensors"
+    assert f"seeded={WEIGHTS[STREAMING_SETS[1]]}" in build, build
+    linked = Path(env["TEST_ROOT"]) / "models/engine" / WEIGHTS[STREAMING_SETS[1]]
     assert linked.stat().st_nlink == 2, "a multi-gigabyte set was copied, not linked"
 
 
@@ -244,7 +251,6 @@ def test_no_local_streaming_sets_fails_before_the_build(tmp_path: Path) -> None:
 @pytest.mark.unit
 def test_a_package_without_the_streaming_sets_fails_the_scenario(tmp_path: Path) -> None:
     repo, env = _scratch(tmp_path)
-    (repo / "engine").symlink_to(REPO_ROOT / "engine")
     package = tmp_path / "package"
     (package / "models" / "engine").mkdir(parents=True)
     proc = _run(

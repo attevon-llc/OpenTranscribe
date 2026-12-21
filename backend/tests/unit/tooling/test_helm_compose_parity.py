@@ -119,6 +119,40 @@ def test_the_chart_init_script_matches_the_compose_entrypoint() -> None:
     assert parity.shell_words(entry) == parity.shell_words(script)
 
 
+LINK_FN = """engine_link_shared_models() {
+    local dir="$1" shared="$2"
+    # a comment
+    ln -s "/models/engine-shared/x" "$dir/x"
+}
+"""
+
+
+def test_the_chart_link_script_runs_the_compose_linking_function() -> None:
+    chart = (REPO / "deploy/helm/opentranscribe/files/link-shared-models.sh").read_text()
+    overlay = (REPO / "scripts/lib/engine-overlay.sh").read_text()
+    assert parity.shell_function(overlay, parity.LINK_FUNCTION), (
+        "engine-overlay.sh lost the function"
+    )
+    assert parity.check_link_models(chart, overlay) == []
+
+
+def test_an_edited_link_function_fails_but_whitespace_and_comments_do_not() -> None:
+    overlay = f"#!/bin/bash\nother() {{\n    :\n}}\n{LINK_FN}tail() {{\n    :\n}}\n"
+    reflowed = "#!/bin/bash\n# header\n" + LINK_FN.replace("    ", "\t").replace(
+        "# a comment", "# b"
+    )
+    assert parity.check_link_models(reflowed + "main\n", overlay) == []
+    edited = LINK_FN.replace("ln -s", "ln -sf")
+    assert parity.check_link_models(edited, overlay) == [
+        "link-models: files/link-shared-models.sh engine_link_shared_models differs from"
+        " engine-overlay.sh"
+    ]
+    assert parity.check_link_models("main\n", overlay) == [
+        "link-models: engine_link_shared_models is missing from the chart script or"
+        " engine-overlay.sh"
+    ]
+
+
 @pytest.mark.parametrize(
     ("ref", "want"),
     [
@@ -145,6 +179,10 @@ def test_main_exit_codes(tmp_path: Path) -> None:
         str(tmp_path / "c.json"),
         "--minio-init",
         str(tmp_path / "init.sh"),
+        "--link-models",
+        str(REPO / "deploy/helm/opentranscribe/files/link-shared-models.sh"),
+        "--engine-overlay",
+        str(REPO / "scripts/lib/engine-overlay.sh"),
     ]
     assert parity.main([*args, "--version", "v1.2.3"]) == 0
     assert parity.main([*args, "--version", "v0.0.1"]) == 1

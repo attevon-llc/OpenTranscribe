@@ -1,0 +1,11 @@
+{{- if and .Values.engine.models.sharedExistingClaim .Values.engine.models.linkShared }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "opentranscribe.fullname" . }}-engine-link-models
+  labels:
+    {{- include "opentranscribe.labels" (dict "root" . "component" "engine") | nindent 4 }}
+data:
+  link-shared-models.sh: |
+    {{- .Files.Get "files/link-shared-models.sh" | nindent 4 }}
+{{- end }}

@@ -1,11 +1,11 @@
 {
   "baseline": "__screenshots__/file_detail-light.png",
-  "captured_at": "2026-12-21T08:19:17Z",
-  "git_sha": "6cd2e13ed1ef7abea91ea88e524e77ad3c9e1ab2",
+  "captured_at": "2026-12-21T10:14:01Z",
+  "git_sha": "e3c834fb2e55fd82a59e0b4985dc59fbd95240de",
   "git_branch": "release/v0.7.0",
   "git_dirty": false,
   "git_dirty_paths": 0,
-  "reason": "v0.7.0: Whisper is the default ASR engine and is listed first in the picker",
+  "reason": "v0.7.0: reload once when a page module fails to load at boot (no visual change intended)",
   "captured_by": "scripts/test/e2e/update-visual-baselines.sh",
   "stack": {
     "compose_project": "otfresh-visual",
@@ -16,7 +16,7 @@
   },
   "corpus": {"seed_source": "neutral-visual", "corpus_id": "neutral-visual", "corpus_version": 1, "bundle_version": "2026.11.1", "files": [{"filename": "fema-flood-insurance-advocate.mp4", "size": 4800324}, {"filename": "fema-emergency-kit.mp4", "size": 8391745}, {"filename": "voa-en-7897488.mp3", "size": 2336644}, {"filename": "usgs-lecture-geology-up-close-2017.mp4", "size": 15908459}, {"filename": "nasa-escapade-mars-space-weather.mp4", "size": 16950618}], "library_total": 5},
   "change_from_previous": {
-    "status": "changed (within tolerance)",
-    "differing_pixels": "0.1871%"
+    "status": "identical",
+    "differing_pixels": "0.0000%"
   }
 }

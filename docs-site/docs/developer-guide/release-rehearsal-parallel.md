@@ -59,6 +59,12 @@ ports are taken. Each run writes `<id>.rc` (rc and commit) under `OT_REHEARSE_ST
 `.release/<version>/rehearse/`); `--verdict-only` reads a missing record, or one from another
 commit, as not measured. Scenario D's cache is removed by the verdict, after every A copied it.
 
+`ot-pipeline round` runs these as its `rh-<id>` legs with `RELEASE_REHEARSE_SOURCE=local` unless the
+operator set the variable: the round rehearses the commit it pinned, and the default `origin` source
+refuses (exit 3) whenever origin does not hold that exact commit. Each leg serves HEAD from its own
+`.release/<version>/rehearse-src-<leg>/`, so scenarios that start together never share the throwaway
+key, certificate or served tree.
+
 ## Local assets only, until the release is published
 
 Every pre-publish rehearsal installs from this host: the images the build stage made (each

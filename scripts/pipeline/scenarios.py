@@ -22,6 +22,12 @@ VERDICT = 'rh-verdict'
 PREWARM = 'prewarm-from'
 _SCRIPT = 'scripts/release/65-rehearse.sh'
 _STATE_DIR = 'OT_REHEARSE_STATE_DIR="$OT_PIPELINE_OUT/rehearse"'
+#: A round rehearses the commit it pinned (``--expect-head``), so the scenarios install HEAD itself
+#: from a loopback server with the signature check on (``rehearse-local-source.sh``). The default
+#: ``origin`` source installs what origin holds and refuses (3) unless that is HEAD, which a local
+#: candidate never is under the no-push rule; an operator who sets the variable keeps their choice.
+_SOURCE = 'RELEASE_REHEARSE_SOURCE="${RELEASE_REHEARSE_SOURCE:-local}"'
+_ENV = f'{_SOURCE} {_STATE_DIR}'
 _IDS_COMMAND = 'source scripts/release/rehearse-scenarios.sh; rh_scenario_ids'
 #: Seconds one scenario is predicted and allowed to take (the serial leg's 5300 s split by weight).
 _EXPECTED_S = {'D': 300, 'B-stock': 900, 'A-std': 1200, 'C': 600, 'H': 900}
@@ -121,7 +127,7 @@ def scenario_legs(ids: list[str], template: Leg, *, prewarm: bool = False) -> li
         one(
             leg_id(s),
             f'deployment rehearsal, scenario {s}',
-            f'{_STATE_DIR} {_SCRIPT} --scenario {s} {{version}}',
+            f'{_ENV} {_SCRIPT} --scenario {s} {{version}}',
             _after(s, ids),
             _resources(s, old_blocks),
             _EXPECTED_S.get(s, _DEFAULT_EXPECTED_S),
@@ -133,7 +139,7 @@ def scenario_legs(ids: list[str], template: Leg, *, prewarm: bool = False) -> li
     verdict = one(
         VERDICT,
         'deployment rehearsal: record every criterion from the scenario results',
-        f'{_STATE_DIR} {_SCRIPT} --verdict-only {{version}}',
+        f'{_ENV} {_SCRIPT} --verdict-only {{version}}',
         tuple(x.id for x in legs),
         (),
         60,

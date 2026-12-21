@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import os
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -78,6 +79,7 @@ def test_a_std_waits_for_d_and_b_stock_and_resources_follow_the_brief(tmp_path: 
     for stock in ("rh-B-stock", "rh-A-std"):
         assert legs[stock].resources == ("stock", "gpu")
     assert legs["rh-A-std"].command == (
+        'RELEASE_REHEARSE_SOURCE="${RELEASE_REHEARSE_SOURCE:-local}" '
         'OT_REHEARSE_STATE_DIR="$OT_PIPELINE_OUT/rehearse" scripts/release/65-rehearse.sh --scenario A-std {version}'
     )
     assert all(not legs[f"rh-{i}"].cacheable for i in IDS)
@@ -138,3 +140,37 @@ def test_every_shipped_scenario_leg_waits_for_build_and_preflight() -> None:
     for leg in rehearsal:
         assert {"build", "preflight"} <= set(leg.deps), leg.id
         assert ("prewarm-from" in leg.deps) == leg.id.startswith("rh-B-"), leg.id
+
+
+def _source_mode_of(leg: Any, tmp_path: Path, **env: str) -> str:
+    """Run the leg's real command line with a stub 65-rehearse.sh that prints the source mode."""
+    stub = tmp_path / "scripts" / "release" / "65-rehearse.sh"
+    stub.parent.mkdir(parents=True, exist_ok=True)
+    stub.write_text('#!/bin/bash\necho "source=${RELEASE_REHEARSE_SOURCE:-unset}"\n')
+    stub.chmod(0o755)
+    base = {k: v for k, v in os.environ.items() if k != "RELEASE_REHEARSE_SOURCE"}
+    done = subprocess.run(
+        ["bash", "-c", leg.expand({"version": "0.0.0", "head": "h"})],
+        cwd=tmp_path,
+        env={**base, "OT_PIPELINE_OUT": str(tmp_path), **env},
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=True,
+    )
+    return done.stdout.strip()
+
+
+def test_scenario_legs_rehearse_the_local_commit_unless_the_operator_says_otherwise(
+    tmp_path: Path,
+) -> None:
+    """Pre-review 2026-12-21 F3: the default `origin` source needs HEAD pushed, so with origin
+    behind HEAD every A, B and C scenario of a round exited 3. A round rehearses the pinned local
+    commit (--expect-head), so its scenario legs serve HEAD itself; an explicit operator choice wins."""
+    legs = scenarios.expand(_table(tmp_path), IDS).legs
+    for leg_key in ("rh-B-stock", "rh-A-std", "rh-C", "rh-verdict"):
+        assert _source_mode_of(legs[leg_key], tmp_path) == "source=local", leg_key
+    assert (
+        _source_mode_of(legs["rh-B-stock"], tmp_path, RELEASE_REHEARSE_SOURCE="origin")
+        == "source=origin"
+    )

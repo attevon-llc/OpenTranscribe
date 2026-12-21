@@ -1691,6 +1691,7 @@ backend/tests/unit/summaries/test_summary_trigger_queries.py	keep	keep	-	-	-	kee
 backend/tests/unit/support/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/support/_fake_task_lock.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/support/_quarantine_rows.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/support/_upgrade_variants_shell.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/system/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/system/test_gpu_stats_from_registry.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/system/test_system_query_plans.py	keep	keep	-	-	-	keep	-
@@ -4118,6 +4119,7 @@ backend/tests/unit/tooling/test_release_raw_mirror.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_test_shard_guards.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_test_shard_runners.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_test_shards.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_release_upgrade_variants.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_wait_intervals.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_repo_scan_cache.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_requirements_consumers.py	keep	keep	-	-	-	keep	-

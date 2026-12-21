@@ -40,7 +40,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/contracts.sh"
 # shellcheck source=upgrade-layout.sh
 source "$(dirname "${BASH_SOURCE[0]}")/upgrade-layout.sh"
 
-UV_PROJECT="${UV_PROJECT:-opentranscribe}"
+# The scenario's own compose project (scenario-targeting.sh): a namespaced hop's namespace, else the
+# installer's stock project. The variants judge the project and its volumes through this name.
+UV_PROJECT="${UV_PROJECT:-${GR_SCENARIO_PROJECT:-opentranscribe}}"
 UV_SOURCE_STARTED=0
 UV_VARIANTS="${UPGRADE_VARIANTS:-1}"
 

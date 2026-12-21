@@ -42,6 +42,7 @@ class _Result:
 @dataclass
 class _Fingerprint:
     model_revision: str
+    math: str = "fp32"
 
 
 class _Engine:
@@ -100,7 +101,10 @@ def _producer(tmp_path: Path, engine: _Engine, slug: str = "room_A+B") -> Vendor
         models_dir=models,
         model_revision=_REVISION,
         bucket="media",
+        device="cpu",
+        math="fp32",
         embed=engine,
+        device_probe=lambda: "cpu",
     )
 
 
@@ -114,6 +118,8 @@ def test_the_recipe_is_part_of_the_key(tmp_path: Path) -> None:
         models_dir=models,
         model_revision=_REVISION,
         bucket="media",
+        device="cpu",
+        math="fp32",
     ).key_document("speaker")
     assert len({one["key_id"], other["key_id"], plain["key_id"]}) == 3
     assert keys.validate_key_document(one)["identity"]["segmentation"]["kind"] == "vendor-sim"
@@ -128,6 +134,8 @@ def test_only_a_named_recipe_is_a_vendor_sim_segmentation(tmp_path: Path) -> Non
             models_dir=None,
             model_revision=_REVISION,
             bucket="media",
+            device="cpu",
+            math="fp32",
         )
 
 

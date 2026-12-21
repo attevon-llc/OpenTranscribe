@@ -76,17 +76,32 @@ uv_verdict() {
     printf '%s\t%s\t%s\t%s\n' "$variant" "$FROM_VERSION" "$outcome" "$detail" >>"$UPGRADE_VARIANT_VERDICT_FILE"
 }
 
-# uv_write_overlay FILE: pull_policy never and the release-test label on every service of the base file.
+# uv_write_overlay FILE: pull_policy never and the release-test label on every service of the base
+# file; in a namespaced hop also the namespace's container_name on each service that has one.
+# update-full downloads the stock compose files (container_name: opentranscribe-*) and starts the
+# stack in the same command, so the namespace sc_apply_namespace wrote into the installed files is
+# gone before anything could write it again. This overlay rides on every compose call the manager
+# makes (OPENTRANSCRIBE_EXTRA_COMPOSE_FILES), so it carries the names instead (D-050 F3).
 uv_write_overlay() {
-    local out="$1" svc
-    {
-        echo "services:"
-        while IFS= read -r svc; do
-            [[ -n "$svc" ]] || continue
-            printf '  %s:\n    pull_policy: never\n    labels:\n      %s: "%s"\n' \
-                "$svc" "${TEST_LABEL%%=*}" "${TEST_LABEL#*=}"
-        done < <(docker compose -p "$UV_PROJECT" -f "$REPO_ROOT/docker-compose.yml" config --services)
-    } >"$out"
+    local out="$1" config
+    config="$(docker compose -p "$UV_PROJECT" -f "$REPO_ROOT/docker-compose.yml" config --format json)" || return 1
+    printf '%s' "$config" | python3 -I -c '
+import json, sys
+key, value, ns, stock = sys.argv[1:5]
+print("services:")
+for name, svc in json.load(sys.stdin)["services"].items():
+    print(f"  {name}:\n    pull_policy: never\n    labels:\n      {key}: \"{value}\"")
+    cname = (svc or {}).get("container_name") or ""
+    if ns and cname.startswith(f"{stock}-"):
+        print(f"    container_name: {ns}{cname[len(stock):]}")
+' "${TEST_LABEL%%=*}" "${TEST_LABEL#*=}" "${OT_SCENARIO_NS:-}" "${SC_STOCK_PREFIX:-opentranscribe}" >"$out"
+}
+
+# uv_stock_named_containers -> containers of a namespaced hop's project that carry a stock name.
+uv_stock_named_containers() {
+    [[ -n "${OT_SCENARIO_NS:-}" ]] || return 0
+    docker ps -a --filter "label=com.docker.compose.project=${UV_PROJECT}" --format '{{.Names}}' 2>/dev/null |
+        grep "^${SC_STOCK_PREFIX:-opentranscribe}-" || true
 }
 
 uv_media_rows() { rb_media_rows | sort; }
@@ -216,7 +231,10 @@ uv_new_update_full() {
     if [[ -n "$(python3 "$REPO_ROOT/scripts/lib/env_reader.py" "$dir/.env" OT_IMAGE_TAG)" ]]; then
         branch_env=("OPENTRANSCRIBE_BRANCH=$ref")
     fi
-    uv_write_overlay "$overlay"
+    if ! uv_write_overlay "$overlay"; then
+        as_record FAIL "${label}: write the variant overlay" "docker compose config of the base file failed"
+        return 0
+    fi
     cp_stage_docs_context "$REPO_ROOT/docs-site" "$dir/docs-site"
     pushd "$dir" >/dev/null || gr_die "cannot enter ${dir}"
     env "${branch_env[@]}" OT_IMAGE_TAG="$LOCAL_IMAGE_TAG" \
@@ -277,6 +295,10 @@ uv_assert_upgraded() {
     as_assert_eq "${label}: backups/layout-* holds every file the target manifest dropped" "" \
         "$(uv_layout_unbacked "$source_dir" "$dir" "$manifest")"
     as_assert_eq "${label}: no container of a removed service" "" "$(uv_removed_services "$dir")"
+    if [[ -n "${OT_SCENARIO_NS:-}" ]]; then
+        as_assert_eq "${label}: every container keeps the ${OT_SCENARIO_NS} name" "" \
+            "$(uv_stock_named_containers | tr '\n' ' ')"
+    fi
     if ac_wait_for_engine_ready; then
         as_record PASS "${label}: the engine is ready"
     else

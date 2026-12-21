@@ -25,6 +25,7 @@ from app.tasks.transcription import engine_routing
 from app.tasks.transcription.engine_routing import ASR_FAMILY_UNAVAILABLE
 from app.tasks.transcription.engine_routing import EngineRoute
 from app.tasks.transcription.engine_routing import resolve_engine_route as _resolve
+from app.tasks.transcription.engine_task import asr_models
 from app.tasks.transcription.engine_task import engine_model_id
 from app.tasks.transcription.hooks import DispatchBlockedError
 from tests.unit.support._plan_contexts import make_plan
@@ -281,3 +282,28 @@ def test_crisperwhisper_goes_by_its_catalog_engine_id_not_a_whisper_prefix():
 
 def test_a_whisper_model_under_a_parakeet_route_means_the_family_default():
     assert engine_model_id("parakeet", "large-v3-turbo") == ""
+
+
+@pytest.mark.parametrize("family", ["auto", "parakeet"])
+def test_a_routed_family_names_the_chosen_whisper_for_the_files_that_reach_whisper(family):
+    """The deployment's Whisper size is the one a language-routed file runs (D-062): the engine's
+    slot model ran instead while the request named none."""
+    models = asr_models(EngineRoute(family=family), "small")
+    assert (models.model, models.whisper_model) == ("", "whisper-small")
+    assert models.allow_reroute, "Parakeet's language routing stays"
+
+
+def test_the_whisper_family_runs_the_chosen_size_and_never_falls_back():
+    """A chosen Whisper the engine does not serve fails the file; it never runs the slot's model."""
+    models = asr_models(EngineRoute(family="whisper"), "small")
+    assert (models.model, models.whisper_model) == ("whisper-small", "")
+    assert models.allow_reroute is False
+
+
+def test_a_model_named_for_the_file_is_sent_as_itself_with_no_whisper_leg():
+    models = asr_models(EngineRoute(family="parakeet", explicit_model=True), "parakeet-tdt-0.6b-v3")
+    assert (models.model, models.whisper_model, models.allow_reroute) == (
+        "parakeet-tdt-0_6b-v3",
+        "",
+        False,
+    )

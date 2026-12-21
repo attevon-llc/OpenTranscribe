@@ -13,8 +13,16 @@ export interface AsrFamilyOption {
   hintKey: string;
 }
 
-/** Literal keys (no key is built from a variable: `keyMaps.test.ts`). */
+/**
+ * Literal keys (no key is built from a variable: `keyMaps.test.ts`). Whisper first: it is the
+ * default (one file model); Auto and Parakeet are opt-in.
+ */
 export const ASR_FAMILY_OPTIONS: readonly AsrFamilyOption[] = [
+  {
+    id: 'whisper',
+    labelKey: 'settings.asrEngine.whisper.label',
+    hintKey: 'settings.asrEngine.whisper.hint',
+  },
   {
     id: 'auto',
     labelKey: 'settings.asrEngine.auto.label',
@@ -24,11 +32,6 @@ export const ASR_FAMILY_OPTIONS: readonly AsrFamilyOption[] = [
     id: 'parakeet',
     labelKey: 'settings.asrEngine.parakeet.label',
     hintKey: 'settings.asrEngine.parakeet.hint',
-  },
-  {
-    id: 'whisper',
-    labelKey: 'settings.asrEngine.whisper.label',
-    hintKey: 'settings.asrEngine.whisper.hint',
   },
 ];
 

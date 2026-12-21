@@ -9,7 +9,9 @@ use ot_engine_proto::v1 as pb;
 use tokio_util::sync::CancellationToken;
 
 use super::super::tests::{Res, SECONDS, ScriptedLid, Speech, backend, request};
-use super::super::{Recogniser, Served, Transcript, VadPool, WhisperModel};
+use super::super::{
+    LidSettings, ParakeetModel, Recogniser, Served, Transcript, VadPool, WhisperModel,
+};
 use crate::ingest::JobPcm;
 
 struct Rig {
@@ -159,7 +161,7 @@ async fn what_the_named_model_cannot_do_is_refused_and_an_unknown_model_is_not_s
     );
     let unknown = run(&rig, &named("whisper-huge", "", pb::AsrTask::Transcribe)).await;
     assert!(
-        matches!(unknown, Err(EngineError::FailedPrecondition(_))),
+        matches!(unknown, Err(EngineError::ModelNotServed(_))),
         "{unknown:?}"
     );
     assert!(rig.small.submitted().is_empty() && rig.slot.submitted().is_empty());
@@ -178,5 +180,99 @@ async fn the_slots_model_still_runs_by_name_and_by_default() -> Res {
     let t = run(&rig, &named("", "en", pb::AsrTask::Transcribe)).await?;
     assert!(t.served.is_none());
     assert!(rig.small.submitted().is_empty());
+    Ok(())
+}
+
+/// An engine with the slot, Whisper small on demand and Parakeet v3, whose small model
+/// identifies the audio as `small_says`.
+fn routed_rig(small_says: &str) -> Result<(Rig, Arc<FakeBackend>), Box<dyn std::error::Error>> {
+    let mut rig = rig()?;
+    let small_lid = ScriptedLid::new(&[(small_says, 0.9)]);
+    let v3 = backend("parakeet-tdt-0_6b-v3")?;
+    let vad = Arc::new(VadPool::new(
+        Box::new(Speech(SECONDS * 16_000 / 512 + 1)),
+        1,
+    )?);
+    rig.recogniser = Recogniser::new(rig.slot.clone(), rig.slot_lid.clone(), vad)
+        .with_on_demand(vec![WhisperModel::new(
+            rig.small.clone(),
+            small_lid.clone(),
+            Served {
+                provider: "ot-engine/native".into(),
+                model: "whisper-small@test".into(),
+            },
+        )])
+        .with_parakeet(
+            vec![ParakeetModel::new(
+                v3.clone(),
+                Served {
+                    provider: "ot-engine/scriptrs".into(),
+                    model: "parakeet-tdt-0_6b-v3@test".into(),
+                },
+            )],
+            LidSettings::default(),
+        );
+    rig.small_lid = small_lid;
+    Ok((rig, v3))
+}
+
+/// Family AUTO with the deployment's Whisper named in `whisper_model`, nothing in `model`.
+fn routed(whisper: &str) -> pb::AsrOptions {
+    pb::AsrOptions {
+        whisper_model: whisper.into(),
+        ..request(pb::AsrFamily::Auto, "", pb::OnUnsupported::Reroute)
+    }
+}
+
+#[tokio::test]
+async fn a_routed_job_runs_the_chosen_whisper_and_never_the_slots_model() -> Res {
+    // A language Parakeet lacks: the chosen Whisper transcribes it.
+    let (rig, v3) = routed_rig("ja")?;
+    let t = run(&rig, &routed("whisper-small")).await?;
+    assert_eq!(t.reason, "lid_unsupported_language");
+    assert_eq!(
+        t.served.map(|s| s.model).as_deref(),
+        Some("whisper-small@test")
+    );
+    assert!(
+        !rig.small.submitted().is_empty(),
+        "the chosen model decoded"
+    );
+    assert!(rig.slot.submitted().is_empty() && v3.submitted().is_empty());
+    assert_eq!(rig.slot_lid.calls(), 0, "the slot identified nothing");
+    // A language Parakeet speaks still goes to Parakeet: the routing is kept.
+    let (rig, v3) = routed_rig("de")?;
+    let t = run(&rig, &routed("whisper-small")).await?;
+    assert_eq!(t.reason, "auto_speed");
+    assert!(!v3.submitted().is_empty());
+    assert!(rig.small.submitted().is_empty() && rig.slot.submitted().is_empty());
+    assert_eq!(rig.slot_lid.calls(), 0);
+    assert!(
+        rig.small_lid.calls() > 0,
+        "the chosen model identified the language"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_chosen_whisper_that_is_not_served_fails_and_nothing_else_runs() -> Res {
+    let (routed_engine, v3) = routed_rig("ja")?;
+    let refused = run(&routed_engine, &routed("whisper-medium")).await;
+    assert!(
+        matches!(refused, Err(EngineError::ModelNotServed(_))),
+        "{refused:?}"
+    );
+    assert!(routed_engine.slot.submitted().is_empty());
+    assert!(routed_engine.small.submitted().is_empty() && v3.submitted().is_empty());
+    // A translation the chosen model cannot do is refused, not run on the slot.
+    let english = pb::AsrOptions {
+        task: pb::AsrTask::Translate.into(),
+        ..routed("whisper-medium.en")
+    };
+    let refused = run(&rig()?, &english).await;
+    assert!(
+        matches!(refused, Err(EngineError::InvalidArgument(_))),
+        "{refused:?}"
+    );
     Ok(())
 }

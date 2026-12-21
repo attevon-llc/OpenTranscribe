@@ -110,7 +110,7 @@ See [Hardware Requirements](./installation/hardware-requirements.md#storage-cons
 
 ### How can I speed up processing?
 
-Use a GPU, leave the ASR engine setting on `Auto` so the faster Parakeet is used where it covers the file's language, add GPUs with `--gpu-scale` (one engine per card listed in `ENGINE_GPU_DEVICE_IDS`; see [Multi-GPU Scaling](./configuration/multi-gpu-scaling.md)), and keep media on SSD storage. The engine offers `large-v3-turbo`, `large-v3` and Parakeet; there are no smaller Whisper models to switch to.
+Use a GPU, choose a smaller Whisper size or switch the ASR engine setting to `Auto` so the faster Parakeet is used where it covers the file's language (it keeps a second model loaded), add GPUs with `--gpu-scale` (one engine per card listed in `ENGINE_GPU_DEVICE_IDS`; see [Multi-GPU Scaling](./configuration/multi-gpu-scaling.md)), and keep media on SSD storage. The engine serves every Whisper size from Tiny to Large V3 and the Parakeet models; see [Whisper models](./features/whisper-models.md).
 
 ### My GPU is running out of memory.
 

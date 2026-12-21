@@ -1,5 +1,5 @@
 <!--
-  AsrEngineSettings.svelte - the ASR engine picker (#366): Auto (speed), Parakeet or Whisper.
+  AsrEngineSettings.svelte - the ASR engine picker (#366): Whisper (the default), Auto or Parakeet.
 
   One radio group that saves on change. Where the engine backend is not active (the Python path
   runs one pinned Whisper model) the choice would do nothing, so the group is disabled and the
@@ -19,7 +19,7 @@
   import SettingsCard from './transcription/SettingsCard.svelte';
 
   let settings: TranscriptionSettings | null = null;
-  let selected: AsrFamily = 'auto';
+  let selected: AsrFamily = 'whisper';
   let saving = false;
 
   $: state = pickerState(settings, saving);

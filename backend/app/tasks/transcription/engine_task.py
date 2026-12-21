@@ -26,6 +26,7 @@ from __future__ import annotations
 import logging
 import random
 import time
+from dataclasses import dataclass
 from typing import Any
 
 from celery.utils.time import get_exponential_backoff_interval
@@ -106,6 +107,34 @@ def engine_model_id(family: str, model_name: str | None) -> str:
     return entry.engine_id if entry.family == family else ""
 
 
+@dataclass(frozen=True)
+class AsrModels:
+    """What a job asks the engine to run: ``AsrOptions.model``, ``whisper_model`` and the policy."""
+
+    model: str
+    whisper_model: str
+    allow_reroute: bool
+
+
+def asr_models(route: EngineRoute, model_name: str | None) -> AsrModels:
+    """The models a job names, from its route and the model chosen for it (per file or deployment).
+
+    The Whisper family runs the chosen model by name and never reroutes: an engine that does not
+    serve it fails the file instead of running its slot's model. A language-routed family
+    (``auto``, ``parakeet``) names the chosen Whisper as ``whisper_model``, the model the engine
+    runs for every file it routes to Whisper; Parakeet's language routing is kept. A model named
+    for the file is never rerouted (``EngineRoute.explicit_model``).
+    """
+    model = engine_model_id(route.family, model_name)
+    chosen = local_asr_catalog.find(model_name) if model_name else None
+    routed_whisper = route.family in ("auto", "parakeet") and not model
+    whisper_model = (
+        chosen.engine_id if routed_whisper and chosen and chosen.family == "whisper" else ""
+    )
+    allow_reroute = route.family != "whisper" and not route.explicit_model
+    return AsrModels(model=model, whisper_model=whisper_model, allow_reroute=allow_reroute)
+
+
 def _job_inputs(
     ctx: TranscriptionContext, preprocess_context: dict, route: EngineRoute
 ) -> EngineJobInputs:
@@ -127,6 +156,7 @@ def _job_inputs(
         if chosen is not None:
             require_offered(chosen, db)
             require_accepted(db, chosen)
+        models = asr_models(route, model_name)
         return EngineJobInputs(
             job_id=ctx.task_id,
             file_ref=ctx.file_uuid,
@@ -135,9 +165,9 @@ def _job_inputs(
             key=str(media.storage_path),
             snapshot=snapshot,
             family=route.family,
-            model=engine_model_id(route.family, model_name),
-            deployment_model=model_name or "",
-            allow_reroute=not route.explicit_model,
+            model=models.model,
+            whisper_model=models.whisper_model,
+            allow_reroute=models.allow_reroute,
             audio_stream_index=media.audio_stream_index,
             declared_duration_s=float(media.duration) if media.duration else None,
             # Peaks only when the file has none yet (a reprocess keeps its waveform).

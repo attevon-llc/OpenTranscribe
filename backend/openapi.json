@@ -31791,8 +31791,8 @@
         },
         "properties": {
           "asr_family": {
-            "default": "auto",
-            "description": "ASR engine preference: 'auto' (the engine routes by speed and language), 'parakeet' (NVIDIA Parakeet) or 'whisper'",
+            "default": "whisper",
+            "description": "ASR engine preference: 'whisper' (the chosen Whisper model, the default), 'auto' (the engine routes by language between Parakeet and Whisper) or 'parakeet' (NVIDIA Parakeet)",
             "enum": [
               "auto",
               "parakeet",
@@ -32142,7 +32142,7 @@
         },
         "properties": {
           "asr_family_default": {
-            "default": "auto",
+            "default": "whisper",
             "description": "Deployment default ASR engine preference",
             "title": "Asr Family Default",
             "type": "string"

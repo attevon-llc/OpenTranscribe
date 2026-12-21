@@ -309,6 +309,26 @@ env_or_dotenv() {
     printf '%s' "$value"
 }
 
+# The optional set list ($1) with the set of the Whisper model WHISPER_MODEL names (the environment,
+# else .env) added, as setup's add_chosen_whisper_set records it: an install upgraded from a release
+# whose installer did not record the set would otherwise never fetch the model every file runs on.
+# The default model is in every install and `all` names every set. A name with no such set is
+# ignored by the pull, which only pulls sets the engine lists.
+with_chosen_whisper_set() {
+    local sets="$1" model
+    model=$(env_or_dotenv WHISPER_MODEL "${WHISPER_MODEL:-}")
+    case "$model" in
+        "" | large-v3-turbo | turbo) ;;
+        *)
+            case ",$sets," in
+                *,all,* | *",whisper-${model}-native,"*) ;;
+                *) sets="${sets:+$sets,}whisper-${model}-native" ;;
+            esac
+            ;;
+    esac
+    printf '%s' "$sets"
+}
+
 # Writes the INT8 copy of each Whisper model OT_ENGINE_INT8_MODELS (the environment, else .env)
 # names (engine ids, or `all`)
 # whose `<model>-native` set is among the provisioned sets, printing its trade first. A model whose
@@ -511,6 +531,7 @@ main() {
     echo ""
 
     OT_ENGINE_OPTIONAL_SETS=$(env_or_dotenv OT_ENGINE_OPTIONAL_SETS "${OT_ENGINE_OPTIONAL_SETS:-}")
+    OT_ENGINE_OPTIONAL_SETS=$(with_chosen_whisper_set "$OT_ENGINE_OPTIONAL_SETS")
     export OT_ENGINE_OPTIONAL_SETS
 
     local step_failed=0

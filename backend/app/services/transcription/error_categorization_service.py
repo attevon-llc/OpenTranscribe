@@ -192,6 +192,18 @@ MODEL_EXCEEDS_GPU_MESSAGE = (
     "smaller model in Settings, or ask your administrator to free GPU capacity, then retry."
 )
 
+#: Stored when the engine does not serve the transcription model chosen for a file
+#: (``EngineModelNotServedError``, engine reason ``MODEL_NOT_SERVED``): the per-file choice, the
+#: model chosen in the settings or ``WHISPER_MODEL`` names a model that is not installed. No retry
+#: changes it: installing the model or choosing another does. Read back as a pipeline refusal, so
+#: it is permanent for the retry paths. Must not contain any substring the retry classifier treats
+#: as transient.
+MODEL_NOT_INSTALLED_MESSAGE = (
+    "The transcription model chosen for this file is not installed on this server. Ask your "
+    "administrator to install it in Settings > Transcription or to choose another model, then "
+    "retry."
+)
+
 #: User-facing reasons caused by the user's own settings, not the input or the
 #: infrastructure: permanent for the automatic retry paths.
 CONFIGURATION_ERROR_REASONS: frozenset[UserErrorReason] = frozenset(
@@ -215,6 +227,7 @@ def _pipeline_refusal_messages() -> tuple[str, ...]:
         DIARIZER_CONFIG_UNUSABLE_MESSAGE,
         CLOUD_ASR_UNUSABLE_MESSAGE,
         MODEL_EXCEEDS_GPU_MESSAGE,
+        MODEL_NOT_INSTALLED_MESSAGE,
     )
 
 

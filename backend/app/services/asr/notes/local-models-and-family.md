@@ -56,9 +56,15 @@
   `MediaFile.requested_local_model` is the alias of the `requested_whisper_model` column.
 - **ASR engine preference** `asr_family` (`auto` | `parakeet` | `whisper`): user setting on
   `/user-settings/transcription` (reset group `engine`), admin default
-  `transcription.default_asr_family` on `/admin/transcription-defaults`, coded default `auto` in
-  `core/constants.py`; `_get_user_transcription_settings()["asr_family"]` is what the engine request
-  builder reads. A deployment that locks model choice ignores a stored value.
+  `transcription.default_asr_family` on `/admin/transcription-defaults`, coded default `whisper` in
+  `core/constants/asr.py` (one file model; `auto` and `parakeet` are opt-in);
+  `_get_user_transcription_settings()["asr_family"]` is what the engine request builder reads. A
+  deployment that locks model choice ignores a stored value.
+- **Which Whisper size runs** (`engine_task.asr_models`): the per-file model, else
+  `asr.local_model`, else `WHISPER_MODEL`. Family `whisper` sends it as `AsrOptions.model` and never
+  reroutes (a model the engine does not serve fails the file). `auto` and `parakeet` send it as
+  `AsrOptions.whisper_model` (feature `jobs.asr.whisper_model`): the engine runs it for every file it
+  routes to Whisper and uses it for the language check, so the slot's model is not loaded for them.
 - **Which family runs a file** is decided inside the engine job (`engine/crates/ot-engine-server/src/asr/family.rs`,
   table in its module docs): `auto` is sent to the engine as `ASR_FAMILY_AUTO` while both
   `parakeet` and `whisper` are enabled (else it is Whisper), Whisper identifies the language of the first speech, and

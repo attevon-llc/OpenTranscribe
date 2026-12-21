@@ -204,6 +204,7 @@ module = [
     "ldap_fixture_users.*",
     "library_plan.*",
     "license_gate.*",
+    "lite_parity.*",
     "lldap_accounts.*",
     "login_wait.*",
     "lxml.*",

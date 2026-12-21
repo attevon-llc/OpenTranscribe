@@ -15,7 +15,7 @@ What you can still choose:
 
 | Lever | Where | Effect |
 |---|---|---|
-| Model | Settings, Transcription (the engine runs one Whisper model; `WHISPER_MODEL` other than the default is read as `large-v3-turbo`) | `large-v3-turbo` (default) is much faster than `large-v3`; Parakeet (setting **Auto**) is faster still for the languages it covers |
+| Model | Settings, Transcription, else `WHISPER_MODEL` (the size chosen is the one that runs; see [Whisper models](../features/whisper-models.md#which-model-stays-loaded)) | `large-v3-turbo` (default) is much faster than `large-v3`; Parakeet (the opt-in setting **Auto**, a second model on the card) is faster still for the languages it covers |
 | Beam size | `WHISPER_BEAM_SIZE` (default 5) | `1` is greedy decoding: faster, slightly less accurate |
 | Jobs in parallel | `--gpu-scale`, `ENGINE_GPU_DEVICE_IDS`, `GPU_SCALE_WORKERS`, `OT_ENGINE_MAX_INFLIGHT` | One engine per listed card, and more jobs in flight on each |
 | VRAM budget and lane size | engine profile or operator file (`OT_ENGINE__GPU__VRAM_BUDGET_MB`, `models.whisper-large-v3-turbo.native.lane.groups`) | Smaller values fit smaller cards at lower speed |

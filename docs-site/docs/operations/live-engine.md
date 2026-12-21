@@ -48,6 +48,30 @@ The token key pair is created by the launcher next to the engine secret
 engine. A launcher that does not create it leaves live sessions answering 503 and everything else
 running.
 
+### Live captions on a small card
+
+Live re-decoding (the `whisper` and `parakeet` live engines) uses the models the engine already
+loaded for files: a session decodes on the Whisper slot's model or the first Parakeet model, the
+same weights a batch job uses, not a second copy. Two consequences:
+
+- **Limited GPU: one model for files and captions.** Leave the NVIDIA streaming models out
+  (`OT_ENGINE_STREAMING_MODELS=false` at install or `download-models`) and pick **Whisper** for
+  live sessions. Captions then run on the Whisper slot, which is your file model when the
+  launcher put it there ([Which model stays loaded](../features/whisper-models.md#which-model-stays-loaded)).
+  A file model that runs on demand (Medium or a large model beside the slot) is not the live
+  model: a live Whisper session loads the slot's model as well. A Parakeet live session loads
+  Parakeet if it is not loaded yet.
+- **Recommended when there is room:** keep the NVIDIA streaming model (lowest latency). Its shipped
+  leases are 2358 MiB of weights (`live.streaming.weights_mb`) and 15 MB per session
+  (`live.stream_vram_mb`).
+
+**Auto** in the live engine picker takes the first engine with a free slot in the order NVIDIA
+streaming, Parakeet, Whisper (`live.default_engine`, a stored setting with no settings screen,
+can put one first). With the streaming models left out, Auto therefore takes Parakeet whenever
+its model is installed, which every install downloads, so choose Whisper in the picker to keep
+one model. Whether the streaming model is more accurate than live Whisper is not yet measured:
+the only live accuracy figures recorded are the Whisper ones above.
+
 ### The session archive
 
 The engine writes every session's audio to the media bucket (`MEDIA_BUCKET_NAME`, the bucket the API

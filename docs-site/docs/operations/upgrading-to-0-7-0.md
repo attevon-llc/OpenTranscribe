@@ -163,9 +163,9 @@ are not rebuildable from the database: back up first. If search looks wrong, run
   admin media-source responses return `has_password`. A script that read keys must keep its own copy.
 - **No hybrid mode, no Python CPU Whisper**; the per-file **Fast** choice (`base`) is not offered
   ([Hardware requirements](../installation/hardware-requirements.md)).
-- **English files route to Parakeet** under the default **Auto** setting; filler words are dropped by
-  default. A custom vocabulary sends a file to Whisper under **Auto**. See
-  [Local transcription models](../features/local-transcription-models.md).
+- **One file model:** an install that never chose an ASR engine runs **Whisper**, at the size chosen,
+  for every file; **Auto** (English to Parakeet, filler words dropped) is now opt-in. See
+  [Which model stays loaded](../features/whisper-models.md#which-model-stays-loaded).
 - **Whisper runs at FP16** (0.6.x chose `int8_float16`); INT8 is opt-in: [Model precision](../features/model-precision.md).
 - **Audit events** are written to a database outbox first and delivered by `celery-beat` and the
   utility worker, so keep both running. Load the `AuditSpoolDegraded` alert from

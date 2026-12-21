@@ -32,8 +32,14 @@ use crate::diar::{EmbedLimits, PipelineSizes};
 use crate::ingest::Ingest;
 use crate::routes::{Components, RouteCtx, RouteError};
 
-/// The features a recogniser adds: speech recognition and `RAW` and `ASSIGNED` assembly.
-pub(crate) const ASR_FEATURES: [&str; 3] = ["jobs.asr", "jobs.assembly", "jobs.assembly.assigned"];
+/// The features a recogniser adds: speech recognition, the Whisper model a routed job names
+/// (`AsrOptions.whisper_model`), and `RAW` and `ASSIGNED` assembly.
+pub(crate) const ASR_FEATURES: [&str; 4] = [
+    "jobs.asr",
+    "jobs.asr.whisper_model",
+    "jobs.assembly",
+    "jobs.assembly.assigned",
+];
 
 /// The diarizer's part: its runner and the provenance of its models.
 pub struct DiarPart {

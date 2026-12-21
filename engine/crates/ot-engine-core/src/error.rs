@@ -42,6 +42,11 @@ pub enum EngineError {
     /// smaller model. The text carries the registry's figures.
     #[error("exceeds the VRAM budget: {0}")]
     ExceedsVramBudget(String),
+    /// A model the request names, or the deployment chose for it, is not served by this engine
+    /// (`FAILED_PRECONDITION`, reason `MODEL_NOT_SERVED`). Not retryable: installing the model,
+    /// or choosing another, does it. The text names the model.
+    #[error("model not served: {0}")]
+    ModelNotServed(String),
     /// The job's deadline passed (`DEADLINE_EXCEEDED`).
     #[error("deadline exceeded")]
     DeadlineExceeded,
@@ -70,7 +75,7 @@ impl EngineError {
         match self {
             Self::ResourceExhausted { .. } | Self::Unavailable(_) => JobOutcome::Unavailable,
             Self::InvalidArgument(_) => JobOutcome::InvalidArgument,
-            Self::FailedPrecondition(_) | Self::ExceedsVramBudget(_) => {
+            Self::FailedPrecondition(_) | Self::ExceedsVramBudget(_) | Self::ModelNotServed(_) => {
                 JobOutcome::FailedPrecondition
             }
             Self::DeadlineExceeded => JobOutcome::DeadlineExceeded,

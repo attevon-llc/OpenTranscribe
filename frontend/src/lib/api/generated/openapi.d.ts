@@ -27190,8 +27190,8 @@ export interface components {
         TranscriptionSettings: {
             /**
              * Asr Family
-             * @description ASR engine preference: 'auto' (the engine routes by speed and language), 'parakeet' (NVIDIA Parakeet) or 'whisper'
-             * @default auto
+             * @description ASR engine preference: 'whisper' (the chosen Whisper model, the default), 'auto' (the engine routes by language between Parakeet and Whisper) or 'parakeet' (NVIDIA Parakeet)
+             * @default whisper
              * @enum {string}
              */
             asr_family: "auto" | "parakeet" | "whisper";
@@ -27395,7 +27395,7 @@ export interface components {
             /**
              * Asr Family Default
              * @description Deployment default ASR engine preference
-             * @default auto
+             * @default whisper
              */
             asr_family_default: string;
             /**

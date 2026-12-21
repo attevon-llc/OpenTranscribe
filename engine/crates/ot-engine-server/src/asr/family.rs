@@ -67,6 +67,9 @@ pub(super) struct Want {
     pub(super) asked: Asked,
     /// An engine model id inside the family, empty for the family's default.
     pub(super) model: String,
+    /// `AsrOptions.whisper_model`: the Whisper model a route that settles on Whisper runs when
+    /// `model` is empty; empty for the slot's.
+    pub(super) whisper: String,
     /// `ON_UNSUPPORTED_REROUTE`: run another family instead of refusing.
     pub(super) reroute: bool,
     /// The language setting, `None` for "detect".
@@ -179,7 +182,7 @@ pub(super) fn not_served(
             ),
         )))
     } else {
-        Err(EngineError::FailedPrecondition(format!(
+        Err(EngineError::ModelNotServed(format!(
             "{what} is not served by this engine (it serves {})",
             whisper.engine_id
         )))
@@ -305,6 +308,34 @@ pub(super) fn on_demand(
         )));
     }
     Ok(First::Done(choice(Target::WhisperOn(index), USER_CHOICE)))
+}
+
+/// The on-demand Whisper model a request's route runs whenever it settles on Whisper
+/// (`AsrOptions.whisper_model`), given `served`, that name's index among the on-demand models.
+///
+/// `None` for the slot's model: the request names a `model` itself, names no Whisper, or names
+/// the slot's.
+///
+/// # Errors
+///
+/// `FAILED_PRECONDITION` (`MODEL_NOT_SERVED`) for a Whisper model this engine does not serve,
+/// whatever the request's `on_unsupported`: the deployment chose that model, and another one running in its place would
+/// hide that it is missing.
+pub(super) fn whisper_choice(
+    want: &Want,
+    slot: &ModelDescriptor,
+    served: Option<usize>,
+) -> Result<Option<usize>, EngineError> {
+    if !want.model.is_empty() || want.whisper.is_empty() || want.whisper == slot.engine_id {
+        return Ok(None);
+    }
+    served.map(Some).ok_or_else(|| {
+        EngineError::ModelNotServed(format!(
+            "Whisper model {:?} is not served by this engine (it serves {} and its installed \
+             models)",
+            want.whisper, slot.engine_id
+        ))
+    })
 }
 
 /// Whisper runs: refused when its weights cannot do the task.

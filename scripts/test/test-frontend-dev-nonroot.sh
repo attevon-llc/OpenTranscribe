@@ -29,7 +29,13 @@ trap cleanup EXIT
 
 nice -n 19 docker build -q --label "$L" -f "$ROOT/frontend/Dockerfile.dev" -t "$IMG" "$ROOT/frontend" >/dev/null
 for v in nm1 sk1 nm2 sk2; do docker volume create --label "$L" "ot-fn-$v" >/dev/null; done
-tar -C "$ROOT/frontend" --exclude=node_modules --exclude=.svelte-kit -cf - . | tar -C "$SRC" -xf -
+# Copy the source as git sees it (tracked, plus untracked files not ignored), never generated
+# output: another pipeline leg can be writing coverage/ or build/ in this checkout meanwhile,
+# and tar fails with "file changed as we read it". A tracked file deleted in the work tree is
+# skipped rather than handed to tar.
+git -C "$ROOT/frontend" ls-files -z --cached --others --exclude-standard |
+    while IFS= read -r -d '' f; do if [[ -e "$ROOT/frontend/$f" ]]; then printf '%s\0' "$f"; fi; done |
+    tar -C "$ROOT/frontend" --null -T - -cf - | tar -C "$SRC" -xf -
 
 # check NAME NODE_MODULES_VOLUME SVELTE_KIT_VOLUME: start the dev server, then report who runs it.
 check() {

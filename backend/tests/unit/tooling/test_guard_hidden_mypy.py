@@ -155,7 +155,7 @@ def test_warm_cache_catches_a_cross_module_change_and_drops_deleted_files(
     (root / "backend" / "user.py").write_text("from m import f\n\nx: int = f()  # type: ignore\n")
     subprocess.run(["git", "add", "-A"], cwd=root, check=True)
     assert guard.hidden_errors(root) == {}
-    assert (root / ".cache/ot-guards/hidden-mypy/mypy").is_dir()
+    assert len(list((root / ".cache/ot-guards/hidden-mypy").glob("mypy-*"))) == 1
     (root / "backend" / "m.py").write_text("def f() -> str:\n    return 'a'\n")
     subprocess.run(["git", "add", "-A"], cwd=root, check=True)
     assert guard.hidden_errors(root) == {"backend/user.py::assignment": 1}
@@ -181,3 +181,14 @@ def test_empty_reports_the_baselined_hidden_error_and_writes_nothing(
         captured.out + captured.err
     )
     assert (root / "b.txt").read_text() == line
+
+
+@pytest.mark.unit
+def test_each_interpreter_gets_its_own_cache(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _repo(tmp_path, HIDDEN)
+    for name in ("venv", "hook-env"):
+        monkeypatch.setattr(sys, "prefix", str(tmp_path / name))
+        assert guard.hidden_errors(root) == {"backend/m.py::assignment": 1}
+    assert len(list((root / ".cache/ot-guards/hidden-mypy").glob("mypy-*"))) == 2

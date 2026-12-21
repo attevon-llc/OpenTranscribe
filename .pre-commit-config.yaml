@@ -721,7 +721,8 @@ repos:
         stages: [pre-push]
       # mypy over the tooling packages under scripts/ (the guards, shared libraries and audit
       # tooling the `mypy` hook above never saw, since that one is `files: ^backend/`). Ratcheted
-      # because the packages were never type-checked; seconds, so commit stage.
+      # because the packages were never type-checked. A few seconds on a warm cache (one per
+      # interpreter under .cache/ot-guards/), about 80 s on a cold one; commit stage.
       - id: guard-scripts-mypy
         name: mypy over scripts/ tooling packages (baselined)
         entry: python scripts/guards/check_scripts_mypy.py

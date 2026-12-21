@@ -1,0 +1,2 @@
+# D-061: one offline recognition model resident; the derived 24 GB card pins only the Whisper slot, so the test is renamed for what it now asserts
+engine/crates/ot-engine-config/tests/profiles.rs::a_derived_24_gb_card_takes_the_arena_and_pins_parakeet_and_whisper	engine/crates/ot-engine-config/tests/profiles.rs::a_derived_24_gb_card_takes_the_arena_and_pins_only_the_whisper_slot

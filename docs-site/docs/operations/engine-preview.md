@@ -26,7 +26,7 @@ description: The v0.7.0 Rust engine that runs every stack, how it picks its GPU,
 
 ## The internal secret
 
-The engine refuses an HTTP call without `Authorization: Bearer <secret>`. The secret is a file, `./secrets/ot_engine_internal_secret` (32 random bytes as hex, mode 0600, created only when missing and never printed; `OT_ENGINE_SECRET_FILE` moves it). Every launcher (`opentr.sh`, `opentranscribe.sh`, `setup-opentranscribe.sh`, the offline installer, the Windows `run_opentranscribe.bat`) creates it before `docker compose up`, which fails if it is missing. Compose mounts it as a secret on the engine and on every caller; it is never an environment variable.
+The engine refuses an HTTP call without `Authorization: Bearer <secret>`. The secret is a file, `./secrets/ot_engine_internal_secret` (32 random bytes as hex, mode 0600, created only when missing and never printed; `OT_ENGINE_SECRET_FILE` moves it). Every launcher (`opentr.sh`, `opentranscribe.sh`, `setup-opentranscribe.sh`, the offline installer) creates it before `docker compose up`, which fails if it is missing. Compose mounts it as a secret on the engine and on every caller; it is never an environment variable.
 
 ## Models, offline
 
@@ -108,7 +108,7 @@ are optional downloads: `OT_ENGINE_OPTIONAL_SETS=whisper-small-native ./scripts/
 operator files keep working. The export under `native.dir` must be that model's: a directory of
 another model is refused at load. The numbers a class sets are derived, not measured: `/healthz`
 lists them under `classes.provisional` and the engine logs one WARN at start that names them
-(`gpu.class_sources`).
+(`gpu.class_sources`). Which recognition model stays loaded on the card: [Whisper models](../features/whisper-models.md#which-model-stays-loaded).
 
 The in-network MinIO is a private address, which the engine's URL fence refuses unless the
 deployment opts in. The overlay sets `OT_ENGINE__DECODE__ALLOW_PRIVATE_NETWORKS=true` and allows

@@ -31,7 +31,7 @@ Use `docker compose` (with space), not `docker-compose`. Compose V2 is required.
 **Installing Docker:**
 - **Linux**: [docs.docker.com/engine/install](https://docs.docker.com/engine/install/)
 - **macOS**: [Docker Desktop for Mac](https://docs.docker.com/desktop/install/mac-install/)
-- **Windows**: [Docker Desktop for Windows](https://docs.docker.com/desktop/install/windows-install/) with WSL2
+- **Windows**: [Docker Desktop for Windows](https://docs.docker.com/desktop/install/windows-install/) with WSL2; see [Install on Windows with WSL 2](./windows-wsl.md)
 
 ### System Requirements
 

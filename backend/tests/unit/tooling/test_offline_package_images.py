@@ -1,7 +1,6 @@
 """What the offline packagers save, and how a digest-pinned image comes back on a clean host (D-053).
 
-``scripts/lib/offline-common.sh`` is shared by ``build-offline-package.sh`` and
-``build-windows-installer.sh``. These tests source it against a fake ``docker`` that logs every call,
+``scripts/lib/offline-common.sh`` holds the image steps of ``build-offline-package.sh``. These tests source it against a fake ``docker`` that logs every call,
 so nothing is pulled, tagged or saved for real.
 
 * W1: the engine's ``image: ${OT_ENGINE_IMAGE:-opentranscribe-engine:dev}`` line was taken as an image
@@ -26,10 +25,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[4]
 COMMON = REPO_ROOT / "scripts" / "lib" / "offline-common.sh"
 BASE_COMPOSE = REPO_ROOT / "docker-compose.yml"
-PACKAGERS = (
-    REPO_ROOT / "scripts" / "build" / "build-offline-package.sh",
-    REPO_ROOT / "scripts" / "build" / "build-windows-installer.sh",
-)
+PACKAGERS = (REPO_ROOT / "scripts" / "build" / "build-offline-package.sh",)
 DIGEST = "sha256:" + "ab" * 32
 
 #: Logs every call; `image inspect` answers an id for any reference, `tag`/`save` succeed.
@@ -96,7 +92,7 @@ def test_every_literal_image_of_the_base_compose_file_is_packaged(tmp_path: Path
 
 @pytest.mark.unit
 @pytest.mark.parametrize("packager", PACKAGERS, ids=lambda p: p.name)
-def test_both_packagers_use_the_shared_extractor(packager: Path) -> None:
+def test_the_packager_uses_the_shared_extractor(packager: Path) -> None:
     body = packager.read_text()
     assert "offline_infrastructure_images docker-compose.yml" in body
     assert "extract_infrastructure_images" not in body, "a second extractor came back"
@@ -166,7 +162,7 @@ def test_the_packaged_compose_file_asks_for_what_the_package_loads(tmp_path: Pat
 
 @pytest.mark.unit
 @pytest.mark.parametrize("packager", PACKAGERS, ids=lambda p: p.name)
-def test_both_packagers_strip_digests_from_the_packaged_compose_file(packager: Path) -> None:
+def test_the_packager_strips_digests_from_the_packaged_compose_file(packager: Path) -> None:
     body = packager.read_text()
     copy = 'cp docker-compose.yml "${PACKAGE_DIR}/config/docker-compose.yml"\n'
     assert (

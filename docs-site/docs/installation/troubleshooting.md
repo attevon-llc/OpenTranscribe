@@ -146,6 +146,8 @@ echo "vm.max_map_count=262144" | sudo tee -a /etc/sysctl.conf
 sudo sysctl -p
 ```
 
+On Windows with Docker Desktop, see [If OpenSearch does not start](./windows-wsl.md#if-opensearch-does-not-start).
+
 ### Celery worker not processing tasks
 
 Symptoms: tasks queued but not processed, Flower shows no workers. Read `./opentranscribe.sh logs celery-worker`, run `./opentranscribe.sh restart`, and check Redis: `./opentranscribe.sh shell redis`, then `redis-cli -a <REDIS_PASSWORD from .env> ping` should return `PONG`.

@@ -14,10 +14,15 @@ database up to date), with these things to know first:
 3. **The engine needs its models provisioned**; files stay in processing until they are.
 4. **Some settings are gone** ([Removed settings](./upgrading-to-0-7-0-removed-settings.md)).
 5. **A GPU install needs NVIDIA driver 570 or newer**, and the database migrates from v457 (0.6.1) to this release's head in one step.
+6. **The native Windows installer is gone** ([below](#native-windows-installer-removed-breaking)).
 
 Everything else is in the [changelog](https://github.com/davidamacey/OpenTranscribe/blob/master/CHANGELOG.md).
 
 ## Do this first
+
+### Native Windows installer removed (breaking)
+
+Windows installs now go through [WSL 2](../installation/windows-wsl.md). **If you used the old installer, do not uninstall it yet:** its uninstaller, run from "Add or Remove Programs", deletes your data volumes and images without asking. [Back up first](../installation/windows-wsl.md#coming-from-the-old-windows-installer).
 
 ### Before you upgrade: back up the database and OpenSearch
 

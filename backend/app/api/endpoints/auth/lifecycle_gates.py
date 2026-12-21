@@ -280,7 +280,8 @@ def _enforce_approval(user: User, request: Request | None, db: Session) -> None:
         request,
         error_code=code.upper(),
         details={
-            "approval_status": str(getattr(user, "approval_status", "")),
+            # Read directly: _approval_refusal refuses only an account whose status is present.
+            "approval_status": str(user.approval_status),
             "path": _route_path(request),
         },
     )

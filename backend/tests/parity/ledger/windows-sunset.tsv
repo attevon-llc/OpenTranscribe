@@ -1,0 +1,15 @@
+# windows-sunset: the native Windows installer and its package builder were removed in 0.7.0
+backend/tests/unit/tooling/test_windows_installer_license.py::test_every_file_these_assertions_read_actually_exists	native Windows installer removed in 0.7.0
+backend/tests/unit/tooling/test_windows_installer_license.py::test_root_license_is_the_real_agpl_text	native Windows installer removed in 0.7.0
+backend/tests/unit/tooling/test_windows_installer_license.py::test_installer_iss_points_the_license_pane_at_license_txt	native Windows installer removed in 0.7.0
+backend/tests/unit/tooling/test_windows_installer_license.py::test_build_script_copies_the_real_license_into_the_license_file_target	native Windows installer removed in 0.7.0
+backend/tests/unit/tooling/test_windows_installer_license.py::test_build_script_synthesizes_no_license_fallback	native Windows installer removed in 0.7.0
+backend/tests/unit/tooling/test_windows_installer_license.py::test_build_script_copies_the_root_notice_as_the_attribution_file	native Windows installer removed in 0.7.0
+backend/tests/unit/tooling/test_windows_installer_license.py::test_build_script_copies_no_file_that_does_not_exist	native Windows installer removed in 0.7.0
+backend/tests/unit/tooling/test_windows_installer_license.py::test_notice_txt_is_added_to_the_files_section_so_it_survives_into_the_install_dir	native Windows installer removed in 0.7.0
+backend/tests/unit/tooling/test_windows_installer_license.py::test_the_notice_does_not_present_itself_as_the_license	native Windows installer removed in 0.7.0
+backend/tests/unit/tooling/test_windows_installer_license.py::test_after_install_describes_the_notice_file_it_actually_ships	native Windows installer removed in 0.7.0
+backend/tests/unit/tooling/test_windows_installer_license.py::test_no_stale_repository_url_in_license_facing_text	native Windows installer removed in 0.7.0
+backend/tests/unit/tooling/test_launchers_engine_secret_and_no_sidecar.py::test_windows_launcher_creates_the_secret_before_compose_up	native Windows installer removed in 0.7.0
+backend/tests/unit/tooling/test_offline_package_images.py::test_both_packagers_use_the_shared_extractor	backend/tests/unit/tooling/test_offline_package_images.py::test_the_packager_uses_the_shared_extractor
+backend/tests/unit/tooling/test_offline_package_images.py::test_both_packagers_strip_digests_from_the_packaged_compose_file	backend/tests/unit/tooling/test_offline_package_images.py::test_the_packager_strips_digests_from_the_packaged_compose_file

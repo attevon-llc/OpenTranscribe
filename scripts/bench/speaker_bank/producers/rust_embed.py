@@ -17,6 +17,12 @@ serves the audio. ``Embed`` reads a stored object, so the coordinator first puts
 ``--embed-key-template`` in ``--embed-bucket`` (the bank never writes to the store). The reply's
 fingerprint must equal the key's revision or the run stops: a vector from another model is never
 stored under this key.
+
+The engine's device (``cpu`` for the lite image, ``cuda``) and embedding math (``fp32``, ``tf32``)
+are part of the key, as every other producer's ``execution`` and ``math`` are: the lite-parity
+study (``scripts/bench/lite_parity/``) compares the two devices over the same segmentation, which
+must be two keys. The reply's ``math`` and the engine's card (``AdminService.Capacity``) must match
+what the key declares, or nothing is stored.
 """
 
 from __future__ import annotations
@@ -43,6 +49,10 @@ MODELS_ENV = 'OT_BANK_EMBED_MODELS_DIR'
 #: ``(bucket, key, items) -> (results, fingerprint)``; the default is the app's ``embed_items``.
 EmbedFn = Callable[[str, str, Sequence[Any]], tuple[Sequence[Any], Any]]
 SelectFn = Callable[[Sequence[tuple[str, float, float]]], dict[str, list[tuple[float, float]]]]
+#: ``() -> 'cpu' | 'cuda'``: the device the engine embeds on; the default asks the app's client.
+DeviceFn = Callable[[], str]
+DEVICES = ('cpu', 'cuda')
+MATHS = ('fp32', 'tf32')
 
 
 def _app_embed(bucket: str, key: str, items: Sequence[Any]) -> tuple[Sequence[Any], Any]:
@@ -53,6 +63,12 @@ def _app_embed(bucket: str, key: str, items: Sequence[Any]) -> tuple[Sequence[An
         bucket=bucket, key=key, audio_stream_index=None, items=request,
         priority=Priority.BACKFILL, job_id=f'speaker-bank:{key}', deadline_s=900.0,
     )  # fmt: skip # hand-wrapped call kept readable
+
+
+def _app_device() -> str:
+    from app.engine_client.client import get_client
+
+    return 'cuda' if get_client().capacity_reply().HasField('gpu') else 'cpu'
 
 
 def _app_select(
@@ -111,19 +127,28 @@ class RustEmbedProducer:
         models_dir: Path | None,
         model_revision: str,
         bucket: str,
+        device: str,
+        math: str,
         key_template: str = 'speaker-bank/{dataset}/{recording_id}.wav',
         embed: EmbedFn | None = None,
         select: SelectFn | None = None,
+        device_probe: DeviceFn | None = None,
     ) -> None:
-        """Store the layout, segmentation choice, model location and revision, and the embed callable."""
+        """Store the layout, segmentation, model, the engine's device and math, and the callables."""
+        if device not in DEVICES or math not in MATHS:
+            raise BankError(f'device must be one of {DEVICES} and math one of {MATHS}')
         self.layout = layout
         self.segmentation = segmentation
         self.models_dir = models_dir
         self.model_revision = model_revision
         self.bucket = bucket
+        self.device = device
+        self.math = math
         self.key_template = key_template
         self._embed = embed or _app_embed
         self._select = select or _app_select
+        self._device_probe = device_probe or _app_device
+        self._device_checked = False
         self._check_segmentation(segmentation)
 
     def _check_segmentation(self, segmentation: str) -> None:
@@ -155,7 +180,9 @@ class RustEmbedProducer:
                 self.model_revision, self._weights(),
             ),
             'segmentation': self._segmentation_identity(),
-            'policy': make_policy('speaker_embed', normalisation='l2', math='fp32', execution='engine'),
+            'policy': make_policy(
+                'speaker_embed', normalisation='l2', math=self.math, execution=self.device
+            ),
         }  # fmt: skip # hand-aligned literal layout
         return dict(key_document(
             identity, stages_available=['vectors', 'quality', 'windows_used'],
@@ -186,7 +213,14 @@ class RustEmbedProducer:
         return [(spk, a, b) for a, b, spk in turns], map_speakers(turns, labels)
 
     def embed_checked(self, recording: Recording, items: Sequence[Any]) -> Sequence[Any]:
-        """The engine's results for ``items``; a reply from another model stores nothing."""
+        """The engine's results for ``items``; a reply from another model, math or device stores nothing."""
+        if not self._device_checked:
+            found = self._device_probe()
+            if found != self.device:
+                raise BankError(
+                    f'the engine embeds on {found!r}, this key is {self.device!r}: nothing is stored'
+                )
+            self._device_checked = True
         key = self.key_template.format(
             dataset=recording.dataset, recording_id=recording.recording_id
         )
@@ -195,6 +229,11 @@ class RustEmbedProducer:
             raise BankError(
                 f'{recording.key}: the engine embedded with {fingerprint.model_revision!r}, '
                 f'this key is {self.model_revision!r}: nothing is stored'
+            )
+        if fingerprint.math != self.math:
+            raise BankError(
+                f'{recording.key}: the engine embedded in {fingerprint.math!r}, '
+                f'this key is {self.math!r}: nothing is stored'
             )
         return results
 

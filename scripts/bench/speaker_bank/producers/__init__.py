@@ -34,8 +34,8 @@ def build_producer(name: str, args: argparse.Namespace, layout: Layout) -> Produ
         models = args.embed_models_dir or (
             Path(os.environ[MODELS_ENV]) if MODELS_ENV in os.environ else None
         )
-        if not (args.embed_bucket and args.embed_revision):
-            raise BankError('rust-embed needs --embed-bucket and --embed-revision')
+        if not (args.embed_bucket and args.embed_revision and args.embed_math):
+            raise BankError('rust-embed needs --embed-bucket, --embed-revision and --embed-math')
         if args.segmentation.startswith('vendor-sim:'):
             from speaker_bank.producers.vendor_embed import build
 
@@ -46,6 +46,8 @@ def build_producer(name: str, args: argparse.Namespace, layout: Layout) -> Produ
                 models_dir=models,
                 model_revision=args.embed_revision,
                 bucket=args.embed_bucket,
+                device=args.device,
+                math=args.embed_math,
                 key_template=args.embed_key_template,
             )
         return RustEmbedProducer(
@@ -54,6 +56,8 @@ def build_producer(name: str, args: argparse.Namespace, layout: Layout) -> Produ
             models_dir=models,
             model_revision=args.embed_revision,
             bucket=args.embed_bucket,
+            device=args.device,
+            math=args.embed_math,
             key_template=args.embed_key_template,
         )
     raise BankError(

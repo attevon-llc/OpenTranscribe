@@ -75,9 +75,7 @@ If successful, you should see the same `nvidia-smi` output as before.
 
 ## Windows (WSL2) Installation
 
-On Windows, install and run OpenTranscribe inside a WSL 2 Linux distribution (Ubuntu, for example): open its terminal and run the one-line installer there. `setup-opentranscribe.sh` stops with a "use WSL 2" message under Git Bash, MSYS2 and Cygwin. A CPU-only machine needs nothing more; for an NVIDIA GPU, continue below.
-
-Follow NVIDIA's [CUDA on WSL guide](https://docs.nvidia.com/cuda/wsl-user-guide/). In short: install the NVIDIA driver on the **Windows host** (never inside WSL2), install Docker Desktop with the WSL2 backend and GPU support enabled, and check that `nvidia-smi` works inside the WSL2 distribution.
+On Windows, install and run OpenTranscribe inside a WSL 2 Linux distribution: follow [Install on Windows with WSL 2](./windows-wsl.md), which covers the [NVIDIA GPU](./windows-wsl.md#use-an-nvidia-gpu) too. `setup-opentranscribe.sh` stops with a "use WSL 2" message under Git Bash, MSYS2 and Cygwin.
 
 ## OpenTranscribe GPU Configuration
 

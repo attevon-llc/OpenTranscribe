@@ -192,7 +192,7 @@ require_wsl_on_windows() {
             {
                 echo -e "${RED}❌ On Windows, use WSL 2: run this installer inside a WSL 2 Linux terminal (Ubuntu, for example),${NC}"
                 echo -e "${RED}   not in Git Bash, MSYS2 or Cygwin. Nothing was changed.${NC}"
-                echo "   https://docs.opentranscribe.app/docs/installation/gpu-setup#windows-wsl2-installation"
+                echo "   https://docs.opentranscribe.app/docs/installation/windows-wsl"
             } >&2
             exit 1
             ;;

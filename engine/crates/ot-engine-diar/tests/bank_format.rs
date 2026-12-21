@@ -17,7 +17,7 @@ use std::path::PathBuf;
 
 use ot_engine_diar::bank::{
     BankError, BankFile, Tensor, TensorData, canonical_json, chunk_policy_v1, key_id, parse_jsonl,
-    rows_jsonl, sha256_hex, validate_rows, write_new,
+    rows_jsonl, sha256_hex, speaker_embed_policy_v1, validate_rows, write_new,
 };
 use serde_json::{Value, json};
 
@@ -157,6 +157,21 @@ fn the_released_chunk_policy_matches_the_python_pin() {
     assert_eq!(
         digest,
         "5c9dcc225bfc665028125734b4077a34676e5168dd2e5572fe65acf17573ebf3"
+    );
+}
+
+/// The same for `PINNED_POLICY_DIGESTS[1]["speaker_embed"]`: the `rust-embed` keys the example
+/// `diar_bank embed` writes are the keys the Python producer writes.
+#[test]
+fn the_released_speaker_embed_policy_matches_the_python_pin() {
+    let digest = sha256_hex(
+        canonical_json(&speaker_embed_policy_v1())
+            .unwrap()
+            .as_bytes(),
+    );
+    assert_eq!(
+        digest,
+        "fd7a2378e44f61220e8f02743ef238cab0406d81494842ec0a9d8dd7e1e0f7a7"
     );
 }
 

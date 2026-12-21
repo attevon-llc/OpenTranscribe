@@ -13,10 +13,13 @@
 //! - the device PCM arena (`gpu.pcm_arena_mb`, the base profile's 512) is taken where the budget
 //!   holds the pinned speakrs lease, headroom, the arena and the lazy Whisper's smallest lane; a
 //!   smaller card keeps 0 (its windows are featurised on the host);
-//! - Parakeet v3, the Whisper slot and the live streaming model (`live.streaming.weights_mb`) are
-//!   pinned (loaded at start, never evicted for room) on a 24 GB class card (`PINNED_FROM_MB` and
-//!   up) whose budget holds every pinned lease, headroom, the arena and the live diarizer's copy;
-//!   a smaller card keeps them lazy;
+//! - the Whisper slot and the live streaming model (`live.streaming.weights_mb`) are pinned
+//!   (loaded at start, never evicted for room) on a 24 GB class card (`PINNED_FROM_MB` and up)
+//!   whose budget holds every pinned lease, headroom, the arena, the live diarizer's copy and the
+//!   lazy Parakeet v3 once it loads; a smaller card keeps them lazy. Parakeet v3 is lazy on every
+//!   card (owner ruling D-061: one offline recognition model resident). The Whisper slot is the
+//!   one pinned because every job reads it: it identifies the language before a Parakeet route,
+//!   translates, and transcribes the languages Parakeet lacks;
 //! - the live diarizer's own copy of the speakrs models (`live.diar.workspace_mb`) is kept only
 //!   where its lease fits beside the pinned leases and the lazy Whisper; on a smaller card it is
 //!   off (0: live ticks share the batch copy), or no recognition job could ever load Whisper.
@@ -45,8 +48,8 @@ const BASE_DECODERS: u64 = 3;
 
 const PREFIX: &str = "derived-";
 
-/// NVML total MiB from which Parakeet v3 and the Whisper slot are pinned: a 24 GB class card
-/// (nominally 22,888 MiB; the L4 reports 23,034 and the A10G 22,731). Provisional, awaiting a
+/// NVML total MiB from which the Whisper slot and the streaming model are pinned: a 24 GB class
+/// card (nominally 22,888 MiB; the L4 reports 23,034 and the A10G 22,731). Provisional, awaiting a
 /// measurement of what pinning buys on such a card (review plan R6).
 const PINNED_FROM_MB: u64 = 22_000;
 
@@ -187,22 +190,12 @@ impl DerivedProfile {
             sources.insert(path.join("."), "provisional".into());
         }
         if place.pinned {
-            for model in ["parakeet-tdt-0_6b-v3", "whisper-large-v3-turbo"] {
-                on(
-                    ["models", model, "residency"],
-                    "pinned".into(),
-                    &mut sources,
-                    &mut out,
-                );
-            }
-        }
-        if place.pinned {
-            on(
+            for path in [
+                ["models", "whisper-large-v3-turbo", "residency"],
                 ["live", "streaming", "residency"],
-                "pinned".into(),
-                &mut sources,
-                &mut out,
-            );
+            ] {
+                on(path, "pinned".into(), &mut sources, &mut out);
+            }
         }
         if let Some(lease) = place.whisper {
             for (key, value) in [
@@ -245,7 +238,8 @@ impl DerivedProfile {
 }
 
 /// What the card's budget holds of the optional leases, in the order the budget check sums them:
-/// the PCM arena, the pinned Parakeet v3 and Whisper, and the live diarizer's copy of speakrs.
+/// the PCM arena, the pinned Whisper and streaming model (placed with room for the lazy Parakeet
+/// v3 beside them, so a Parakeet route can always load), and the live diarizer's copy of speakrs.
 struct Placement {
     arena_mb: u64,
     pinned: bool,
@@ -305,6 +299,7 @@ impl Placement {
         };
         let (whisper_full, whisper_smallest) = figures(arena_mb > 0);
         let streaming = mb(defaults, "live.streaming.weights_mb");
+        // Parakeet stays lazy, but a pinned set that left it no room would never let it load.
         let pinned = card.total_mb >= PINNED_FROM_MB
             && fixed + arena_mb + live + parakeet + whisper_full + streaming <= budget;
         let live_copy = pinned || fixed + arena_mb + live + whisper_smallest <= budget;

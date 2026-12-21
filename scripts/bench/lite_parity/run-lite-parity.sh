@@ -177,7 +177,8 @@ score() {
 score L-1 lite.device. yes compare --a "$a2_key" --b "$b_key" --pair label
 score L-2 lite.pair. yes compare --a "$a_key" --b "$b_key" --pair label
 score L-4 lite.decisions. yes decisions --paths "$a_key" "$b_key"
-score L-control lite.control. no separation --paths "$a_key"
+# The control: A against itself (compare skips a speaker's own pair; separation writes only the margin).
+score L-control lite.control. no compare --a "$a_key" --b "$a_key" --pair label
 score S-4 sx3.s4. no compare --a "$a_key" --b "$a2_key" --pair label
 for r in "${recipe_list[@]}"; do
     c_key="$(find_key --producer rust-embed --execution cpu --segmentation "vendor-sim:$(slug "$r")")"

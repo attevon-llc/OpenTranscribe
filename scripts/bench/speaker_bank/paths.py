@@ -215,21 +215,46 @@ def load_path(layout: Layout, spec: str, recordings: list[Recording]) -> VoicePa
     )
 
 
+def _model_id(model: dict[str, Any]) -> tuple[str, str, str | None]:
+    """``(family, revision, recipe)`` of a key's embedding model.
+
+    The engine names its model ``repository@revision+recipe`` (``Provenance.diarization_model``,
+    ``engine/crates/ot-engine-diar/src/recipe.rs``); a key that stores that string as its revision
+    takes its family and recipe from it. Other keys name the family in ``repository`` and record
+    no recipe.
+    """
+    family = model['repository'].removesuffix('/embedding')
+    revision = model['revision']
+    if '@' in revision:
+        family, _, revision = revision.rpartition('@')
+    base, _, recipe = revision.partition('+')
+    return family, base, recipe or None
+
+
 def check_same_space(a: VoicePath, b: VoicePath) -> str:
     """Refuse two paths whose model fingerprint differs; return a note on accepted differences.
 
     The fingerprint is the model family (the community-1 repository, without its component
-    suffix) and the snapshot revision. The v0.7.0 sidecar serves an ONNX export of that
-    snapshot (``sidecar-export``); the bank measured it against the reference model, so it is
-    accepted, with a note, beside a real revision.
+    suffix), the snapshot revision and, where recorded, the engine's voiceprint recipe. The v0.7.0
+    sidecar serves an ONNX export of that snapshot (``sidecar-export``); the bank measured it
+    against the reference model, so it is accepted, with a note, beside a real revision. A
+    ``rust-speakrs`` key written before ``diar_bank export`` recorded the recipe is accepted beside
+    one that names it, with a note: its loader refuses any speakrs that does not compute the
+    current recipe (``recipe.rs`` ``check_recipe``).
     """
-    fam_a, fam_b = (p.model['repository'].removesuffix('/embedding') for p in (a, b))
+    (fam_a, rev_a, rec_a), (fam_b, rev_b, rec_b) = _model_id(a.model), _model_id(b.model)
     if fam_a != fam_b:
         raise BankError(f'fingerprint: {a.name} embeds with {fam_a}, {b.name} with {fam_b}')
-    # the engine's reply names the revision as ``repository@revision``
-    rev_a, rev_b = (p.model['revision'].rpartition('@')[2] for p in (a, b))
+    if rec_a and rec_b and rec_a != rec_b:
+        raise BankError(f'fingerprint: recipe {rec_a} ({a.name}) differs from {rec_b} ({b.name})')
+    unnamed = [p for p, r in ((a, rec_a), (b, rec_b)) if r is None]
+    note = ''
+    if len(unnamed) == 1 and (rec_a or rec_b):
+        if unnamed[0].producer != 'rust-speakrs':
+            raise BankError(f'fingerprint: {unnamed[0].name} records no voiceprint recipe')
+        note = f'{unnamed[0].name} records no recipe; its loader enforces {rec_a or rec_b}'
     if rev_a == rev_b:
-        return ''
+        return note
     if SIDECAR_REVISION in (rev_a, rev_b):
         return f'{SIDECAR_REVISION} ONNX export against revision {rev_a if rev_b == SIDECAR_REVISION else rev_b}'
     raise BankError(f'fingerprint: revision {rev_a} ({a.name}) differs from {rev_b} ({b.name})')

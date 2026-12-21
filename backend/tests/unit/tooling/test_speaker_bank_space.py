@@ -514,3 +514,32 @@ def test_the_gate_passes_a_matching_space_and_fails_a_pooling_that_differs(tmp_p
     assert _gate(tmp_path, "sx3.s5.", sep_margin=-0.01) == 1
     assert _gate(tmp_path, "sx3.s6.", decision_mismatches=0, max_abs_delta_cosine=0.01) == 0
     assert _gate(tmp_path, "sx3.s6.", decision_mismatches=1, max_abs_delta_cosine=0.01) == 1
+
+
+def test_an_engine_identity_matches_the_diarizer_key_of_the_same_model(bank):
+    """``rust-embed`` names the engine's ``repo@rev+recipe``; ``rust-speakrs`` names repo and rev.
+
+    The two are one model and one recipe (the lite-parity legs compare them); another recipe,
+    another revision, or a non-engine key without a recipe is refused.
+    """
+    rng = np.random.default_rng(5)
+    rows = {"R1": [("S0", "ami:P0", 60.0, 0.9, _unit(rng)[0])]}
+    rec = [_recording("R1")]
+    engine = "avencera/speakrs-models@r1+real-frame-cmn"
+
+    def path(producer, repository, revision):
+        ident = _identity(producer, "speaker", repository=repository, revision=revision)
+        return load_path(bank.layout, bank.speaker_key(ident, rows), rec)
+
+    diarizer = path("rust-speakrs", "avencera/speakrs-models", "r1")
+    embed = path("rust-embed", f"{_REPO}/embedding", engine)
+    assert "records no recipe" in check_same_space(diarizer, embed)
+    assert check_same_space(embed, path("rust-embed", f"{_REPO}/embedding", engine)) == ""
+    with pytest.raises(BankError, match="recipe"):
+        check_same_space(embed, path("rust-embed", f"{_REPO}/embedding", engine + "2"))
+    with pytest.raises(BankError, match="revision"):
+        check_same_space(
+            embed, path("rust-embed", f"{_REPO}/embedding", engine.replace("r1", "r2"))
+        )
+    with pytest.raises(BankError, match="records no voiceprint recipe"):
+        check_same_space(embed, path("v070-native", "avencera/speakrs-models", "r1"))

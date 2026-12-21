@@ -667,7 +667,7 @@
     "lite.control.diff_max": {
       "metric": "sep_diff_max", "family": "voiceprint", "direction": "lower_is_better",
       "bound": 0.7499,
-      "why": "Lite parity control, fixed 2026-12-20 before any run: the same different-participant bar inside the GPU space alone (leg A against itself, space.py separation). If the control fails, two participants of the corpus already meet the auto-accept band on a full install, and a lite.pair.diff_max failure on the same pair is recorded as inconclusive, not as a lite defect"
+      "why": "Lite parity control, fixed 2026-12-20 before any run: the same different-participant bar inside the GPU space alone (leg A against itself, space.py compare, whose separation skips a speaker's own pair). If the control fails, two participants of the corpus already meet the auto-accept band on a full install, and a lite.pair.diff_max failure on the same pair is recorded as inconclusive, not as a lite defect"
     },
     "lite.decisions.mismatches": {
       "metric": "decision_mismatches", "family": "voiceprint", "direction": "lower_is_better",

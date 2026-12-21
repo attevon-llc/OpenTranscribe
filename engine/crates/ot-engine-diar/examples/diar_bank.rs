@@ -193,6 +193,14 @@ fn identity(dir: &Path, mode: Mode, math: Math, step_s: f64) -> Result<Value, Bo
     };
     let mut seg = model("speakrs-segmentation-and-plda", segmentation);
     seg["kind"] = json!("model");
+    // The embeddings follow the engine's voiceprint recipe too (`load` refuses a speakrs without
+    // it), so the key names it as the engine's provenance does: `space.py` matches the two forms.
+    let mut emb = model("wespeaker-voxceleb-resnet34-onnx", embedding);
+    emb["revision"] = json!(format!(
+        "{}+{}",
+        speakrs::models::MODEL_REVISION,
+        ot_engine_diar::recipe::VOICEPRINT_RECIPE
+    ));
     let mut policy = chunk_policy_v1();
     policy["normalisation"] = json!("none");
     policy["math"] = json!(math.as_str());
@@ -201,7 +209,7 @@ fn identity(dir: &Path, mode: Mode, math: Math, step_s: f64) -> Result<Value, Bo
     Ok(json!({
         "producer": "rust-speakrs",
         "kind": "chunk",
-        "embedding_model": model("wespeaker-voxceleb-resnet34-onnx", embedding),
+        "embedding_model": emb,
         "segmentation": seg,
         "policy": policy,
     }))

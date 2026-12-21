@@ -43,6 +43,11 @@ def _requeue_or_fail(delivery: UnackedDelivery, client: Any, connection: Any) ->
         broker_orphans.discard_delivery(client, delivery.tag)
         transcription_retry.park_quarantined_run(run_id)
         return "parked"
+    if status == "trashed":
+        # The file is in the trash: never redelivered into it. The run is left as it is, and
+        # the health check recovers it as lost once the file is restored.
+        broker_orphans.discard_delivery(client, delivery.tag)
+        return "trashed"
     allowed, count = transcription_retry.allow_infra_requeue(delivery.file_uuid or run_id)
     if not allowed:
         broker_orphans.discard_delivery(client, delivery.tag)
@@ -132,6 +137,7 @@ def reclaim_orphaned_deliveries(
         "requeued": 0,
         "discarded": 0,
         "parked": 0,
+        "trashed": 0,
         "exhausted": 0,
         "skipped": 0,
         "lost_runs": 0,

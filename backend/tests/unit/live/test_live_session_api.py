@@ -706,6 +706,60 @@ def test_a_held_file_is_not_recovered(
     assert row.state == state
 
 
+@pytest.mark.parametrize("state", ["open", "ended"])
+def test_a_file_taken_down_while_its_backup_uploads_is_tagged_and_not_transcribed(
+    client, auth_headers, db_session, engine, backup, monkeypatch, state
+) -> None:
+    """D-046: the backup lands after the takedown tagged the file's objects, so it is settled
+    against the takedown and the batch pass waits for the release."""
+    from types import SimpleNamespace
+
+    from app.core.enums import FileStatus
+    from app.services.takedown import held_content
+
+    settled: list[str | None] = []
+
+    def _settle(snapshot: held_content.MediaSnapshot, read: object) -> SimpleNamespace:
+        settled.append(snapshot.storage_path)
+        return SimpleNamespace(complete=True)
+
+    monkeypatch.setattr(held_content, "settle_file", _settle)
+    created, row = _open_with_text(client, auth_headers, db_session, engine, state=state)
+
+    def taken_down_meanwhile() -> None:
+        media = db_session.get(MediaFile, row.media_file_id)
+        media.pre_quarantine_status = FileStatus(media.status).value
+        media.status = FileStatus.QUARANTINED
+        media.is_quarantined = True
+        db_session.flush()
+
+    backup.on_store = taken_down_meanwhile
+
+    response = _recover(client, auth_headers, created["session_uuid"])
+
+    assert response.status_code == 200, response.text
+    media = db_session.get(MediaFile, row.media_file_id)
+    db_session.refresh(media)
+    assert backup.dispatched == []
+    assert settled == [backup.stored[0]]
+    assert (media.status, media.pre_quarantine_status) == (FileStatus.QUARANTINED, "pending")
+
+
+def test_a_file_under_takedown_is_not_recovered(
+    client, auth_headers, db_session, engine, backup
+) -> None:
+    created, row = _open_with_text(client, auth_headers, db_session, engine, state="ended")
+    media = db_session.get(MediaFile, row.media_file_id)
+    media.is_quarantined = True
+    db_session.flush()
+
+    response = _recover(client, auth_headers, created["session_uuid"])
+
+    assert response.status_code == 409, response.text
+    assert response.json()["detail"]["error"] == "file_under_takedown"
+    assert backup.stored == [] and backup.dispatched == []
+
+
 # --- an incomplete engine recording may be replaced by the backup (owner decision O-4) ------
 # Pending wave run: these need Postgres (``scripts/test/run-backend-tests.sh --throwaway-db``).
 

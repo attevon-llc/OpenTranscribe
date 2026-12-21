@@ -2225,6 +2225,7 @@
   "trash.restoreFailed": "파일을 복원하지 못했습니다.",
   "trash.notRestorable": "이 파일의 휴지통 보관 기간이 끝나 삭제 중입니다.",
   "trash.takedownRefused": "게시 중단 검토 중인 파일은 중단이 해제될 때까지 보관됩니다.",
+  "files.takedownRefused": "이 파일은 게시 중단 상태입니다. 중단이 해제될 때까지 처리, 복구 또는 교체할 수 없습니다.",
   "trash.deleteForeverTitle": "영구 삭제하시겠습니까?",
   "trash.deleteForeverMessage": "'{{name}}'과(와) 해당 전사본, 요약, 화자 데이터가 영구적으로 삭제됩니다. 이 작업은 되돌릴 수 없습니다.",
   "trash.purgeQueued": "파일을 영구적으로 삭제하는 중입니다.",

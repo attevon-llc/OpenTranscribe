@@ -51,6 +51,7 @@ from app.db.session_utils import end_read_transaction
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
 from app.models.task import Task
+from app.services.files.file_availability import is_unavailable
 from app.services.files.file_route_queries import get_file_by_id
 from app.services.files.file_status import update_media_file_status
 from app.services.jobs.task_status import settle_task_row
@@ -385,6 +386,9 @@ def recover_overrun_run(db: Session, task: Task) -> RunOutcome | None:
         return None
     if is_under_takedown(media_file):
         return _park_quarantined(db, media_file, str(task.id))
+    if is_unavailable(media_file):
+        # In the trash: left as it is; the next pass after the restore stops it.
+        return None
     return _finish(
         db,
         media_file,
@@ -418,11 +422,12 @@ def _cancel_requested(media_file: MediaFile | None, run_id: str) -> bool:
 
 
 def run_status(run_id: str) -> str:
-    """Classify a run as current, finished, cancelled, parked or unknown.
+    """Classify a run as current, finished, cancelled, parked, trashed or unknown.
 
     ``"current"``, ``"finished"`` (terminal, or replaced by a newer run), ``"cancelled"`` (its file
     is being cancelled), ``"parked"`` (its file is under takedown: :func:`park_quarantined_run`,
-    never requeued, D-046) or ``"unknown"``.
+    never requeued, D-046), ``"trashed"`` (its file is in the trash: never requeued, the run is
+    left for the lost-run recovery after a restore) or ``"unknown"``.
 
     ``unknown`` covers a missing Task row and an unreadable database alike: the broker reaper
     leaves such a message alone rather than act on a guess. ``cancelled`` must never be run
@@ -448,6 +453,8 @@ def run_status(run_id: str) -> str:
                 return "finished"
             if is_under_takedown(media_file):
                 return "parked"
+            if media_file is not None and is_unavailable(media_file):
+                return "trashed"
             return "current"
     except SQLAlchemyError as e:  # see docstring
         logger.warning("Could not read the state of run %s: %s", run_id, e, exc_info=True)
@@ -467,9 +474,10 @@ def allow_infra_requeue(file_uuid: str) -> tuple[bool, int]:
 
 
 def park_quarantined_run(task_id: str) -> RunOutcome | None:
-    """Park a run of a file under takedown whose message a dead worker left (the broker reaper).
+    """Park a run of a file under takedown, its run left by a dead worker or not started yet.
 
-    None when the run or its file is unknown, or the file is no longer quarantined.
+    Called by the broker reaper and by a stage that starts after the takedown landed
+    (``run_ownership.superseded_result``). None when the run or its file is unknown, or the file is not quarantined.
     """
     with session_scope() as db:
         task = find_task(db, task_id)
@@ -574,6 +582,10 @@ def recover_lost_run(db: Session, task: Task) -> RunOutcome | None:
     discard_run_deliveries(str(task.id))
     if is_under_takedown(media_file):
         return _park_quarantined(db, media_file, str(task.id))
+    if is_unavailable(media_file):
+        # In the trash (the trash-time cancel is best effort): not re-dispatched. The run stays
+        # as it is, and the first pass after the restore recovers it as lost.
+        return None
     allowed, count = allow_infra_requeue(str(media_file.uuid))
     if not allowed:
         logger.error(

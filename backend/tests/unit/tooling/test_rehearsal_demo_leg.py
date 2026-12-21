@@ -78,7 +78,7 @@ def _drive(
     (install / ".env").write_text(env_text)
     verdict = tmp_path / "verdict"
     script = f"""
-    set -u
+    set -euo pipefail
     as_fail=0
     as_record() {{ echo "REC $1 $2"; [[ $1 == FAIL ]] && as_fail=$((as_fail+1)); return 0; }}
     gr_log() {{ :; }}
@@ -86,7 +86,10 @@ def _drive(
     st_target() {{ return 0; }}
     st_require() {{ echo "REQ $*"; return 0; }}
     TEST_PROJECT_NAME=p TEST_FRONTEND_PORT=1 DEMO_LEG_VERDICT_FILE={verdict}
-    demo_leg_run {install}
+    # One more function level, as in the scenario (demo_leg_phase calls demo_leg_run): a RETURN
+    # trap left behind by the inner function fires again when the outer one returns.
+    phase_body() {{ demo_leg_run {install}; }}
+    phase_body
     """
     out = subprocess.run(
         ["bash", "-c", script],

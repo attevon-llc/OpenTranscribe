@@ -385,6 +385,8 @@ export const API_ERROR_CODE_KEYS: Record<string, string> = {
   // PUT /llm-settings/config/{uuid} and POST /llm-settings/set-active (connection Disable/Enable).
   llm_connection_disabled: 'llm.connections.error.disabled',
   llm_default_connection_cannot_be_disabled: 'llm.connections.error.defaultCannotBeDisabled',
+  // Reprocess, retry, recover or an upload onto a file under takedown (409, `detail.error`).
+  file_under_takedown: 'files.takedownRefused',
 };
 
 /** `recording_quality` user setting: the stored code, shown with its sample rate and bitrate. */

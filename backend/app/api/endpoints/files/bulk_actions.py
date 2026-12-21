@@ -33,6 +33,7 @@ from app.api.endpoints.files.bulk_action_handlers import _handle_recover_action
 from app.api.endpoints.files.bulk_action_handlers import _handle_summarize_action
 from app.api.endpoints.files.bulk_action_handlers import _redact_if_enabled
 from app.api.endpoints.files.bulk_action_handlers import bulk_hold_refusal
+from app.api.endpoints.files.bulk_action_handlers import bulk_takedown_refusal
 from app.api.endpoints.files.bulk_rework_actions import _handle_reprocess_action
 from app.api.endpoints.files.bulk_rework_actions import _handle_retry_action
 from app.api.endpoints.files.bulk_trash_actions import TRASH_BULK_ACTIONS
@@ -166,6 +167,10 @@ def _process_single_file_action(
         return held
 
     if action in PROCESSING_BULK_ACTIONS:
+        # A file under takedown is not processed (D-046): this file's row, the batch carries on.
+        taken_down = bulk_takedown_refusal(file_uuid, db_file)
+        if taken_down is not None:
+            return taken_down
         # The legal processing gate, per file, for the file OWNER. A refusal is this file's
         # result (its code in ``error``); the rest of the batch carries on.
         refusal = check_processing_allowed_for_file(db, db_file)

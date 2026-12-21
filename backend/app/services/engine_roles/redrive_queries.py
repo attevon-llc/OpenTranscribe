@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.models.media import MediaFile
 from app.models.task import Task
-from app.services.takedown.takedown_processing_hold import under_takedown_pred
+from app.services.files.file_availability import file_is_available
 from app.utils.task_utils import TASK_STATUS_WAITING
 
 
@@ -37,14 +37,10 @@ def waiting_rows_by_role(
     """The oldest ``per_role`` waiting rows of each ``(task type, role)``, in ONE statement.
 
     A row's role is the ``[<role>/`` tag its ``error_message`` ends with; rows are ordered
-    ``(updated_at, id)`` within a role. A row of a file under takedown is not read (D-046): it
-    stays waiting, takes no slot of the batch, and is re-driven after release.
+    ``(updated_at, id)`` within a role. A row of a file under takedown (D-046) or in the trash is
+    not read: it stays waiting, takes no slot of the batch, and is re-driven after the release or
+    the restore. A row with no file is read.
     """
-    under_takedown = (
-        select(MediaFile.id)
-        .where(MediaFile.id == Task.media_file_id, under_takedown_pred())
-        .exists()
-    )
     role_of = case(
         *[(Task.error_message.like(f"%[{role}/%]"), literal(role)) for role in roles],
         else_=None,
@@ -60,7 +56,7 @@ def waiting_rows_by_role(
         .where(
             Task.status == TASK_STATUS_WAITING,
             Task.task_type.in_(list(task_types)),
-            ~under_takedown,
+            file_is_available(Task.media_file_id),
         )
         .subquery()
     )

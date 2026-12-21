@@ -120,6 +120,7 @@ transcription.pipeline_error	utility
 transcription.postprocess	cpu
 transcription.preprocess	cpu
 transcription.reconcile_cancellation	utility
+transcription.restart_released_content	cpu
 update_file_access_index	utility
 update_file_access_index_for_collection	utility
 update_file_tags_index	utility

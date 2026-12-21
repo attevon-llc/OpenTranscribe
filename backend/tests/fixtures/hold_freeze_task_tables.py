@@ -119,7 +119,14 @@ _T_CHAT_BACKFILL = (
     "erased one"
 )
 
+#: The release's re-queue of the content work a takedown stood down (D-046).
+_T_RELEASE_REQUEUE = (
+    "only queues redaction and speaker attribute detection for a released file; each of those "
+    "tasks checks the freeze itself"
+)
+
 TASK_EXEMPT: dict[str, str] = {
+    "tasks/transcription/enrich.py::restart_released_content": _T_RELEASE_REQUEUE,
     "tasks/chat/source_backfill.py::backfill_chat_sources": _T_CHAT_BACKFILL,
     **dict.fromkeys(
         (

@@ -72,6 +72,7 @@ class TestRedactionReprocessGuard:
         media.status = FileStatus.PROCESSING
         media.transcript_segments = []
         media.user_id = 1
+        media.is_quarantined = False  # a MagicMock attribute would read as a takedown
 
         class _FakeSession:
             """Distinguishes MediaFile lookups from everything else (Task)."""

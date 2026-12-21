@@ -30,6 +30,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _ast_scan
 import _baseline as bl
 
 _HERE = Path(__file__).resolve().parent
@@ -116,26 +117,27 @@ def count_sites(tree: ast.AST) -> int:
     return total
 
 
+def _file_sites(job: tuple[str, str]) -> int:
+    """Sites of one ``(root, module)``. Module level, so a pool worker can run it."""
+    root, rel = job
+    try:
+        tree = ast.parse((Path(root) / rel).read_text(encoding='utf-8'), filename=rel)
+    except (SyntaxError, UnicodeDecodeError, ValueError) as exc:
+        msg = f'cannot parse {rel}: {exc}'
+        raise bl.ScanError(msg) from exc
+    return count_sites(tree)
+
+
 def scan(root: Path) -> dict[str, int]:
     """Map repo-relative path -> site count for every non-exempt file with at least one site."""
     app = root / _APP
     if not app.is_dir():
         msg = f'{app} is not a directory; pass --root explicitly'
         raise bl.ScanError(msg)
-    findings: dict[str, int] = {}
-    for path in sorted(app.rglob('*.py')):
-        rel = path.relative_to(root).as_posix()
-        if rel in EXEMPT:
-            continue
-        try:
-            tree = ast.parse(path.read_text(encoding='utf-8'), filename=rel)
-        except (SyntaxError, UnicodeDecodeError, ValueError) as exc:
-            msg = f'cannot parse {rel}: {exc}'
-            raise bl.ScanError(msg) from exc
-        count = count_sites(tree)
-        if count:
-            findings[rel] = count
-    return findings
+    found = [path.relative_to(root).as_posix() for path in sorted(app.rglob('*.py'))]
+    rels = [rel for rel in found if rel not in EXEMPT]
+    counts = _ast_scan.map_files(_file_sites, [(str(root), rel) for rel in rels])
+    return {rel: count for rel, count in zip(rels, counts, strict=True) if count}
 
 
 def main(argv: list[str] | None = None) -> int:

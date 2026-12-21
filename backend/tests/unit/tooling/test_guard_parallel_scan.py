@@ -72,6 +72,12 @@ _CASES = [
         _ratchet_argv,
         ("_file_counts",),
     ),
+    _Case(
+        "check_raw_env.py",
+        _planted("backend/app", "import os\n\nX = os.getenv('A')\n"),
+        _ratchet_argv,
+        ("_file_sites",),
+    ),
 ]
 
 

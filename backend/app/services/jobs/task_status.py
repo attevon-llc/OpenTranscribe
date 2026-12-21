@@ -23,6 +23,7 @@ from app.core.enums import FileStatus
 from app.db.session_utils import get_refreshed_object
 from app.models.media import MediaFile
 from app.models.task import Task
+from app.services.files.file_status import set_media_file_status
 from app.services.files.file_status import update_media_file_status
 from app.services.jobs import task_row_queries as task_queries
 from app.services.jobs import task_row_supersede_queries as queries
@@ -157,7 +158,8 @@ def create_task_record(
             media_file.task_last_update = datetime.now(UTC)
             media_file.cancellation_requested = False
             if media_file.status == FileStatus.PENDING:
-                media_file.status = FileStatus.PROCESSING
+                # Through the quarantine rule (issue #824): a quarantined row keeps its status.
+                set_media_file_status(media_file, FileStatus.PROCESSING)
             db.commit()
 
     return task

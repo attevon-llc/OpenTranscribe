@@ -1560,6 +1560,7 @@ backend/tests/unit/ingest_artifacts/test_ingest_query_plans.py	keep	keep	-	-	-	k
 backend/tests/unit/internal_rpc/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_beat_task_bodies.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/jobs/test_create_task_record_respects_quarantine.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_file_retry_respects_quarantine.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_file_task_bodies.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_job_query_plans.py	keep	keep	-	-	-	keep	-

@@ -3,7 +3,7 @@
 This guide covers common issues and their solutions when installing and running OpenTranscribe.
 
 :::note[Which script?]
-Commands use `./opentranscribe.sh` (an installer-based install): `start`, `stop`, `restart`, `status`, `logs [service]`, `shell [service]`, `health`, `backup`, `restore`, `update`, `download-models`, `compose-files`, `footprint` (disk use) and `doctor` (environment checks). In a source checkout use `./opentr.sh` instead (it also has `restart-backend`, `restart-frontend`, `reset dev`, `footprint` and `doctor`).
+Commands use `./opentranscribe.sh` (an installer-based install): `start`, `stop`, `restart`, `status`, `logs [service]`, `shell [service]`, `health`, `backup`, `restore`, `update`, `download-models`, `compose-files`, `footprint` (the active [footprint](../operations/footprints.md) and its settings) and `doctor` (environment checks). In a source checkout use `./opentr.sh` instead (it also has `restart-backend`, `restart-frontend`, `reset dev`, `footprint` and `doctor`).
 :::
 
 ## Installation Issues

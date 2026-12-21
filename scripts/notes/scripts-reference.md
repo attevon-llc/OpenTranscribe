@@ -282,7 +282,7 @@ The tag grammar (capability in the repository, restated in the tag, issue #680),
   - **Store planes (issue #1195)** — `scripts/lib/test_artifact_sweep.py`: throwaway
     OpenSearch indexes + ingest pipelines (Tier A when EMPTY, Tier B with documents), test
     buckets and test-keyed objects in the media/cache buckets, scratch Postgres databases
-    (`ot_<word>_test`, Tier B, never with an open connection), `/tmp` trees of this user, and
+    (`ot_<word>_test`, Tier B, never with an open connection), `/tmp` and `.claude/tmp` trees of this user, and
     labelled throwaway docker containers/networks (Tier B only — `throwaway_pg.py` records why
     a container is never removed automatically). A name must FULLY match a registered shape
     ending in the fixture's uniquifier; the protected list (production indexes, `.`-prefixed

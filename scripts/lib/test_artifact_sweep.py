@@ -396,6 +396,24 @@ TEST_TMP_SPECS: list[ArtifactSpec] = [
     ),
 ]
 
+#: Entries directly under the checkout's own git-ignored ``.claude/tmp``: trees a test must keep
+#: inside the repo (to share its filesystem, or to sit under the repo root outside ``backend/``),
+#: so the system temp directory cannot hold them. A ``TmpPlane`` rooted there sweeps them.
+TEST_REPO_SCRATCH_SPECS: list[ArtifactSpec] = [
+    _spec(
+        'knip-tree',
+        rf'knip-test-{_MKDTEMP}',
+        TIER_A,
+        'unit/tooling/test_guard_knip.py (a hardlinked node_modules copy)',
+    ),
+    _spec(
+        'shard-split-config',
+        rf'shard-split-config-{_MKDTEMP}',
+        TIER_A,
+        'unit/tooling/test_shard_split_keeps_suite_config.py',
+    ),
+]
+
 #: Throwaway docker containers/networks tests start. A candidate needs ALL of: a test label
 #: (below), a name matching one of these shapes, and a creation time before the cutoff.
 #: Always Tier B: ``integration/throwaway_pg.py`` records the decision that a container is
@@ -536,9 +554,17 @@ def classify_bucket(
     return Finding('bucket', name, spec.tier, f'{spec.label} bucket')
 
 
-def classify_tmp(name: str, owner_uid: int, mtime: float, cutoff: int, my_uid: int) -> Finding:
-    """Decide one entry directly under the temp root. Pure: no I/O."""
-    spec = match_spec(name, TEST_TMP_SPECS)
+def classify_tmp(
+    name: str,
+    owner_uid: int,
+    mtime: float,
+    cutoff: int,
+    my_uid: int,
+    *,
+    specs: list[ArtifactSpec] = TEST_TMP_SPECS,
+) -> Finding:
+    """Decide one entry directly under a scratch root (``specs`` = that root's shapes). Pure."""
+    spec = match_spec(name, specs)
     if spec is None:
         return Finding('tmp', name, None, 'no registered test shape')
     if owner_uid != my_uid:
@@ -830,11 +856,16 @@ class MinioPlane:
 
 
 class TmpPlane:
-    """Test trees and files directly under the system temp directory, owned by this user."""
+    """Test trees and files directly under one scratch root, owned by this user.
 
-    def __init__(self, root: Path) -> None:
-        """Bind to the directory that holds test scratch entries."""
+    The system temp directory with ``TEST_TMP_SPECS`` (the default), or the checkout's
+    ``.claude/tmp`` with ``TEST_REPO_SCRATCH_SPECS``.
+    """
+
+    def __init__(self, root: Path, specs: list[ArtifactSpec] = TEST_TMP_SPECS) -> None:
+        """Bind to the directory that holds test scratch entries and the shapes it may hold."""
         self.root = root
+        self.specs = specs
         self.uid = os.getuid()
 
     def _classify(self, path: Path, cutoff: int) -> Finding | None:
@@ -842,7 +873,7 @@ class TmpPlane:
             st = path.lstat()
         except OSError:
             return None
-        return classify_tmp(path.name, st.st_uid, st.st_mtime, cutoff, self.uid)
+        return classify_tmp(path.name, st.st_uid, st.st_mtime, cutoff, self.uid, specs=self.specs)
 
     def list_findings(self, cutoff: int) -> list[Finding]:
         """Classify every scratch entry that matches a test shape."""
@@ -852,7 +883,7 @@ class TmpPlane:
         except OSError:
             return []
         for path in entries:
-            if match_spec(path.name, TEST_TMP_SPECS) is None:
+            if match_spec(path.name, self.specs) is None:
                 continue  # /tmp holds thousands of unrelated entries; report only ours
             finding = self._classify(path, cutoff)
             if finding is not None:

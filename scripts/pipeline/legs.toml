@@ -292,6 +292,9 @@ description = "release test on the built legs: integration gate, e2e, frontend, 
 command = 'scripts/release/release.sh test {version}'
 modes = ["prep", "round"]
 deps = ["build", "pre"]
+# After 1.2: a leg above 8 cores waits while a browser leg runs and is BLOCKED after 30 min, so
+# `test` (2 h, browser) starting first would block the 16-core 1.2. Measured +201 s on plan round.
+after = ["1.2"]
 # No `after = ["1.1b"]`: 60-test.sh waits for leg 1.1b's status row at the frontend step, and runs
 # that check itself when the row is not a PASS for this commit (never skipped).
 cpu = 4

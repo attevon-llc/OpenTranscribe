@@ -120,7 +120,7 @@ default `host-coord` in the home directory):
   puts one line in `verdict.txt`. Nothing is stopped or signalled;
 - a `browser` leg starts only when the 1-minute load is below `RELEASE_TEST_MAX_LOAD` (40) and
   writes `NO-OVERLAP OT <leg> until <utc>` (at most 90 minutes) while it runs;
-- legs above 8 cores do not start while a browser leg runs;
+- legs above 8 cores do not start while a browser leg runs (so `test` runs after `1.2`; in a run this gate, not the test's own ceiling, is the load authority);
 - legs above 4 cores, GPU legs and browser legs wait while another project's `NO-OVERLAP`
   line is present.
 

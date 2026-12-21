@@ -114,6 +114,25 @@ def test_the_shipped_release_test_leg_does_not_wait_for_the_frontend_proof() -> 
     assert "build" in leg.deps
 
 
+def test_the_release_test_leg_starts_after_the_backend_unit_suite() -> None:
+    """Pre-review 2026-12-21 F8: a leg above 8 cores waits while a browser leg runs, at most 30 min,
+    then is BLOCKED. ``plan round`` started 1.2 (16 cores) only 70 s before ``test`` (a 2-hour
+    browser leg), so a fast build would hold 1.2 behind it and BLOCK it. Ordered after 1.2, ``test``
+    can never hold it: measured +201 s on the predicted round (11054 to 11255 s), as 1.2's longer
+    chain now starts it at t=0."""
+    table = model.load(PIPELINE / "legs.toml")
+    assert "1.2" in table.legs["test"].after
+    rows = {
+        r[0]: r
+        for r in scheduler.simulate(
+            table,
+            [x.id for x in table.in_mode("prep")],
+            scheduler.ResourcePool(table.tracks, {"1": 1, "2": 3}, lazy_slots={"2": 1}),
+        )
+    }
+    assert rows["test"][1] >= rows["1.2"][2]
+
+
 def _env_dump(tmp_path: Path, **extra: Any) -> tuple[Any, Path]:
     dump = tmp_path / "env.txt"
     command = f'printf %s "${{PROOF:-unset}}" > {dump}'

@@ -92,9 +92,65 @@ mc_seed_split_subdir() {
     fi
     for name in "${MC_ENGINE_WRITABLE[@]}"; do
         [[ -e "$src/$name" ]] || continue
-        rm -rf "${dst:?}/$name"
-        cp -RL "$src/$name" "$dst/$name" 2>/dev/null || gr_warn "could not copy $name into $dst"
+        mc_publish_copy "$src/$name" "$dst" "$name" || gr_warn "could not copy $name into $dst"
     done
+}
+
+# mc_publish_copy SRC DST_DIR NAME
+#
+# A real copy of SRC published as DST_DIR/NAME by rename, so a reader that holds no lock (a stack
+# mounting the cache, a verify) sees the old file or the new one, never a missing or half-written
+# one. A file is replaced in one rename; a directory is swapped by two renames back to back.
+mc_publish_copy() {
+    local src="$1" dir="$2" name="$3" stage old
+    stage="$(mktemp -d "$dir/.mc-publish.XXXXXX")" || return 1
+    if ! cp -RL "$src" "$stage/$name" 2>/dev/null; then
+        rm -rf "$stage"
+        return 1
+    fi
+    if [[ -d "$stage/$name" && -d "$dir/$name" ]]; then
+        old="$stage/old"
+        mv -T "$dir/$name" "$old" && mv -T "$stage/$name" "$dir/$name" || {
+            rm -rf "$stage"
+            return 1
+        }
+    else
+        [[ ! -d "$dir/$name" ]] || rm -rf "${dir:?}/$name"
+        mv -fT "$stage/$name" "$dir/$name" || {
+            rm -rf "$stage"
+            return 1
+        }
+    fi
+    rm -rf "$stage"
+}
+
+# mc_with_cache_lock [--shared] ROOT CMD [ARG...]
+#
+# Runs CMD holding ROOT's lock (ROOT.lock beside the tree, never inside it: a stack mounts ROOT).
+# Every writer of the shared cache (the first seed, a top-up) holds it exclusively and a scenario
+# seeding its own cache FROM it holds it shared, so two legs that start on the same scheduler tick
+# never seed one tree together or read a half-seeded one (pre-flight R4, 2026-12-21). The wait is
+# bounded by MC_CACHE_LOCK_WAIT_S (default 1800 s; a seed is hard links, about a minute).
+# Never nest it for one ROOT in one process: a second open of the lock file is a second holder.
+mc_with_cache_lock() {
+    local mode=-x
+    if [[ "${1:-}" == --shared ]]; then
+        mode=-s
+        shift
+    fi
+    local root="${1:?mc_with_cache_lock ROOT CMD}" fd rc=0 wait_s="${MC_CACHE_LOCK_WAIT_S:-1800}"
+    shift
+    command -v flock >/dev/null 2>&1 ||
+        gr_die "model cache: flock (util-linux) is needed to share $root between rehearsal legs"
+    mkdir -p "$(dirname "$root")"
+    exec {fd}>>"$root.lock" || gr_die "model cache: cannot open $root.lock"
+    if ! flock "$mode" -w "$wait_s" "$fd"; then
+        exec {fd}>&-
+        gr_die "model cache: another leg held $root.lock for ${wait_s}s (MC_CACHE_LOCK_WAIT_S)"
+    fi
+    "$@" || rc=$?
+    exec {fd}>&-
+    return "$rc"
 }
 
 # Seed one cache subdirectory from a source tree.
@@ -308,13 +364,22 @@ mc_prepare_shared_cache() {
         [[ " ${subs[*]} " == *" $sub "* ]] || subs+=("$sub")
     done
     live="$(mc_live_cache_dir)"
-    for sub in "${subs[@]}"; do
+    # Seed or top up, then verify, all under the cache's lock: a second leg waits, then finds the
+    # sentinel and a complete tree.
+    mc_with_cache_lock "$shared" mc_seed_or_topup_shared "$live" "$shared" "${subs[@]}"
+}
+
+# mc_seed_or_topup_shared LIVE SHARED SUBDIR... -- mc_prepare_shared_cache's body; hold the lock.
+mc_seed_or_topup_shared() {
+    local live="$1" shared="$2" sub
+    shift 2
+    for sub in "$@"; do
         mkdir -p "$shared/$sub"
     done
     if [[ ! -f "$shared/.seeded-from-live" ]]; then
         if [[ -d "$live/huggingface" ]]; then
             gr_log "seeding shared model cache from live cache $live (one-time)"
-            mc_seed_cache "$live" "$shared" "${subs[@]}"
+            mc_seed_cache "$live" "$shared" "$@"
             gr_ok "shared model cache seeded from live cache"
         else
             gr_warn "no live model cache at $live to seed the shared cache from"
@@ -322,7 +387,7 @@ mc_prepare_shared_cache() {
         touch "$shared/.seeded-from-live" # seeded, or attempted: the top-up repairs it later
     else
         gr_ok "reusing persistent shared model cache at $shared"
-        mc_topup_from_live "$live" "$shared" "${subs[@]}"
+        mc_topup_from_live "$live" "$shared" "$@"
     fi
     mc_require_engine_models "$shared"
 }

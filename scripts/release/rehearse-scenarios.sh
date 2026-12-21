@@ -37,12 +37,15 @@ rh_head() { git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo unknown; }
 # cache keeps each line as listed, `<tag>[<TAB><substitution note>]`; only the tag is printed, since
 # it names the scenario (B-<tag>), its port block and FROM_VERSIONS (D-053: a note made B-v0.6.0
 # find no block). test-upgrade.sh's REPORT.md and hops.tsv carry the notes.
+# Two legs can list on the same scheduler tick: each writes its own temporary file and renames it
+# into place, so neither can truncate the list the other is moving (pre-flight R4, 2026-12-21).
 rh_upgrade_sources_raw() {
-    local file="$RH_STATE_DIR/upgrade-sources"
+    local file="$RH_STATE_DIR/upgrade-sources" tmp
     if [[ ! -s "$file" ]]; then
         mkdir -p "$RH_STATE_DIR"
-        ./scripts/release-tests/test-upgrade.sh --yes --list-sources 2>/dev/null | sed '/^$/d' >"$file.tmp" || : >"$file.tmp"
-        mv "$file.tmp" "$file"
+        tmp="$(mktemp "$file.XXXXXX")"
+        ./scripts/release-tests/test-upgrade.sh --yes --list-sources 2>/dev/null | sed '/^$/d' >"$tmp" || : >"$tmp"
+        mv -f "$tmp" "$file"
     fi
     cat "$file"
 }

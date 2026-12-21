@@ -683,7 +683,9 @@ sys.exit(0)
 """
 
 
-def _run_scenario(tmp_path: Path, **env_extra: str) -> tuple[int, Path, str]:
+def _run_scenario(
+    tmp_path: Path, cwd: Path | None = None, **env_extra: str
+) -> tuple[int, Path, str]:
     bin_dir = tmp_path / "fakebin"
     bin_dir.mkdir(exist_ok=True)
     (bin_dir / "docker").write_text(_FAKE_DOCKER)
@@ -701,7 +703,7 @@ def _run_scenario(tmp_path: Path, **env_extra: str) -> tuple[int, Path, str]:
         **env_extra,
     }
     proc = subprocess.run(
-        [str(SCENARIO), "--yes"], env=env, capture_output=True, text=True, timeout=180
+        [str(SCENARIO), "--yes"], env=env, capture_output=True, text=True, timeout=180, cwd=cwd
     )
     return proc.returncode, root, proc.stdout + proc.stderr
 
@@ -737,6 +739,26 @@ def test_an_optional_set_the_run_was_asked_for_is_provisioned_and_checked(tmp_pa
     assert "models pull whisper-tiny-native" in calls
     assert "models export-whisper whisper-tiny" in calls
     assert "models pull whisper-base-native" not in calls
+
+
+def test_the_operators_env_file_does_not_choose_the_scenarios_models(tmp_path: Path) -> None:
+    """Pre-flight R3: download-models.sh reads .env for an empty WHISPER_MODEL,
+    OT_ENGINE_OPTIONAL_SETS or OT_ENGINE_INT8_MODELS. A host .env naming a model the loopback mirror
+    does not serve made D depend on this machine's settings; the scenario pins its own."""
+    host = tmp_path / "host"
+    host.mkdir()
+    (host / ".env").write_text(
+        "WHISPER_MODEL=tiny\nOT_ENGINE_OPTIONAL_SETS=whisper-base-native\nOT_ENGINE_INT8_MODELS=all\n"
+    )
+    rc, root, out = _run_scenario(tmp_path, cwd=host)
+    assert rc == 3, out
+    calls = (tmp_path / "docker.log").read_text().splitlines()
+    assert "models pull whisper-tiny-native" not in calls, "WHISPER_MODEL came from .env"
+    assert "models pull whisper-base-native" not in calls, "OT_ENGINE_OPTIONAL_SETS came from .env"
+    exports = [c for c in calls if c.startswith("models export-whisper ")]
+    assert exports == ["models export-whisper whisper-large-v3-turbo"], (
+        f"one FP16 export of the default model, no INT8 copy from .env: {exports}"
+    )
 
 
 def test_a_set_that_fails_to_pull_fails_the_run_and_is_named(tmp_path: Path) -> None:

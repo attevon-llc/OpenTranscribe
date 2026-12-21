@@ -127,6 +127,18 @@ if ! ./scripts/ops/pki/setup-test-pki.sh; then
     exit $EXIT_GATE
 fi
 
+# The stack is a throwaway fresh deployment, so it needs a Flower password, not the operator's: with
+# none in the environment or .env, this run generates one (compose's interpolation reads the
+# environment; opentr.sh's `source .env` keeps it when .env has no such line). Never printed.
+if ! st_require_prestart env:FLOWER_PASSWORD >/dev/null 2>&1; then
+    FLOWER_PASSWORD="$(openssl rand -hex 16)" || {
+        log_error "openssl could not generate a test FLOWER_PASSWORD"
+        exit $EXIT_PRECONDITION
+    }
+    export FLOWER_PASSWORD
+    log_note "${BLUE}==>${NC} FLOWER_PASSWORD is in neither the environment nor .env: the stack gets a generated one"
+fi
+
 # What the prod+nginx+PKI overlay needs from the worktree, judged BEFORE a multi-minute image build
 # (both are gitignored, so a fresh worktree has neither; E11): compose reads FLOWER_PASSWORD at `up`
 # and nginx mounts nginx/ssl.

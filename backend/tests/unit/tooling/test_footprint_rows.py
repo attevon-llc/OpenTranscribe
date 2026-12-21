@@ -170,8 +170,106 @@ def test_publish_refuses_a_missing_records_file(tmp_path: Path) -> None:
 
 def test_rehearsal_publishes_the_records_and_regenerates_the_page() -> None:
     stage = (REPO_ROOT / "scripts" / "release" / "65-rehearse.sh").read_text()
-    assert "fpr_publish" in stage
-    assert "generate-footprints-page.py" in stage
+    assert 'fpr_publish_round "$FOOTPRINT_RECORDS" "$REPO_ROOT"' in stage
+    assert "generate-footprints-page.py" not in stage, "one publish path: fpr_publish_round"
+    assert "generate-footprints-page.py" in ROW_LIB.read_text()
+
+
+# ── pre-flight R1 (2026-12-21): a green verdict inside a pipeline run must leave the tree clean ──
+# The scheduler fails any leg after which `git status --porcelain` changed, so a verdict that wrote
+# the docs page turned a green round red.
+
+
+def _publish_checkout(tmp_path: Path) -> tuple[Path, Path]:
+    """A throwaway git checkout laid out as the generator expects, with three passing records."""
+    repo = tmp_path / "repo"
+    for rel in ("scripts/build/generate-footprints-page.py", "deploy/footprints.tsv"):
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_bytes((REPO_ROOT / rel).read_bytes())
+    page = repo / "docs-site" / "docs" / "operations" / "footprints.md"
+    page.parent.mkdir(parents=True)
+    page.write_bytes((REPO_ROOT / "docs-site/docs/operations/footprints.md").read_bytes())
+    (repo / "backend" / "venv" / "bin").mkdir(parents=True)
+    (repo / "backend" / "venv" / "bin" / "python").symlink_to(sys.executable)
+    (repo / ".gitignore").write_text(".release/\n")
+    records = repo / ".release" / "v9.9.9" / "footprints.tsv"
+    records.parent.mkdir(parents=True)
+    records.write_text(
+        HEADER
+        + "".join(
+            f"{n}\t{c}\t900\t42\t{COMMIT}\n"
+            for n, c in [("tiny", "9"), ("small", "12"), ("standard", "20")]
+        )
+    )
+    for args in (
+        ["init", "-q"],
+        ["add", "-A"],
+        [
+            "-c",
+            "user.email=t@t",
+            "-c",
+            "user.name=t",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "-qm",
+            "base",
+        ],
+    ):
+        subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
+    return repo, records
+
+
+def _publish_round(
+    repo: Path, records: Path, run_id: str | None
+) -> subprocess.CompletedProcess[str]:
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(repo.parent)}
+    if run_id is not None:
+        env["OT_PIPELINE_RUN_ID"] = run_id
+    script = f'. "{ROW_LIB}"; fpr_publish_round "{records}" "{repo}"'
+    return subprocess.run(
+        ["bash", "-c", script], capture_output=True, text=True, check=False, env=env, cwd=repo
+    )
+
+
+def _porcelain(repo: Path) -> str:
+    return subprocess.run(
+        ["git", "status", "--porcelain"], cwd=repo, capture_output=True, text=True, check=True
+    ).stdout
+
+
+def test_inside_a_pipeline_run_the_verdict_leaves_the_checkout_unchanged(tmp_path: Path) -> None:
+    repo, records = _publish_checkout(tmp_path)
+    before = _porcelain(repo)
+
+    proc = _publish_round(repo, records, "run-42")
+
+    assert proc.returncode == 0, proc.stderr
+    assert _porcelain(repo) == before, "the verdict wrote into the checkout inside a pipeline run"
+    assert records.is_file(), "the measured rows stay in the release state"
+    command = proc.stdout.strip().splitlines()[-1].strip()
+    assert "generate-footprints-page.py" in command, proc.stdout
+    # The printed command is the publish: run after the round, it lands the numbers on the page.
+    subprocess.run(["bash", "-c", command], cwd=repo, check=True, capture_output=True)
+    assert (
+        "| 12 | 900 MB | 42 s | `abc1234` |"
+        in (repo / "docs-site/docs/operations/footprints.md").read_text()
+    )
+
+
+def test_outside_a_pipeline_run_the_verdict_still_publishes_the_page(tmp_path: Path) -> None:
+    repo, records = _publish_checkout(tmp_path)
+
+    proc = _publish_round(repo, records, None)
+
+    assert proc.returncode == 0, proc.stderr
+    assert (
+        "| 20 | 900 MB | 42 s | `abc1234` |"
+        in (repo / "docs-site/docs/operations/footprints.md").read_text()
+    )
+    assert (repo / "docs-site/docs/operations/_generated/footprints.tsv").read_text() == (
+        records.read_text()
+    )
 
 
 # ── fpr_assert_docs: the docs service as deploy/footprints.tsv lays it out (D-053, W5) ──

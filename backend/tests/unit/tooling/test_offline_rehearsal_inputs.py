@@ -25,7 +25,9 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 #: The package builder stand-in: logs what the rehearsal hands it, builds nothing.
 _BUILD_STUB = """#!/bin/bash
 { echo "blocklist=${INCLUDE_PASSWORD_BLOCKLIST:-<unset>}"; echo "tag=${OT_IMAGE_TAG:-<unset>}"; \
-  echo "args=$*"; } > "$BUILD_LOG"
+  echo "args=$*"; echo "whisper=${WHISPER_MODEL:-<unset>}"; \
+  echo "optional=${OT_ENGINE_OPTIONAL_SETS:-<unset>}"; echo "int8=${OT_ENGINE_INT8_MODELS:-<unset>}"; \
+  } > "$BUILD_LOG"
 """
 
 #: Records each `docker run`: its argv on one line, its `bash -c` script in run-<n>.sh and the
@@ -112,6 +114,32 @@ def test_the_package_build_skips_the_breached_password_list(tmp_path: Path) -> N
     assert proc.returncode == 0, proc.stdout + proc.stderr
     build = (tmp_path / "build.log").read_text().splitlines()
     assert "blocklist=false" in build, build
+
+
+@pytest.mark.unit
+def test_the_package_build_pins_the_scenarios_models_over_the_hosts_env_file(
+    tmp_path: Path,
+) -> None:
+    """Pre-flight R3: download-models.sh, which the build runs, reads .env for each of these when
+    it is empty, so O's package depended on this machine's settings. Every one arrives set."""
+    repo, env = _scratch(tmp_path)
+    proc = _run(repo, {**env, "OT_IMAGE_TAG": "v9.9.9"}, "DO_BUILD=1; phase_01_build_package")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    build = (tmp_path / "build.log").read_text().splitlines()
+    assert "whisper=large-v3-turbo" in build, build
+    assert "optional=none" in build, build
+    assert "int8=none" in build, build
+
+
+@pytest.mark.unit
+def test_an_optional_set_the_operator_exported_still_reaches_the_package_build(
+    tmp_path: Path,
+) -> None:
+    repo, env = _scratch(tmp_path)
+    env = {**env, "OT_IMAGE_TAG": "v9.9.9", "OT_ENGINE_OPTIONAL_SETS": "whisper-tiny-native"}
+    proc = _run(repo, env, "DO_BUILD=1; phase_01_build_package")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "optional=whisper-tiny-native" in (tmp_path / "build.log").read_text().splitlines()
 
 
 @pytest.mark.unit

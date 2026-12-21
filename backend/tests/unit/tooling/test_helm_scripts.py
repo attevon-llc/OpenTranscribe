@@ -387,6 +387,22 @@ def test_segments_without_a_speaker_fail_before_search(stubs: dict[str, str]) ->
     assert not (Path(stubs["HOME"]) / "search-calls").exists()
 
 
+def test_segments_the_api_labels_unknown_speaker_fail_before_search(
+    stubs: dict[str, str],
+) -> None:
+    """The segments API fills speaker_label with "Unknown Speaker" for a segment no speaker was
+    attributed to, so a label is no evidence of diarization: only a speaker_id is (pre-flight R9)."""
+    unattributed = (
+        '{"transcript_segments": ['
+        '{"text": "Welcome everybody", "speaker_id": null, "speaker_label": "Unknown Speaker"},'
+        ' {"text": "thanks again", "speaker_id": null, "speaker_label": "Unknown Speaker"}]}'
+    )
+    proc = smoke_checks(stubs, segments=unattributed)
+    assert proc.returncode == 1
+    assert "no speaker in the 2 segments of fid-1" in proc.stderr
+    assert not (Path(stubs["HOME"]) / "search-calls").exists()
+
+
 def _pins() -> dict[str, str]:
     pins = {}
     for line in (TESTS_DIR / "tool-versions.env").read_text().splitlines():

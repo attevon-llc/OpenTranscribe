@@ -66,6 +66,8 @@ source "$LIB_DIR/api-client.sh"
 TEST_REPORT_FILE="${TEST_REPORT_FILE:-$TEST_ROOT/REPORT.md}"
 # shellcheck source=lib/assertions.sh
 source "$LIB_DIR/assertions.sh"
+# shellcheck source=lib/scenario-models.sh
+source "$LIB_DIR/scenario-models.sh"
 # shellcheck source=lib/feature-checks.sh
 source "$LIB_DIR/feature-checks.sh"
 
@@ -366,10 +368,11 @@ phase_01_build_package() {
     # breached-password list: building it is about a million requests to the internet over hours (the
     # rehearsal uses no internet and the leg has 7200 s); the backend skips the check without it. The
     # NVIDIA streaming models are left out for the same reason: a source cache without them would
-    # download them.
+    # download them. The Whisper model, optional sets and INT8 copies are the scenario's own, never
+    # this host's .env (lib/scenario-models.sh, pre-flight R3).
     local no_gpu_path
     no_gpu_path="$(oi_path_without_nvidia_smi)"
-    (cd "$REPO_ROOT" && printf 'n\n' |
+    (cd "$REPO_ROOT" && rsm_export_scenario_models && printf 'n\n' |
         INCLUDE_PASSWORD_BLOCKLIST=false MODEL_CACHE_DIR="$TEST_ROOT/models" PATH="$no_gpu_path" \
             OT_ENGINE_STREAMING_MODELS="${OT_ENGINE_STREAMING_MODELS:-false}" \
             scripts/build/build-offline-package.sh --local "${OI_VERSION:-offline-rehearsal}") ||

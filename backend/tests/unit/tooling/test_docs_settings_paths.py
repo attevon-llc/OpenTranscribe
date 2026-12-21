@@ -47,6 +47,10 @@ NOT_THIS_APP: dict[str, tuple[set[str], str]] = {
         {"resources", "certificate trust settings", "security"},
         "Docker Desktop and iOS/Android device Settings, not OpenTranscribe",
     ),
+    "installation/windows-wsl.md": (
+        {"general", "resources"},
+        "Docker Desktop's own Settings (the WSL 2 engine and WSL integration), not OpenTranscribe",
+    ),
     "faq.md": (
         {"access tokens"},
         "the link text of Hugging Face's own account Settings page",

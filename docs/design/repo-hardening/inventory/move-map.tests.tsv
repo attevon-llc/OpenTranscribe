@@ -4149,8 +4149,10 @@ backend/tests/unit/tooling/test_safe_precommit_parallel.py	keep	keep	-	-	-	keep	
 backend/tests/unit/tooling/test_scan_gate_severity.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_scan_stage_license_report.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_scan_tools_pinned.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_search_semantic_signal.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_service_sets_match_compose.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_setup_image_pull_order.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_shard_split_keeps_suite_config.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_smoke_on_built.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_split_module_imports.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_store_durations_switch.py	keep	keep	-	-	-	keep	-

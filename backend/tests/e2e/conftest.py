@@ -40,6 +40,7 @@ from typing import cast
 
 import pytest
 import requests
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Page
 
 #: Repo root, derived from this file: backend/tests/e2e/conftest.py
@@ -152,7 +153,8 @@ def pytest_configure(config: pytest.Config) -> None:
     value.
     """
     config.pluginmanager.register(TraceCapturePlugin(), "e2e-trace-capture")  # all processes
-    install_navigation_retry(Page)  # D-043: one retry on ERR_NETWORK_CHANGED, all processes
+    # D-043: one retry on ERR_NETWORK_CHANGED, all processes
+    install_navigation_retry(Page, PlaywrightError)
     if hasattr(config, "workerinput"):
         config.pluginmanager.register(WorkerExitReporter(), "e2e-worker-exit-reporter")
         return

@@ -48,7 +48,7 @@ def _gate_args(tmp_path: Path, switch: str | None, durations_path: str | None = 
 
 def test_the_live_lane_split_adds_store_durations_only_when_asked(tmp_path: Path) -> None:
     assert "--store-durations" in _gate_args(tmp_path, "1")
-    assert "--durations-path" in _gate_args(tmp_path, "1")
+    assert any(a.startswith("--durations-path=") for a in _gate_args(tmp_path, "1"))
     assert "--store-durations" not in _gate_args(tmp_path, None)
     assert "--store-durations" not in _gate_args(tmp_path, "0")
 
@@ -66,8 +66,7 @@ def test_storing_durations_makes_the_parent_of_the_path_and_not_otherwise(tmp_pa
 def test_a_relative_durations_path_is_anchored_at_the_repo_root(tmp_path: Path) -> None:
     """The gate runs pytest from backend/, the shard runner names the file from the repo root."""
     args = _gate_args(tmp_path, None, ".test-matrix/durations/x.json")
-    given = args[args.index("--durations-path") + 1]
-    assert given == str(REPO / ".test-matrix" / "durations" / "x.json")
+    assert f"--durations-path={REPO / '.test-matrix' / 'durations' / 'x.json'}" in args, args
 
 
 def test_pytest_split_stores_durations_into_a_directory_the_gate_made(tmp_path: Path) -> None:

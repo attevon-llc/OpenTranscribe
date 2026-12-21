@@ -72,6 +72,10 @@ def _build(
     script = (
         f'set -uo pipefail\nsource "{LIB}"\ndev_images_build "-f a.yml" frontend docs keycloak\n'
     )
+    # A pipeline run exports OT_DEV_IMAGE_SHARE_KEY (fresh-stack-lib.sh) and the gate container
+    # forwards the host environment, so an inherited key turned "no key" into a shared run
+    # (D-055). The library sees only what each test sets.
+    ambient = {k: v for k, v in os.environ.items() if not k.startswith("OT_DEV_IMAGE_")}
     return subprocess.run(
         ["bash", "-c", script],
         capture_output=True,
@@ -79,7 +83,7 @@ def _build(
         timeout=60,
         check=False,
         env={
-            **os.environ,
+            **ambient,
             "PATH": f"{world['bin']}:{os.environ['PATH']}",
             "FAKE_STATE": str(world["state"]),
             "PROJECT_TAG": project_tag,

@@ -50,7 +50,10 @@ def _stub_python(tmp_path: Path) -> Path:
     return stub
 
 
-def _run_e2e(tmp_path: Path, env: dict[str, str]) -> tuple[int, list[str], str]:
+def _run_e2e(
+    tmp_path: Path, env: dict[str, str], python: Path | None = None
+) -> tuple[int, list[str], str]:
+    """``python`` replaces the logging stub; it must log to ``tmp_path / "calls"`` the same way."""
     source = E2E.read_text(encoding="utf-8")
     tail = source[source.index("e2e_phase_on() {") :]
     helpers = "".join(
@@ -60,7 +63,7 @@ def _run_e2e(tmp_path: Path, env: dict[str, str]) -> tuple[int, list[str], str]:
     harness = f"""
         set -euo pipefail
         RED='' GREEN='' YELLOW='' NC=''
-        VENV_PY={str(_stub_python(tmp_path))!r}
+        VENV_PY={str(python or _stub_python(tmp_path))!r}
         PROJECT_ROOT={str(REPO)!r}
         E2E_ARTIFACT_DIR={str(tmp_path / "art")!r}
         E2E_FRONTEND_URL=http://localhost:1 E2E_BACKEND_URL=http://localhost:2

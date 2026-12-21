@@ -112,8 +112,10 @@ def test_every_e2e_pytest_phase_records_skip_reasons_and_a_junit_report():
 def test_every_e2e_pytest_phase_keeps_its_failure_traces_in_its_own_output_dir():
     """pytest-playwright deletes ``--output`` at session start: a shared one loses phase 1's traces."""
     invocations = _pytest_invocations(E2E_RUNNER)
-    outputs = [re.search(r'--output "([^"]+)"', i) for i in invocations]
-    assert all(outputs), f"pytest phases with the shared default output dir: {invocations}"
+    # One token, `--output="<dir>"`: a separate value that exists moves pytest's rootdir (D-055,
+    # test_shard_split_keeps_suite_config.py), so the two-token form does not count here.
+    outputs = [re.search(r'--output="([^"]+)"', i) for i in invocations]
+    assert all(outputs), f"pytest phases without their own one-token --output: {invocations}"
     dirs = [m.group(1) for m in outputs if m]
     assert len(set(dirs)) == len(dirs), f"phases sharing an output dir: {dirs}"
     # Before the caller's own args, so an explicit --output still wins (pytest keeps the last). The

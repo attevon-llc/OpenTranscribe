@@ -8,8 +8,28 @@ from __future__ import annotations
 
 import ast
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Sequence
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+
+
+def worker_count() -> int:
+    """Processes a guard may use: ``OT_AUDIT_WORKERS``, else min(8, cpus); 1 means serial."""
+    return int(os.environ.get('OT_AUDIT_WORKERS') or min(8, os.cpu_count() or 1))
+
+
+def map_files[Item, Result](fn: Callable[[Item], Result], items: Sequence[Item]) -> list[Result]:
+    """``[fn(i) for i in items]``, over a process pool when more than one worker is allowed.
+
+    ``Executor.map`` keeps the input order and raises the first failing item's exception in that
+    order, so results and errors are the same serial or parallel. ``fn``, the items and the
+    results must pickle; ``fn`` is a module-level function.
+    """
+    workers = worker_count()
+    if workers <= 1 or len(items) < 2:
+        return [fn(item) for item in items]
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        return list(pool.map(fn, items, chunksize=16))
 
 
 def python_files(root: Path, prefix: str) -> list[str]:

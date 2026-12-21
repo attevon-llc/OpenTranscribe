@@ -7,6 +7,8 @@ count as dead fails here.
 
 from __future__ import annotations
 
+import subprocess
+import threading
 from pathlib import Path
 
 import pytest
@@ -203,3 +205,26 @@ def test_empty_reports_the_baselined_finding_and_writes_nothing(
     assert _run(root, baseline, "--empty") == 1
     assert f"{KEY}: 1 finding(s) (new violation" in capsys.readouterr().err
     assert (root / "baseline.txt").read_text(encoding="utf-8") == baseline
+
+
+def test_the_two_scans_run_at_the_same_time(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _tree(tmp_path, {guard.WHITELIST: TAGGED_WHITELIST})
+    # Each scan waits for the other: one that only starts after the first has returned breaks
+    # the barrier (the timeout only bounds the failing case, it is not a speed assertion).
+    both_in_flight = threading.Barrier(2, timeout=20)
+
+    def fake(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
+        if args == ("--version",):
+            return subprocess.CompletedProcess(args, 0, f"vulture {guard.PINNED_VULTURE}\n", "")
+        both_in_flight.wait()
+        stdout = (
+            ""
+            if guard.WHITELIST in args
+            else ("backend/app/x.py:1: unused function '_unused_probe_function' (60% confidence)\n")
+        )
+        return subprocess.CompletedProcess(args, 0, stdout, "")
+
+    monkeypatch.setattr(guard, "_vulture", fake)
+    assert _run(root) == 0

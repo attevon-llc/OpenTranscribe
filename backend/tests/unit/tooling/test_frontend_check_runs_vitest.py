@@ -294,3 +294,71 @@ def test_the_related_branch_still_falls_back_to_the_full_coverage_run():
     assert "npm run --ignore-scripts test:coverage" in full.split(f"\n{indent}fi", 1)[0], (
         "without --related-only the script must still run the full suite with coverage floors"
     )
+
+
+# --------------------------------------------------------------------------------------
+# 6: eslint and the i18n check run beside svelte-check, and their failures still count.
+# --------------------------------------------------------------------------------------
+
+# ``npm run lint`` and ``npm run check:i18n`` succeed only if svelte-check has started while
+# they are still running; run one after the other, they give up (bounded) and fail.
+_FAKE_NPM = """#!/bin/bash
+case "$*" in
+    "run lint" | "run check:i18n")
+        for _ in $(seq 100); do
+            [ -e "$MARKS/svelte-check-started" ] && break
+            sleep 0.05
+        done
+        [ -e "$MARKS/svelte-check-started" ] || { echo "svelte-check had not started"; exit 1; }
+        [ "$2" != "${FAKE_FAIL:-}" ] || { echo "planted $2 error"; exit 1; }
+        ;;
+esac
+exit 0
+"""
+_FAKE_NPX = """#!/bin/bash
+[ "$1" != svelte-check ] || touch "$MARKS/svelte-check-started"
+exit 0
+"""
+
+
+def _run_checks_with_fake_tools(tmp_path: Path, failing: str) -> str:
+    frontend = tmp_path / "frontend"
+    bin_dir = tmp_path / "bin"
+    for folder in (frontend, bin_dir):
+        folder.mkdir(parents=True)
+    (frontend / "package-lock.json").write_text("{}")
+    for name, body in (("npm", _FAKE_NPM), ("npx", _FAKE_NPX)):
+        (bin_dir / name).write_text(body)
+        (bin_dir / name).chmod(0o755)
+    harness = textwrap.dedent(
+        f"""
+        set -- --no-claude --check-only
+        source <({_STRIP_MAIN})
+        FRONTEND_DIR={frontend!s}
+        run_all_checks
+        echo "CHECK_FAILED=$CHECK_FAILED"
+        echo "$CHECK_OUTPUT"
+        """
+    )
+    env = {
+        **os.environ,
+        "PATH": f"{bin_dir}:{os.environ['PATH']}",
+        "MARKS": str(tmp_path),
+        "FAKE_FAIL": failing,
+    }
+    proc = subprocess.run(
+        ["bash", "-c", harness], capture_output=True, text=True, timeout=120, env=env
+    )
+    return proc.stdout + proc.stderr
+
+
+def test_eslint_and_i18n_run_while_svelte_check_runs(tmp_path: Path):
+    out = _run_checks_with_fake_tools(tmp_path, failing="")
+    assert "CHECK_FAILED=false" in out, out
+
+
+@pytest.mark.parametrize("failing", ["lint", "check:i18n"])
+def test_a_failure_of_a_parallel_step_still_fails_the_run(tmp_path: Path, failing: str):
+    out = _run_checks_with_fake_tools(tmp_path, failing=failing)
+    assert "CHECK_FAILED=true" in out, out
+    assert f"planted {failing} error" in out, out

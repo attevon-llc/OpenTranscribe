@@ -1,4 +1,4 @@
-"""Scenario O runs the release's own images, offline (D-053, W2 and W3).
+"""Scenario O runs the release's own images, offline, and can log in (D-053, W2 to W4).
 
 The real ``test-offline-install.sh`` is sourced from a scratch tree whose package builder is a stub
 that logs the environment it was started with, against a fake ``docker`` that records each helper
@@ -8,6 +8,8 @@ container's arguments and script. Nothing is built, loaded or started.
   the images under test.
 * W3: ``INCLUDE_PASSWORD_BLOCKLIST`` defaults to true: about a million requests to the internet for
   hours, beyond the leg's 7200 s timeout and against the no-internet-before-publish rule.
+* W4: the hardened offline install has an empty ``INITIAL_ADMIN_PASSWORD``, so the backend generated a
+  random admin password and the scenario's ``password`` login failed.
 """
 
 from __future__ import annotations
@@ -122,3 +124,80 @@ def test_a_build_without_the_release_tag_is_refused_before_building(
     assert proc.returncode != 0, proc.stdout
     assert not (tmp_path / "build.log").exists(), "the package was built from :latest"
     assert "OT_IMAGE_TAG" in proc.stdout + proc.stderr
+
+
+def _start_stack(tmp_path: Path, repo: Path, env: dict[str, str], body: str = "") -> str:
+    proc = _run(
+        repo,
+        {**env, "FRONTEND_PORT": "7473", "OT_IMAGE_TAG": "v9.9.9"},
+        f'{body} phase_04_start_internal_stack; echo "pw=$(oi_admin_password)"',
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    return proc.stdout.rsplit("pw=", 1)[1].strip()
+
+
+@pytest.mark.unit
+def test_the_offline_stack_is_seeded_with_a_generated_admin_password(tmp_path: Path) -> None:
+    repo, env = _scratch(tmp_path)
+    password = _start_stack(tmp_path, repo, env)
+    assert len(password) >= 24 and password != "password", "not a generated credential"
+    stored = Path(env["TEST_ROOT"]) / ".admin-password"
+    assert stored.read_text().strip() == password
+    assert oct(stored.stat().st_mode & 0o777) == "0o600"
+    assert password not in (tmp_path / "docker.log").read_text(), (
+        "the password was on a command line"
+    )
+    assert _start_stack(tmp_path, repo, env) == password, (
+        "a resumed run must log in with the same one"
+    )
+
+
+@pytest.mark.unit
+def test_the_helper_writes_the_bootstrap_admin_into_env_before_compose_up(tmp_path: Path) -> None:
+    repo, env = _scratch(tmp_path)
+    password = _start_stack(tmp_path, repo, env)
+    calls = (tmp_path / "docker.log").read_text().splitlines()
+    runs = sorted(
+        (tmp_path / "docker-runs").iterdir(), key=lambda r: int(r.stem.removeprefix("run-"))
+    )
+    admin = [i for i, r in enumerate(runs) if "INITIAL_ADMIN_PASSWORD" in r.read_text()]
+    up = [i for i, r in enumerate(runs) if "up -d --pull never" in r.read_text()]
+    assert admin and up and admin[0] < up[0], [r.read_text() for r in runs]
+    assert " -e INITIAL_ADMIN_PASSWORD " in f" {calls[admin[0]]} ", calls[admin[0]]
+    handed = (
+        tmp_path / "docker-env" / f"env-{runs[admin[0]].stem.removeprefix('run-')}"
+    ).read_text()
+    assert handed == password, "the helper did not get the password by name"
+    # Run the helper's script as the helper would, on an installed .env.
+    install = Path(env["TEST_ROOT"]) / "install"
+    (install / ".env").write_text(
+        "INITIAL_ADMIN_EMAIL=admin@example.com\nINITIAL_ADMIN_PASSWORD=\n"
+    )
+    subprocess.run(
+        ["bash", "-c", runs[admin[0]].read_text()],
+        check=True,
+        env={
+            "PATH": "/usr/bin:/bin",
+            "OT_INSTALL_DIR": str(install),
+            "INITIAL_ADMIN_EMAIL": "admin@example.com",
+            "INITIAL_ADMIN_PASSWORD": password,
+        },
+        timeout=30,
+    )
+    lines = (install / ".env").read_text().splitlines()
+    assert f"INITIAL_ADMIN_PASSWORD={password}" in lines, lines
+    assert lines.count("INITIAL_ADMIN_EMAIL=admin@example.com") == 1, lines
+
+
+@pytest.mark.unit
+def test_login_uses_the_seeded_password(tmp_path: Path) -> None:
+    repo, env = _scratch(tmp_path)
+    password = _start_stack(tmp_path, repo, env)
+    proc = _run(
+        repo,
+        env,
+        'ac_login() { printf "%s\\n" "$2" >> "$HOME/login.log"; return 1; }; '
+        "oi_use_stack_api() { :; }; phase_06_pipeline",
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert (tmp_path / "login.log").read_text().split() == [password]

@@ -19,7 +19,8 @@
 # Env: OT_SCENARIO_NS (default ot-reltest-o), TEST_ROOT, OT_TEST_RUNS_DIR,
 #      OT_OFFLINE_HELPER_IMAGE (default davidamacey/opentranscribe-backend:${OT_IMAGE_TAG:-latest}),
 #      OFFLINE_MODEL_CACHE_SOURCE (required by --build: nothing is downloaded), OT_OFFLINE_READY_TIMEOUT_S,
-#      OT_IMAGE_TAG (required by --build: the release's image tag, e.g. v0.7.0; never latest).
+#      OT_IMAGE_TAG (required by --build: the release's image tag, e.g. v0.7.0; never latest),
+#      TEST_ADMIN_PASSWORD (default: generated once per run, kept 0600 in TEST_ROOT, never printed).
 #
 # The helper image is a release image (no new image); the host's docker CLI and compose plugin are
 # mounted into it read-only because no release image ships them. Files the installer writes are
@@ -45,7 +46,7 @@ TEST_LABEL="com.opentranscribe.release-test=${TEST_SCENARIO}"
 # No host port is published (the network is internal), so there is no port block to guard.
 TEST_PORTS="${TEST_PORTS:-}"
 TEST_ADMIN_EMAIL="${TEST_ADMIN_EMAIL:-admin@example.com}"
-TEST_ADMIN_PASSWORD="${TEST_ADMIN_PASSWORD:-password}"
+TEST_ADMIN_PASSWORD="${TEST_ADMIN_PASSWORD:-}"
 OI_MEDIA_DIR="$REPO_ROOT/backend/tests/fixtures/media"
 OI_SAMPLE="$OI_MEDIA_DIR/fox_speech.wav" # "the quick brown fox jumps over the lazy dog"
 OI_SEARCH_TERM="fox"
@@ -105,7 +106,24 @@ oi_helper_run() {
         -v "$LIB_DIR:/ot-lib:ro" -v "$OI_OVERLAY:/ot-overlay.yml:ro" \
         -e OT_INSTALL_DIR="$INSTALL_DIR" -e OT_SCENARIO_NS="$OT_SCENARIO_NS" \
         -e COMPOSE_PROJECT_NAME="$OT_SCENARIO_NS" -e OT_GPU="$USE_GPU" "${port_env[@]}" \
+        -e INITIAL_ADMIN_EMAIL -e INITIAL_ADMIN_PASSWORD \
         --entrypoint bash "$image" -c "$1"
+}
+
+# oi_admin_password -- the bootstrap admin password of this run. The hardened offline install seeds
+#   no known credential (backend/app/initial_data.py generates one when INITIAL_ADMIN_PASSWORD is
+#   empty), so phase 04 writes this one into the install's .env before the first start. Generated
+#   once and kept 0600 under TEST_ROOT so a resumed phase logs in with the same one; never printed.
+oi_admin_password() {
+    local file="$TEST_ROOT/.admin-password"
+    if [[ -n "$TEST_ADMIN_PASSWORD" ]]; then
+        printf '%s\n' "$TEST_ADMIN_PASSWORD"
+        return 0
+    fi
+    if [[ ! -s "$file" ]]; then
+        (umask 077 && openssl rand -hex 16 >"$file") || gr_die "could not generate the test admin password"
+    fi
+    cat "$file"
 }
 
 # oi_remove_install_dir -- empty the install directory from INSIDE a helper (its files are root-owned).
@@ -334,7 +352,16 @@ phase_03_image_ids() {
 
 phase_04_start_internal_stack() {
     [[ -n "${FRONTEND_PORT:-}" ]] || sc_export_port_block "$(python3 "$REPO_ROOT/scripts/lib/port_blocks.py" offset rh-o)"
-    local files="-f docker-compose.yml -f deploy/compose/docker-compose.offline.yml"
+    local files="-f docker-compose.yml -f deploy/compose/docker-compose.offline.yml" password
+    password="$(oi_admin_password)"
+    # The bootstrap admin, in .env before the first start (the same documented path Scenarios A and C
+    # use). The values reach the helper by name only (-e NAME), never on a command line.
+    INITIAL_ADMIN_EMAIL="$TEST_ADMIN_EMAIL" INITIAL_ADMIN_PASSWORD="$password" oi_helper_run 'set -e; cd "$OT_INSTALL_DIR"
+for key in INITIAL_ADMIN_EMAIL INITIAL_ADMIN_PASSWORD; do
+    grep -v "^${key}=" .env >.env.next || true
+    printf "%s=%s\n" "$key" "${!key}" >>.env.next
+    cat .env.next >.env && rm -f .env.next
+done' || as_record FAIL "bootstrap admin written to the install's .env" "the helper failed"
     if ((USE_GPU == 1)); then files+=" -f deploy/compose/docker-compose.engine-gpu.yml"; fi
     files+=" -f deploy/compose/dev/docker-compose.offline-internal.yml"
     oi_helper_run "set -e; cd \"\$OT_INSTALL_DIR\"
@@ -366,12 +393,13 @@ phase_05_wait_healthy() {
 
 phase_06_pipeline() {
     oi_use_stack_api
-    local fid="" hits=0 segs=0 i
-    if ! (ac_login "$TEST_ADMIN_EMAIL" "$TEST_ADMIN_PASSWORD" >/dev/null 2>&1); then
+    local fid="" hits=0 segs=0 i password
+    password="$(oi_admin_password)"
+    if ! (ac_login "$TEST_ADMIN_EMAIL" "$password" >/dev/null 2>&1); then
         as_record FAIL "admin login" "login failed on the offline stack"
         return 0
     fi
-    ac_login "$TEST_ADMIN_EMAIL" "$TEST_ADMIN_PASSWORD" >/dev/null 2>&1
+    ac_login "$TEST_ADMIN_EMAIL" "$password" >/dev/null 2>&1
     if ! fid="$(ac_upload_file "$OI_SAMPLE")"; then
         as_record FAIL "upload accepted" "$(basename "$OI_SAMPLE")"
         return 0

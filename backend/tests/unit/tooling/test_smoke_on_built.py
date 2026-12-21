@@ -146,9 +146,15 @@ def test_model_matrix_with_a_card_that_has_no_profile_is_not_measured(tmp_path: 
 
 
 def test_model_matrix_with_a_full_cache_starts_runs_and_always_destroys(tmp_path: Path) -> None:
+    """The smoke never looks for a real stack here: leg 2e's own smoke-e stack may be up on this
+    host, and resolving it ran the real model matrix against it (D-067). The pytest stand-in
+    records where it ran and collects nothing."""
     fake, log = _recording_opentr(tmp_path)
     cache = tmp_path / "cache"
     _fill_cache(cache)
+    matrix_pytest = tmp_path / "matrix-pytest"
+    matrix_pytest.write_text(f'#!/bin/bash\necho "matrix-pytest $*" >> {log}\nexit 5\n')
+    matrix_pytest.chmod(0o755)
     result = _run(
         "2e",
         "v1",
@@ -156,14 +162,18 @@ def test_model_matrix_with_a_full_cache_starts_runs_and_always_destroys(tmp_path
             "OT_SMOKE_OPENTR": str(fake),
             "OT_MODEL_MATRIX_CACHE": str(cache),
             "OT_MODEL_MATRIX_CARD_NAME": "NVIDIA GeForce RTX 3080 Ti",
-            "COMPOSE_PROJECT_NAME": "does-not-exist",
+            "OT_MODEL_MATRIX_SKIP_STACK": "1",
+            "OT_MODEL_MATRIX_PYTEST": str(matrix_pytest),
         },
     )
     calls = log.read_text(encoding="utf-8").splitlines()
+    assert len(calls) == 3, calls
     assert calls[0].startswith("start dev --fresh smoke-e --port-offset 11500")
-    assert calls[-1] == "fresh-destroy smoke-e --yes --keep-images"
-    # the smoke found no stack to measure: not a pass
+    assert "-m model_matrix tests/integration/test_engine_model_matrix.py" in calls[1], calls
+    assert calls[2] == "fresh-destroy smoke-e --yes --keep-images"
+    # the smoke ran between start and destroy and measured nothing: not a pass
     assert result.returncode == 4, result.stdout + result.stderr
+    assert "NOT MEASURED: pytest collected no model_matrix test" in result.stderr
 
 
 def test_the_granted_cards_reach_the_gpu_scale_stack() -> None:

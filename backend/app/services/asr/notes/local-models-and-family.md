@@ -65,6 +65,11 @@
   reroutes (a model the engine does not serve fails the file). `auto` and `parakeet` send it as
   `AsrOptions.whisper_model` (feature `jobs.asr.whisper_model`): the engine runs it for every file it
   routes to Whisper and uses it for the language check, so the slot's model is not loaded for them.
+- **Which model stays loaded** (`AsrOptions.deployment_choice`, feature `jobs.asr.deployment_choice`):
+  a job with no per-file model runs the deployment's choice and says so (`request_builder`, only to an
+  engine that advertises the feature); the engine then keeps the model its route settled on loaded when
+  idle, one per family. A per-file model never sets it. Live tokens name the same choice (`wm`, and
+  `pm` when the user's files run on Parakeet, `services/live/claims_policy.py`).
 - **Which family runs a file** is decided inside the engine job (`engine/crates/ot-engine-server/src/asr/family.rs`,
   table in its module docs): `auto` is sent to the engine as `ASR_FAMILY_AUTO` while both
   `parakeet` and `whisper` are enabled (else it is Whisper), Whisper identifies the language of the first speech, and

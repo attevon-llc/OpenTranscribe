@@ -160,7 +160,10 @@ labels on time while a batch queue runs:
   re-decoding windows (`ready.engine_reason` is `streaming_no_room` or `streaming_load_failed`),
   and the status bar names the engine in use (Live: Whisper). The session's token names the chosen
   model (`wm`), so live Whisper decodes and identifies the language on it whatever the last file
-  ran on, and never loads a second Whisper model. On a 12 GB card with Large V3 Turbo chosen the two
+  ran on, and never loads a second Whisper model. When files run on Parakeet (Auto or Parakeet in the
+  settings) the token also names the chosen Parakeet model: the streaming model leaves room for it
+  too, and a session without room re-decodes on Parakeet where it covers the language, on Whisper
+  otherwise. On a 12 GB card with Large V3 Turbo chosen the two
   never fit together (6967 MiB committed + 2852 + 2358 = 12177 MiB against an 11908 MiB budget), so
   live captions run on Turbo there; with Small chosen (2191 MiB) both fit.
 - **Live memory is reserved, and batch work makes room.** The engine holds

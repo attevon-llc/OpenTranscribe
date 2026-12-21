@@ -14,7 +14,6 @@ fails: that is the red proof for this test. The file is deleted when the module 
 
 from __future__ import annotations
 
-import time
 import uuid
 
 import pytest
@@ -23,6 +22,8 @@ from pipeline_upload import distinctive_word
 from pipeline_upload import transcribed_upload
 from playwright.sync_api import Page
 from playwright.sync_api import expect
+from search_readiness import search_until_found
+from search_readiness import wait_for_search_index
 
 pytestmark = [pytest.mark.golden_path, pytest.mark.e2e]
 
@@ -60,19 +61,8 @@ def test_search_finds_a_word_of_the_transcript(
 ):
     file_uuid, segments = golden_file
     word = distinctive_word(segments)
-    body: dict = {}
-    deadline = time.time() + SEARCH_WAIT_S
-    while time.time() < deadline:
-        resp = api_session.get(
-            f"{backend_url}/api/search",
-            params={"q": word, "file_uuid": file_uuid},
-            timeout=20,
-        )
-        assert resp.ok, f"search failed: {resp.status_code} {resp.text[:300]}"
-        body = resp.json()
-        if body.get("total_results", 0) > 0:
-            break
-        time.sleep(3)
+    wait_for_search_index(api_session, backend_url, file_uuid, timeout_s=SEARCH_WAIT_S)
+    body = search_until_found(api_session, backend_url, file_uuid, word)
     hits = [hit.get("file_uuid") for hit in body.get("results", [])]
     assert file_uuid in hits, f"search for {word!r} never returned {file_uuid} (hits: {hits})"
 

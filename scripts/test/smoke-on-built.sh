@@ -178,6 +178,8 @@ case "$MODE" in
 esac
 
 cd "$REPO_ROOT"
+# shellcheck source=scripts/lib/fresh-stack-claim.sh
+source "$REPO_ROOT/scripts/lib/fresh-stack-claim.sh"
 OFFSET="$(python3 scripts/lib/port_blocks.py offset "$BLOCK")"
 
 # The isolated tree a prod chain starts from (see the header); none for a dev-chain mode.
@@ -270,8 +272,11 @@ fi
 LOG=""
 trap '[[ -z "$LOG" ]] || rm -f -- "$LOG"
     "${DESTROY[@]}" || echo "warning: fresh-destroy $BLOCK failed; remove it by hand" >&2
+    fresh_stack_unclaim "$BLOCK"
     if [[ -n "$TREE" ]]; then cd "$REPO_ROOT"; rm -rf -- "$TREE"; fi' EXIT
 
+# The release test refuses to start beside a stack its run does not own: claim this one first.
+fresh_stack_claim "$BLOCK"
 "${START[@]}"
 rc=0
 if [[ "$MODE" == llm || "$MODE" == llm-local ]]; then

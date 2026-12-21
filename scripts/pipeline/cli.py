@@ -105,14 +105,16 @@ def gpu_pool(
 ) -> scheduler.ResourcePool:
     """The run's resource pool, its GPU slots taken from the booked cards by ``gpu_slots.py``.
 
-    ``OT_PIPELINE_GPU_SLOTS`` (``card:slots,...``) overrides the cards and slots (tests). Every
+    ``OT_PIPELINE_GPU_SLOTS`` (``card:own[+lazy],...``) overrides the cards and slots (tests). Every
     GPU process present when the run starts counts as foreign: the stacks the legs start do
     not exist yet, and a running dev stack holds its slot. A booked GPU 0 without
     ``OT_GPU0_RELAY_REF`` raises ``CardRefusedError`` from ``require_allowed`` unchanged. GPUs
     that cannot be read give no slots, so GPU legs are NOT-RUN rather than run on a guess.
 
     The legs get no engine VRAM budget: each engine takes its own card's profile budget
-    (``scripts/lib/gpu_slots.py`` header says why one value for every stack cannot work).
+    (``scripts/lib/gpu_slots.py`` header says why one value for every stack cannot work). The
+    one exception is a shard stack in a lazy slot, which ``test-shards.sh`` gives the overrides
+    ``gpu_slots.py slot-env`` prints; the pool only counts those slots.
     """
     env = dict(os.environ if env is None else env)
     env.setdefault('OT_GPU_BOOKED', DEFAULT_BOOKED)
@@ -124,10 +126,13 @@ def gpu_pool(
     override = env.get('OT_PIPELINE_GPU_SLOTS')
     if override:
         slots: dict[str, int] = {}
+        lazy: dict[str, int] = {}
         for item in filter(None, override.split(',')):
             card, _, count = item.partition(':')
-            slots[card.strip()] = int(count or 1)
-        return scheduler.ResourcePool(tracks, slots, env=leg_env)
+            own, _, extra = count.partition('+')
+            lazy[card.strip()] = int(extra or 0)
+            slots[card.strip()] = int(own or 1) + lazy[card.strip()]
+        return scheduler.ResourcePool(tracks, slots, lazy_slots=lazy, env=leg_env)
     try:
         gpus_csv, apps_csv = query()
     except (OSError, subprocess.SubprocessError) as exc:
@@ -137,9 +142,11 @@ def gpu_pool(
     foreign = lib.foreign_used_by_uuid(apps_csv, set())
     booked = [t.strip() for t in env['OT_GPU_BOOKED'].split(',') if t.strip()]
     cards = [lib.require_allowed(lib.find_gpu(gpus, card), env) for card in booked]
-    slots = {str(g.index): lib.slots(g, foreign.get(g.uuid, 0), env) for g in cards}
+    kinds = {str(g.index): lib.layout(g, foreign.get(g.uuid, 0), env) for g in cards}
+    slots = {card: len(k) for card, k in kinds.items()}
+    lazy = {card: k.count(lib.LAZY) for card, k in kinds.items()}
     uuids = {str(g.index): g.uuid for g in cards}
-    return scheduler.ResourcePool(tracks, slots, uuids=uuids, env=leg_env)
+    return scheduler.ResourcePool(tracks, slots, lazy_slots=lazy, uuids=uuids, env=leg_env)
 
 
 def select_tracks(

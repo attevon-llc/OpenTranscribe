@@ -347,7 +347,7 @@ locate-character,3.0.0,MIT,OK,permissive,git+https://gitlab.com/Rich-Harris/loca
 locate-path,6.0.0,MIT,OK,permissive,https://github.com/sindresorhus/locate-path,Sindre Sorhus
 lodash,4.18.1,MIT,OK,permissive,https://github.com/lodash/lodash,John-David Dalton
 log-symbols,4.1.0,MIT,OK,permissive,https://github.com/sindresorhus/log-symbols,Sindre Sorhus
-lru-cache,11.6.3,BlueOak-1.0.0,UNKNOWN,unrecognized license identifier: BlueOak-1.0.0,https://github.com/isaacs/node-lru-cache,Isaac Z. Schlueter
+lru-cache,11.6.4,BlueOak-1.0.0,UNKNOWN,unrecognized license identifier: BlueOak-1.0.0,https://github.com/isaacs/node-lru-cache,Isaac Z. Schlueter
 lz-string,1.5.0,MIT,OK,permissive,https://github.com/pieroxy/lz-string,pieroxy
 madge,8.0.0,MIT,OK,permissive,https://github.com/pahen/madge,Patrik Henningsson
 magic-string,0.30.21,MIT,OK,permissive,https://github.com/Rich-Harris/magic-string,Rich Harris

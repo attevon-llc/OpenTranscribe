@@ -125,9 +125,21 @@ class FakeRedis:
         return Script(cast("redis.Redis", self), script)
 
     # --- hashes (the lost-task replay records, issue #1067) ---------------------------------
-    def hset(self, name: str, key: str, value: str) -> int:
-        self.hashes.setdefault(name, {})[key] = str(value)
-        return 1
+    def hset(
+        self,
+        name: str,
+        key: str | None = None,
+        value: str | None = None,
+        mapping: dict[str, str] | None = None,
+    ) -> int:
+        """Like redis-py: one ``key``/``value`` pair, a ``mapping``, or both; returns the new fields."""
+        bucket = self.hashes.setdefault(name, {})
+        pairs = dict(mapping or {})
+        if key is not None:
+            pairs[key] = str(value)
+        added = sum(1 for field in pairs if field not in bucket)
+        bucket.update({field: str(val) for field, val in pairs.items()})
+        return added
 
     def hget(self, name: str, key: str) -> str | None:
         return self.hashes.get(name, {}).get(key)

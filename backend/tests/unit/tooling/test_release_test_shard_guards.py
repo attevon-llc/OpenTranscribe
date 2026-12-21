@@ -143,9 +143,10 @@ _3080TI = "1, GPU-3080ti, 12288"
 
 
 def _capacity(tmp_path: Path, gpus: str, holders: list[str], env: dict[str, str] | None = None):
-    """Our stack ``otfresh-rel-x-s1`` plus ``holders`` (``project|image|cards``) on the host."""
-    rows = "\\n".join(holders)
-    docker = f'[ "$1" = ps ] && {{ echo c1; exit 0; }}; printf "{rows}\\n"'
+    """Our stack ``otfresh-rel-x-s1`` plus ``holders`` (``project|image|cards|env json``) on the host."""
+    rows = tmp_path / "inspect.rows"
+    rows.write_text("".join(f"{h}\n" for h in holders))
+    docker = f'[ "$1" = ps ] && {{ echo c1; exit 0; }}; cat {rows}'
     smi = f'case "$*" in *query-gpu*) printf "{gpus}\\n" ;; esac'
     return _run(
         tmp_path,
@@ -155,8 +156,9 @@ def _capacity(tmp_path: Path, gpus: str, holders: list[str], env: dict[str, str]
     )
 
 
-def _stack(project: str, card: str) -> str:
-    return f"{project}|opentranscribe-backend:{project}|{card}"
+def _stack(project: str, card: str, profile: str = "auto") -> str:
+    env = f'["PATH=/usr/bin","OT_ENGINE__GPU__PROFILE={profile}"]'
+    return f"{project}|opentranscribe-engine:{project}|{card}|{env}"
 
 
 def test_the_capacity_check_refuses_a_second_stack_on_a_one_slot_card(tmp_path: Path) -> None:
@@ -177,6 +179,27 @@ def test_a_48_gb_card_takes_two_stacks_and_refuses_a_third(tmp_path: Path) -> No
     assert rc == 1 and "GPU 2 holds 3" in err
 
 
+def test_a_third_stack_on_the_a6000_fits_only_on_the_lazy_profile(tmp_path: Path) -> None:
+    """Owner decision 2026-12-20: two pinned stacks plus one on rtx3080ti-12g; never two lazy extra."""
+    two = [_stack(f"otfresh-rel-x-s{i}", "2") for i in (1, 2)]
+    lazy = _stack("otfresh-rel-x-s3", "2", "rtx3080ti-12g")
+    assert _capacity(tmp_path, _A6000, [*two, lazy])[0] == 0
+    rc, err = _capacity(
+        tmp_path, _A6000, [*two, lazy, _stack("otfresh-rel-x-s4", "2", "rtx3080ti-12g")]
+    )
+    assert rc == 1 and "GPU 2 holds 4" in err and "2 lazy" in err, err
+
+
+def test_a_lazy_slot_whose_engine_kept_the_pinned_profile_is_refused(tmp_path: Path) -> None:
+    """The overrides must reach the engine container (a .env value could win over the export)."""
+    others = [_stack(f"otfresh-rel-x-s{i}", "2") for i in (2, 3)]
+    slot = {"FRESH_STACK_ENGINE_SLOT": "lazy"}
+    rc, err = _capacity(tmp_path, _A6000, [_stack("otfresh-rel-x-s1", "2"), *others], slot)
+    assert rc == 1 and "lazy profile" in err, err
+    ours = _stack("otfresh-rel-x-s1", "2", "rtx3080ti-12g")
+    assert _capacity(tmp_path, _A6000, [ours, *others], slot)[0] == 0
+
+
 def test_an_unbooked_card_and_gpu_0_without_a_relay_booking_refuse(tmp_path: Path) -> None:
     rc, err = _capacity(tmp_path, _A6000, [_stack("otfresh-rel-x-s1", "2")], {"OT_GPU_BOOKED": "1"})
     assert rc == 1 and "not usable" in err
@@ -188,8 +211,9 @@ def test_an_unbooked_card_and_gpu_0_without_a_relay_booking_refuse(tmp_path: Pat
 
 
 def test_unreadable_gpus_refuse_rather_than_read_as_free(tmp_path: Path) -> None:
-    rows = _stack("otfresh-rel-x-s1", "1")
-    docker = f'[ "$1" = ps ] && {{ echo c1; exit 0; }}; printf "{rows}\\n"'
+    rows = tmp_path / "inspect.rows"
+    rows.write_text(_stack("otfresh-rel-x-s1", "1") + "\n")
+    docker = f'[ "$1" = ps ] && {{ echo c1; exit 0; }}; cat {rows}'
     rc, err = _run(
         tmp_path,
         "fresh_stack_check_gpu_capacity rel-x-s1",

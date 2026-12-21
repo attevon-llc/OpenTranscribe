@@ -14,8 +14,9 @@
 #   deps         legs that must end PASS (or REUSED) first; otherwise this leg is NOT-RUN
 #   after        legs that must have ended first, whatever their verdict (ordering only)
 #   cpu, track   cores taken from a track ([tracks]); no track: the best-fitting one
-#   resources    gpu (one engine slot) | gpu:N (one slot on each of N distinct cards) | gpu:shards (4, 2
-#                or 1 slots, as many as the pool holds; ports:<x>-1 then holds <x>-1..<x>-N) |
+#   resources    gpu (one own engine slot) | gpu:N (one own slot on each of N distinct cards) | gpu:shards
+#                (4, 2 or 1 slots, as many as the pool holds, own ones first, then the lazy slots that
+#                run the lazy engine profile; ports:<x>-1 then holds <x>-1..<x>-N) |
 #                gpu:card+1 (every slot of one card, then one slot of another: a vLLM beside an engine) |
 #                stock | docker-build | browser | release-gate | ports:<block>; all but the gpu
 #                forms are held by one leg at a time
@@ -247,7 +248,8 @@ description = "preflight: generator hooks current, suites collect, shard slots f
 command = 'scripts/pipeline/ot-pipeline preflight'
 modes = ["prep", "round"]
 cpu = 4
-# The slots the `test` leg will be granted: the check reads that grant (OT_TEST_SHARD_CARDS).
+# The slots the `test` leg will be granted: the check reads that grant (OT_TEST_SHARD_CARDS and
+# OT_TEST_SHARD_KINDS).
 resources = ["gpu:shards"]
 # Reads the host (GPUs, ports, images) and every check is repeated by the leg that owns it.
 inputs = "none"

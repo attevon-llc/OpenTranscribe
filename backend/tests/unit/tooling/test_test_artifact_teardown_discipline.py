@@ -540,6 +540,8 @@ def _tree_sources() -> dict[str, str]:
 
 
 @pytest.mark.unit
+# A cold whole-tree scan: 74 s on an idle host, over 300 s at load 90 (prep 7). Warm it is instant.
+@pytest.mark.timeout(1200)
 def test_every_persistent_artifact_a_test_creates_is_removed_in_a_finally() -> None:
     findings = _tree_findings()
     offenders = sorted(
@@ -553,6 +555,8 @@ def test_every_persistent_artifact_a_test_creates_is_removed_in_a_finally() -> N
 
 
 @pytest.mark.unit
+# A cold whole-tree scan: 74 s on an idle host, over 300 s at load 90 (prep 7). Warm it is instant.
+@pytest.mark.timeout(1200)
 def test_every_allowlist_entry_is_still_needed_and_has_a_reason() -> None:
     live = {f.key for f in _tree_findings()}
     stale = sorted(k for k in _ALLOWED if k not in live)

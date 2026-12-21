@@ -286,6 +286,11 @@ phase_03_pin_and_layer_overlays() {
         echo "BACKEND_LITE_IMAGE=davidamacey/opentranscribe-backend-lite:${LOCAL_IMAGE_TAG}"
         echo "PULL_POLICY=never"
     } >>"$target/.env"
+    # Every image still resolved through ${OT_IMAGE_TAG:-latest} (the lite overlay's ot-engine, docs)
+    # is this build too. The installer writes OT_IMAGE_TAG=latest when it installs from a branch
+    # (RELEASE_REHEARSE_SOURCE=origin), and with PULL_POLICY=never `up` then found no image or a
+    # stale :latest engine (D-050 F7). test-fresh-install.sh pins the same line.
+    sc_env_set "$target/.env" OT_IMAGE_TAG "$LOCAL_IMAGE_TAG"
 
     # deploy/compose/dev/docker-compose.mock-asr.yml (as of Phase 3) already sets
     # GLADIA_API_BASE_URL: http://mock-asr:5198 directly on the backend and

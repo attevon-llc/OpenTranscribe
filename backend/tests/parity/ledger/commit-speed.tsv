@@ -1,0 +1,3 @@
+# commit-speed: the frozen copy of the old orphan detector and its random-tree comparisons were removed with the copy.
+backend/tests/unit/tooling/test_audit_tests_orphans_scaling.py::test_matches_the_frozen_reference_on_random_trees	replaced by test_each_rule_reports_exactly_its_findings: planted trees assert the expected findings directly, instead of comparing with a second copy of the detector
+backend/tests/unit/tooling/test_audit_tests_orphans_scaling.py::test_random_trees_exercise_both_categories_and_clean_cases	replaced by test_each_rule_reports_exactly_its_findings: planted trees assert the expected findings directly, instead of comparing with a second copy of the detector

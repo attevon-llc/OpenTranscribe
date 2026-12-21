@@ -1260,6 +1260,7 @@ backend/tests/parity/ledger/be-7e.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/be-9a-3.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/be-9a-7.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/be-9b-5.tsv	keep	keep	-	-	-	keep	-
+backend/tests/parity/ledger/commit-speed.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/ctr-3.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/ctr-4.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/d-007.tsv	keep	keep	-	-	-	keep	-
@@ -3976,7 +3977,6 @@ backend/tests/unit/tooling/compose_config_golden.json	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/contract_snapshots/beat.txt	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/contract_snapshots/routes.txt	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/contract_snapshots/tasks.txt	keep	keep	-	-	-	keep	-
-backend/tests/unit/tooling/orphans_reference.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/snapshots/opentr_help.txt	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_apply_move_map.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_apply_move_map_forms.py	keep	keep	-	-	-	keep	-

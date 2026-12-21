@@ -1,20 +1,17 @@
-"""The orphan detector must scale with references, and give the old detector's answers.
+"""The orphan detector: what it must report, what it must not, and that it scales with references.
 
 ``find_orphans`` once compared every fixture with every module and scanned every helper stem
-over every file's text: 156 s of a 168 s commit hook on the real tree. These tests pin the work
-count (a deterministic call count, never a wall-clock limit) and the output, against a frozen
-copy of the old implementation (``orphans_reference.py``) on random trees that use every rule
-the detector knows: conftest nesting, ``pytest_plugins``, ``name=`` fixtures, overrides,
-imported fixtures, autouse, string requests, hyphenated helper stems and a file that does not parse.
+over every file's text: 156 s of a 168 s commit hook on the real tree. Each planted tree below
+names exactly the findings expected of one visibility or naming rule, so a rule that stops
+firing and a false positive both fail. The last test pins the work count (a deterministic count,
+never a wall-clock limit).
 """
 
 from __future__ import annotations
 
-import importlib.util
 import sys
 from pathlib import Path
 from pathlib import PurePosixPath
-from types import ModuleType
 
 import pytest
 
@@ -23,92 +20,165 @@ sys.path.insert(0, str(_GUARDS))
 
 from audit_tests import orphans
 
-from tests.eval.synthetic.rng import Rng
-
-_REF_PATH = Path(__file__).with_name("orphans_reference.py")
-_SPEC = importlib.util.spec_from_file_location("orphans_reference", _REF_PATH)
-assert _SPEC is not None and _SPEC.loader is not None
-reference: ModuleType = importlib.util.module_from_spec(_SPEC)
-_SPEC.loader.exec_module(reference)
-
-_NAMES = ("alpha", "beta", "gamma", "delta", "eps", "zeta", "eta", "theta")
-_DIRS = ("", "a", "a/b", "c", "c/d")
+_FIXTURE = "import pytest\n\n@pytest.fixture\ndef db():\n    return 1\n"
+_USE = "def test_x(db):\n    assert db\n"
+_IDLE = "def test_x():\n    assert 1\n"
+_ORPHAN = "orphan-fixture"
+_HELPER = "orphan-helper"
 
 
-def _fixture_def(rng: Rng, name: str, other: str) -> str:
-    kind = rng.choice(("plain", "plain", "autouse", "renamed", "override", "uses_other"))
-    if kind == "autouse":
-        return f"@pytest.fixture(autouse=True)\ndef {name}():\n    return 1\n"
-    if kind == "renamed":
-        return f"@pytest.fixture(name='{name}_x')\ndef _{name}():\n    return 1\n"
-    if kind == "override":
-        return f"@pytest.fixture\ndef {name}({name}):\n    return {name}\n"
-    if kind == "uses_other":
-        return f"@pytest.fixture\ndef {name}({other}):\n    return 1\n"
-    return f"@pytest.fixture\ndef {name}():\n    return 1\n"
+def _found(tree: dict[str, str]) -> set[tuple[str, str, str]]:
+    return {(f.category, f.path, f.test) for f in orphans.find_orphans(tree)}
 
 
-def _module_source(rng: Rng, rel: str, helpers: list[str]) -> str:
-    parts = ["import pytest\n"]
-    folder = rel.rsplit("/", 1)[0] if "/" in rel else ""
-    for name in rng.sample(_NAMES, rng.randint(0, 4)):
-        parts.append(_fixture_def(rng, name, rng.choice(_NAMES)))
-    if rng.chance(0.3):
-        mod = f"{folder.replace('/', '.')}.conftest".lstrip(".")
-        parts.append(f"from {mod} import {rng.choice(_NAMES)}\n")
-    if rel.endswith("conftest.py") and rng.chance(0.3):
-        plugin = f"{rng.choice(_DIRS).replace('/', '.')}.plug".lstrip(".")
-        parts.append(f"pytest_plugins = ['{plugin}']\n")
-    if rel.endswith("conftest.py") and rng.chance(0.3):
-        parts.append("pytest_plugins = ['plug', 'a.plug']\n")
-    for _ in range(rng.randint(0, 3)):
-        parts.append(
-            f"def test_{rng.randint(0, 999999)}({', '.join(rng.sample(_NAMES, rng.randint(0, 3)))}):\n    assert 1\n"
-        )
-    if rng.chance(0.3):
-        parts.append(
-            f"@pytest.mark.usefixtures('{rng.choice(_NAMES)}')\ndef test_u():\n    assert 1\n"
-        )
-    if helpers and rng.chance(0.5):
-        parts.append(f"X = '{rng.choice(helpers)}'\n")
-    if rng.chance(0.1):
-        parts.append("if __name__ == '__main__':\n    pass\n")
-    return "\n".join(parts)
-
-
-def _random_tree(seed: int) -> dict[str, str]:
-    rng = Rng(seed)
-    rels: list[str] = []
-    for folder in _DIRS:
-        prefix = f"{folder}/" if folder else ""
-        if rng.chance(0.6):
-            rels.append(f"{prefix}conftest.py")
-        rels.extend(f"{prefix}test_m{i}.py" for i in range(rng.randint(0, 3)))
-        rels.extend(
-            f"{prefix}{h}.py"
-            for h in rng.sample(
-                ("helper_a", "helper_b", "my-helper", "plug", "util"), rng.randint(0, 3)
-            )
-        )
-    helper_stems = ["helper_a", "helper_b", "my-helper", "plug", "util"]
-    tree = {rel: _module_source(rng, rel, helper_stems) for rel in rels}
-    if rng.chance(0.5):
-        tree["broken.py"] = "def (:\n"
-    return tree
+def _fixture(decorator: str, signature: str) -> str:
+    return f"import pytest\n\n@pytest.fixture{decorator}\ndef {signature}:\n    return 1\n"
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("seed", range(60))
-def test_matches_the_frozen_reference_on_random_trees(seed: int) -> None:
-    tree = _random_tree(seed)
-    assert orphans.find_orphans(tree) == reference.find_orphans(tree)
-
-
-@pytest.mark.unit
-def test_random_trees_exercise_both_categories_and_clean_cases() -> None:
-    found = [f for seed in range(60) for f in orphans.find_orphans(_random_tree(seed))]
-    assert {f.category for f in found} == {"orphan-fixture", "orphan-helper"}
-    assert len(found) > 30
+@pytest.mark.parametrize(
+    ("tree", "expected"),
+    [
+        pytest.param({"test_a.py": _FIXTURE + _USE}, set(), id="own-module"),
+        pytest.param(
+            {"test_a.py": _FIXTURE + _IDLE},
+            {(_ORPHAN, "test_a.py", "db")},
+            id="unrequested",
+        ),
+        pytest.param(
+            {"test_a.py": _FIXTURE, "test_b.py": _USE},
+            {(_ORPHAN, "test_a.py", "db")},
+            id="another-module-does-not-see-it",
+        ),
+        pytest.param(
+            {"x/conftest.py": _FIXTURE, "x/y/test_b.py": _USE},
+            set(),
+            id="conftest-below-its-folder",
+        ),
+        pytest.param(
+            {"x/conftest.py": _FIXTURE, "z/test_b.py": _USE},
+            {(_ORPHAN, "x/conftest.py", "db")},
+            id="conftest-not-beside-its-folder",
+        ),
+        pytest.param(
+            {"conftest.py": _FIXTURE, "deep/er/test_b.py": _USE}, set(), id="root-conftest"
+        ),
+        pytest.param(
+            {"helper_fx.py": _FIXTURE, "test_b.py": "from helper_fx import db\n" + _USE},
+            set(),
+            id="imported-fixture",
+        ),
+        pytest.param(
+            {
+                "helper_fx.py": _FIXTURE,
+                "x/conftest.py": "from helper_fx import db\n",
+                "x/test_b.py": _USE,
+            },
+            set(),
+            id="imported-into-a-conftest",
+        ),
+        pytest.param(
+            {
+                "helper_fx.py": _FIXTURE,
+                "x/conftest.py": "from helper_fx import db\n",
+                "z/test_b.py": _USE,
+            },
+            {(_ORPHAN, "helper_fx.py", "db")},
+            id="imported-into-another-folders-conftest",
+        ),
+        pytest.param(
+            {
+                "plugins/fx.py": _FIXTURE,
+                "conftest.py": "pytest_plugins = ['plugins.fx']\n",
+                "test_b.py": _USE,
+            },
+            set(),
+            id="pytest-plugins",
+        ),
+        pytest.param(
+            {"test_a.py": _fixture("(autouse=True)", "db()") + _IDLE}, set(), id="autouse"
+        ),
+        pytest.param(
+            {
+                "test_a.py": _fixture("(name='database')", "_db()")
+                + "def test_x(database):\n    pass\n"
+            },
+            set(),
+            id="renamed-and-requested-by-new-name",
+        ),
+        pytest.param(
+            {"test_a.py": _fixture("(name='database')", "_db()") + "def test_x(_db):\n    pass\n"},
+            {(_ORPHAN, "test_a.py", "_db")},
+            id="renamed-old-name-and-name-keyword-are-not-requests",
+        ),
+        pytest.param({"test_a.py": _fixture("", "db(db)") + _IDLE}, set(), id="override"),
+        pytest.param(
+            {"test_a.py": _FIXTURE + "@pytest.mark.usefixtures('db')\n" + _IDLE},
+            set(),
+            id="requested-by-string",
+        ),
+        pytest.param(
+            {
+                "conftest.py": _fixture("(autouse=True)", "outer(db)"),
+                "test_a.py": _FIXTURE + _IDLE,
+            },
+            set(),
+            id="requested-by-an-enclosing-conftest-fixture",
+        ),
+        pytest.param(
+            {
+                "x/conftest.py": _fixture("(autouse=True)", "outer(db)"),
+                "z/test_a.py": _FIXTURE + _IDLE,
+            },
+            {(_ORPHAN, "z/test_a.py", "db")},
+            id="not-requested-by-a-conftest-elsewhere",
+        ),
+        pytest.param(
+            {"thing.py": "X = 1\n", "test_a.py": _IDLE},
+            {(_HELPER, "thing.py", "thing")},
+            id="unnamed-helper",
+        ),
+        pytest.param(
+            {"thing.py": "thing = 1\n", "test_a.py": _IDLE},
+            {(_HELPER, "thing.py", "thing")},
+            id="a-helper-naming-itself-does-not-count",
+        ),
+        pytest.param({"thing.py": "X = 1\n", "test_a.py": "import thing\n"}, set(), id="imported"),
+        pytest.param({"thing.py": "X = 1\n", "test_a.py": "P = 'a/thing.py'\n"}, set(), id="path"),
+        pytest.param(
+            {"thing.py": "X = 1\n", "test_a.py": "import something_else\nthings = 1\n"},
+            {(_HELPER, "thing.py", "thing")},
+            id="part-of-a-longer-word-is-not-a-name",
+        ),
+        pytest.param(
+            {"my-helper.py": "X = 1\n", "test_a.py": "P = 'run/my-helper.py'\n"},
+            set(),
+            id="hyphenated-stem-named",
+        ),
+        pytest.param(
+            {"my-helper.py": "X = 1\n", "test_a.py": "P = 'my helper my_helper'\n"},
+            {(_HELPER, "my-helper.py", "my-helper")},
+            id="hyphenated-stem-not-named",
+        ),
+        pytest.param(
+            {"thing.py": "X = 1\n", "broken.py": "import thing\ndef (:\n"},
+            set(),
+            id="a-file-that-does-not-parse-still-names",
+        ),
+        pytest.param(
+            {"tool.py": "if __name__ == '__main__':\n    pass\n"}, set(), id="script-with-main"
+        ),
+        pytest.param(
+            {"conftest.py": "", "__init__.py": "", "test_q.py": "", "q_test.py": ""},
+            set(),
+            id="exempt-stems",
+        ),
+    ],
+)
+def test_each_rule_reports_exactly_its_findings(
+    tree: dict[str, str], expected: set[tuple[str, str, str]]
+) -> None:
+    assert _found(tree) == expected
 
 
 class _CountingPath(PurePosixPath):

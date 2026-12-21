@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import os
 import shutil
+import sqlite3
 import subprocess
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -122,3 +124,61 @@ def test_remove_refuses_an_unmerged_branch_and_keeps_the_worktree(main: Path) ->
     assert "not merged" in result.stderr
     assert wt.is_dir()
     assert "lane/L1" in _git(main, "branch", "--list")
+
+
+def _cache_db(path: Path, row: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("CREATE TABLE files2 (path TEXT)")
+        db.execute("INSERT INTO files2 VALUES (?)", (row,))
+
+
+def _rows(path: Path) -> list[str]:
+    with closing(sqlite3.connect(path)) as db:
+        return [r[0] for r in db.execute("SELECT path FROM files2")]
+
+
+_CACHES = (".mypy_cache/3.12/cache.0.db", ".cache/ot-guards/scripts-mypy/mypy-1/3.12/cache.db")
+
+
+def test_add_seeds_the_lane_with_the_main_checkouts_type_check_caches(main: Path) -> None:
+    (main / ".git" / "info" / "exclude").write_text(".mypy_cache/\n.cache/\n")
+    for rel in _CACHES:
+        _cache_db(main / rel, rel)
+    (main / ".mypy_cache" / "CACHEDIR.TAG").write_text("tag\n")
+    result = _lane(main, None, "add", "L1", "lane/L1")
+    assert result.returncode == 0, result.stderr
+    wt = main / ".claude" / "worktrees" / "L1"
+    for rel in _CACHES:
+        assert _rows(wt / rel) == [rel]
+    assert (wt / ".mypy_cache" / "CACHEDIR.TAG").read_text() == "tag\n"
+    assert _git(wt, "status", "--porcelain", "--ignored=no") == ""
+
+
+def test_a_cache_that_cannot_be_copied_whole_is_left_out_and_the_lane_is_still_added(
+    main: Path,
+) -> None:
+    (main / ".git" / "info" / "exclude").write_text(".mypy_cache*\n.cache/\n")
+    (main / ".mypy_cache" / "3.12").mkdir(parents=True)
+    (main / ".mypy_cache" / "3.12" / "cache.0.db").write_bytes(b"not a database" * 100)
+    result = _lane(main, None, "add", "L1", "lane/L1")
+    assert result.returncode == 0, result.stderr
+    assert "starts cold" in result.stderr
+    wt = main / ".claude" / "worktrees" / "L1"
+    assert not list(wt.glob(".mypy_cache*"))
+
+
+def test_add_refreshes_the_new_worktrees_index(main: Path) -> None:
+    # A fresh worktree's index is "racily clean": every `git diff` re-hashes the tree until
+    # something writes the refreshed index back. pre-commit runs two diffs per hook.
+    log = main.parent / "git.log"
+    real = shutil.which("git")
+    assert real is not None
+    shim = main.parent / "bin" / "git"
+    shim.write_text(f'#!/bin/bash\necho "$*" >>"{log}"\nexec "{real}" "$@"\n')
+    shim.chmod(0o755)
+    assert _lane(main, None, "add", "L1", "lane/L1").returncode == 0
+    calls = log.read_text().splitlines()
+    added = next(i for i, c in enumerate(calls) if " worktree add " in c)
+    wt = main / ".claude" / "worktrees" / "L1"
+    assert f"-C {wt} update-index -q --refresh" in calls[added + 1 :]

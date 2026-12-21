@@ -377,6 +377,23 @@ def test_opensearch_check_names_each_way_it_can_be_unusable(tmp_path: Path) -> N
     assert rc == 1 and "took more than" in err
 
 
+def test_a_command_that_merely_mentions_a_gate_script_is_not_a_competitor(tmp_path: Path) -> None:
+    """2026-12-20: an agent's `git commit -m '... run-integration-tests.sh ...'` blocked the release test.
+
+    Only a process that RUNS a gate script is a rival; text inside a commit message, a search
+    pattern or an editor argument is not.
+    """
+    chk = "fresh_stack_check_no_competitors rel-x"
+    docker_none = "echo"
+    mention = (
+        'echo "  4343     1 git commit -q -m fix(test): hand the engine to the search quality '
+        'phase run-integration-tests.sh and run-dev-tests.sh"'
+    )
+    assert _run(chk, tmp_path, {"ps": mention, "docker": docker_none})[0] == 0
+    real = 'echo "  4242     1 /bin/bash ./scripts/test/run-integration-tests.sh --cleanup"'
+    assert _run(chk, tmp_path, {"ps": real, "docker": docker_none})[0] == 1
+
+
 def test_competitor_check_sees_other_gates_and_other_fresh_stacks(tmp_path: Path) -> None:
     quiet_ps = 'echo "    1     0 /sbin/init"'
     busy_ps = 'echo "  4242     1 /bin/bash ./scripts/test/run-dev-tests.sh --full"'

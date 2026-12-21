@@ -239,6 +239,8 @@ def test_real_repo_matches_committed_baseline(monkeypatch: pytest.MonkeyPatch) -
         return counts
 
     monkeypatch.setattr(guard, "count_rules", spy)
+    # The spy lives in this process, so scan here and not in pool workers.
+    monkeypatch.setenv("OT_AUDIT_WORKERS", "1")
     assert guard.main(["--root", str(REPO)]) == 0
     # The prefilter is what keeps the scan cheap (15.8 s CPU without it, 8.4 s with it, measured
     # 2026-12-12). A CPU-seconds budget failed under full-suite load (13.5 s on wave D, 5.8 s

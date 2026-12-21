@@ -78,6 +78,14 @@ _CASES = [
         _ratchet_argv,
         ("_file_sites",),
     ),
+    _Case(
+        "check_sql_layer.py",
+        _planted(
+            "backend/app", "from sqlalchemy import select\n\n\ndef f(m):\n    return select(m)\n"
+        ),
+        _ratchet_argv,
+        ("_file_counts",),
+    ),
 ]
 
 

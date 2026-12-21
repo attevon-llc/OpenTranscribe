@@ -245,26 +245,33 @@ def _count_statement_site(node: ast.Call, ctx: _Context, found: dict[str, int]) 
         found[RULE_EXECUTE] += 1
 
 
+def _file_counts(job: tuple[str, str]) -> dict[str, int]:
+    """``{rule: sites}`` of one ``(root, module)``. Module level, so a pool worker can run it."""
+    root, rel = job
+    try:
+        source = (Path(root) / rel).read_text(encoding='utf-8')
+        # Every module is parsed (an unparseable one must fail the scan); only those that can
+        # hold a site are walked.
+        tree = ast.parse(source, filename=rel)
+        return count_rules(source, rel, tree) if may_hold_site(source) else {}
+    except (SyntaxError, ValueError, UnicodeDecodeError) as exc:
+        msg = f'cannot parse {rel}: {exc}'
+        raise _baseline.ScanError(msg) from exc
+
+
 def scan(root: Path) -> dict[str, int]:
     """Baseline-shaped findings (``path (rule)`` -> sites) for every module under ``backend/app``."""
     app = root / APP_DIR
     if not app.is_dir():
         msg = f'{app} is not a directory'
         raise _baseline.ScanError(msg)
-    findings: dict[str, int] = {}
-    for rel in _ast_scan.python_files(root, APP_DIR):
-        try:
-            source = (root / rel).read_text(encoding='utf-8')
-            # Every module is parsed (an unparseable one must fail the scan); only those that can
-            # hold a site are walked.
-            tree = ast.parse(source, filename=rel)
-            counts = count_rules(source, rel, tree) if may_hold_site(source) else {}
-        except (SyntaxError, ValueError, UnicodeDecodeError) as exc:
-            msg = f'cannot parse {rel}: {exc}'
-            raise _baseline.ScanError(msg) from exc
-        for rule, n in counts.items():
-            findings[f'{rel} ({rule})'] = n
-    return findings
+    rels = _ast_scan.python_files(root, APP_DIR)
+    per_file = _ast_scan.map_files(_file_counts, [(str(root), rel) for rel in rels])
+    return {
+        f'{rel} ({rule})': n
+        for rel, counts in zip(rels, per_file, strict=True)
+        for rule, n in counts.items()
+    }
 
 
 def main(argv: list[str] | None = None) -> int:

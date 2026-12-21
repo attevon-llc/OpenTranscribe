@@ -417,3 +417,103 @@ def test_prepare_shared_cache_dies_when_neither_side_has_engine_models(tmp_path:
 
     assert proc.returncode == 1 and "REACHED" not in proc.stdout, proc.stdout + proc.stderr
     assert "not provisioned" in proc.stderr, proc.stderr
+
+
+# ── Pre-flight R4 (2026-12-21): two upgrade legs start on the same scheduler tick ──────────────
+#
+# rh-B-stock and rh-B-v0.6.0 have the same dependencies, so both ran mc_prepare_shared_cache on an
+# unseeded cache at once: two seeds into one tree, and one leg's remove-then-copy of
+# engine-provision.json could hide the marker from the other leg's verify. The writers now hold the
+# cache's lock. A `cp` that takes a second and notes when another copy is already running makes the
+# overlap certain without the lock and impossible with it.
+
+_SLOW_CP = """#!/bin/bash
+if mkdir "$CP_BUSY" 2>/dev/null; then mine=1; else mine=0; echo overlap >> "$CP_LOG"; fi
+sleep 1
+/bin/cp "$@"; rc=$?
+[ "$mine" = 1 ] && rmdir "$CP_BUSY"
+exit "$rc"
+"""
+
+
+@pytest.mark.unit
+def test_two_legs_preparing_one_shared_cache_at_once_do_not_seed_it_together(
+    tmp_path: Path,
+) -> None:
+    live = tmp_path / "live"
+    _populate(live, "huggingface")
+    _provisioned(live)
+    shared = tmp_path / "shared"
+    manifest = tmp_path / "manifest.toml"
+    manifest.write_text(_TINY_MANIFEST, encoding="utf-8")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "cp").write_text(_SLOW_CP)
+    (bin_dir / "cp").chmod(0o755)
+    env = {
+        "PATH": f"{bin_dir}:/usr/bin:/bin",
+        "HOME": str(tmp_path),
+        "CP_BUSY": str(tmp_path / "cp.busy"),
+        "CP_LOG": str(tmp_path / "cp.log"),
+    }
+    script = (
+        f"set -uo pipefail\n{_GR_STUBS}\nsource {MODEL_CACHE_LIB}\n"
+        f'REPO_ROOT="{REPO_ROOT}" MC_ENGINE_MANIFEST="{manifest}" MC_LIVE_CACHE_DIR="{live}" '
+        f'mc_prepare_shared_cache "{shared}"; echo "REACHED rc=$?"\n'
+    )
+    legs = [
+        subprocess.Popen(
+            ["bash", "-c", script],
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        for _ in range(2)
+    ]
+    outs = [leg.communicate(timeout=120) for leg in legs]
+
+    for stdout, stderr in outs:
+        assert "REACHED rc=0" in stdout, stdout + stderr
+    assert not (tmp_path / "cp.log").exists(), "two legs wrote the shared cache at the same time"
+    assert (shared / "engine" / "engine-provision.json").is_file()
+    assert (shared / ".seeded-from-live").is_file()
+
+
+def _marker_went_missing(tmp_path: Path, lib: Path) -> tuple[bool, str]:
+    """Re-seed an engine tree whose marker exists while a reader watches it; True if it vanished."""
+    src = tmp_path / "src"
+    _provisioned(src)
+    (src / "engine" / "engine-provision.json").write_text("new", encoding="utf-8")
+    dst = tmp_path / "dst"
+    _provisioned(dst)
+    marker = dst / "engine" / "engine-provision.json"
+    marker.write_text("old", encoding="utf-8")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    (bin_dir / "cp").write_text(_SLOW_CP)
+    (bin_dir / "cp").chmod(0o755)
+    env = {
+        "PATH": f"{bin_dir}:/usr/bin:/bin",
+        "CP_BUSY": str(tmp_path / "cp.busy"),
+        "CP_LOG": str(tmp_path / "cp.log"),
+    }
+    script = (
+        f"set -uo pipefail\n{_GR_STUBS}\nsource {lib}\n"
+        f'mc_seed_split_subdir "{src}/engine" "{dst}/engine"\n'
+    )
+    seed = subprocess.Popen(["bash", "-c", script], env=env, text=True, stderr=subprocess.PIPE)
+    missing = False
+    while seed.poll() is None:
+        missing = missing or not marker.is_file()
+    _, stderr = seed.communicate(timeout=60)
+    assert marker.read_text(encoding="utf-8") == "new", stderr
+    return missing, stderr
+
+
+@pytest.mark.unit
+def test_a_reseeded_marker_is_replaced_in_one_step(tmp_path: Path) -> None:
+    """A stack or verify reading the shared cache must never find engine-provision.json missing."""
+    missing, stderr = _marker_went_missing(tmp_path, MODEL_CACHE_LIB)
+    assert not missing, f"engine-provision.json was missing while it was re-copied: {stderr}"
+    assert not list((tmp_path / "dst" / "engine").glob(".mc-publish.*")), "staging left behind"

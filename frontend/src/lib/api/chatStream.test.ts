@@ -577,7 +577,11 @@ describe('streamChatMessage auth (issue #1035)', () => {
 
       const events = await send();
 
-      expect(refreshSpy).toHaveBeenCalledExactlyOnceWith('/auth/token/refresh', {});
+      expect(refreshSpy).toHaveBeenCalledExactlyOnceWith(
+        '/auth/token/refresh',
+        {},
+        { fetchOptions: { keepalive: true } }
+      );
       expect(fetchMock).toHaveBeenCalledTimes(2);
       expect(events).toEqual([{ type: 'done', finish_reason: 'stop' }]);
     });

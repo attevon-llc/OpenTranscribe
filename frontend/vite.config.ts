@@ -13,21 +13,25 @@ const __dirname = dirname(__filename);
 const pkg = JSON.parse(readFileSync(path.resolve(__dirname, 'package.json'), 'utf-8'));
 
 /**
- * `static/theme.js` is the render-blocking theme bootstrap. It is deliberately an
- * external file (so the CSP can omit `script-src 'unsafe-inline'`), which also means
- * Vite never hashes it: nginx serves `/theme.js` with `expires 1y`, so an unversioned
- * URL can pin a stale copy in a browser cache indefinitely. Hash its contents and
- * append the digest as a cache-busting query string in `app.html`, giving it the same
- * change-exactly-when-the-file-changes behaviour as a hashed bundle asset.
+ * `static/theme.js` (the render-blocking theme bootstrap) and `static/boot-recovery.js` (the
+ * reload-once guard for a failed start-up import) are deliberately external files (so the CSP
+ * can omit `script-src 'unsafe-inline'`), which also means Vite never hashes them: nginx serves
+ * static `.js` with `expires 1y`, so an unversioned URL can pin a stale copy in a browser cache
+ * indefinitely. Hash each file's contents and append the digest as a cache-busting query string
+ * in `app.html`, giving it the same change-exactly-when-the-file-changes behaviour as a hashed
+ * bundle asset.
  */
-const themeVersion = createHash('sha256')
-  .update(readFileSync(path.resolve(__dirname, 'static/theme.js')))
-  .digest('hex')
-  .slice(0, 8);
+function staticScriptVersion(file: string): string {
+  return createHash('sha256')
+    .update(readFileSync(path.resolve(__dirname, 'static', file)))
+    .digest('hex')
+    .slice(0, 8);
+}
 
-// Consumed by `%sveltekit.env.PUBLIC_THEME_VERSION%` in src/app.html. SvelteKit only
+// Consumed by `%sveltekit.env.PUBLIC_*_VERSION%` in src/app.html. SvelteKit only
 // substitutes vars carrying the public prefix, so this can never leak a private value.
-process.env.PUBLIC_THEME_VERSION = themeVersion;
+process.env.PUBLIC_THEME_VERSION = staticScriptVersion('theme.js');
+process.env.PUBLIC_BOOT_RECOVERY_VERSION = staticScriptVersion('boot-recovery.js');
 
 /** Dev-server warmup roots: layout/entry, login, file detail. Pinned by build-checks/viteConfig.test.ts. */
 export const DEV_WARMUP_CLIENT_FILES = [

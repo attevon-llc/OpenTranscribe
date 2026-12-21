@@ -2,6 +2,7 @@ old_path	new_path	action	work_item	contract_row	self_paths	status	reason	verifie
 frontend/src/app.html	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/assets/logo-banner.png	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/assets/logo-icon.png	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/build-checks/appHtmlEnv.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/bundleBudget.allowance.test.ts	frontend/src/build-checks/bundleBudget.allowance.test.ts	move	FE-2	-	yes:relative-out	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/bundleBudget.manifest.test.ts	frontend/src/build-checks/bundleBudget.manifest.test.ts	move	FE-2	-	yes:relative-out	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/bundleBudget.test.ts	frontend/src/build-checks/bundleBudget.test.ts	move	FE-2	-	yes:relative-out	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1152,6 +1153,7 @@ frontend/src/components/users/CLAUDE.md	keep	keep	-	-	-	proposed	-	confirmed (ol
 frontend/src/components/users/PasswordResetModal.svelte	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/components/users/PasswordResetModal.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/csp.test.ts	frontend/src/build-checks/csp.test.ts	move	FE-2	-	yes:relative-out	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/env.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/ffmpegCore.test.ts	frontend/src/build-checks/ffmpegCore.test.ts	move	FE-2	-	yes:own-location+relative-out	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/global.d.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/hooks.client.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
@@ -1338,6 +1340,7 @@ frontend/src/lib/auth/standardConsentNotice.ts	keep	keep	-	-	-	proposed	-	confir
 frontend/src/lib/auth/startupRedirect.test.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/auth/startupRedirect.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/axios.demoReadOnly.test.ts	keep	keep	-	C20	-	proposed	test of a C20 seam module: stays beside its source	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/lib/axios.keepalive.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/lib/axios.networkRetry.test.ts	keep	keep	-	C20	-	proposed	test of a C20 seam module: stays beside its source	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/axios.serverBusy.test.ts	keep	keep	-	C20	-	proposed	test of a C20 seam module: stays beside its source	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/axios.sessionExpired.test.ts	keep	keep	-	C20	-	proposed	test of a C20 seam module: stays beside its source	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1596,6 +1599,7 @@ frontend/src/lib/mediaSearch/searchParams.test.ts	keep	keep	-	-	-	proposed	-	con
 frontend/src/lib/mediaSearch/searchParams.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/mediaSearch/viewport.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/lib/monitoring.ts	frontend/src/lib/app/monitoring.ts	move	FE-2	-	no	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/lib/navigation/bootRecovery.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/lib/navigation/clientErrorHook.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/lib/navigation/clientErrorHook.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/lib/navigation/moduleLoadRecovery.test.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
@@ -2181,6 +2185,7 @@ frontend/src/test-mocks/liveSessionView.ts	keep	keep	-	-	-	proposed	-	confirmed 
 frontend/src/test-mocks/llmCatalog.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/test-mocks/llmStepper.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/test-mocks/localeMocks.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+frontend/src/test-mocks/memoryStorage.ts	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 frontend/src/test-mocks/navbarMocks.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/test-mocks/organizeMenu.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 frontend/src/test-mocks/passwordPolicyMocks.ts	keep	keep	-	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)

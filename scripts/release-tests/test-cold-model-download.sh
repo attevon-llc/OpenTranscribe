@@ -51,7 +51,8 @@
 #      OT_ENGINE_IMAGE (the engine image; same), DOWNLOADER_SH (a different download-models.sh,
 #      e.g. an unmerged fix; also UNVERIFIED), OT_ENGINE_OPTIONAL_SETS (passed to the script and to
 #      the artifact check: the optional and licensed sets it names, or `all`, are provisioned and
-#      checked, every other one is neither), TEST_ROOT, OT_COLD_CACHE_PROVISION_TIMEOUT_S
+#      checked, every other one is neither; never taken from .env: lib/scenario-models.sh),
+#      TEST_ROOT, OT_COLD_CACHE_PROVISION_TIMEOUT_S
 #      (the provisioning run, default 3600), OT_COLD_CACHE_DEADLINE_S (whole run, default 5400). A run that hits a
 #      deadline is a failure (rc 124) or, if never started, missing from groups.tsv
 #      (not-measured); a deadline can never produce a pass.
@@ -110,6 +111,11 @@ source "$LIB_DIR/versions.sh"
 source "$REPO_ROOT/scripts/lib/compose-labels.sh"
 # shellcheck source=lib/model-cache.sh
 source "$LIB_DIR/model-cache.sh"
+# shellcheck source=lib/scenario-models.sh
+source "$LIB_DIR/scenario-models.sh"
+# The scenario's own model choice for the downloader, the mirror and the oracle alike, never this
+# host's .env (pre-flight R3).
+rsm_export_scenario_models
 
 assert_own_root() {
     case "$(gr_realpath "$1")" in

@@ -162,7 +162,10 @@ def _download_main(tmp_path, dotenv: str, env: dict[str, str] | None = None) -> 
     script = "\n".join(
         [
             extract_function(COMMON, "read_env_value"),
-            *(extract_function(DOWNLOADER, name) for name in ("env_or_dotenv", "main")),
+            *(
+                extract_function(DOWNLOADER, name)
+                for name in ("env_or_dotenv", "with_chosen_whisper_set", "main")
+            ),
             "print_header() { :; }; print_info() { :; }; print_warning() { :; }; print_error() { :; }",
             "show_summary() { :; }; download_nltk_corpora() { :; }; describe_streaming_models() { :; }",
             f'download_engine_models() {{ echo "[${{{KEY}:-}}]"; }}',
@@ -180,3 +183,22 @@ def test_the_download_script_reads_the_sets_from_the_env_file(tmp_path):
 def test_an_explicit_environment_value_beats_the_env_file_in_the_download_script(tmp_path):
     out = _download_main(tmp_path, f"{KEY}=whisper-small-native\n", {KEY: "whisper-base-native"})
     assert out == "[whisper-base-native]"
+
+
+@pytest.mark.parametrize(
+    ("dotenv", "expected"),
+    [
+        ("WHISPER_MODEL=medium\n", "[whisper-medium-native]"),
+        (
+            f"WHISPER_MODEL=medium\n{KEY}=whisper-small-native\n",
+            "[whisper-small-native,whisper-medium-native]",
+        ),
+        (f"WHISPER_MODEL=medium\n{KEY}=whisper-medium-native\n", "[whisper-medium-native]"),
+        (f"WHISPER_MODEL=medium\n{KEY}=all\n", "[all]"),
+        (f"WHISPER_MODEL={DEFAULT}\n", "[]"),
+    ],
+)
+def test_the_download_script_fetches_the_model_whisper_model_names(tmp_path, dotenv, expected):
+    """D-062 review R2: an upgraded 0.6.x `.env` names WHISPER_MODEL=medium and no set list, so
+    `download-models` and `update` left the chosen model out and every file failed."""
+    assert _download_main(tmp_path, dotenv) == expected

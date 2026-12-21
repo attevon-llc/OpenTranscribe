@@ -4210,6 +4210,7 @@ backend/tests/unit/transcription/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/transcription/test_engine_audio_loader.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/transcription/test_engine_job_inputs_models.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/transcription/test_pipeline_run_query_plans.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/transcription/test_resolve_model_name_on_request_session.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/transcription/test_transcription_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/transcription/test_v4_profile_batch_statements.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/transcripts/__init__.py	keep	keep	-	-	-	keep	-

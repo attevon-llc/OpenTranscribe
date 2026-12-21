@@ -13,6 +13,12 @@ allowlists this module and fails on a read of ``MediaFile.is_quarantined`` elsew
   * :func:`under_takedown_pred` / :func:`not_under_takedown_pred` - the SQL form, for sweep
     selectors, the re-drive and the assembly queries.
   * :func:`is_under_takedown` - the per-row form, for a file a caller already loaded.
+  * :func:`refuse_if_under_takedown` - the refusal (409 ``file_under_takedown``) every user or
+    admin action that processes, rewrites or replaces a file's content raises before it changes
+    anything: reprocess (every stage), retry and recovery (through
+    ``legal.processing_gate.require_processing_allowed_for_file``), the bulk rework verbs, an
+    upload or presigned completion onto the file, the live backup recovery, and the dispatchers
+    themselves as the backstop (``tasks.transcription.dispatch._run_pre_dispatch_gate``).
 """
 
 from __future__ import annotations
@@ -22,6 +28,7 @@ from typing import TypeGuard
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.models.media import MediaFile
+from app.services.takedown.takedown_refusal import FileUnderTakedownError
 
 
 def under_takedown_pred() -> ColumnElement[bool]:
@@ -51,3 +58,14 @@ def is_under_takedown(file: MediaFile | None) -> TypeGuard[MediaFile]:
     A ``TypeGuard``, not a ``TypeIs``: a ``False`` answer may still be a ``MediaFile``.
     """
     return file is not None and bool(file.is_quarantined)
+
+
+def refuse_if_under_takedown(file: MediaFile | None) -> None:
+    """Raise :class:`FileUnderTakedownError` (409) when ``file`` is under takedown; else return.
+
+    Call it before anything is cancelled, deleted, stored or dispatched: a quarantined file's
+    transcript and recording are what the takedown is about, and only its release may start
+    work on it again.
+    """
+    if is_under_takedown(file):
+        raise FileUnderTakedownError()

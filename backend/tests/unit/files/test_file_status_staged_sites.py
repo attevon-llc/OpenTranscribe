@@ -152,13 +152,18 @@ def test_re_importing_a_transcript_onto_a_quarantined_row_respects_quarantine() 
     _assert_kept_quarantined(media_file, FileStatus.COMPLETED)
 
 
-def test_an_upload_onto_an_existing_quarantined_row_respects_quarantine() -> None:
+def test_an_upload_onto_an_existing_quarantined_row_is_refused_and_writes_no_status() -> None:
+    """D-046 (owner ruling 2026-12-21): the bytes would replace a quarantined file's recording,
+    so the site refuses before its status write; the recorded status is left as it was."""
     from app.api.endpoints.files import upload
+    from app.services.takedown.takedown_refusal import FileUnderTakedownError
 
     existing = _quarantined()
     user = MagicMock(id=1)
-    with patch.object(upload, "get_owned_file_by_uuid", return_value=existing):
-        row = upload._get_or_create_file_record(MagicMock(), MagicMock(), user, 10, "uuid-x")
+    with (
+        patch.object(upload, "get_owned_file_by_uuid", return_value=existing),
+        pytest.raises(FileUnderTakedownError),
+    ):
+        upload._get_or_create_file_record(MagicMock(), MagicMock(), user, 10, "uuid-x")
 
-    assert row is existing
-    _assert_kept_quarantined(existing, FileStatus.PENDING)
+    _assert_kept_quarantined(existing, FileStatus.ERROR)

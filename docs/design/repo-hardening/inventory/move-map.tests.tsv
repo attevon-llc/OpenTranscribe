@@ -419,6 +419,7 @@ backend/tests/api/test_tag_share_tenancy.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_tag_stored_names_tenancy.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_tag_tenancy.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_tags_files_quarantine.py	keep	keep	-	-	-	keep	-
+backend/tests/api/test_takedown_content_refusals.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_takedown_remove.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_task_and_user_file_routes_commit_counts.py	keep	keep	-	-	-	keep	-
 backend/tests/api/test_task_retry_route_settles_rows.py	keep	keep	-	-	-	keep	-
@@ -1307,6 +1308,7 @@ backend/tests/parity/ledger/speed-l2b.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/sps.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/sql-final.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/stuck-list.tsv	keep	keep	-	-	-	keep	-
+backend/tests/parity/ledger/takedown-rules.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/tst-3.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/tst-4.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/tst-8-merge.tsv	keep	keep	-	-	-	keep	-
@@ -1736,6 +1738,7 @@ backend/tests/unit/takedown/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/takedown/test_quarantine_status_repair.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/takedown/test_quarantine_status_repair_race.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/takedown/test_quarantined_file_query_plans.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/takedown/test_takedown_content_backstops.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/test_668_nginx_hardening.py	backend/tests/unit/utils/test_668_nginx_hardening.py	move	TST-8	-	yes:parents	applied	rule: imports utils x2; self-paths: parents x1
 backend/tests/unit/test_a11y_allowlist_format.py	backend/tests/unit/tooling/test_a11y_allowlist_format.py	move	TST-8	-	yes:parents	applied	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_abort_requeue_contract.py	backend/tests/unit/tooling/test_abort_requeue_contract.py	move	TST-8	-	no	applied	rule: imports nothing from app

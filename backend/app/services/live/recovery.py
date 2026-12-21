@@ -33,6 +33,7 @@ from app.services.live import recording_state
 from app.services.live import session_queries as q
 from app.services.live.errors import SessionNotFoundError
 from app.services.live.errors import SessionStateError
+from app.services.takedown.takedown_processing_hold import refuse_if_under_takedown
 from app.utils.filename import get_safe_storage_filename
 
 if TYPE_CHECKING:
@@ -79,11 +80,14 @@ def prepare(db: Session, user_id: int, session_uuid: str, filename: str) -> Targ
         SessionNotFoundError: Not the caller's session (also for a stranger's: no oracle).
         SessionStateError: Nothing was recorded yet (``minted``), it already has a recording,
             or it was recovered.
+        FileUnderTakedownError: The session's file is under takedown (409).
     """
     row = q.get_owned_session(db, user_id, session_uuid)
     if row is None:
         raise SessionNotFoundError("Live session not found.")
     media = q.get_file(db, int(row.media_file_id))
+    # The backup would replace a quarantined file's recording and transcript (D-046).
+    refuse_if_under_takedown(media)
     if not _recoverable(row, media):
         raise SessionStateError("This live session cannot be recovered.")
     target = Target(

@@ -31,6 +31,7 @@ from app.models.media import MediaFile
 from app.models.user import User
 from app.services.files import multipart_upload
 from app.services.files.file_route_queries import get_owned_file_by_uuid
+from app.services.takedown.takedown_processing_hold import refuse_if_under_takedown
 
 logger = logging.getLogger(__name__)
 
@@ -68,6 +69,8 @@ def _load_pending_file(db: Session, file_id: str, user: User) -> MediaFile:
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"No prepared upload {file_id} for this user",
         )
+    # A part URL writes the row's object: none for a file under takedown (D-046).
+    refuse_if_under_takedown(db_file)
     return db_file
 
 

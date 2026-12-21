@@ -136,6 +136,14 @@ def _reset_once(db: Session, file_id: int, reset_retry_count: bool, attempt: int
     if hold_state(db, file_id).held:
         logger.error(f"Refusing to reset file {file_id} for retry: it is under a legal hold.")
         return False
+    # D-046: a quarantined file's transcript is what the takedown is about. The entry points
+    # answer 409 first (``refuse_if_under_takedown``); this backstop keeps any caller that did
+    # not from deleting it.
+    from app.services.takedown.takedown_processing_hold import is_under_takedown
+
+    if is_under_takedown(media_file):
+        logger.error(f"Refusing to reset file {file_id} for retry: it is under takedown.")
+        return False
 
     # Issue #872: the deletes below are unconditional and COMMIT, so a file
     # whose media cannot be found loses its only copy of the transcript with

@@ -218,8 +218,13 @@ def _gate_delivery(
     """
     from app.legal.processing_gate import check_processing_allowed_for_file
     from app.legal.processing_gate import mark_file_refused
+    from app.services.takedown.takedown_processing_hold import is_under_takedown
 
     file_id = int(media_file.id)
+    if is_under_takedown(media_file):
+        # D-046: nothing is downloaded into a file under takedown; its release starts it.
+        logger.info(f"URL import of {media_file.uuid} held back: the file is under takedown")
+        return {"status": "skipped", "message": "The file is under takedown", "file_id": file_id}
     refusal = check_processing_allowed_for_file(db, media_file)
     if refusal is not None:
         mark_file_refused(db, file_id, refusal)
@@ -229,6 +234,44 @@ def _gate_delivery(
         logger.info(f"Playlist download {request.id} for {media_file.uuid} already started")
         return {"status": "skipped", "message": "Download already started", "file_id": file_id}
     return None
+
+
+def _hand_off_download(
+    db: Session, file_id: int, file_uuid: str, task_id: str
+) -> YouTubeProcessingResult:
+    """Start the transcription of a finished download, or hold it for a takedown (D-046).
+
+    A file taken down while it downloaded is tagged and left PENDING for its release
+    (``takedown.held_content``); otherwise the 3-stage pipeline is dispatched, threading the
+    ingress ``task_id`` through so every downstream stage writes into the same
+    benchmark:{task_id} Redis hash. Waveform generation fires from the preprocess stage once the
+    16 kHz WAV is staged in MinIO temp (Phase 2 PR #3).
+    """
+    from app.services.takedown.held_content import hold_stored_content
+
+    if hold_stored_content(db, file_id):
+        return {
+            "status": "skipped",
+            "message": "Download complete; the file is under takedown",
+            "file_id": file_id,
+        }
+    try:
+        benchmark_timing.mark(task_id, "http_response_end")
+        dispatch_transcription_pipeline(
+            file_uuid=file_uuid, task_id=task_id, reuse_requested_options=True
+        )
+        logger.info(f"Dispatched pipeline chain for MediaFile {file_id} (task_id={task_id})")
+    except Exception as e:
+        # Download DID succeed, but nothing will ever transcribe this file
+        # (dispatch marks it ERROR — #865/#906) — reporting "success" here
+        # contradicts the row this task just wrote.
+        logger.error(f"Downloaded {file_id} but could not start transcription: {e}", exc_info=True)
+        return {
+            "status": "error",
+            "message": "Download complete, but transcription could not be started.",
+            "file_id": file_id,
+        }
+    return {"status": "success", "message": "YouTube processing completed", "file_id": file_id}
 
 
 @celery_app.task(
@@ -482,39 +525,7 @@ def process_youtube_url_task(
                         f"Failed to send file_updated notification for YouTube completion {file_id}"
                     )
 
-                # Dispatch the 3-stage pipeline, threading our ingress task_id
-                # through so every downstream stage writes into the same
-                # benchmark:{task_id} Redis hash we've been populating.
-                # Waveform generation fires from the preprocess stage once the
-                # 16 kHz WAV is staged in MinIO temp — avoids re-downloading
-                # the original media (Phase 2 PR #3).
-                try:
-                    benchmark_timing.mark(task_id, "http_response_end")
-                    dispatch_transcription_pipeline(
-                        file_uuid=file_uuid, task_id=task_id, reuse_requested_options=True
-                    )
-                    logger.info(
-                        f"Dispatched pipeline chain for MediaFile {file_id} (task_id={task_id})"
-                    )
-                except Exception as e:
-                    # Download DID succeed, but nothing will ever transcribe this file
-                    # (dispatch marks it ERROR — #865/#906) — reporting "success" here
-                    # contradicts the row this task just wrote.
-                    logger.error(
-                        f"Downloaded {file_id} but could not start transcription: {e}",
-                        exc_info=True,
-                    )
-                    return {
-                        "status": "error",
-                        "message": "Download complete, but transcription could not be started.",
-                        "file_id": file_id if file_id is not None else 0,
-                    }
-
-                return {
-                    "status": "success",
-                    "message": "YouTube processing completed",
-                    "file_id": file_id if file_id is not None else 0,
-                }
+                return _hand_off_download(db, file_id, file_uuid, task_id)
 
             except Exception as e:
                 error_msg = str(e)

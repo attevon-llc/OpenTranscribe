@@ -163,16 +163,20 @@ def _run_pre_dispatch_gate(
     :func:`dispatch_batch_transcription` so a registered gate cannot be bypassed by
     dispatching as a batch (#1169).
 
-    0. The legal processing gate (``app.legal.processing_gate``), FIRST: a file whose owner
+    0. A file under takedown is refused before anything else and nothing is written
+       (``takedown_processing_hold.refuse_if_under_takedown``, D-046): the backstop for a
+       caller that did not refuse it first.
+    1. The legal processing gate (``app.legal.processing_gate``): a file whose owner
        has not accepted a required document neither reserves quota nor is marked ERROR for
        its duration. It checks the file's OWNER and organization, never the caller.
-    1. The per-organization duration ceiling from the upload-limits resolver (``None``
+    2. The per-organization duration ceiling from the upload-limits resolver (``None``
        when no resolver is registered). Enforced here, the earliest point where the true
        duration is known; upload-time checks only see bytes. The global URL-ingest cap
        is enforced separately at ingest.
-    2. Registered before-dispatch hooks (none by default).
+    3. Registered before-dispatch hooks (none by default).
 
     Raises:
+        FileUnderTakedownError: The file is quarantined; nothing was changed.
         ValueError: The media is longer than the organization's ceiling; the file has
             been marked ERROR.
         QuotaExceededError: A hook refused because the account is over quota.
@@ -187,6 +191,7 @@ def _run_pre_dispatch_gate(
     from app.legal.processing_gate import mark_file_refused
     from app.legal.processing_gate import refusal_error
     from app.services.organizations.tenant_limits import resolve_upload_limits
+    from app.services.takedown.takedown_processing_hold import refuse_if_under_takedown
 
     from .hooks import DispatchContext
     from .hooks import fire_before_dispatch
@@ -195,6 +200,7 @@ def _run_pre_dispatch_gate(
     # extraction hasn't populated it yet). Coercing unknown to 0 would let a quota
     # hook wave every such job through; only a positive, known duration becomes a
     # concrete estimate, and the hook decides what to do with None.
+    refuse_if_under_takedown(media_file)
     refusal = check_processing_allowed_for_file(db, media_file)
     if refusal is not None:
         mark_file_refused(db, int(media_file.id), refusal)

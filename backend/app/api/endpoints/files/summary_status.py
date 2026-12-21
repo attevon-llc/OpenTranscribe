@@ -141,8 +141,9 @@ def _retry_preconditions(
         min_permission="editor",
     )
     file_id = int(media_file.id)
-    require_processing_allowed_for_file(db, media_file)
+    # The hold answers first, as it did before the takedown refusal joined the gate.
     refuse_if_frozen(db, file_id, actor=current_user, action="summary_generate")
+    require_processing_allowed_for_file(db, media_file)
 
     # Check if retry is needed and possible
     if str(media_file.summary_status) == "disabled":

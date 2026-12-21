@@ -104,8 +104,9 @@ def retry_file_processing(
         )
 
         file_id = media_file.id
-        require_processing_allowed_for_file(db, media_file)
+        # The hold answers first, as it did before the takedown refusal joined the gate.
         refuse_reprocess_if_held(db, int(file_id), actor=current_user, action="retry")
+        require_processing_allowed_for_file(db, media_file)
 
         # Check if the file is in a state where retry makes sense. A NULL status fails this
         # membership test and lands here, where `.status.value` would raise AttributeError

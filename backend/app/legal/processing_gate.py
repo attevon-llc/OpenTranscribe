@@ -198,7 +198,16 @@ def require_processing_allowed(
 
 
 def require_processing_allowed_for_file(db: Session, media_file: MediaFile) -> None:
-    """:func:`require_processing_allowed` for a ``MediaFile``'s owner and organization."""
+    """:func:`require_processing_allowed` for a ``MediaFile``'s owner and organization.
+
+    A file under takedown is refused first (409 ``file_under_takedown``,
+    ``takedown_processing_hold.refuse_if_under_takedown``): every route that starts processing
+    of an existing file passes here (``test_processing_gate_coverage.py``), so none of them can
+    reprocess, retry or recover a quarantined file.
+    """
+    from app.services.takedown.takedown_processing_hold import refuse_if_under_takedown
+
+    refuse_if_under_takedown(media_file)
     require_processing_allowed(
         db,
         owner_user_id=int(media_file.user_id),

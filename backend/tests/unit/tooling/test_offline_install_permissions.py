@@ -75,6 +75,7 @@ def _install(tmp_path: Path, *, package_models: bool = True) -> tuple[Path, list
 set -euo pipefail
 print_header() {{ :; }}; print_info() {{ :; }}; print_success() {{ :; }}
 print_warning() {{ :; }}; print_error() {{ :; }}
+. "{REPO_ROOT / "scripts" / "lib" / "streaming-optin.sh"}"
 SCRIPT_DIR="{package}"; INSTALL_DIR="{install}"; CONTAINER_UID_GID=1000:999
 {funcs}
 install_models

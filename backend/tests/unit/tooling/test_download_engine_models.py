@@ -13,7 +13,10 @@ import subprocess
 from pathlib import Path
 
 from tests.unit.support._shell_extract import DOWNLOADER
+from tests.unit.support._shell_extract import REPO_ROOT
 from tests.unit.support._shell_extract import extract_function
+
+OPTIN_LIB = REPO_ROOT / "scripts" / "lib" / "streaming-optin.sh"
 
 SETS = ["diar", "gender", "vad", "whisper-large-v3-turbo-native", "gliner-pii"]
 
@@ -62,7 +65,9 @@ def _step(tmp_path: Path, stub: Path, env: dict[str, str] | None = None):
             'print_error() { echo "ERR $*"; }',
             'read_env_value() { echo ""; }',
             f'REPO_ROOT="{tmp_path}"',
+            f'. "{OPTIN_LIB}"',
             extract_function(DOWNLOADER, "resolve_engine_image"),
+            extract_function(DOWNLOADER, "streaming_off_reason"),
             extract_function(DOWNLOADER, "pull_licensed_engine_sets"),
             extract_function(DOWNLOADER, "pull_optional_engine_sets"),
             extract_function(DOWNLOADER, "tune_engine_diar"),

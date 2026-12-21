@@ -4171,6 +4171,7 @@ backend/tests/unit/tooling/test_shard_split_keeps_suite_config.py	keep	keep	-	-	
 backend/tests/unit/tooling/test_smoke_on_built.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_split_module_imports.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_store_durations_switch.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_streaming_optin.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_test_matrix_backend_leg.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_test_matrix_engine_leg.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_test_matrix_release_test_leg.py	keep	keep	-	-	-	keep	-

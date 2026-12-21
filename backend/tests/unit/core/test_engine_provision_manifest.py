@@ -181,7 +181,8 @@ def test_the_parakeet_110m_set_is_optional_and_converted_from_its_nemo_checkpoin
 def test_the_streaming_sets_are_gated_and_every_gpu_config_gives_them_slots():
     """`max_streams` is the NVIDIA streaming engine's, on one of two model sets: English
     (NVIDIA Open Model License) or multilingual (OpenMDW-1.1). Each needs its own licence accepted,
-    so a default install never pulls it, and the engine offers the engine only once a set is
+    and a GPU deployment accepts and pulls both unless it opts out
+    (scripts/lib/streaming-optin.sh); the engine offers the engine only once a set is
     accepted, pulled, converted and verified. The shipped GPU configs give it provisional slots,
     which count only then, so installing a set is all an operator does; the CPU profile, whose
     build has no streaming backend, gives none."""

@@ -364,11 +364,14 @@ phase_01_build_package() {
     # The build provisions a model cache: keep it inside this run (never the live ./models), and hide
     # nvidia-smi so download-models.sh does not start its GPU tuning run on a card nobody booked. No
     # breached-password list: building it is about a million requests to the internet over hours (the
-    # rehearsal uses no internet and the leg has 7200 s); the backend skips the check without it.
+    # rehearsal uses no internet and the leg has 7200 s); the backend skips the check without it. The
+    # NVIDIA streaming models are left out for the same reason: a source cache without them would
+    # download them.
     local no_gpu_path
     no_gpu_path="$(oi_path_without_nvidia_smi)"
     (cd "$REPO_ROOT" && printf 'n\n' |
         INCLUDE_PASSWORD_BLOCKLIST=false MODEL_CACHE_DIR="$TEST_ROOT/models" PATH="$no_gpu_path" \
+            OT_ENGINE_STREAMING_MODELS="${OT_ENGINE_STREAMING_MODELS:-false}" \
             scripts/build/build-offline-package.sh --local "${OI_VERSION:-offline-rehearsal}") ||
         gr_die "build-offline-package.sh failed"
     OI_PACKAGE="$REPO_ROOT/offline-package-build/linux/opentranscribe-offline-v${OI_VERSION:-offline-rehearsal}"

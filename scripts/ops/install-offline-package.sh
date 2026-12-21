@@ -13,7 +13,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONTAINER_UID_GID="${CONTAINER_UID_GID:-1000:999}"
 
 # The shared helpers ship in the package beside this script's install tree (release-manifest.txt rows).
-for _lib in log.sh host.sh secrets.sh; do
+for _lib in log.sh host.sh secrets.sh streaming-optin.sh; do
     if [ ! -f "$SCRIPT_DIR/scripts/lib/$_lib" ]; then
         echo "$SCRIPT_DIR/scripts/lib/$_lib is missing; rebuild the package with build-offline-package.sh" >&2
         exit 1
@@ -26,6 +26,8 @@ unset _lib
 . "$SCRIPT_DIR/scripts/lib/host.sh"
 # shellcheck source=scripts/lib/secrets.sh
 . "$SCRIPT_DIR/scripts/lib/secrets.sh"
+# shellcheck source=scripts/lib/streaming-optin.sh
+. "$SCRIPT_DIR/scripts/lib/streaming-optin.sh"
 
 #######################
 # HELPER FUNCTIONS
@@ -411,7 +413,9 @@ install_files() {
 # acceptance is never carried over (build-offline-package.sh drops models/engine/licences/). The
 # engine image shows the licence from the bundled file, so this needs no network. On a terminal
 # the operator types `accept`; unattended, only OT_ACCEPT_LICENCES=<licence id>@<12 hex> counts.
-# The list is read on fd 3, so `-it` reaches the terminal.
+# The NVIDIA streaming models are accepted without asking (scripts/lib/streaming-optin.sh); opt out
+# with `sudo OT_ENGINE_STREAMING_MODELS=false ./install.sh`. The list is read on fd 3, so `-it`
+# reaches the terminal.
 accept_engine_licences() {
     local image="${OT_ENGINE_IMAGE:-}" name token state tty=() flag=()
     if [ -z "$image" ]; then
@@ -430,11 +434,19 @@ accept_engine_licences() {
     [ -n "$image" ] || return 0
     local run=(docker run --rm --network none -u "$CONTAINER_UID_GID" -v "$(realpath "$INSTALL_DIR/models/engine"):/models/engine"
         -e "OT_OPERATOR=$(id -un)" -e "OT_OPERATOR_HOST=$(hostname)")
+    local off
+    off="$(ot_streaming_off_reason "${OT_ENGINE_STREAMING_MODELS:-}" "" "" "")"
     [ -t 0 ] && [ -t 1 ] && tty=(-it)
     while IFS=$'\t' read -r -u 3 name token state present; do
         [ "$state" = pending ] && [ "$present" = present ] || continue
         flag=()
-        [[ ",${OT_ACCEPT_LICENCES:-}," == *",$token,"* ]] && flag=(--accept-licence "$token")
+        if [[ ",${OT_ACCEPT_LICENCES:-}," == *",$token,"* ]] ||
+            { [ -z "$off" ] && ot_streaming_covered "$name" "$token"; }; then
+            flag=(--accept-licence "$token")
+        elif [ -n "$off" ] && ot_is_streaming_set "$name"; then
+            print_info "Engine set $name not installed ($off)"
+            continue
+        fi
         if "${run[@]}" ${tty[@]+"${tty[@]}"} "$image" models accept --set "$name" --method setup-script \
             ${flag[@]+"${flag[@]}"}; then
             print_info "Recorded the licence acceptance for engine set $name"

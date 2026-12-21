@@ -98,7 +98,7 @@ AI models are cached locally to avoid re-downloading:
 | Sentence Transformers | ~80MB | Semantic search fallback |
 | NLTK Data | ~13MB | Text processing |
 
-Every engine model is ungated and pinned by sha256, so no account is needed. The engine models total several GB, and each extra Whisper model you select adds to that, so plan for 10GB. Which are fetched is covered in [Docker Compose Installation](./docker-compose.md#step-4-download-ai-models-optional-but-recommended) and [Offline Installation](./offline-installation.md).
+Every engine model is ungated and pinned by sha256, so no account is needed. The engine models total several GB, and each extra Whisper model you select adds to that, so plan for 10GB. A GPU install also gets the [NVIDIA streaming models](../features/local-transcription-models.md#the-streaming-models-are-installed-by-default) for live transcription, another 4.8 GB download and 9.9 GB of disk, unless `OT_ENGINE_STREAMING_MODELS=false`. Which are fetched is covered in [Docker Compose Installation](./docker-compose.md#step-4-download-ai-models-optional-but-recommended) and [Offline Installation](./offline-installation.md).
 
 **Configuration**: Set `MODEL_CACHE_DIR` in `.env` (default: `./models`)
 

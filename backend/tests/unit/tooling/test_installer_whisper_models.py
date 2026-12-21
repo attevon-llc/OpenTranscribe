@@ -164,7 +164,7 @@ def _download_main(tmp_path, dotenv: str, env: dict[str, str] | None = None) -> 
             extract_function(COMMON, "read_env_value"),
             *(extract_function(DOWNLOADER, name) for name in ("env_or_dotenv", "main")),
             "print_header() { :; }; print_info() { :; }; print_warning() { :; }; print_error() { :; }",
-            "show_summary() { :; }; download_nltk_corpora() { :; }",
+            "show_summary() { :; }; download_nltk_corpora() { :; }; describe_streaming_models() { :; }",
             f'download_engine_models() {{ echo "[${{{KEY}:-}}]"; }}',
             f'REPO_ROOT="{tmp_path}"; MODEL_CACHE_DIR="{tmp_path}"',
             "main",

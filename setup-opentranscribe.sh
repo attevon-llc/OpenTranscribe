@@ -19,6 +19,9 @@
 #                              CUDA runtime. This is distinct from FORCE_CPU alone,
 #                              which still runs the full CUDA image without a GPU.
 #   OPENTRANSCRIBE_FOOTPRINT   auto|tiny|small|standard. Same as --footprint.
+#   OT_ENGINE_STREAMING_MODELS false leaves out the NVIDIA streaming models for live
+#                              transcription, which are otherwise installed (their licences
+#                              accepted for you) on a GPU host. Same as --no-streaming-models.
 #
 # Env vars honored in unattended mode (all optional; any can be pre-set):
 #   PROJECT_DIR                Where to install (default: ./opentranscribe)
@@ -1346,6 +1349,12 @@ _write_hardware_settings() {
     # Docker has the nvidia runtime.
     _upsert_env "FORCE_CPU_MODE" "${FORCE_CPU}"
 
+    # The NVIDIA streaming models choice (--no-streaming-models or the variable), kept for every
+    # later download-models run. No line when nobody chose: the default is to install them.
+    if [[ -n "${OT_ENGINE_STREAMING_MODELS:-}" ]]; then
+        _upsert_env "OT_ENGINE_STREAMING_MODELS" "$OT_ENGINE_STREAMING_MODELS"
+    fi
+
     # DEPLOYMENT_MODE: which backend IMAGE this install runs. Only written when --lite was
     # asked for, so an ordinary install keeps whatever .env.example ships ("full") and an
     # existing install is never silently switched by a re-run.
@@ -2111,11 +2120,18 @@ print_model_download_summary() {
     echo "Configuration summary:"
     echo "  • Hardware: $DETECTED_DEVICE"
     echo ""
-    echo "Models published under their own licence (for example the NVIDIA streaming model for"
-    echo "live transcription) are optional. After the base download you are asked whether to"
-    echo "install each one; its licence is shown and you must type 'accept'. The acceptance is"
-    echo "recorded under models/engine/licences/."
+    describe_streaming_models
     echo ""
+    echo "Other models published under their own licence are optional. After the base download"
+    echo "you are asked whether to install each one; its licence is shown and you must type"
+    echo "'accept'. Every acceptance is recorded under models/engine/licences/."
+    echo ""
+}
+
+# The NVIDIA streaming models' licences, links and sizes, as the downloaded model script states them
+# from the model manifest. A release without them (an older --version) says nothing.
+describe_streaming_models() {
+    bash scripts/ops/download-models.sh --describe-streaming 2>/dev/null || true
 }
 
 # Create models/ with the ownership the non-root containers need and warn when it is not writable.
@@ -2213,6 +2229,7 @@ download_ai_models() {
     # they are verified, so say what to run rather than promise a download that never comes.
     if is_unattended; then
         ot_log_unattended "Skipping model provisioning; run scripts/ops/download-models.sh before the first job (the engine is not ready until its models are verified)"
+        describe_streaming_models
         return 0
     fi
 
@@ -2734,7 +2751,8 @@ print_installer_help() {
     cat <<'EOF'
 setup-opentranscribe.sh installs OpenTranscribe (Docker Compose) from a published release.
 
-Usage: setup-opentranscribe.sh [--cpu] [--lite] [--footprint <name>] [--version vX.Y.Z] [--branch <ref>] [--allow-unsigned]
+Usage: setup-opentranscribe.sh [--cpu] [--lite] [--footprint <name>] [--no-streaming-models]
+                               [--version vX.Y.Z] [--branch <ref>] [--allow-unsigned]
 
 Options:
   --lite      Install the CPU-only 'lite' deployment: the much
@@ -2760,6 +2778,11 @@ Options:
               using only measured needs, else standard. Persists
               OT_FOOTPRINT; a re-run never changes it (use
               ./opentranscribe.sh footprint set <name>).
+  --no-streaming-models
+              Do not install the NVIDIA streaming models for live transcription. By
+              default a GPU install downloads them and accepts their licences for
+              you; the setup output states the licences and sizes. Persists
+              OT_ENGINE_STREAMING_MODELS=false.
   --version vX.Y.Z
               Install a specific published release. Compose files
               are downloaded at that tag and images are pinned to
@@ -2782,8 +2805,10 @@ Environment variables:
                             pre-set variables (see the script header)
   OPENTRANSCRIBE_VERSION    Same as --version
   OPENTRANSCRIBE_BRANCH     Same as --branch
+  OT_ENGINE_STREAMING_MODELS  false acts as --no-streaming-models
 
-Models under their own licence are never installed unattended. To install one later, run
+Apart from the NVIDIA streaming models above, models under their own licence are never
+installed unattended. To install one later, run
 scripts/ops/download-models.sh with OT_ENGINE_OPTIONAL_SETS=<set> and
 OT_ACCEPT_LICENCES=<licence id>@<12 hex> (printed by `ot-engine models list --gated`).
 EOF
@@ -2810,6 +2835,10 @@ parse_installer_args() {
                 # Accept a ref that publishes no signed metadata (a branch, or a release before 0.7.0).
                 # An invalid signature or a hash mismatch is still refused.
                 RELEASE_ALLOW_UNSIGNED=1
+                ;;
+            --no-streaming-models)
+                OT_ENGINE_STREAMING_MODELS=false
+                export OT_ENGINE_STREAMING_MODELS
                 ;;
             --cpu)
                 # CPU-only on the full image: no GPU probing, no GPU overlay.

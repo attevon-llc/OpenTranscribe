@@ -1688,6 +1688,7 @@ backend/app/services/transcription_retry.py	backend/app/services/transcription/t
 backend/app/services/transcripts/__init__.py	keep	keep	-	-	-	keep	package marker of a domain folder BE-6 made	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/transcripts/segment_task_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-4: checked against git log on hardening/phase-2
 backend/app/services/trash/__init__.py	keep	keep	-	-	-	keep	package marker of a domain folder BE-6 made	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/services/trash/trash_refusal.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 backend/app/services/trash_access.py	backend/app/services/trash/trash_access.py	move	BE-6	-	-	planned	flat module -> domain trash	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/trash_purge.py	backend/app/services/trash/trash_purge.py	move	BE-6	-	-	planned	flat module -> domain trash	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/trash_queries.py	backend/app/services/trash/trash_queries.py	move	BE-6	-	-	planned	flat module -> domain trash	confirmed (old path tracked, once in the ledger; new path unique and free)

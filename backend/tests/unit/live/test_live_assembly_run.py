@@ -262,3 +262,13 @@ def test_a_file_under_takedown_is_not_assembled_and_keeps_its_parts(monkeypatch)
     assert rig.run() == run_mod.UNDER_TAKEDOWN
     assert rig.events == []
     assert rig.dispatched == [] and rig.merged == [] and rig.failed == []
+
+
+def test_a_trashed_file_is_not_assembled_and_keeps_its_parts(monkeypatch) -> None:
+    """Owner ruling 2026-12-21: a trashed live recording is neither assembled nor transcribed;
+    the parts stay, and the restore (or the re-dispatch sweep after it) queues the assembly."""
+    rig = _Rig(monkeypatch, _target(trashed=True))
+
+    assert rig.run() == run_mod.IN_TRASH
+    assert rig.events == []
+    assert rig.dispatched == [] and rig.merged == [] and rig.failed == []

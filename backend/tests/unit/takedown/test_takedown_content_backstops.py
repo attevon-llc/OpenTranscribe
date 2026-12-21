@@ -230,7 +230,7 @@ def test_a_legacy_engine_archive_starts_no_batch_pass_for_a_quarantined_file(
     media_file = _file(db_session, normal_user, quarantined=quarantined)
     ended = _ended(report=None, object_key="engine/archive.wav")
 
-    held = finalise._held_by_takedown(db_session, int(media_file.id), ended)
+    held = finalise._held_back(db_session, int(media_file.id), ended)
 
     assert held is quarantined
     assert len(settled) == (1 if quarantined else 0)
@@ -242,5 +242,45 @@ def test_a_segmented_archive_is_left_to_its_assembly(db_session, normal_user, se
     media_file = _file(db_session, normal_user, quarantined=True)
     ended = _ended(report=EngineReport(480_000, 3, "ab" * 32, (), True), object_key="")
 
-    assert finalise._held_by_takedown(db_session, int(media_file.id), ended) is False
+    assert finalise._held_back(db_session, int(media_file.id), ended) is False
     assert settled == []
+
+
+# --- an upload whose row became unavailable while its bytes moved -----------------------------
+
+
+@pytest.mark.parametrize("state", ["quarantined", "trashed", "available"])
+def test_the_upload_dispatch_tail_holds_back_a_row_taken_down_or_trashed_mid_upload(
+    state, db_session, normal_user, monkeypatch, settled
+):
+    """The direct upload and the presigned completion share this tail: a takedown or a trash
+    that committed while the bytes moved leaves the row PENDING and starts nothing."""
+    from datetime import UTC
+    from datetime import datetime
+    from datetime import timedelta
+
+    from app.services.files import upload_dispatch
+
+    dispatched: list[int] = []
+
+    def _dispatch(db_file: MediaFile, **_kw: Any) -> str:
+        dispatched.append(int(db_file.id))
+        return "run"
+
+    monkeypatch.setattr(upload_dispatch, "dispatch_upload_pipeline", _dispatch)
+    media_file = _file(db_session, normal_user, quarantined=state == "quarantined")
+    if state == "trashed":
+        when = datetime.now(UTC) - timedelta(minutes=5)
+        media_file.deleted_at, media_file.purge_after = when, when + timedelta(days=30)
+        media_file.trash_origin = "user"
+        db_session.commit()
+
+    result = upload_dispatch.dispatch_upload_pipeline_or_mark_error(
+        db_session, media_file, user_id=normal_user.id, whisper_model=None, task_id=None
+    )
+
+    expected: dict[str, tuple[str | None, list[int], list[tuple[int, bool]]]] = {
+        "quarantined": (None, [], [(media_file.id, True)]),
+        "trashed": (None, [], []),
+    }
+    assert (result, dispatched, settled) == expected.get(state, ("run", [media_file.id], []))

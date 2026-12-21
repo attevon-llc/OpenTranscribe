@@ -29,10 +29,10 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 from app.models.live_session import CONTROL_STATES
+from app.services.files.file_availability import is_unavailable
 from app.services.live import checkpoints
 from app.services.live import draft as draft_mod
 from app.services.live import session_queries as q
-from app.services.takedown.takedown_processing_hold import is_under_takedown
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -111,7 +111,7 @@ def finalise_session(
     # row lock mid-way, and a second SessionEnded must already see the session as ended.
     db.commit()
     try:
-        file_uuid, under_takedown = _store_recording(db, file_id, ended)
+        file_uuid, unavailable = _store_recording(db, file_id, ended)
         if ended.report is not None:
             q.store_segments_report(db, session_id, ended.report.as_json())
         else:
@@ -120,7 +120,7 @@ def finalise_session(
         ports.save_draft(db, locked, draft_mod.build_draft(segments, language=language), ended)
         q.delete_checkpoints(db, session_id)
         db.commit()
-        if not (under_takedown and _held_by_takedown(db, file_id, ended)):
+        if not (unavailable and _held_back(db, file_id, ended)):
             _hand_off(ports, ended, session_uuid, file_uuid)
     except Exception:
         # Boundary: undo the claim so the engine's retry of SessionEnded runs the end again.
@@ -131,12 +131,12 @@ def finalise_session(
     return True
 
 
-def _held_by_takedown(db: Session, file_id: int, ended: SessionEnd) -> bool:
-    """Whether a whole archive the engine wrote for a file under takedown is held back (D-046).
+def _held_back(db: Session, file_id: int, ended: SessionEnd) -> bool:
+    """Whether a whole archive the engine wrote is held back for an unavailable file.
 
-    The object was written after the takedown tagged the file's objects: it is tagged now and
-    no batch pass starts; the release starts it (``takedown.held_content``). A segmented archive
-    is not an object yet, and its assembly holds a quarantined file itself.
+    Its file is under takedown or in the trash (D-046, owner ruling 2026-12-21). No batch pass starts; the release or the restore starts it, and a takedown's object is
+    tagged now (``takedown.held_content``). A segmented archive is not an object yet, and its
+    assembly holds an unavailable file itself.
     """
     if ended.report is not None or not ended.object_key:
         return False
@@ -161,9 +161,9 @@ def _store_recording(db: Session, file_id: int, ended: SessionEnd) -> tuple[str,
     A segmented archive has no object yet: the assembly writes the path, size and type.
 
     Returns:
-        The file's public id, and whether it is under takedown (read under the row lock; a
-        takedown that commits later is refused by the dispatcher, and the engine's retry of
-        ``SessionEnded`` then holds the archive back).
+        The file's public id, and whether it is under takedown or in the trash (read under
+        the row lock; a takedown that commits later is refused by the dispatcher, and the
+        engine's retry of ``SessionEnded`` then holds the archive back).
     """
     media_file = q.get_file_for_update(db, file_id)
     if ended.object_key:
@@ -172,4 +172,4 @@ def _store_recording(db: Session, file_id: int, ended: SessionEnd) -> tuple[str,
         media_file.content_type = ended.content_type
     media_file.duration = ended.duration_s
     db.flush()
-    return str(media_file.uuid), is_under_takedown(media_file)
+    return str(media_file.uuid), is_unavailable(media_file)

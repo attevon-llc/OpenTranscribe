@@ -46,6 +46,7 @@ NO_AUDIO: Final = "no_audio"
 SUPERSEDED: Final = "superseded"
 REFUSED: Final = "refused"
 UNDER_TAKEDOWN: Final = "under_takedown"
+IN_TRASH: Final = "in_trash"
 
 
 def run(
@@ -85,6 +86,11 @@ def run(
         # parts stay; the release queues the assembly again (``takedown.release_restart``).
         logger.info("Live session %s not assembled: its file is under takedown", session_uuid)
         return UNDER_TAKEDOWN
+    if target.trashed:
+        # Owner ruling 2026-12-21: the parts stay; the restore queues the assembly
+        # (``takedown.release_restart``), and so does the re-dispatch sweep after it.
+        logger.info("Live session %s not assembled: its file is in the trash", session_uuid)
+        return IN_TRASH
     key = archive_key(target.file_uuid)
     if target.storage_path and target.storage_path != key:
         archive_recovery.discard_parts(target.file_uuid)

@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from app.models.live_session import CONTROL_STATES
+from app.services.files.file_availability import is_unavailable
 from app.services.live import archive_recovery
 from app.services.live import checkpoints
 from app.services.live import finalise
@@ -33,6 +34,7 @@ from app.services.live import recording_state
 from app.services.live import session_queries as q
 from app.services.live.errors import SessionNotFoundError
 from app.services.live.errors import SessionStateError
+from app.services.takedown.held_content import hold_stored_content
 from app.services.takedown.takedown_processing_hold import refuse_if_under_takedown
 from app.utils.filename import get_safe_storage_filename
 
@@ -168,9 +170,14 @@ def _attach(
     media.last_error_message = None
     media.error_category = None
     previous, file_uuid, session_id = str(row.state), str(media.uuid), int(row.id)
+    unavailable = is_unavailable(media)  # read under the row lock, after the bytes moved
     row.state = "recovered"
     row.end_reason = REASON
     db.commit()
+    # Taken down or trashed while the backup's bytes moved: tagged, PENDING, started on the
+    # release or the restore (``takedown.held_content``), never transcribed now.
+    if unavailable and hold_stored_content(db, file_id):
+        return True
     try:
         dispatch(file_uuid)
     except Exception:

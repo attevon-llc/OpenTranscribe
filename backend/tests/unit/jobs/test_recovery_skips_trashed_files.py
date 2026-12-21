@@ -194,3 +194,100 @@ def test_an_llm_replay_of_a_trashed_file_is_not_sent(db_session, normal_user, mo
 
     assert sent == []
     assert summary["unavailable"] == 1
+
+
+# --- the restore restarts what recovery skipped ------------------------------------------------
+
+
+@pytest.fixture
+def quiet_stamp(monkeypatch) -> None:
+    from app.services.search import availability_stamp
+
+    monkeypatch.setattr(
+        availability_stamp,
+        "stamp_files",
+        lambda ids, value, **_kw: availability_stamp.StampOutcome(updated=len(list(ids))),
+    )
+    monkeypatch.setattr(availability_stamp, "dispatch_reconcile", lambda ids: None)
+
+
+def test_a_file_left_pending_in_the_trash_is_started_by_its_restore(
+    db_session, normal_user, monkeypatch, quiet_stamp
+):
+    """Recovery skips a trashed file, so the restore is what starts a PENDING file with no run
+    queued (the retry door deferred it while it was in the trash)."""
+    from app.core.enums import FileStatus
+    from app.services.jobs.task_recovery_service import TaskRecoveryService
+    from app.services.trash import trash_service
+
+    monkeypatch.setattr(
+        TaskRecoveryService, "_session_scope", staticmethod(lambda: _bridged(db_session))
+    )
+    dispatched: list[str] = []
+
+    def _dispatch(file_uuid: str, **_options: Any) -> str:
+        dispatched.append(file_uuid)
+        return "run"
+
+    monkeypatch.setattr(
+        "app.services.transcription.pipeline_dispatch.dispatch_transcription_pipeline", _dispatch
+    )
+    monkeypatch.delenv("SKIP_CELERY", raising=False)
+    media = add_media_file(
+        db_session, normal_user.id, commit=True, status=FileStatus.PENDING, **TRASHED
+    )
+    assert TaskRecoveryService().schedule_file_retry(int(media.id)) is True
+    assert dispatched == []
+
+    restored, _ = trash_service.restore_files(
+        db_session, [media], actor=normal_user, request=None, bypass=None
+    )
+
+    assert [f.id for f in restored] == [media.id]
+    assert dispatched == [str(media.uuid)]
+
+
+def test_a_restore_starts_nothing_for_a_file_with_a_run_queued(
+    db_session, normal_user, monkeypatch, quiet_stamp
+):
+    """Control: a PENDING file whose run is still queued is not dispatched twice."""
+    from app.core.enums import FileStatus
+    from app.services.trash import trash_service
+
+    dispatched: list[str] = []
+
+    def _dispatch(file_uuid: str, **_options: Any) -> str:
+        dispatched.append(file_uuid)
+        return "run"
+
+    monkeypatch.setattr(
+        "app.services.transcription.pipeline_dispatch.dispatch_transcription_pipeline", _dispatch
+    )
+    monkeypatch.delenv("SKIP_CELERY", raising=False)
+    media = add_media_file(
+        db_session, normal_user.id, commit=True, status=FileStatus.PENDING, **TRASHED
+    )
+    run = _waiting_row(db_session, normal_user.id, media.id)
+    run.status = "pending"
+    db_session.commit()
+
+    trash_service.restore_files(db_session, [media], actor=normal_user, request=None, bypass=None)
+
+    assert dispatched == []
+
+
+def test_the_retry_reset_leaves_a_trashed_file_as_it_was(db_session, normal_user, monkeypatch):
+    from app.core.enums import FileStatus
+    from app.services.jobs import file_retry
+
+    monkeypatch.setattr(file_retry, "transcript_is_regenerable", lambda db, f: True)
+    media = add_media_file(
+        db_session, normal_user.id, commit=True, status=FileStatus.ERROR, retry_count=1, **TRASHED
+    )
+
+    assert file_retry.reset_file_for_retry(db_session, int(media.id)) is False
+    db_session.expire_all()
+    stored = db_session.get(MediaFile, media.id)
+    assert (stored.status, stored.retry_count) == (FileStatus.ERROR, 1)
+    _restore(db_session, media)
+    assert file_retry.reset_file_for_retry(db_session, int(media.id)) is True

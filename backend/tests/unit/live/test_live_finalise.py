@@ -234,3 +234,39 @@ def test_a_failed_assembly_queue_is_retried_by_the_next_session_ended(
     assert session_row.state == "ending"
     assert finalise.finalise_session(db_session, session_row, _segmented(), ports) is True
     assert rec.assembled == [str(session_row.uuid)]
+
+
+def test_a_legacy_archive_of_a_trashed_file_waits_for_the_restore(
+    db_session, session_row, monkeypatch
+) -> None:
+    """Owner ruling 2026-12-21: recovery skips a trashed file, so its batch pass is not started;
+    the file records PENDING and the restore starts it. The trash keeps objects as they are."""
+    from datetime import UTC
+    from datetime import datetime
+    from datetime import timedelta
+
+    from app.core.enums import FileStatus
+    from app.services.takedown import held_content
+
+    settled: list[object] = []
+
+    def _settle(snapshot: object, read: object) -> SimpleNamespace:
+        settled.append(snapshot)
+        return SimpleNamespace(complete=True)
+
+    monkeypatch.setattr(held_content, "settle_file", _settle)
+    media = db_session.get(MediaFile, session_row.media_file_id)
+    when = datetime.now(UTC) - timedelta(minutes=5)
+    media.deleted_at, media.purge_after, media.trash_origin = (
+        when,
+        when + timedelta(days=30),
+        "user",
+    )
+    db_session.commit()
+    rec = _Recorder()
+
+    assert finalise.finalise_session(db_session, session_row, _ended(), rec.ports()) is True
+
+    assert (rec.saved, rec.dispatched, settled) == (1, [], [])
+    db_session.refresh(media)
+    assert media.status == FileStatus.PENDING

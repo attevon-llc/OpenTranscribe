@@ -49,6 +49,8 @@ class AssemblyTarget:
     archive: dict[str, Any] | None
     #: The file is under takedown: nothing is assembled or started until its release (D-046).
     quarantined: bool = False
+    #: The file is in the trash: nothing is assembled or started until its restore.
+    trashed: bool = False
 
 
 def assembly_target(db: Session, session_uuid: uuid_pkg.UUID) -> AssemblyTarget | None:
@@ -64,13 +66,14 @@ def assembly_target(db: Session, session_uuid: uuid_pkg.UUID) -> AssemblyTarget 
             MediaFile.storage_path,
             LiveSession.archive,
             under_takedown_pred(),
+            available_pred(include_quarantined=True),
         )
         .join(MediaFile, MediaFile.id == LiveSession.media_file_id)
         .where(LiveSession.uuid == session_uuid)
     ).one_or_none()
     if row is None:
         return None
-    session_id, file_id, user_id, file_uuid, state, reason, storage_path, archive, held = row
+    session_id, file_id, user_id, file_uuid, state, reason, storage_path, archive, held, live = row
     return AssemblyTarget(
         int(session_id),
         int(file_id),
@@ -81,6 +84,7 @@ def assembly_target(db: Session, session_uuid: uuid_pkg.UUID) -> AssemblyTarget 
         str(storage_path or ""),
         dict(archive) if archive else None,
         bool(held),
+        not live,
     )
 
 

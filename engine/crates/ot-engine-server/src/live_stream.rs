@@ -33,15 +33,13 @@ use crate::models::provision::{self, State};
 mod languages;
 #[cfg(any(test, feature = "parakeet"))]
 mod registry;
-#[cfg(any(test, feature = "parakeet"))]
 mod sets;
 
 pub use languages::languages;
 
 #[cfg(feature = "parakeet")]
 pub(crate) use registry::register;
-#[cfg(feature = "parakeet")]
-pub(crate) use sets::StreamingSets;
+pub(crate) use sets::{StreamingHook, StreamingSets};
 
 const MIB: u64 = 1024 * 1024;
 

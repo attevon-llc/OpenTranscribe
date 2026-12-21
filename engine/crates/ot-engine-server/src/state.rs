@@ -21,8 +21,18 @@ pub(crate) type Jobs = JobRegistry<pb::SubmitRequest, pb::JobResult>;
 pub struct UnknownFeature(pub String);
 
 /// The features this engine serves (versioning rule 2 of `engine.proto`).
-#[derive(Debug, Clone, Default)]
-pub struct Features(BTreeSet<&'static str>);
+#[derive(Clone, Default)]
+pub struct Features(BTreeSet<&'static str>, Option<LiveFeatures>);
+
+impl std::fmt::Debug for Features {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Features").field(&self.all()).finish()
+    }
+}
+
+/// The live features, asked at every read: they change when a streaming set is installed while
+/// the engine runs.
+pub(crate) type LiveFeatures = Arc<dyn Fn() -> Vec<&'static str> + Send + Sync>;
 
 impl Features {
     /// A feature set; every name must be one contract v1 defines.
@@ -40,13 +50,32 @@ impl Features {
             }
             set.insert(name);
         }
-        Ok(Self(set))
+        Ok(Self(set, None))
+    }
+
+    /// These features and the live ones `live` gives at each read.
+    #[must_use]
+    pub(crate) fn with_live(self, live: LiveFeatures) -> Self {
+        Self(self.0, Some(live))
+    }
+
+    /// Every served name: the fixed ones and the live ones now.
+    fn all(&self) -> BTreeSet<&'static str> {
+        let mut all = self.0.clone();
+        if let Some(live) = &self.1 {
+            all.extend(
+                live()
+                    .into_iter()
+                    .filter(|f| ot_engine_proto::FEATURES.contains(f)),
+            );
+        }
+        all
     }
 
     /// The names, sorted.
     #[must_use]
     pub(crate) fn names(&self) -> Vec<String> {
-        self.0.iter().map(|s| (*s).to_owned()).collect()
+        self.all().iter().map(|s| (*s).to_owned()).collect()
     }
 
     /// Refuses a request that needs a feature this engine does not serve.
@@ -58,7 +87,7 @@ impl Features {
         let missing: Vec<&str> = required
             .iter()
             .map(String::as_str)
-            .filter(|f| !self.0.contains(f))
+            .filter(|f| !self.all().contains(f))
             .collect();
         if missing.is_empty() {
             return Ok(());
@@ -175,5 +204,53 @@ impl std::fmt::Debug for Shared {
             .field("loaded_models", &self.loaded_models)
             .field("not_ready", &self.not_ready)
             .finish_non_exhaustive()
+    }
+}
+
+#[cfg(test)]
+mod live_feature_tests {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    use super::Features;
+
+    /// The live features are asked at every read: a streaming set installed while the engine runs
+    /// is advertised (and required) at once, with no restart.
+    #[test]
+    fn live_features_are_read_at_every_ask() {
+        let installed = Arc::new(AtomicBool::new(false));
+        let seen = Arc::clone(&installed);
+        let features = Features::new(["admin.capacity"])
+            .unwrap()
+            .with_live(Arc::new(move || {
+                if seen.load(Ordering::SeqCst) {
+                    vec![
+                        "live.nvidia_streaming",
+                        "live.nvidia_streaming.multilingual",
+                    ]
+                } else {
+                    Vec::new()
+                }
+            }));
+        assert_eq!(features.names(), ["admin.capacity"]);
+        assert!(
+            features
+                .require(&["live.nvidia_streaming".to_owned()])
+                .is_err()
+        );
+        installed.store(true, Ordering::SeqCst);
+        assert_eq!(
+            features.names(),
+            [
+                "admin.capacity",
+                "live.nvidia_streaming",
+                "live.nvidia_streaming.multilingual"
+            ]
+        );
+        assert!(
+            features
+                .require(&["live.nvidia_streaming".to_owned()])
+                .is_ok()
+        );
     }
 }

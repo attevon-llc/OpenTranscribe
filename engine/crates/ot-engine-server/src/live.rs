@@ -118,8 +118,8 @@ pub(crate) struct LiveMount {
     /// Keeps the voiceprint indexes true to the API; `None` when no diarization model is loaded
     /// (without its embedding space there is nothing to match against).
     voiceprints: Option<Arc<IndexSync>>,
-    /// The model set the streaming engine serves, when it runs.
-    streaming_sets: Vec<LiveStreamingSet>,
+    /// The streaming engine's sets, when it runs: they grow when the model library installs one.
+    streaming: Option<crate::live_stream::StreamingSets>,
 }
 
 /// What a live mount reads from the rest of the server.
@@ -215,11 +215,12 @@ fn build(
             ident: voiceprints.as_ref().map(|(_, matcher)| Arc::clone(matcher)),
         },
     );
-    let streaming = parts
-        .asr
-        .iter()
-        .any(|a| a.kind() == LiveEngineKind::NvidiaStreaming);
-    let counts = slot_counts(cfg, streaming);
+    let streaming = parts.asr.iter().find_map(|a| {
+        a.as_any()
+            .and_then(|any| any.downcast_ref::<crate::live_stream::StreamingSets>())
+            .cloned()
+    });
+    let counts = slot_counts(cfg, streaming.is_some());
     let slots = SlotTable::new(counts, idle);
     // A kind whose model has no room now offers no slot, so the API places the session on the
     // offline model (re-decode) instead of making it wait for room.
@@ -267,11 +268,7 @@ fn build(
         redis,
         cap,
         voiceprints: voiceprints.map(|(sync, _)| sync),
-        // The sets the streaming engine runs on: every installed one, the configured one first.
-        streaming_sets: crate::live_stream::served_all(config).map_or_else(
-            |_| vec![config.live.streaming.set],
-            |all| all.into_iter().map(|s| s.set).collect(),
-        ),
+        streaming,
     })
 }
 
@@ -328,14 +325,36 @@ impl LiveMount {
     /// [`MULTILINGUAL_STREAMING`] with a streaming engine on the multilingual set. The API offers
     /// only these, so it never mints a token for a kind this engine cannot serve.
     pub(crate) fn features(&self) -> Vec<&'static str> {
-        let kinds = self
-            .svc
-            .parts
-            .asr
-            .iter()
-            .map(|a| a.kind())
-            .filter(|k| self.svc.slots.capacity(*k) > 0);
-        advertised(kinds, &self.streaming_sets)
+        self.feature_source()()
+    }
+
+    /// [`Self::features`] as the engine asks it at every capacity read: a streaming set installed
+    /// while the engine runs is advertised at once, and the streaming kind only while a set is
+    /// served.
+    pub(crate) fn feature_source(&self) -> crate::state::LiveFeatures {
+        let (svc, streaming) = (Arc::clone(&self.svc), self.streaming.clone());
+        Arc::new(move || {
+            let sets = streaming
+                .as_ref()
+                .map(crate::live_stream::StreamingSets::sets)
+                .unwrap_or_default();
+            let kinds = svc
+                .parts
+                .asr
+                .iter()
+                .map(|a| a.kind())
+                .filter(|k| svc.slots.capacity(*k) > 0)
+                .filter(|k| *k != LiveEngineKind::NvidiaStreaming || !sets.is_empty());
+            advertised(kinds, &sets)
+        })
+    }
+
+    /// The installer's hook that serves a streaming set installed while the engine runs.
+    pub(crate) fn streaming_hook(&self) -> Option<Arc<dyn crate::models::install::Activate>> {
+        self.streaming.clone().map(|s| {
+            Arc::new(crate::live_stream::StreamingHook(s))
+                as Arc<dyn crate::models::install::Activate>
+        })
     }
 
     /// Runs the background work until `stop`: the revocation subscriber, key reloads every

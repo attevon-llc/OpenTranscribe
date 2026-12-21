@@ -140,12 +140,37 @@ fn streaming(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAs
         .then(|| registry.idle_reaper(Duration::from_secs(cfg.text.idle_evict_s)))
         .transpose()
         .map_err(|e| format!("the idle reaper cannot start: {e}"))?;
-    // Every installed set, the configured one (English by default) first: a session runs on the
-    // first that serves its language (`live_stream::StreamingSets`).
-    let mut engines: Vec<Arc<dyn LiveAsr>> = Vec::new();
-    for settings in live_stream::served_all(cfg)? {
+    let histogram = deps
+        .metrics
+        .live
+        .chunk_latency_seconds
+        .get_or_create(&EngineLabels {
+            engine: LiveEngine::NvidiaStreaming,
+        })
+        .clone();
+    let latency: TickObserver = crate::live_cap::observe_tick(
+        move |d| histogram.observe(d.as_secs_f64()),
+        deps.control
+            .and_then(|a| a.recorder(LiveEngine::NvidiaStreaming.as_str())),
+    );
+    let ticks = TickSettings {
+        timing: TickTiming {
+            batch_window: Duration::from_millis(cfg.live.streaming.batch_window_ms.into()),
+            deadline: Duration::from_millis(cfg.live.streaming.tick_deadline_ms.into()),
+        },
+        observe: Some(tick_times(deps.metrics, latency)),
+    };
+    let speech = speech_factory(&cfg.live, source);
+    let (owned, registry) = (Arc::new(cfg.clone()), registry.clone());
+    // The engine of one installed set; also how a set installed while the engine runs is served
+    // (`live_stream::StreamingHook`, the installer's activation path).
+    let build = move |set: ot_engine_config::LiveStreamingSet| -> Result<Arc<dyn LiveAsr>, String> {
+        let settings = live_stream::served_all(&owned)?
+            .into_iter()
+            .find(|s| s.set == set)
+            .ok_or_else(|| format!("the streaming set {} is not installed", set.name()))?;
         let lookaheads = Lookaheads {
-            default: u32::try_from(settings.lookahead).unwrap_or(cfg.live.streaming.lookahead),
+            default: u32::try_from(settings.lookahead).unwrap_or(owned.live.streaming.lookahead),
             offered: settings.set.lookaheads().to_vec(),
             timing_offsets_ms: settings
                 .set
@@ -155,8 +180,7 @@ fn streaming(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAs
                 .collect(),
         };
         let languages = live_stream::languages(settings.set);
-        let registry = registry.clone();
-        let reaper = reaper.clone();
+        let (registry, reaper) = (registry.clone(), reaper.clone());
         let make: BackendFactory<_> = Box::new(move |lookahead| {
             let at = settings.for_lookahead(usize::try_from(lookahead).unwrap_or(usize::MAX));
             let load = at.clone();
@@ -165,38 +189,27 @@ fn streaming(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAs
             })
             .map_err(LiveError::Failed)
         });
-        let histogram = deps
-            .metrics
-            .live
-            .chunk_latency_seconds
-            .get_or_create(&EngineLabels {
-                engine: LiveEngine::NvidiaStreaming,
-            })
-            .clone();
-        let latency: TickObserver = crate::live_cap::observe_tick(
-            move |d| histogram.observe(d.as_secs_f64()),
-            deps.control
-                .and_then(|a| a.recorder(LiveEngine::NvidiaStreaming.as_str())),
-        );
-        let ticks = TickSettings {
-            timing: TickTiming {
-                batch_window: Duration::from_millis(cfg.live.streaming.batch_window_ms.into()),
-                deadline: Duration::from_millis(cfg.live.streaming.tick_deadline_ms.into()),
-            },
-            observe: Some(tick_times(deps.metrics, latency)),
-        };
         let engine = StreamingEngine::start(
             make,
             lookaheads,
             languages,
-            speech_factory(&cfg.live, source),
-            ticks,
+            Arc::clone(&speech),
+            ticks.clone(),
         )
         .map_err(|e| e.to_string())?;
-        engines.push(Arc::new(engine));
+        Ok(Arc::new(engine))
+    };
+    // Every installed set, the configured one (English by default) first: a session runs on the
+    // first that serves its language. None installed yet still mounts the kind, with no room (no
+    // slot offered) until the model library installs one.
+    let mut engines = Vec::new();
+    for settings in live_stream::served_all(cfg).unwrap_or_default() {
+        engines.push((settings.set, build(settings.set)?));
     }
-    let sets = live_stream::StreamingSets::new(engines).ok_or("no streaming set is installed")?;
-    Ok(Arc::new(sets))
+    Ok(Arc::new(live_stream::StreamingSets::new(
+        engines,
+        Box::new(build),
+    )))
 }
 
 /// A build without scriptrs (the CPU image) has no streaming backend.

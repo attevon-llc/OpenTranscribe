@@ -87,6 +87,11 @@ pub trait LiveAsr: Send + Sync {
     fn has_room(&self) -> bool {
         true
     }
+    /// The engine as [`std::any::Any`], for a server that extends it while it runs (the streaming
+    /// engine takes a model set installed after start); `None` for one that never changes.
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        None
+    }
     /// Whether the engine runs a session that asks for `lookahead` encoder frames
     /// (`start.lookahead`); an engine that ignores the lookahead runs every one.
     fn offers_lookahead(&self, _lookahead: u32) -> bool {

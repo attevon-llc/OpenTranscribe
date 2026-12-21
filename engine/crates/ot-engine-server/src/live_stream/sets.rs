@@ -4,31 +4,92 @@
 //! language at its lookahead, so choosing another language (or `auto`) in the app selects the
 //! multilingual model and loads it on demand like any lazy model; the two are one exclusive group
 //! of the card's registry, so the idle one is given back when the other loads.
+//!
+//! A set installed from the model library while the engine runs is added through the installer's
+//! activation hook ([`StreamingHook`]), the path the offline models take: the next session that
+//! needs it loads it, and the engine's advertised features name it at once.
 
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError, RwLock};
 
+use ot_engine_config::LiveStreamingSet;
 use ot_engine_live::asr::{AsrInfo, AsrSession, AsrSessionCfg, LiveAsr};
 use ot_engine_live::error::LiveError;
-use ot_engine_live::protocol::LiveEngineKind;
+use ot_engine_live::protocol::{CommitPolicy, LatencyClass, LiveEngineKind};
 use ot_engine_live::slots::SlotLease;
 
-/// The streaming engines of the installed sets, in the order a session tries them.
-pub(crate) struct StreamingSets {
-    default: Arc<dyn LiveAsr>,
-    engines: Vec<Arc<dyn LiveAsr>>,
+use crate::models::install::Activate;
+
+/// Builds the streaming engine of a set (the server's scriptrs engine; a fake in tests).
+pub(crate) type MakeSet =
+    Box<dyn Fn(LiveStreamingSet) -> Result<Arc<dyn LiveAsr>, String> + Send + Sync>;
+
+struct Inner {
+    engines: RwLock<Vec<(LiveStreamingSet, Arc<dyn LiveAsr>)>>,
+    make: MakeSet,
 }
 
+/// The streaming engines of the installed sets, in the order a session tries them. Cheap to
+/// clone; clones share the list.
+#[derive(Clone)]
+pub(crate) struct StreamingSets(Arc<Inner>);
+
 impl StreamingSets {
-    /// The sets' engines, the default first; `None` for an empty list.
-    pub(crate) fn new(engines: Vec<Arc<dyn LiveAsr>>) -> Option<Self> {
-        let default = Arc::clone(engines.first()?);
-        Some(Self { default, engines })
+    /// The sets' engines, the default first (the list may start empty), and how to build the
+    /// engine of a set installed later.
+    #[cfg_attr(
+        not(any(test, feature = "parakeet")),
+        expect(
+            dead_code,
+            reason = "only the streaming (scriptrs) build makes the sets"
+        )
+    )]
+    pub(crate) fn new(engines: Vec<(LiveStreamingSet, Arc<dyn LiveAsr>)>, make: MakeSet) -> Self {
+        Self(Arc::new(Inner {
+            engines: RwLock::new(engines),
+            make,
+        }))
+    }
+
+    fn engines(&self) -> Vec<(LiveStreamingSet, Arc<dyn LiveAsr>)> {
+        self.0
+            .engines
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// The sets served now, the default first.
+    pub(crate) fn sets(&self) -> Vec<LiveStreamingSet> {
+        self.engines().into_iter().map(|(set, _)| set).collect()
+    }
+
+    /// Serves `set` from now on: `Ok(false)` when it already was.
+    ///
+    /// # Errors
+    ///
+    /// Why its engine could not be built.
+    pub(crate) fn add(&self, set: LiveStreamingSet) -> Result<bool, String> {
+        if self.sets().contains(&set) {
+            return Ok(false);
+        }
+        let engine = (self.0.make)(set)?;
+        let mut engines = self
+            .0
+            .engines
+            .write()
+            .unwrap_or_else(PoisonError::into_inner);
+        if engines.iter().any(|(s, _)| *s == set) {
+            return Ok(false);
+        }
+        engines.push((set, engine));
+        Ok(true)
     }
 
     /// The engine a session in `language` at `lookahead` runs on.
-    pub(crate) fn pick(&self, language: &str, lookahead: Option<u32>) -> Option<&Arc<dyn LiveAsr>> {
-        self.engines
-            .iter()
+    pub(crate) fn pick(&self, language: &str, lookahead: Option<u32>) -> Option<Arc<dyn LiveAsr>> {
+        self.engines()
+            .into_iter()
+            .map(|(_, e)| e)
             .find(|e| e.serves(language) && lookahead.is_none_or(|l| e.offers_lookahead(l)))
     }
 }
@@ -39,7 +100,15 @@ impl LiveAsr for StreamingSets {
     }
 
     fn info(&self) -> AsrInfo {
-        self.default.info()
+        self.engines().first().map_or_else(
+            || AsrInfo {
+                model: String::new(),
+                tick_ms: 0,
+                commit_policy: CommitPolicy::Streaming,
+                latency_class: LatencyClass::Low,
+            },
+            |(_, e)| e.info(),
+        )
     }
 
     fn session_info(&self, cfg: &AsrSessionCfg) -> AsrInfo {
@@ -48,15 +117,22 @@ impl LiveAsr for StreamingSets {
     }
 
     fn serves(&self, language: &str) -> bool {
-        self.engines.iter().any(|e| e.serves(language))
+        self.engines().iter().any(|(_, e)| e.serves(language))
     }
 
     fn offers_lookahead(&self, lookahead: u32) -> bool {
-        self.engines.iter().any(|e| e.offers_lookahead(lookahead))
+        self.engines()
+            .iter()
+            .any(|(_, e)| e.offers_lookahead(lookahead))
     }
 
+    /// No set served yet: no room, so the kind offers no slot until one is installed.
     fn has_room(&self) -> bool {
-        self.engines.iter().any(|e| e.has_room())
+        self.engines().iter().any(|(_, e)| e.has_room())
+    }
+
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        Some(self)
     }
 
     fn open(
@@ -75,6 +151,31 @@ impl LiveAsr for StreamingSets {
     }
 }
 
+/// The installer's hook for a streaming set: a verified set is served at once.
+pub(crate) struct StreamingHook(pub(crate) StreamingSets);
+
+impl Activate for StreamingHook {
+    fn activate(&self, set: &str) -> Result<Option<String>, String> {
+        let Some(set) = LiveStreamingSet::ALL.into_iter().find(|s| s.name() == set) else {
+            return Ok(None);
+        };
+        self.0.add(set)?;
+        tracing::info!(set = set.name(), "a streaming model set is served now");
+        Ok(Some(set.name().to_owned()))
+    }
+
+    /// Live sessions may hold a served set at any time, so it stays while the engine runs.
+    fn deactivate(&self, set: &str) -> Result<Option<String>, String> {
+        let served = self.0.sets().into_iter().any(|s| s.name() == set);
+        if served {
+            return Err(format!(
+                "`{set}` serves live sessions, so it stays while the engine runs"
+            ));
+        }
+        Ok(None)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
@@ -84,7 +185,10 @@ mod tests {
     use ot_engine_live::protocol::{CommitPolicy, LatencyClass, LiveEngineKind};
     use ot_engine_live::slots::SlotLease;
 
-    use super::StreamingSets;
+    use ot_engine_config::LiveStreamingSet::{Nemotron35, NemotronEn};
+
+    use super::{StreamingHook, StreamingSets};
+    use crate::models::install::Activate;
 
     /// A streaming set that serves `languages` at `lookaheads`.
     struct Set {
@@ -120,18 +224,35 @@ mod tests {
         }
     }
 
-    fn sets() -> StreamingSets {
-        let english: Arc<dyn LiveAsr> = Arc::new(Set {
+    fn english() -> Arc<dyn LiveAsr> {
+        Arc::new(Set {
             name: "en",
             languages: &["en"],
             lookaheads: &[0, 1, 6, 13],
-        });
-        let multilingual: Arc<dyn LiveAsr> = Arc::new(Set {
+        })
+    }
+
+    fn multilingual() -> Arc<dyn LiveAsr> {
+        Arc::new(Set {
             name: "multi",
             languages: &["en", "de", "auto"],
             lookaheads: &[0, 3, 6, 13],
-        });
-        StreamingSets::new(vec![english, multilingual]).unwrap_or_else(|| unreachable!())
+        })
+    }
+
+    /// Builds the multilingual engine only, as the server builds a set installed after start.
+    fn make() -> super::MakeSet {
+        Box::new(|set| match set {
+            Nemotron35 => Ok(multilingual()),
+            NemotronEn => Err("not in this test".to_owned()),
+        })
+    }
+
+    fn sets() -> StreamingSets {
+        StreamingSets::new(
+            vec![(NemotronEn, english()), (Nemotron35, multilingual())],
+            make(),
+        )
     }
 
     fn picked(sets: &StreamingSets, language: &str, lookahead: Option<u32>) -> Option<String> {
@@ -151,5 +272,43 @@ mod tests {
         assert_eq!(picked(&s, "ja", None), None);
         assert!(s.serves("de") && s.offers_lookahead(3) && s.offers_lookahead(1));
         assert_eq!(s.info().model, "en", "the default set reports first");
+    }
+
+    /// A streaming set installed while the engine runs is served at once through the
+    /// installer's hook, the path the offline models take: German sessions then run on it, the
+    /// served sets name it (the advertised features follow them), and it stays while it serves.
+    #[test]
+    fn a_set_installed_while_the_engine_runs_is_served_without_a_restart() {
+        let sets = StreamingSets::new(vec![(NemotronEn, english())], make());
+        let hook = StreamingHook(sets.clone());
+        assert!(!sets.serves("de"));
+        assert_eq!(hook.activate("whisper-small-native").unwrap(), None);
+        assert_eq!(
+            hook.activate(Nemotron35.name()).unwrap().as_deref(),
+            Some(Nemotron35.name())
+        );
+        assert!(sets.serves("de"));
+        assert_eq!(sets.sets(), [NemotronEn, Nemotron35]);
+        assert_eq!(
+            sets.pick("en", None).map(|e| e.info().model).as_deref(),
+            Some("en")
+        );
+        // Installing it again changes nothing; a served set stays while the engine runs.
+        assert_eq!(
+            hook.activate(Nemotron35.name()).unwrap().as_deref(),
+            Some(Nemotron35.name())
+        );
+        assert_eq!(sets.sets().len(), 2);
+        assert!(hook.deactivate(Nemotron35.name()).is_err());
+    }
+
+    #[test]
+    fn with_no_set_at_start_the_kind_has_no_room_until_one_is_installed() {
+        let sets = StreamingSets::new(Vec::new(), make());
+        assert!(!sets.has_room() && !sets.serves("de"));
+        StreamingHook(sets.clone())
+            .activate(Nemotron35.name())
+            .unwrap();
+        assert!(sets.has_room() && sets.serves("de"));
     }
 }

@@ -307,6 +307,22 @@ def test_load_check_uses_the_configured_ceiling(tmp_path: Path) -> None:
     assert _run("fresh_stack_check_load", tmp_path, {}, missing)[0] == 1
 
 
+def test_the_default_load_ceiling_scales_with_the_cores_of_the_host(tmp_path: Path) -> None:
+    """2026-12-20: load 42.5 on a 48-core host refused the release test at a fixed ceiling of 40.
+
+    The pipeline starts `test` while the backend suite still runs on 16 workers, so a busy host
+    is the normal case; the ceiling is 1.5 x cores (never below 40) unless RELEASE_TEST_MAX_LOAD says.
+    """
+    loadavg = tmp_path / "loadavg"
+    loadavg.write_text("55.00 50.00 40.00 1/100 1\n")
+    base = {"RELEASE_TEST_LOADAVG_FILE": str(loadavg)}
+    assert (
+        _run("fresh_stack_check_load", tmp_path, {}, {**base, "RELEASE_TEST_CORES": "48"})[0] == 0
+    )
+    rc, err = _run("fresh_stack_check_load", tmp_path, {}, {**base, "RELEASE_TEST_CORES": "16"})
+    assert rc == 1 and "not below 40" in err, err
+
+
 def test_volume_check_demands_tmpfs_not_network_storage(tmp_path: Path) -> None:
     good = 'echo "map[device:tmpfs o:size=48g type:tmpfs]"'
     bad = 'echo "map[]"'

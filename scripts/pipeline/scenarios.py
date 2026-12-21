@@ -3,7 +3,9 @@
 The scenario ids are the rehearsal's own (``rh_scenario_ids`` in ``scripts/release/rehearse-scenarios.sh``),
 so a release that has more upgrade sources gets more legs without a table edit. Each scenario runs
 ``65-rehearse.sh --scenario <id>``; ``rh-verdict`` (``--verdict-only``) records the criteria after
-all of them, whatever their verdicts. The serial leg stays reachable as ``--only rehearse-serial``
+all of them, whatever their verdicts. A scenario stack is host network churn, which breaks a browser
+phase beside it, so every scenario leg waits for ``3-pki`` to end, and one that takes no GPU card
+(``test`` holds them all) waits for ``test`` too: ordering only. The serial leg stays reachable as ``--only rehearse-serial``
 for a host with one card.
 """
 
@@ -13,6 +15,7 @@ import dataclasses
 import os
 import re
 import subprocess
+from collections.abc import Collection
 from pathlib import Path
 
 from .model import Leg, Table, TableError
@@ -21,6 +24,8 @@ SERIAL = 'rehearse-serial'
 VERDICT = 'rh-verdict'
 RESET = 'rehearse-reset'
 PREWARM = 'prewarm-from'
+PKI = '3-pki'
+TEST = 'test'
 _SCRIPT = 'scripts/release/65-rehearse.sh'
 #: The verdict goes through release.sh so run_stage writes `.release/<v>/steps/rehearse` at HEAD
 #: (70-tag reads that row); the reset clears only that row when the round starts.
@@ -74,8 +79,10 @@ def _resources(scenario: str, old_blocks: dict[str, str]) -> tuple[str, ...]:
     block = {'A-tiny': 'rh-a-tiny', 'A-small': 'rh-a-small', 'C': 'rh-c', 'O': 'rh-o'}.get(
         scenario
     ) or old_blocks[scenario]
-    # C is a lite stack and O runs CPU-only: their block and no card.
-    return (f'ports:{block}',) if scenario in ('C', 'O') else ('gpu', f'ports:{block}')
+    # C is a lite stack, O runs CPU-only and A-tiny installs with --cpu: their block and no card.
+    if scenario in ('C', 'O', 'A-tiny'):
+        return (f'ports:{block}',)
+    return ('gpu', f'ports:{block}')
 
 
 def _after(scenario: str, ids: list[str]) -> tuple[str, ...]:
@@ -84,20 +91,27 @@ def _after(scenario: str, ids: list[str]) -> tuple[str, ...]:
     # O builds its package from the model cache D leaves.
     if scenario in ('A-tiny', 'A-small', 'O') and 'D' in ids:
         return (leg_id('D'),)
-    # H runs after the stock chain (the rehearsal's serial order); its `gpu:card` keeps every other
-    # leg off its card while it runs.
-    if scenario == 'H' and 'A-std' in ids:
-        return (leg_id('A-std'),)
+    # H waits for no scenario: it reads the live model cache and binds no stock port, and its
+    # `gpu:card` keeps every other leg off its card while it runs.
     return ()
 
 
-def scenario_legs(ids: list[str], template: Leg, *, prewarm: bool = False) -> list[Leg]:
+def _waits(resources: tuple[str, ...], present: Collection[str]) -> tuple[str, ...]:
+    """The legs of the table (``present``) whose browser phases the scenario's stack must not meet."""
+    takes_a_card = any(r.startswith('gpu') for r in resources)
+    blockers = (PKI,) if takes_a_card else (PKI, TEST)
+    return tuple(leg for leg in blockers if leg in present)
+
+
+def scenario_legs(
+    ids: list[str], template: Leg, *, prewarm: bool = False, present: Collection[str] = ()
+) -> list[Leg]:
     """One leg per scenario id, then ``rh-verdict`` after all of them and ``rehearse-reset``.
 
     Every leg keeps the template's deps (``build`` and ``preflight``), so no scenario starts before
     the images it rehearses exist. ``prewarm`` makes only the Scenario B legs also depend on
     ``prewarm-from`` (the pre-pull of the upgrade sources' images); ``expand`` sets it only when
-    the table has that leg.
+    the table has that leg. ``present`` names the table's legs, for :func:`_waits`.
     """
     base = tuple(d for d in template.deps if d != PREWARM)
     others = [s for s in ids if s.startswith('B-') and s != 'B-stock']
@@ -134,7 +148,7 @@ def scenario_legs(ids: list[str], template: Leg, *, prewarm: bool = False) -> li
             leg_id(s),
             f'deployment rehearsal, scenario {s}',
             f'{_ENV} {_SCRIPT} --scenario {s} {{version}}',
-            _after(s, ids),
+            (*_after(s, ids), *_waits(_resources(s, old_blocks), present)),
             _resources(s, old_blocks),
             _EXPECTED_S.get(s, _DEFAULT_EXPECTED_S),
             template.cpu,
@@ -176,7 +190,6 @@ def expand(table: Table, ids: list[str], *, keep_serial: bool = False) -> Table:
             continue
         if keep_serial:
             legs[key] = leg
-        legs.update(
-            {new.id: new for new in scenario_legs(ids, serial, prewarm=PREWARM in table.legs)}
-        )
+        scenarios = scenario_legs(ids, serial, prewarm=PREWARM in table.legs, present=table.legs)
+        legs.update({new.id: new for new in scenarios})
     return Table(legs, table.tracks)

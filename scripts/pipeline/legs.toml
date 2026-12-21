@@ -393,7 +393,9 @@ description = "deployment rehearsal run serially, for a one-card host (--only re
 command = 'scripts/release/release.sh rehearse {version}'
 modes = ["round"]
 deps = ["build", "pre", "preflight", "prewarm-from"]
-cpu = 4
+# Every rh-<scenario> leg inherits this. Track D is a budget, not a pin, and a scenario's work runs
+# in containers, so two cores each let five scenarios run at once.
+cpu = 2
 track = "D"
 resources = ["stock", "gpu"]
 inputs = "S"

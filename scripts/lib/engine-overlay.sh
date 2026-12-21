@@ -161,7 +161,33 @@ engine_configure() {
             engine_link_shared_models "$models" "${ENGINE_SHARED_MODELS_DIR:-${MODEL_CACHE_DIR:-./models}/engine}"
         fi
         engine_warn_unprovisioned "$models"
+        engine_whisper_slot_class "$models"
     fi
+}
+
+# The engine's Whisper slot serves the model WHISPER_MODEL names when the engine ships a class for
+# it (engine/config/classes/light-*.toml) and its export is on disk, so the chosen model is the one
+# that stays loaded, and the only one a CPU engine runs. An operator's own gpu.classes wins. Any
+# other model runs on demand beside the slot's large-v3-turbo; a model chosen later in the settings
+# does too, until the next start maps WHISPER_MODEL again. Identical in scripts/lib/engine-overlay.sh
+# and opentranscribe.sh (test_engine_whisper_slot_class.py).
+# Usage: engine_whisper_slot_class <host engine models dir>
+engine_whisper_slot_class() {
+    local dir="$1" model class
+    [ -z "${OT_ENGINE__GPU__CLASSES:-}" ] || return 0
+    [ -z "$(read_env_value OT_ENGINE__GPU__CLASSES)" ] || return 0
+    model="${WHISPER_MODEL:-$(read_env_value WHISPER_MODEL)}"
+    case "$model" in
+        tiny | tiny.en | base | base.en | small | small.en | distil-large-v3) ;;
+        *) return 0 ;;
+    esac
+    class="light-${model//./-}"
+    if [ ! -d "$dir/whisper-native/whisper-$model" ]; then
+        echo "⚠️  WHISPER_MODEL=$model is not downloaded ($dir/whisper-native/whisper-$model): files fail until the model download fetches it" >&2
+        return 0
+    fi
+    export OT_ENGINE__GPU__CLASSES="[\"$class\"]"
+    echo "⚙️  engine Whisper slot: $model (class $class, from WHISPER_MODEL)"
 }
 
 # No fallback exists, so an engine without verified models fails every job. Say so at start,

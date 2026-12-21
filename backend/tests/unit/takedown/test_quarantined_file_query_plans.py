@@ -59,3 +59,18 @@ def test_only_drifted_quarantined_files_are_read_through_the_takedown_index(
         db, lambda: q.drifted_quarantined_files(db, after_id=0, limit=10), forced=True
     )
     assert_no_seq_scan(plan, "media_file")
+
+
+def test_quarantined_among_reads_the_named_files_by_their_uuid_index(ddl_session: Session):
+    db = ddl_session
+    owner = make_user(db, "quarantine-among-plan")
+    held, free = make_file(db, owner), make_file(db, owner)
+    held.is_quarantined = True
+    db.flush()
+    named = [str(held.uuid), str(free.uuid)]
+
+    assert q.quarantined_among(db, named) == {str(held.uuid)}
+    assert q.quarantined_among(db, []) == set()
+    assert_no_seq_scan(
+        explain_last(db, lambda: q.quarantined_among(db, named), forced=True), "media_file"
+    )

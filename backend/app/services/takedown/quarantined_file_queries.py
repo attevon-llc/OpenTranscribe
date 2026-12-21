@@ -2,7 +2,8 @@
 
 ``quarantined_files`` feeds the issue #907 revocation-tag backfill: ``app/startup/maintenance.py``
 snapshots these rows and closes its session before any storage call.
-``drifted_quarantined_files`` feeds the D-047 status repair (``quarantine_status_repair``).
+``drifted_quarantined_files`` feeds the D-047 status repair and ``quarantined_among`` the
+lost-task replay (``quarantine_status_repair``).
 Quarantine is rare (an open takedown at upgrade time), and both are served by the partial
 takedown review index ``ix_media_file_takedown_review`` (``WHERE is_quarantined OR legal_hold``,
 ``app/db/list_indexes.py``). Plan-tested in
@@ -11,6 +12,9 @@ takedown review index ``ix_media_file_takedown_review`` (``WHERE is_quarantined 
 
 from __future__ import annotations
 
+from collections.abc import Collection
+
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.enums import FileStatus
@@ -49,3 +53,17 @@ def drifted_quarantined_files(db: Session, *, after_id: int, limit: int) -> list
         .with_for_update()
         .all()
     )
+
+
+def quarantined_among(db: Session, file_uuids: Collection[str]) -> set[str]:
+    """The uuids among ``file_uuids`` whose file is quarantined, in one statement.
+
+    Read by the lost-task replay (``jobs.lost_task_reclaim``) before it re-sends LLM work.
+    Served by the unique ``media_file.uuid`` index.
+    """
+    if not file_uuids:
+        return set()
+    rows = db.scalars(
+        select(MediaFile.uuid).where(MediaFile.uuid.in_(list(file_uuids)), MediaFile.is_quarantined)
+    )
+    return {str(file_uuid) for file_uuid in rows}

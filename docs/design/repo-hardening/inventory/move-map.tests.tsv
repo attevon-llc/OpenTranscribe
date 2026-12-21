@@ -1574,6 +1574,7 @@ backend/tests/unit/jobs/test_file_retry_respects_quarantine.py	keep	keep	-	-	-	k
 backend/tests/unit/jobs/test_file_task_bodies.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_job_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_job_survives_worker_restart.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/jobs/test_lost_task_replay_takedown.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_quarantine_recovery_exclusion.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_queue_map.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/jobs/test_recover_user_files_requeue.py	keep	keep	-	-	-	keep	-

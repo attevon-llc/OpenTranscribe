@@ -620,6 +620,7 @@ scripts/cli/opentr-overlays.sh	keep	keep	CLI-1	-	-	keep	-	new file: a command gr
 scripts/cli/opentr-reset.sh	keep	keep	CLI-1	-	-	keep	-	new file: a command group split out of opentr.sh (CLI-1)
 scripts/cli/opentr-stack-guard.sh	keep	keep	CLI-1	-	-	keep	-	new file: a command group split out of opentr.sh (CLI-1)
 scripts/cli/opentr-start.sh	keep	keep	CLI-1	-	-	keep	-	new file: a command group split out of opentr.sh (CLI-1)
+scripts/ops/pki/pki-trust-settle.sh	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/orphan-check.sh	scripts/dev/orphan-check.sh	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/orphan_check.py	scripts/dev/orphan_check.py	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/overview_content_oracle.py	scripts/bench/overview_content_oracle.py	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)

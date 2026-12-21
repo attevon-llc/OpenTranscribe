@@ -36,6 +36,7 @@ def fake_repo(tmp_path: Path) -> Path:
         "scripts/release/fresh-stack-lib.sh",
         "scripts/lib/fresh-stack-claim.sh",
         "scripts/lib/fresh-prod.sh",
+        "scripts/ops/pki/pki-trust-settle.sh",
     ):
         dest = root / rel
         dest.parent.mkdir(parents=True, exist_ok=True)

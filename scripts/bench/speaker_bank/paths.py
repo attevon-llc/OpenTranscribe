@@ -171,7 +171,14 @@ def _load_speaker(layout: Layout, key_id: str, recs: list[Recording]) -> list[Sp
             layout.recording_file(key_id, rec.dataset, rec.recording_id, 'rows.jsonl').read_bytes()
         )
         for row in rows:
-            label = row.get('sys_speaker') or row.get('ref_speaker') or str(row['row'])
+            if row.get('item_kind') == 'probe':
+                continue  # a vendor key's probe is one short window, not a voiceprint (SX-4)
+            label = (
+                row.get('sys_speaker')
+                or row.get('ref_speaker')
+                or row.get('item_id')
+                or str(row['row'])
+            )
             out.append(
                 Speaker(
                     rec.key, label, row.get('participant_id'), float(row.get('speech_s') or 0.0),

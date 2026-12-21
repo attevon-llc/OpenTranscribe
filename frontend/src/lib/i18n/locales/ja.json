@@ -6016,6 +6016,8 @@
   "settings.localModels.error.precision_unsupported": "エンジンはこのモデルをその精度で実行できません。",
   "settings.localModels.status.verifying": "ファイルを確認中",
   "settings.localModels.activate": "有効にする",
+  "settings.localModels.downloadAndUse": "ダウンロードして使用",
+  "settings.localModels.switchKept": "{{model}} はインストールされなかったため、使用中のモデルは変わっていません。",
   "settings.localModels.progressAria": "{{model}} のインストールの進行状況",
   "settings.localModels.ofBytes": "{{done}} / {{total}}",
   "settings.localModels.oneAtATime": "モデルは一度に1つずつインストールされます。完了してから次を開始するか、キャンセルしてください。",

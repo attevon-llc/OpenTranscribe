@@ -6024,6 +6024,8 @@
   "settings.localModels.error.precision_unsupported": "엔진은 이 모델을 해당 정밀도로 실행할 수 없습니다.",
   "settings.localModels.status.verifying": "파일 확인 중",
   "settings.localModels.activate": "활성으로 설정",
+  "settings.localModels.downloadAndUse": "다운로드 후 사용",
+  "settings.localModels.switchKept": "{{model}}이(가) 설치되지 않아 활성 모델은 바뀌지 않았습니다.",
   "settings.localModels.progressAria": "{{model}} 설치 진행률",
   "settings.localModels.ofBytes": "{{done}} / {{total}}",
   "settings.localModels.oneAtATime": "모델은 한 번에 하나씩 설치됩니다. 이 설치가 끝나면 다음을 시작하거나 취소하세요.",

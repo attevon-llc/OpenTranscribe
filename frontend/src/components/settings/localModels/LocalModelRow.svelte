@@ -34,6 +34,7 @@
 
   const dispatch = createEventDispatcher<{
     install: string;
+    installAndUse: string;
     cancel: string;
     activate: string;
     uninstall: string;
@@ -43,10 +44,18 @@
 
   let reviewing = false;
   let acknowledging = false;
+  /** The install the acknowledgement is for also makes the model the active one. */
+  let andUse = false;
 
-  function startInstall() {
+  function startInstall(use = false) {
+    andUse = use;
     if (view.acknowledgeBeforeInstall) acknowledging = true;
-    else dispatch('install', entry.id);
+    else dispatch(use ? 'installAndUse' : 'install', entry.id);
+  }
+
+  function useModel() {
+    if (view.activateInstalls) startInstall(true);
+    else dispatch('activate', entry.id);
   }
 
   $: view = rowView(entry, installing, { engineReachable });
@@ -155,7 +164,7 @@
         class="btn btn-primary"
         disabled={view.installDisabled}
         aria-label="{$t('settings.localModels.install')} - {entry.display_name}"
-        on:click={startInstall}
+        on:click={() => startInstall()}
       >
         {$t('settings.localModels.install')}
       </button>
@@ -165,10 +174,14 @@
         type="button"
         class="btn btn-secondary"
         disabled={view.activateDisabled || switching}
-        aria-label="{$t('settings.localModels.activate')} - {entry.display_name}"
-        on:click={() => dispatch('activate', entry.id)}
+        aria-label="{view.activateInstalls
+          ? $t('settings.localModels.downloadAndUse')
+          : $t('settings.localModels.activate')} - {entry.display_name}"
+        on:click={useModel}
       >
-        {$t('settings.localModels.activate')}
+        {view.activateInstalls
+          ? $t('settings.localModels.downloadAndUse')
+          : $t('settings.localModels.activate')}
       </button>
     {/if}
     {#if view.showUninstall}
@@ -216,7 +229,7 @@
   entry={acknowledging ? entry : null}
   on:confirm={(e) => {
     acknowledging = false;
-    dispatch('install', e.detail);
+    dispatch(andUse ? 'installAndUse' : 'install', e.detail);
   }}
   on:close={() => (acknowledging = false)}
 />

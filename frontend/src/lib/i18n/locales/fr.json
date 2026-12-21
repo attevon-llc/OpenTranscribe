@@ -6196,6 +6196,8 @@
   "settings.localModels.error.precision_unsupported": "Le moteur ne peut pas utiliser ce modèle avec cette précision.",
   "settings.localModels.status.verifying": "Vérification des fichiers",
   "settings.localModels.activate": "Définir comme actif",
+  "settings.localModels.downloadAndUse": "Télécharger et utiliser",
+  "settings.localModels.switchKept": "{{model}} n'a pas été installé, le modèle actif n'a donc pas changé.",
   "settings.localModels.progressAria": "Progression de l'installation de {{model}}",
   "settings.localModels.ofBytes": "{{done}} sur {{total}}",
   "settings.localModels.oneAtATime": "Un seul modèle s'installe à la fois. Lancez le suivant quand celui-ci est terminé, ou annulez-le.",

@@ -170,6 +170,7 @@ resolve_engine_image() {
 # terminal. The licence text is then shown by `ot-engine models pull`, which takes the typed word
 # `accept` on a terminal and otherwise only a token listed in OT_ACCEPT_LICENCES (comma list of
 # `<licence id>@<12 hex>`): nothing is implied, and the record goes to <models>/engine/licences/.
+# The list is read on fd 3, so the containers keep the script's stdin and `-it` reaches the terminal.
 # Prints the names of the sets that were pulled (stdout), progress goes to stderr.
 pull_licensed_engine_sets() {
     local image="$1" models_dir="$2" name token state pulled=""
@@ -179,7 +180,7 @@ pull_licensed_engine_sets() {
     # stderr, not stdout: stdout is captured by the caller (the names of the pulled sets).
     [ -t 0 ] && [ -t 2 ] && tty=(-it)
     gated="$("${run[@]}" "$image" models list --gated)" || return 1
-    while IFS=$'\t' read -r name token state _; do
+    while IFS=$'\t' read -r -u 3 name token state _; do
         [ -n "$name" ] || continue
         local chosen=false
         if [ "$state" = accepted ]; then
@@ -202,7 +203,7 @@ pull_licensed_engine_sets() {
                 return 1
             }
         pulled="$pulled $name"
-    done <<<"$gated"
+    done 3<<<"$gated"
     echo "$pulled"
 }
 

@@ -158,6 +158,19 @@ def test_a_licensed_set_is_skipped_unattended_and_pulled_once_named_or_accepted(
     )
 
 
+def test_a_licence_pull_keeps_the_scripts_own_stdin(tmp_path: Path) -> None:
+    """The pull runs inside the loop over the licensed sets. Fed that list as its stdin,
+    `docker run -it` fails with "the input device is not a TTY", so a typed `accept` never reaches
+    the engine, and a container that reads stdin eats the sets still to be asked about."""
+    gated = ["a\tlic@0123456789ab\taccepted", "b\tlic@ba9876543210\taccepted"]
+    body = 'case "$*" in *" models pull --set "*) cat >> "$(dirname "$0")/../stdin" ;; esac\n'
+    done = _step(tmp_path, _stub_docker(tmp_path, body, gated=gated))
+    assert done.returncode == 0, done.stdout + done.stderr
+    calls = (tmp_path / "calls").read_text()
+    assert "models pull --set a " in calls and "models pull --set b " in calls, calls
+    assert (tmp_path / "stdin").read_text() == ""
+
+
 def test_an_optional_set_is_left_out_unless_named_and_then_provisioned_like_any_other(
     tmp_path: Path,
 ) -> None:

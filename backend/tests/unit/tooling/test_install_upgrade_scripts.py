@@ -220,8 +220,9 @@ def test_downloader_prompts_only_for_a_licence_on_a_terminal():
     good. The one question it may ask is whether to install an optional licensed engine set
     (plan D15): it reads that answer from the terminal device, never from stdin, and only when
     stdin and stderr are terminals and OPENTRANSCRIBE_UNATTENDED is unset. Every other `read`
-    takes its input from a here-string (the `models list --gated` loop, the comma-separated
-    model list), never from stdin.
+    takes its input from a here-string (the comma-separated model list), or from fd 3 fed by one
+    (the `models list --gated` loop, so the containers it starts keep the terminal), never from
+    stdin.
     """
     lines = [
         line
@@ -235,8 +236,8 @@ def test_downloader_prompts_only_for_a_licence_on_a_terminal():
         guard = next(lines[j] for j in range(i, -1, -1) if re.match(r"\s*(el)?if\b", lines[j]))
         assert "OPENTRANSCRIBE_UNATTENDED" in guard and "tty" in guard, guard
     for i in set(reads) - set(prompts):
-        loop_fed_by_here_string = "IFS=" in lines[i] and any(
-            line.strip() == 'done <<<"$gated"' for line in lines[i:]
+        loop_fed_by_here_string = "read -r -u 3 " in lines[i] and any(
+            line.strip() == 'done 3<<<"$gated"' for line in lines[i:]
         )
         assert "<<<" in lines[i] or loop_fed_by_here_string, (
             f"download-models.sh must not read stdin: {lines[i].strip()}"

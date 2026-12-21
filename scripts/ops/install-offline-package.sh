@@ -411,6 +411,7 @@ install_files() {
 # acceptance is never carried over (build-offline-package.sh drops models/engine/licences/). The
 # engine image shows the licence from the bundled file, so this needs no network. On a terminal
 # the operator types `accept`; unattended, only OT_ACCEPT_LICENCES=<licence id>@<12 hex> counts.
+# The list is read on fd 3, so `-it` reaches the terminal.
 accept_engine_licences() {
     local image="${OT_ENGINE_IMAGE:-}" name token state tty=() flag=()
     if [ -z "$image" ]; then
@@ -430,7 +431,7 @@ accept_engine_licences() {
     local run=(docker run --rm --network none -u "$CONTAINER_UID_GID" -v "$(realpath "$INSTALL_DIR/models/engine"):/models/engine"
         -e "OT_OPERATOR=$(id -un)" -e "OT_OPERATOR_HOST=$(hostname)")
     [ -t 0 ] && [ -t 1 ] && tty=(-it)
-    while IFS=$'\t' read -r name token state present; do
+    while IFS=$'\t' read -r -u 3 name token state present; do
         [ "$state" = pending ] && [ "$present" = present ] || continue
         flag=()
         [[ ",${OT_ACCEPT_LICENCES:-}," == *",$token,"* ]] && flag=(--accept-licence "$token")
@@ -441,7 +442,7 @@ accept_engine_licences() {
             print_warning "Engine set $name stays unavailable: its licence was not accepted."
             print_warning "Accept later: docker run --rm -it -v <install dir>/models/engine:/models/engine $image models accept --set $name"
         fi
-    done < <("${run[@]}" "$image" models list --gated)
+    done 3< <("${run[@]}" "$image" models list --gated)
 }
 
 # own_model_cache -- models/ belongs to the container user (appuser 1000:999, issue #580): the engine

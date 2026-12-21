@@ -68,6 +68,10 @@ TEST_REPORT_FILE="${TEST_REPORT_FILE:-$TEST_ROOT/REPORT.md}"
 source "$LIB_DIR/assertions.sh"
 # shellcheck source=lib/scenario-models.sh
 source "$LIB_DIR/scenario-models.sh"
+# shellcheck source=lib/versions.sh
+source "$LIB_DIR/versions.sh"
+# shellcheck source=lib/test-secrets.sh
+source "$LIB_DIR/test-secrets.sh"
 # shellcheck source=lib/feature-checks.sh
 source "$LIB_DIR/feature-checks.sh"
 
@@ -347,33 +351,22 @@ phase_00_preflight() {
     gr_preflight
 }
 
-# oi_path_without_nvidia_smi -- PATH with every directory that holds nvidia-smi removed.
-oi_path_without_nvidia_smi() {
-    local dir out=""
-    local IFS=:
-    for dir in $PATH; do
-        [[ -x "$dir/nvidia-smi" ]] || out+="${out:+:}$dir"
-    done
-    printf '%s\n' "$out"
-}
-
 phase_01_build_package() {
     ((DO_BUILD == 1)) || return 0
     [[ -n "${OFFLINE_MODEL_CACHE_SOURCE:-}" ]] || gr_die "--build needs OFFLINE_MODEL_CACHE_SOURCE (a provisioned model cache): nothing is downloaded"
     # Without the release's tag the package saves, and the stack runs, whatever :latest is on this host.
     [[ -n "${OT_IMAGE_TAG:-}" && "$OT_IMAGE_TAG" != latest ]] ||
         gr_die "--build needs OT_IMAGE_TAG set to the release's image tag (e.g. v0.7.0), not '${OT_IMAGE_TAG:-}': the package would carry :latest, not the images under test"
-    # The build provisions a model cache: keep it inside this run (never the live ./models), and hide
-    # nvidia-smi so download-models.sh does not start its GPU tuning run on a card nobody booked. No
+    # The build provisions a model cache: keep it inside this run (never the live ./models), and set
+    # OT_ENGINE_TUNE=false so download-models.sh does not start its GPU tuning run on a card nobody
+    # booked. No
     # breached-password list: building it is about a million requests to the internet over hours (the
     # rehearsal uses no internet and the leg has 7200 s); the backend skips the check without it. The
     # NVIDIA streaming models are left out for the same reason: a source cache without them would
     # download them. The Whisper model, optional sets and INT8 copies are the scenario's own, never
     # this host's .env (lib/scenario-models.sh, pre-flight R3).
-    local no_gpu_path
-    no_gpu_path="$(oi_path_without_nvidia_smi)"
     (cd "$REPO_ROOT" && rsm_export_scenario_models && printf 'n\n' |
-        INCLUDE_PASSWORD_BLOCKLIST=false MODEL_CACHE_DIR="$TEST_ROOT/models" PATH="$no_gpu_path" \
+        INCLUDE_PASSWORD_BLOCKLIST=false MODEL_CACHE_DIR="$TEST_ROOT/models" OT_ENGINE_TUNE=false \
             OT_ENGINE_STREAMING_MODELS="${OT_ENGINE_STREAMING_MODELS:-false}" \
             scripts/build/build-offline-package.sh --local "${OI_VERSION:-offline-rehearsal}") ||
         gr_die "build-offline-package.sh failed"

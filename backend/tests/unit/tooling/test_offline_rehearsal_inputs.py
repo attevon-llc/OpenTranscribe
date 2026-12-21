@@ -20,6 +20,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.support._shell_extract import extract_function
+
 REPO_ROOT = Path(__file__).resolve().parents[4]
 
 #: The package builder stand-in: logs what the rehearsal hands it, builds nothing.
@@ -152,6 +154,37 @@ def test_a_build_without_the_release_tag_is_refused_before_building(
     assert proc.returncode != 0, proc.stdout
     assert not (tmp_path / "build.log").exists(), "the package was built from :latest"
     assert "OT_IMAGE_TAG" in proc.stdout + proc.stderr
+
+
+@pytest.mark.unit
+def test_the_package_build_keeps_the_system_tools_and_never_tunes_the_gpu(tmp_path: Path) -> None:
+    """On a host whose ``nvidia-smi`` is in ``/usr/bin``, hiding it by dropping its ``PATH``
+    directory also dropped ``dirname`` and the build died at its first line. Here ``nvidia-smi``
+    shares the only directory with ``dirname``, and the real tuning step runs inside the build."""
+    repo, env = _scratch(tmp_path)
+    bin_dir = tmp_path / "bin"
+    for tool in ("bash", "date", "dirname", "ls", "mkdir", "tee", "timeout"):
+        found = shutil.which(tool)
+        assert found, tool
+        (bin_dir / tool).symlink_to(found)
+    smi = bin_dir / "nvidia-smi"
+    smi.write_text("#!/bin/bash\nexit 0\n")
+    smi.chmod(0o755)
+    tune = extract_function(REPO_ROOT / "scripts/ops/download-models.sh", "tune_engine_diar")
+    (repo / "scripts" / "build" / "build-offline-package.sh").write_text(
+        "#!/bin/bash\nset -e\n"
+        'here="$(dirname "$0")"\n'
+        'echo "here=$here" > "$BUILD_LOG"\n'
+        "print_info() { :; }\nprint_warning() { :; }\n"
+        f'{tune}\ntune_engine_diar img "$MODEL_CACHE_DIR/engine"\n'
+    )
+    env = {**env, "PATH": str(bin_dir), "OT_IMAGE_TAG": "v9.9.9"}
+    proc = _run(repo, env, "DO_BUILD=1; phase_01_build_package")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert (tmp_path / "build.log").read_text().startswith("here="), "the build did not run"
+    docker_log = tmp_path / "docker.log"
+    calls = docker_log.read_text() if docker_log.exists() else ""
+    assert "models tune" not in calls, calls
 
 
 def _start_stack(tmp_path: Path, repo: Path, env: dict[str, str], body: str = "") -> str:

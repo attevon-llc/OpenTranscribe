@@ -40,6 +40,8 @@
 #   OT_ENGINE_IMAGE      - the engine image (default: opentranscribe-engine:dev when OT_IMAGE_TAG is
 #                          unset and that image exists, else davidamacey/opentranscribe-engine:<tag>)
 #   OT_ENGINE_MODELS     - false skips the engine sets (default: provision them)
+#   OT_ENGINE_TUNE       - false skips the GPU tuning run that follows them on a CUDA host (default
+#                          true), for a card that must not be used now
 #   OT_IMAGE_TAG         - the deployment's image tag (also read from .env)
 #   DOWNLOADER_IMAGE     - the backend image that runs the NLTK step (default: this deployment's)
 #   CONTAINER_UID_GID    - the account the containers run as (default 1000:999)
@@ -463,10 +465,11 @@ download_engine_models() {
 
 # speakrs picks kernels from a tune file that only an explicit tune run writes, and the file is keyed
 # to this host's driver (`avencera/speakrs/docs/cuda.md`, Tune files), so it is written here, not shipped.
-# Runs on a CUDA host with no file yet; the engine refuses a busy card itself (exit 5). A failure
-# is a warning: an untuned engine serves with speakrs' recipes and defaults.
+# Runs on a CUDA host with no file yet unless OT_ENGINE_TUNE=false; the engine refuses a busy card
+# itself (exit 5). A failure is a warning: an untuned engine serves with speakrs' recipes and defaults.
 tune_engine_diar() {
     local image="$1" models_dir="$2"
+    [ "${OT_ENGINE_TUNE:-true}" != "false" ] || return 0
     command -v nvidia-smi >/dev/null 2>&1 || return 0
     [ -f "$models_dir/tune/speakrs.json" ] && return 0
     print_info "Tuning speakrs' CUDA kernels for this card (up to 15 minutes; the card must be idle)"

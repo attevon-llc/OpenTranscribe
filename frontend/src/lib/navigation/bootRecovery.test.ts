@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { RELOAD_GUARD_KEY, RELOAD_GUARD_WINDOW_MS } from './moduleLoadRecovery';
+import { memoryStorage } from '$testMocks/memoryStorage';
 
 const SCRIPT = fs.readFileSync(path.resolve(__dirname, '../../../static/boot-recovery.js'), 'utf8');
 const APP_HTML = fs.readFileSync(path.resolve(__dirname, '../../app.html'), 'utf8');
@@ -22,20 +23,6 @@ const PAGE = 'http://localhost:5173/files/abc';
 const BOOT_FAILURE = new TypeError(
   'Failed to fetch dynamically imported module: http://localhost:5173/node_modules/@sveltejs/kit/src/runtime/client/client-entry.js'
 );
-
-function memoryStorage(): Storage {
-  const data = new Map<string, string>();
-  return {
-    get length() {
-      return data.size;
-    },
-    clear: () => data.clear(),
-    getItem: (key: string) => data.get(key) ?? null,
-    key: (index: number) => [...data.keys()][index] ?? null,
-    removeItem: (key: string) => void data.delete(key),
-    setItem: (key: string, value: string) => void data.set(key, value),
-  };
-}
 
 /** The page as the boot script sees it; `rendered` is whether the app put anything in #app. */
 function bootPage(rendered: boolean, storage: Storage | null = memoryStorage()) {

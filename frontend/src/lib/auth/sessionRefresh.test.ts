@@ -9,9 +9,9 @@ import {
   refreshSession,
   type ChannelLike,
   type LockLike,
-  type PendingStore,
   type RefreshDeps,
 } from './sessionRefresh';
+import { memoryStorage } from '$testMocks/memoryStorage';
 
 /** A browser-wide FIFO lock, like `navigator.locks` shared by every tab. */
 function sharedLock(): LockLike {
@@ -52,15 +52,6 @@ function channelHub() {
 }
 
 const PENDING = 'opentr-auth-refresh-pending';
-
-function memoryStore(): PendingStore {
-  const data = new Map<string, string>();
-  return {
-    getItem: (key) => data.get(key) ?? null,
-    setItem: (key, value) => void data.set(key, value),
-    removeItem: (key) => void data.delete(key),
-  };
-}
 
 /** The server: one refresh cookie, valid until a refresh rotates it. */
 function fakeServer() {
@@ -216,7 +207,7 @@ describe('createSessionRefresher', () => {
 describe('a page that unloads mid-refresh', () => {
   it("a reload does not spend the token again while the unloaded page's refresh lands", async () => {
     const server = fakeServer();
-    const storage = memoryStore();
+    const storage = memoryStorage();
     const fast = (ms: number) => new Promise<void>((r) => setTimeout(r, Math.min(ms, 5)));
     const unloading = createSessionRefresher({
       ...server.deps(),
@@ -239,7 +230,7 @@ describe('a page that unloads mid-refresh', () => {
   });
 
   it('marks a refresh as pending only while it is in flight, success or failure', async () => {
-    const storage = memoryStore();
+    const storage = memoryStorage();
     const seen: Array<string | null> = [];
     const ok = createSessionRefresher({
       refresh: async () => void seen.push(storage.getItem(PENDING)),
@@ -264,7 +255,7 @@ describe('a page that unloads mid-refresh', () => {
   });
 
   it('an orphaned refresh that never lands is waited for only up to the bound', async () => {
-    const storage = memoryStore();
+    const storage = memoryStorage();
     let clock = 1_000_000;
     storage.setItem(PENDING, String(clock - 10));
     let refreshes = 0;
@@ -287,7 +278,7 @@ describe('a page that unloads mid-refresh', () => {
     ['from the future', (now: number) => String(now + 60_000)],
     ['not a time', () => 'garbage'],
   ])('a pending mark %s is ignored', async (_label, mark) => {
-    const storage = memoryStore();
+    const storage = memoryStorage();
     const clock = 1_000_000;
     storage.setItem(PENDING, mark(clock));
     let probes = 0;

@@ -356,3 +356,27 @@ def test_voiceprint_stage_waits_for_the_engine_and_closes_the_run(voiceprint_wor
     assert _message(db, stage_id).endswith("[embed.windows/not_ready]")
     # The transcript is saved, so the run itself completes; only the voiceprints are late.
     assert _row(db, pipeline_id).status == "completed"
+
+
+def test_giving_up_moves_the_row_through_the_task_state_machine(world, caplog):
+    """The re-drive's ``waiting -> failed`` is ``task_status.settle_task_row_if`` (D-007 review).
+
+    It used to be a conditional UPDATE in ``redrive_queries``, a second task-status writer
+    outside the state machine.
+    """
+    import logging
+
+    from app.services.engine_roles.redrive import redrive_waiting
+    from app.services.jobs import task_status
+    from app.tasks.engine_roles.engine_role_targets import redrive_targets
+
+    engine, run, task_id, db = world
+    engine.reports_ready_while_failing = True
+    run()
+    caplog.set_level(logging.DEBUG, logger=task_status.__name__)
+
+    passes = [redrive_waiting(db, redrive_targets()) for _ in range(4)]
+
+    assert [p["gave_up"] for p in passes] == [0, 0, 0, 1]
+    moves = [r.getMessage() for r in caplog.records if r.name == task_status.__name__]
+    assert f"Task {task_id} state change: waiting -> failed" in moves

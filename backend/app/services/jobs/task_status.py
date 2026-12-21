@@ -1,7 +1,8 @@
 """Task-row and file-status writes shared by every pipeline stage.
 
 ``create_task_record``, the ``update_task_status`` pair, ``settle_task_row`` (a staged settled
-write for a caller that owns the transaction) and ``fail_stale_rows`` are the one place a task
+write for a caller that owns the transaction), ``settle_task_row_if`` (a conditional settled move)
+and ``fail_stale_rows`` are the one place a task
 row's status moves; the media file's aggregate status follows from them. The statements are in
 ``task_row_queries`` and ``task_row_supersede_queries``; the status vocabulary stays in
 ``app.utils.task_utils`` and ``update_media_file_status`` is in
@@ -329,6 +330,42 @@ def settle_task_row(
         raise ValueError(msg)
     logger.debug("Task %s state change: %s -> %s", task.id, task.status, status)
     _apply_task_fields(task, status, progress, error_message, completed, datetime.now(UTC))
+
+
+def settle_task_row_if(
+    db: Session,
+    task_id: str,
+    *,
+    from_status: str,
+    to_status: str,
+    error_message: str,
+    completed: bool,
+) -> bool:
+    """Move a row the caller has not loaded from ``from_status`` to a settled status; no commit.
+
+    One conditional ``UPDATE``: a row that has left ``from_status`` meanwhile is left alone and
+    False is returned. ``updated_at`` always moves; ``completed_at`` is stamped when
+    ``completed``. Like :func:`settle_task_row` it does not re-derive the file's status.
+
+    Raises:
+        ValueError: ``to_status`` is active; activation goes through :func:`update_task_status`
+            or the slot-checked reopen.
+    """
+    if to_status not in _ROW_SETTLED_STATUSES:
+        msg = f"settle_task_row_if cannot move task {task_id} to {to_status!r}: not settled"
+        raise ValueError(msg)
+    now = datetime.now(UTC)
+    values: dict[str, Any] = {
+        "status": to_status,
+        "error_message": error_message,
+        "updated_at": now,
+    }
+    if completed:
+        values["completed_at"] = now
+    moved = task_queries.write_if_status(db, task_id, from_status, values)
+    if moved:
+        logger.debug("Task %s state change: %s -> %s", task_id, from_status, to_status)
+    return moved
 
 
 def _apply_task_fields(

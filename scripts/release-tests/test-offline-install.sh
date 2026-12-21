@@ -307,11 +307,14 @@ phase_01_build_package() {
     [[ -n "${OT_IMAGE_TAG:-}" && "$OT_IMAGE_TAG" != latest ]] ||
         gr_die "--build needs OT_IMAGE_TAG set to the release's image tag (e.g. v0.7.0), not '${OT_IMAGE_TAG:-}': the package would carry :latest, not the images under test"
     # The build provisions a model cache: keep it inside this run (never the live ./models), and hide
-    # nvidia-smi so download-models.sh does not start its GPU tuning run on a card nobody booked.
+    # nvidia-smi so download-models.sh does not start its GPU tuning run on a card nobody booked. No
+    # breached-password list: building it is about a million requests to the internet over hours (the
+    # rehearsal uses no internet and the leg has 7200 s); the backend skips the check without it.
     local no_gpu_path
     no_gpu_path="$(oi_path_without_nvidia_smi)"
     (cd "$REPO_ROOT" && printf 'n\n' |
-        MODEL_CACHE_DIR="$TEST_ROOT/models" PATH="$no_gpu_path" scripts/build/build-offline-package.sh --local "${OI_VERSION:-offline-rehearsal}") ||
+        INCLUDE_PASSWORD_BLOCKLIST=false MODEL_CACHE_DIR="$TEST_ROOT/models" PATH="$no_gpu_path" \
+            scripts/build/build-offline-package.sh --local "${OI_VERSION:-offline-rehearsal}") ||
         gr_die "build-offline-package.sh failed"
     OI_PACKAGE="$REPO_ROOT/offline-package-build/linux/opentranscribe-offline-v${OI_VERSION:-offline-rehearsal}"
     printf '%s\n' "$OI_PACKAGE" >"$TEST_ROOT/package-path"

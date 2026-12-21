@@ -1,4 +1,4 @@
-"""Scenario O runs the release's own images (D-053, W2).
+"""Scenario O runs the release's own images, offline (D-053, W2 and W3).
 
 The real ``test-offline-install.sh`` is sourced from a scratch tree whose package builder is a stub
 that logs the environment it was started with, against a fake ``docker`` that records each helper
@@ -6,6 +6,8 @@ container's arguments and script. Nothing is built, loaded or started.
 
 * W2: nothing set ``OT_IMAGE_TAG``, so the package saved and ran ``:latest`` (a November backend), not
   the images under test.
+* W3: ``INCLUDE_PASSWORD_BLOCKLIST`` defaults to true: about a million requests to the internet for
+  hours, beyond the leg's 7200 s timeout and against the no-internet-before-publish rule.
 """
 
 from __future__ import annotations
@@ -98,6 +100,16 @@ def test_the_package_build_gets_the_release_tag(tmp_path: Path) -> None:
     assert proc.returncode == 0, proc.stdout + proc.stderr
     build = (tmp_path / "build.log").read_text().splitlines()
     assert "tag=v9.9.9" in build, build
+
+
+@pytest.mark.unit
+def test_the_package_build_skips_the_breached_password_list(tmp_path: Path) -> None:
+    repo, env = _scratch(tmp_path)
+    env = {**env, "OT_IMAGE_TAG": "v9.9.9", "INCLUDE_PASSWORD_BLOCKLIST": "true"}
+    proc = _run(repo, env, "DO_BUILD=1; phase_01_build_package")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    build = (tmp_path / "build.log").read_text().splitlines()
+    assert "blocklist=false" in build, build
 
 
 @pytest.mark.unit

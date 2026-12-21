@@ -5,7 +5,7 @@ description: "Object store security, quarantine and revocation"
 
 Part of [Production Deployment & Hardening Guide](./production-deployment.md).
 
-## 5. Object Store Security (Silo / MinIO)
+## 5. Object Store Security (Silo)
 
 The bundled object store is Silo, a maintained MinIO fork that keeps the `minio` service name and the
 `MINIO_*` settings; what it stores and how to check or replace it is in
@@ -49,7 +49,7 @@ data-protection picture, including encrypted backups (`./opentranscribe.sh backu
 
 Rotating a secret means recreating the stack, because every service reads `.env` once at container creation. The steps are in [Runbooks: Credential Rotation](./credential-rotation.md#runbook-credential-rotation).
 
-### Native AWS S3 Backend (alternative to MinIO)
+### Native AWS S3 Backend (alternative to the bundled store)
 
 `STORAGE_BACKEND=s3` targets a regional AWS S3 endpoint (or any S3-compatible provider via `S3_ENDPOINT_URL`) instead of the bundled store:
 

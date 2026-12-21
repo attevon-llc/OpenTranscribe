@@ -146,7 +146,7 @@ Edit `nginx/site.conf.template` for customizations. It is rendered with `envsubs
 from `NGINX_SERVER_NAME`, the Flower credentials and the redirect port suffix only; another `${VAR}`
 needs adding to the whitelist in `deploy/compose/docker-compose.nginx.yml`.
 
-- HTTP Basic Auth for Flower/MinIO
+- HTTP Basic Auth for Flower or the object store console
 - Custom headers
 - Rate limiting
 - Larger file upload limits

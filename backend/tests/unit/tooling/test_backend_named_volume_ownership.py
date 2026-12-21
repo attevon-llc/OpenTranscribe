@@ -8,7 +8,8 @@ before `USER appuser` — so a freshly created volume is writable by the non-roo
 that owns the pipeline's stage-to-stage WAV handoff. Issue #661 E2 consolidated what used
 to be three separate volumes/mount points (`pipeline_scratch`, `transcription-temp` at
 `/tmp/transcription`, `diar-native-tmp` at `/tmp/diar-native`) onto this one volume with
-two internal namespaces.
+two internal namespaces, created at runtime: a shared volume's mount point stays empty in
+the image.
 
 A volume mounted at a new path without a matching Dockerfile reservation was reproduced
 live on a fresh `./opentr.sh reset dev` for the original `diar-native-tmp` addition: the
@@ -165,9 +166,9 @@ def _all_backend_named_volume_targets(*, engine: bool = False) -> set[str]:
     return targets
 
 
-def _dockerfile_runs(dockerfile: Path) -> list[list[str]]:
-    """Each `RUN` as its `&&`-separated commands, continuation lines joined, comments dropped."""
-    runs: list[list[str]] = []
+def _dockerfile_instructions(dockerfile: Path) -> list[str]:
+    """Each instruction on one line: continuation lines joined, comments dropped."""
+    instructions: list[str] = []
     pending = ""
     for raw in dockerfile.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
@@ -178,10 +179,18 @@ def _dockerfile_runs(dockerfile: Path) -> list[list[str]]:
         pending += " " + line.removesuffix("\\").strip()
         if line.endswith("\\"):
             continue
-        instruction, pending = pending.strip(), ""
-        if instruction.startswith("RUN "):
-            runs.append([cmd.strip() for cmd in instruction[len("RUN ") :].split("&&")])
-    return runs
+        instructions.append(pending.strip())
+        pending = ""
+    return instructions
+
+
+def _dockerfile_runs(dockerfile: Path) -> list[list[str]]:
+    """Each `RUN` as its `&&`-separated commands."""
+    return [
+        [cmd.strip() for cmd in instruction[len("RUN ") :].split("&&")]
+        for instruction in _dockerfile_instructions(dockerfile)
+        if instruction.startswith("RUN ")
+    ]
 
 
 def _dockerfile_reserved_paths(dockerfile: Path) -> set[str]:
@@ -301,6 +310,148 @@ def test_every_backend_named_volume_is_reserved_with_correct_ownership(
         f"named-volume mount points before USER appuser, so a freshly created volume "
         f"lands root-owned and unwritable by the non-root worker: {missing}"
     )
+
+
+#: Shared-volume mounts of images this repository does not build, each checked to hold nothing at
+#: that path. A new one belongs here only after the image has been looked at; `volume: {nocopy:
+#: true}` on the mount is the other way out.
+_CHECKED_EMPTY_IN_THIRD_PARTY_IMAGES = {
+    ("minio-init", "/run/ot-engine-archive"): "pgsty/silo: no such path in the image",
+    ("authentik-server", "/media"): "goauthentik/server 2024.10 Dockerfile: mkdir only",
+    ("authentik-worker", "/media"): "the same image",
+    ("authentik-server", "/templates"): "the same image never creates it",
+    ("authentik-worker", "/templates"): "the same image",
+}
+
+
+def _copy_up_mounts(service: dict, named_volumes: set[str]) -> list[tuple[str, str]]:
+    """``(volume, target)`` of every mount Docker may populate from the image, read-only included."""
+    mounts: list[tuple[str, str]] = []
+    for volume in service.get("volumes") or []:
+        if isinstance(volume, dict):
+            if (volume.get("volume") or {}).get("nocopy"):
+                continue
+            source, target = str(volume.get("source", "")), str(volume.get("target", ""))
+        else:
+            parts = _INTERPOLATION.sub("", str(volume)).split("#")[0].strip().split(":")
+            if len(parts) < 2 or (len(parts) > 2 and "nocopy" in parts[2].split(",")):
+                continue
+            source, target = parts[0], parts[1]
+        if source in named_volumes:
+            mounts.append((source, target.rstrip("/")))
+    return mounts
+
+
+def _image_content_below(dockerfile: Path, mount: str) -> list[str]:
+    """Instructions of *dockerfile* that put something under *mount*."""
+    found = []
+    for instruction in _dockerfile_instructions(dockerfile):
+        words = instruction.split()
+        if words[0] in ("COPY", "ADD"):
+            destination = words[-1].rstrip("/")
+            if destination == mount or destination.startswith(f"{mount}/"):
+                found.append(instruction)
+        elif words[0] == "WORKDIR" and words[1].startswith(f"{mount}/"):
+            found.append(instruction)
+    for commands in _dockerfile_runs(dockerfile):
+        for command in commands:
+            words = command.split()
+            if words[:2] in (["mkdir", "-p"], ["install", "-d"]):
+                found += [command for word in words[2:] if word.startswith(f"{mount}/")]
+    return found
+
+
+def _paths_asserted_empty_at_build(dockerfile: Path) -> set[str]:
+    match = re.search(r"find ((?:/\S+ )+)-mindepth 1", dockerfile.read_text(encoding="utf-8"))
+    return set(match.group(1).split()) if match else set()
+
+
+def _copy_up_hazards(
+    documents: list[tuple[dict[str, dict], set[str]]],
+    backend: Path = DOCKERFILE_PROD,
+    engine: Path = DOCKERFILE_ENGINE,
+) -> list[str]:
+    """Every way the compose files could make Docker copy image content into a volume.
+
+    Docker copies the image's content at the mount point into an empty volume as EACH container
+    is created, and concurrent creates of one directory fail (`failed to mkdir .../engine: file
+    exists` on a first `start`). With nothing to copy there is nothing to collide on, so our own
+    images keep every mount point empty, and another image sharing a volume has to be shown to.
+    """
+    backend_names = _backend_service_names(documents)
+    engine_names = {
+        name for services, _ in documents for name, s in services.items() if _is_engine_service(s)
+    }
+    declared = set().union(*(volumes for _, volumes in documents))
+    users: dict[str, set[tuple[str, str]]] = {}
+    for services, _ in documents:
+        for name, service in services.items():
+            for volume, target in _copy_up_mounts(service, declared):
+                users.setdefault(volume, set()).add((name, target))
+
+    ignored = (REPO_ROOT / "backend" / ".dockerignore").read_text(encoding="utf-8").splitlines()
+    asserted = _paths_asserted_empty_at_build(backend)
+    hazards: set[str] = set()
+    for volume, mounts in users.items():
+        shared = len({name for name, _ in mounts}) > 1
+        for name, target in mounts:
+            where = f"{name} mounts {volume} at {target}"
+            if name in backend_names:
+                hazards |= {f"{where}: {i}" for i in _image_content_below(backend, target)}
+                if target not in asserted:
+                    hazards.add(f"{where}: not in the Dockerfile's build-time emptiness check")
+                # `COPY . .` puts the build context at /app, the host's untracked folders included.
+                if target == "/app":
+                    hazards.add(f"{where}: the application itself")
+                elif target.startswith("/app/"):
+                    folder = target.removeprefix("/app/").split("/")[0]
+                    if f"{folder}/" not in ignored:
+                        hazards.add(f"{where}: backend/.dockerignore must exclude {folder}/")
+            elif name in engine_names:
+                hazards |= {f"{where}: {i}" for i in _image_content_below(engine, target)}
+            elif shared and (name, target) not in _CHECKED_EMPTY_IN_THIRD_PARTY_IMAGES:
+                hazards.add(f"{where}: shared, and the image at that path is unchecked")
+    return sorted(hazards)
+
+
+def test_no_shared_volume_mount_point_ships_content_in_the_image() -> None:
+    assert _copy_up_hazards(_compose_documents()) == []
+
+
+@pytest.mark.parametrize(
+    ("service", "expected"),
+    [
+        ({"image": "busybox", "volumes": ["pipeline_scratch:/work"]}, "unchecked"),
+        (
+            {"image": "opentranscribe-backend:x", "volumes": ["pipeline_scratch:/app/models"]},
+            "not in the Dockerfile's build-time emptiness check",
+        ),
+        (
+            {"image": "opentranscribe-backend:x", "volumes": ["new_volume:/app/app"]},
+            "backend/.dockerignore must exclude app/",
+        ),
+    ],
+    ids=["third-party-sharer", "backend-new-path", "backend-over-code"],
+)
+def test_a_new_overlay_or_service_that_reopens_the_race_is_caught(
+    service: dict, expected: str
+) -> None:
+    overlay = ({"newcomer": service}, {"new_volume"})
+    hazards = _copy_up_hazards([*_compose_documents(), overlay])
+    assert any(h.startswith("newcomer ") and expected in h for h in hazards), hazards
+
+
+def test_a_mount_point_the_image_fills_is_caught(tmp_path: Path) -> None:
+    dockerfile = tmp_path / "Dockerfile"
+    dockerfile.write_text(
+        DOCKERFILE_PROD.read_text(encoding="utf-8")
+        + "\nRUN mkdir -p /scratch/opentranscribe/engine\n"
+        + "COPY seed /app/data/seed\n",
+        encoding="utf-8",
+    )
+    hazards = _copy_up_hazards(_compose_documents(), backend=dockerfile)
+    assert any("mkdir -p /scratch/opentranscribe/engine" in h for h in hazards), hazards
+    assert any("COPY seed /app/data/seed" in h for h in hazards), hazards
 
 
 def test_every_engine_named_volume_is_reserved_in_the_engine_image() -> None:

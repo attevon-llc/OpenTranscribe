@@ -92,4 +92,16 @@ ports included, and renames every container, so the leg needs neither the stock 
 mTLS port through `PKI_E2E_URL`; a busy block is exit 3 before anything starts; every exit removes
 the deployment with `./opentr.sh fresh-destroy pki` (the release images are kept).
 
+The stack runs on its own configuration, never the operator's `.env`: a production chain boots
+hardened, and containers read their secrets only through `env_file: .env`, which `opentr.sh` also
+sources over the environment, so no export can replace a weak dev value. The leg therefore starts
+from a tree `scripts/release-tests/isolated-prod-env.sh prepare pki` builds under `.claude/tmp`: a
+clone of HEAD (uncommitted tracked changes are exit 3) whose `.env` is `.env.example` with every
+secret the backend's startup checks refuse (`FLOWER_PASSWORD`, `JWT_SECRET_KEY`, `ENCRYPTION_KEY`,
+`REDIS_PASSWORD`, the MinIO KMS key with auto-encryption on, and the Postgres, MinIO and OpenSearch
+passwords) generated fresh and `ENVIRONMENT=production`, plus its own test CA and nginx
+certificate. The tree is removed with the deployment. The engine runs on the pipeline's granted
+card (`GPU_DEVICE_ID`, passed as `--gpu-device`), or on a standalone run on the card the operator's
+`.env` names. Leftover `otfresh-pki` volumes (they hold an earlier run's secrets) are exit 3.
+
 The operator documentation is in [PKI authentication](../authentication/pki.md).

@@ -24,7 +24,7 @@ flowchart TB
     end
 
     Backend <--> PostgreSQL[(PostgreSQL)]
-    Backend <--> MinIO[(S3 object store)]
+    Backend <--> Silo[(Silo S3 object store)]
     Backend <--> OpenSearch[(OpenSearch)]
     Backend --> Redis[(Redis)]
 
@@ -42,7 +42,7 @@ flowchart TB
     end
 
     Workers --> PostgreSQL
-    Workers --> MinIO
+    Workers --> Silo
     Workers --> OpenSearch
     Workers -->|WebSocket\nnotification| Browser
 ```

@@ -95,7 +95,7 @@ The Cards without a shipped profile reference is on [Engine images per GPU famil
 
 `gpu.classes` (`OT_ENGINE__GPU__CLASSES='["vram-4g","light-small"]'`) applies shipped presets over the
 profile and under the operator file. `vram-4g` is the budget of a 4 GB card (3716 MiB, no PCM arena,
-`server.roles = ["asr"]`): a 4 GB card holds recognition or diarization, not both, and `config check`
+`server.roles = ["asr"]`): a 4 GB card serves recognition only, because speaker detection's lease does not fit it, and `config check`
 refuses large-v3-turbo under it with the message that the lazy Whisper can never load. The
 `light-*` classes (`light-tiny`, `light-tiny-en`, `light-base`, `light-base-en`, `light-small`,
 `light-small-en`, `light-distil-large-v3`) point the Whisper slot at that model's export with its
@@ -110,7 +110,7 @@ another model is refused at load. The numbers a class sets are derived, not meas
 lists them under `classes.provisional` and the engine logs one WARN at start that names them
 (`gpu.class_sources`). Which recognition model stays loaded on the card: [Whisper models](../features/whisper-models.md#which-model-stays-loaded).
 
-The in-network MinIO is a private address, which the engine's URL fence refuses unless the
+The in-network object store (Silo) has a private address, which the engine's URL fence refuses unless the
 deployment opts in. The overlay sets `OT_ENGINE__DECODE__ALLOW_PRIVATE_NETWORKS=true` and allows
 exactly `minio:9000`; link-local addresses (the cloud metadata address) stay refused.
 

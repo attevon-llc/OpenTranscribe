@@ -25,7 +25,7 @@ issued) unless you attach the quarantine bucket policy and grant the app `s3:Get
 `s3:PutObjectTagging` and `s3:GetBucketPolicy` on the media bucket
 ([permissions and a verification recipe](./s3-quarantine.md#permissions-quarantine-needs-on-s3)),
 and server-side encryption at rest is your provider's responsibility. Read
-[Production deployment](./s3-quarantine.md#native-aws-s3-backend-alternative-to-minio) and the
+[Production deployment](./s3-quarantine.md#native-aws-s3-backend-alternative-to-the-bundled-store) and the
 [environment variable reference](../configuration/environment-variables.md#object-storage) before
 switching. Switching an existing install means copying its objects into the new store yourself.
 

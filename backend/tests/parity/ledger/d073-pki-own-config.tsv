@@ -1,0 +1,6 @@
+# d073-pki-own-config: leg 3-pki starts from an isolated tree with generated secrets (D-073)
+backend/tests/unit/tooling/test_pki_leg_teardown.py::test_a_missing_flower_password_gets_a_generated_one_for_the_throwaway_stack	backend/tests/unit/tooling/test_pki_leg_teardown.py::test_the_stack_boots_hardened_on_generated_secrets_not_the_operators
+backend/tests/unit/tooling/test_pki_leg_teardown.py::test_an_exported_flower_password_is_used_as_it_is	backend/tests/unit/tooling/test_pki_leg_teardown.py::test_the_stack_boots_hardened_on_generated_secrets_not_the_operators
+backend/tests/unit/tooling/test_pki_leg_teardown.py::test_keep_stack_leaves_it_up	backend/tests/unit/tooling/test_pki_leg_teardown.py::test_keep_stack_leaves_it_and_its_tree_up
+backend/tests/unit/tooling/test_pki_leg_teardown.py::test_setup_failure_never_touches_the_stack	backend/tests/unit/tooling/test_pki_leg_teardown.py::test_a_tree_that_cannot_be_prepared_starts_nothing
+backend/tests/unit/tooling/test_pki_leg_teardown.py::test_with_a_tag_the_leg_runs_the_built_legs_and_builds_nothing	backend/tests/unit/tooling/test_pki_leg_teardown.py::test_the_engine_runs_on_the_granted_card

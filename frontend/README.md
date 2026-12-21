@@ -36,7 +36,7 @@ The dev server proxies `/api` (including the `/api/ws` WebSocket), `/health`, `/
 `/flower` and `/docs` to the compose service names (`backend:8080`, `minio:9000`, ...). Outside
 Docker, point it at a reachable backend with `VITE_API_PROXY_TARGET`
 (for example `VITE_API_PROXY_TARGET=http://localhost:5174 npm run dev`) and `VITE_MINIO_URL`
-for MinIO. See `vite.config.ts`.
+for the object store (Silo). See `vite.config.ts`.
 
 In production the same static build is served by nginx (`Dockerfile.prod`, container port 8080,
 published on `FRONTEND_PORT`, default 5173). Local source changes only reach a prod-style stack

@@ -70,7 +70,9 @@ dmypy.json
 docs/_build/
 *.md
 
-# Runtime files and data
+# Runtime files and data. A stray data/ on the build host landed in /app/data, a shared volume's
+# mount point, and image content there races at container creation (Dockerfile.prod).
+data/
 temp/
 **/*.pid
 

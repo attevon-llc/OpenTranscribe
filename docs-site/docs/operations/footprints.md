@@ -38,11 +38,14 @@ The release round installs each footprint once, transcribes the test clip, and r
 containers running, the idle memory and the clip time. A footprint the round has not
 measured says "not measured"; its minimum memory is then a proposal, not a promise.
 
-| Footprint | Layout | Search heap | GPU needed | Containers running | Idle memory | Test clip | Commit |
+| Footprint | Layout | Search heap | GPU memory assumed | Containers running | Idle memory | Test clip | Commit |
 |---|---|---|---|---|---|---|---|
 | `tiny` | home | 1g | no | not measured | not measured | not measured | not measured |
 | `small` | home | 2g | 12 GB video memory | not measured | not measured | not measured | not measured |
 | `standard` | split | default | 12 GB video memory | not measured | not measured | not measured | not measured |
+
+The GPU column is the smallest card the engine was measured on, not the least it runs on. For the
+minimum, see [Hardware requirements](../installation/hardware-requirements.md#recommended-configuration).
 
 ## Offline installs
 

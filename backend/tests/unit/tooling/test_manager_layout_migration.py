@@ -439,6 +439,35 @@ def test_the_offline_installer_moves_nothing_when_no_front_end_can_stop_the_stac
     assert not [c for c in _calls(tmp_path) if " down" in c]
 
 
+@pytest.mark.parametrize("running", ["db123", ""], ids=["running", "not-running"])
+def test_the_offline_installer_gives_the_old_database_its_grace(tmp_path: Path, running: str):
+    """The installed opentr.sh and its containers predate the stop grace, so its ``down`` would
+    SIGKILL postgres after 10 s."""
+    install = tmp_path / "opt"
+    install.mkdir()
+    (install / "opentr.sh").write_text('#!/bin/bash\necho "front end $*"\n')
+    (install / "opentr.sh").chmod(0o755)
+    snippet = f"""
+set -euo pipefail
+INSTALL_DIR="{install}"
+. "{_packaged_block(tmp_path)}"
+docker() {{
+  if [ "$1" = ps ]; then
+    case "$*" in *"working_dir={install} "*service=postgres*) echo "{running}" ;; esac
+  else
+    echo "docker $*" >&2
+  fi
+}}
+{extract_function(OFFLINE_INSTALLER, "offline_stop_stack")}
+offline_stop_stack
+"""
+    proc = subprocess.run(["bash", "-c", snippet], capture_output=True, text=True, check=False)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert proc.stdout.splitlines() == ["front end stop"], proc.stdout
+    # The docker call goes to /dev/null in the installer, so the stub reports on stderr.
+    assert proc.stderr.splitlines() == ([f"docker stop -t 120 {running}"] if running else [])
+
+
 # --- update-full: the handover -------------------------------------------------------------------
 
 _UPDATE_FULL_STUBS = """

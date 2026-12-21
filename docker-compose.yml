@@ -39,6 +39,11 @@ services:
       -c default_statistics_target=100
     volumes:
       - postgres_data:/var/lib/postgresql/data/
+    # A recreate or `down` must let the shutdown checkpoint finish. The image stops postgres with
+    # SIGINT (fast shutdown) and Docker SIGKILLs after 10 s by default; on a slow disk that leaves
+    # the next start a crash recovery of minutes. The image's own note: even 90 s may not be enough.
+    # Keep equal to OT_STOP_GRACE_DB (opentranscribe.sh), which covers containers made without it.
+    stop_grace_period: 120s
     ports:
       # Loopback-only: infra is reached over the compose network (postgres:5432);
       # the host port is for local tooling/tests only — never expose it externally.
@@ -48,10 +53,10 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-      # Grace for a fresh bind-mount initdb (cluster create + WAL setup). Without
-      # this, a slow first-init crosses the retries×interval window, postgres is
-      # marked unhealthy, and compose aborts every service that depends_on it.
-      start_period: 60s
+      # Covers a fresh initdb and crash recovery after an unclean stop (a fsync of the whole data
+      # directory first, over 110 s measured on a slow disk). Failures in this window do not count
+      # and the first success ends it, so a healthy start loses nothing.
+      start_period: 600s
 
   minio:
     container_name: opentranscribe-minio

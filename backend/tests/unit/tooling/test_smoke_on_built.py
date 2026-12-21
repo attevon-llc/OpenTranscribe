@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import tempfile
 from pathlib import Path
 
 from tests.unit.tooling._pipeline_pkg import ROOT
@@ -30,15 +31,18 @@ def _clean_env() -> dict[str, str]:
 
 
 def _run(*args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [str(SCRIPT), *args],
-        cwd=ROOT,
-        env={**_clean_env(), **(env or {})},
-        capture_output=True,
-        text=True,
-        timeout=240,
-        check=False,
-    )
+    # The script's exit trap releases its block's claim; left at the checkout's claims dir, it
+    # removed the claim of a real pipeline leg running the same block on this host.
+    with tempfile.TemporaryDirectory(prefix="ot-smoke-claims-") as claims:
+        return subprocess.run(
+            [str(SCRIPT), *args],
+            cwd=ROOT,
+            env={**_clean_env(), "FRESH_STACK_CLAIMS_DIR": claims, **(env or {})},
+            capture_output=True,
+            text=True,
+            timeout=240,
+            check=False,
+        )
 
 
 def test_dry_run_prints_start_smoke_and_destroy_with_the_registry_offset() -> None:

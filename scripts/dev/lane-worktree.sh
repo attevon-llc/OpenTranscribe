@@ -10,8 +10,9 @@
 #           the main checkout), then backend/venv and docs-site/node_modules as symlinks to the main checkout
 #           and frontend/node_modules as per-package links (scripts/dev/link-shared-node-modules.sh, which
 #           also runs `svelte-kit sync`). Copies the main checkout's type-check caches (.mypy_cache and
-#           the scripts mypy cache), so the lane's first commit does not check from nothing, and
-#           refreshes the new index. No install runs. Refuses when run from inside a worktree.
+#           the scripts mypy cache) and the two commit-guard caches that hold for any path
+#           (scripts/guards/_verdict_cache.py), so the lane's first commit does not check from nothing,
+#           and refreshes the new index. No install runs. Refuses when run from inside a worktree.
 #   status  per lane worktree: minutes since the last file edit, processes whose cwd is inside it, dirty
 #           files and the head commit. --stalled MIN prints only lanes idle for MIN minutes with no process.
 #   remove  `git worktree remove` then `git branch -d`. Refuses a dirty worktree and a branch that is not
@@ -101,6 +102,13 @@ cmd_add() {
         [[ -d "$main/$d" ]] || continue
         mkdir -p "$(dirname "$wt/$d")"
         seed_cache "$main/$d" "$wt/$d" || log_error "could not copy $d; $lane starts cold"
+    done
+    # Keyed by repo-relative path and content; the writer replaces them whole, so a plain copy
+    # is never half a file.
+    for d in .cache/ot-guards/markdown.json .cache/ot-guards/vulture.json; do
+        [[ -f "$main/$d" ]] || continue
+        mkdir -p "$(dirname "$wt/$d")"
+        cp "$main/$d" "$wt/$d" || log_error "could not copy $d; $lane starts cold"
     done
     # A fresh index is "racily clean": every `git diff` (pre-commit runs two per hook) re-hashes
     # the tree until something writes the refreshed stat data back.

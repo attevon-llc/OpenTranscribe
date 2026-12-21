@@ -66,12 +66,16 @@ demo_leg_verdict() {
 # demo_leg_restore_env -> put the install's .env back exactly as it was (RETURN trap of demo_leg_run)
 demo_leg_restore_env() {
     trap - RETURN
+    # A RETURN trap can fire again when the caller returns: the second run must change nothing (it
+    # would truncate .env and then fail on the backup it already removed).
+    [[ -n "${_DEMO_LEG_ENV_FILE:-}" ]] || return 0
     if [[ -n "$_DEMO_LEG_ENV_BACKUP" ]]; then
         cat "$_DEMO_LEG_ENV_BACKUP" >"$_DEMO_LEG_ENV_FILE"
         rm -f "$_DEMO_LEG_ENV_BACKUP"
     else
         rm -f "$_DEMO_LEG_ENV_FILE"
     fi
+    _DEMO_LEG_ENV_FILE="" _DEMO_LEG_ENV_BACKUP=""
 }
 
 # demo_leg_run INSTALL_DIR

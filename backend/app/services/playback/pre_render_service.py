@@ -159,12 +159,15 @@ def advance(file_uuid: str) -> Advance:
     if progress.state != "done":
         return Advance(Step.PENDING, progress.done, progress.total)
 
+    with session_scope() as db:
+        if queries.pre_render_row(db, row.uuid) is None:
+            return Advance(Step.GONE)
     _store(row, progress.total)
     record = pre_render_storage.render_record(
         route, settings.max_height, row.audio_stream_index, progress.total
     )
     if not _link(row, record):
-        # The file was deleted while this ran: leave no orphan objects behind.
+        # The file became unavailable while this ran: leave no orphan or untagged objects.
         pre_render_storage.delete_playback_artifact(
             pre_render_storage.playlist_key(row.storage_path)
         )
@@ -175,15 +178,18 @@ def advance(file_uuid: str) -> Advance:
 
 
 def _link(row: queries.PreRenderRow, record: dict[str, Any]) -> bool:
-    """Point the file at its stored render; ``False`` when the file is gone."""
+    """Point the file at its stored render; ``False`` when the file is no longer available."""
+    playlist = pre_render_storage.playlist_key(row.storage_path)
     with session_scope() as db:
-        if queries.pre_render_row(db, row.uuid) is None:
-            return False
-        # False when another run linked it first: the same objects, nothing to undo.
-        queries.set_pre_render_path(
-            db, row.id, pre_render_storage.playlist_key(row.storage_path), record
-        )
-    return True
+        if queries.set_pre_render_path(db, row.id, playlist, record):
+            return True
+        if queries.pre_render_row(db, row.uuid) is not None:
+            # Another run linked it first: the same objects, nothing to undo.
+            return True
+        # Unavailable. If another run had linked these objects, this one's uploads replaced
+        # them (dropping a takedown's tags), so unlink before the caller deletes them.
+        queries.retire_stored_render(db, row.id, playlist)
+    return False
 
 
 def queue_pre_render(file_uuid: str) -> None:

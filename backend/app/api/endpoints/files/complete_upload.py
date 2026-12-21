@@ -49,6 +49,7 @@ from app.services.files.file_route_queries import get_owned_file_by_uuid
 from app.services.files.file_status import set_media_file_status
 from app.services.local_models.model_choice import require_servable_whisper_model
 from app.services.privacy import file_consent
+from app.services.takedown.takedown_processing_hold import refuse_if_under_takedown
 from app.utils import benchmark_timing
 
 logger = logging.getLogger(__name__)
@@ -304,6 +305,8 @@ def complete_upload(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="MediaFile has no storage_path (was /prepare called with use_presigned=true?)",
         )
+    # A row taken down since /prepare takes no content (D-046): refused before anything is read.
+    refuse_if_under_takedown(db_file)
     # The legal processing gate, for the file owner. The bytes are already stored (the setting
     # changed after /prepare), so the row is marked ERROR with the refusal code, not left pending.
     refusal = check_processing_allowed_for_file(db, db_file)

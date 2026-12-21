@@ -303,6 +303,7 @@ module = [
     "tldextract.*",
     "torchaudio.*",
     "watch_seed.*",
+    "vulture.*",
     "websocket.*",
     "whisperx.*",
 ]

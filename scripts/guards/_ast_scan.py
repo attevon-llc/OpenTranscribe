@@ -44,7 +44,10 @@ def python_files(root: Path, prefix: str) -> list[str]:
     found: list[str] = []
     for here, dirs, files in os.walk(base):
         dirs[:] = [d for d in dirs if d != '__pycache__']
-        found.extend(Path(here, f).relative_to(root).as_posix() for f in files if f.endswith('.py'))
+        # Once per folder: relative_to on every file cost about a second over the tree.
+        folder = Path(here).relative_to(root).as_posix()
+        folder = '' if folder == '.' else f'{folder}/'
+        found.extend(f'{folder}{f}' for f in files if f.endswith('.py'))
     return sorted(found)
 
 

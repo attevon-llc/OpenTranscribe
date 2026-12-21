@@ -53,7 +53,7 @@ images-only `update` is not an upgrade path either: it keeps your 0.6.x compose 
 ```bash
 cd /path/to/opentranscribe          # the folder that holds opentranscribe.sh and .env
 ./opentranscribe.sh backup          # 1. back up the database
-./opentranscribe.sh stop            # 2. stop with the old script
+docker stop -t 120 opentranscribe-postgres && ./opentranscribe.sh stop   # 2. when idle: database first, then the old script
 cp opentranscribe.sh opentranscribe.sh.0.6.bak
 curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/v0.7.0/opentranscribe.sh \
      -o opentranscribe.sh && chmod +x opentranscribe.sh   # 3. fetch the 0.7.0 manager

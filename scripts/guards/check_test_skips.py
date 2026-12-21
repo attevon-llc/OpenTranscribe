@@ -38,8 +38,8 @@ import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import _ast_scan
 import _baseline as bl
+import _verdict_cache
 
 _HERE = Path(__file__).resolve().parent
 
@@ -192,7 +192,14 @@ def _file_findings(job: tuple[str, str]) -> list[tuple[str, int]]:
 def findings_by_file(root: Path) -> dict[str, list[tuple[str, int]]]:
     """Findings per tracked test file. An unreadable or unparsable file raises ``ScanError``."""
     rels = [rel for rel in tracked_files(root) if TEST_PATH.search(rel)]
-    all_hits = _ast_scan.map_files(_file_findings, [(str(root), rel) for rel in rels])
+    all_hits = _verdict_cache.cached_map(
+        _file_findings,
+        [(str(root), rel) for rel in rels],
+        name='test-skips',
+        root=root,
+        files=[root / rel for rel in rels],
+        decode=lambda value: [(str(kind), int(line)) for kind, line in value],
+    )
     return {rel: hits for rel, hits in zip(rels, all_hits, strict=True) if hits}
 
 

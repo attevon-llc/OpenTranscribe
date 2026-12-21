@@ -529,6 +529,8 @@ repos:
   # They read the whole tracked tree (git ls-files), so `pass_filenames: false`; `files:`
   # only decides whether a commit can change the answer. Stdlib only unless noted, so they
   # run on a bare CI runner. Each has a unit test under backend/tests/unit/test_guard_*.py.
+  # The slow ones keep what each unchanged file yielded, in a commit hook only, never in CI or an
+  # --all-files run (scripts/guards/_verdict_cache.py; OT_GUARD_CACHE=0 turns it off).
   - repo: local
     hooks:
       - id: guard-file-size
@@ -574,19 +576,19 @@ repos:
         entry: python3 scripts/guards/check_sql_layer.py
         language: system
         pass_filenames: false
-        files: ^(backend/app/.*\.py|scripts/guards/(check_sql_layer|_baseline|_ast_scan)\.py|scripts/guards/(baselines|allowlists)/sql_layer\.txt)$
+        files: ^(backend/app/.*\.py|scripts/guards/(check_sql_layer|_baseline|_ast_scan|_verdict_cache)\.py|scripts/guards/(baselines|allowlists)/sql_layer\.txt)$
       - id: guard-status-writes
         name: a row status moves through a named transition, not x.status = ... (baselined)
         entry: python3 scripts/guards/check_status_writes.py
         language: system
         pass_filenames: false
-        files: ^(backend/app/.*\.py|scripts/guards/(check_status_writes|_baseline|_ast_scan)\.py|scripts/guards/(baselines|allowlists)/status_writes\.txt)$
+        files: ^(backend/app/.*\.py|scripts/guards/(check_status_writes|_baseline|_ast_scan|_verdict_cache)\.py|scripts/guards/(baselines|allowlists)/status_writes\.txt)$
       - id: guard-query-bounds
         name: pages have a total order, reads a bound, no query per row (baselined)
         entry: python3 scripts/guards/check_query_bounds.py
         language: system
         pass_filenames: false
-        files: ^(backend/app/.*\.py|scripts/guards/(check_query_bounds|check_sql_layer|_baseline|_ast_scan)\.py|scripts/guards/(baselines|allowlists)/query_bounds\.txt)$
+        files: ^(backend/app/.*\.py|scripts/guards/(check_query_bounds|check_sql_layer|_baseline|_ast_scan|_verdict_cache)\.py|scripts/guards/(baselines|allowlists)/query_bounds\.txt)$
       - id: guard-raw-env
         name: environment reads go through the settings module (baselined)
         entry: python3 scripts/guards/check_raw_env.py
@@ -697,7 +699,7 @@ repos:
         language: node
         additional_dependencies: ["markdownlint-cli2@0.24.2"]
         pass_filenames: false
-        files: ^(.*\.md|\.markdownlint-cli2\.jsonc|scripts/guards/(_baseline|check_markdown_lint)\.py|scripts/guards/baselines/markdown_lint\.txt)$
+        files: ^(.*\.md|\.markdownlint-cli2\.jsonc|scripts/guards/(_baseline|_verdict_cache|check_markdown_lint)\.py|scripts/guards/baselines/markdown_lint\.txt)$
       # Runs vulture itself and refuses any version but the one pinned in
       # backend/requirements-dev.txt; language: python gives it its own env with that pin.
       - id: guard-vulture
@@ -1125,7 +1127,7 @@ repos:
         entry: python3 scripts/guards/audit-session-lifetime.py backend/app
         language: system
         pass_filenames: false
-        files: ^(backend/app/.*\.py|scripts/guards/allowlists/session-lifetime-allowlist\.txt|scripts/guards/audit-session-lifetime\.py|scripts/guards/session_lifetime_audit/.*\.py)$
+        files: ^(backend/app/.*\.py|scripts/guards/allowlists/session-lifetime-allowlist\.txt|scripts/guards/(audit-session-lifetime|_ast_scan|_verdict_cache)\.py|scripts/guards/session_lifetime_audit/.*\.py)$
 
   # Error-disclosure gate (issues #786, #959) — every read edge that puts a stored failure
   # column (`last_error_message`, a task's `error_message`) on the wire must go through
@@ -1146,7 +1148,7 @@ repos:
         entry: python3 scripts/guards/audit-error-disclosure.py backend/app
         language: system
         pass_filenames: false
-        files: ^(backend/app/.*\.py|scripts/guards/audit-error-disclosure\.py)$
+        files: ^(backend/app/.*\.py|scripts/guards/(audit-error-disclosure|_ast_scan|_verdict_cache)\.py)$
 
   # /architecture diagrams (issue #1230): every rendered HTML must carry the sha256 of the
   # spec it was rendered from. Stdlib only, so it runs in CI's pre-commit job without

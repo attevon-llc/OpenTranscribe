@@ -610,6 +610,8 @@ def release_file(
 
     # Work held back while the file was quarantined restarts now (D-046): see release_restart.
     from app.services.takedown.release_restart import restart_if_left_pending
+    from app.services.takedown.release_restart import restart_released_content
 
-    restart_if_left_pending(db, file)
+    if not restart_if_left_pending(db, file):
+        restart_released_content(file)
     return file

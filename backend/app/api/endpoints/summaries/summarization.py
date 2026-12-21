@@ -133,8 +133,9 @@ def _summarize_preconditions(
         organization_id=ctx.org_id,
         min_permission="editor",
     )
-    require_processing_allowed_for_file(db, media_file)
+    # The hold answers first, as it did before the takedown refusal joined the gate.
     refuse_if_frozen(db, int(media_file.id), actor=current_user, action="summary_generate")
+    require_processing_allowed_for_file(db, media_file)
     file_id = int(media_file.id)
 
     # An explicit prompt must be one the caller may use (system, own, or shared within

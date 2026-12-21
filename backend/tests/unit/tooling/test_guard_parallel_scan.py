@@ -8,8 +8,10 @@ exit with the same code.
 from __future__ import annotations
 
 import importlib
+import subprocess
 import sys
 from collections.abc import Callable
+from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -164,3 +166,91 @@ def test_pooled_scan_reports_what_a_serial_scan_reports(
     assert serial_pooled == []
     assert tuple(pooled) == case.pooled
     assert (code, out, err) == (serial_code, serial_out, serial_err)
+
+
+#: Guards whose per-file work costs more than hashing every file does; the other two scan in full.
+_CACHED_CASES = [
+    case for case in _CASES if case.script not in ("check_plan_coverage.py", "check_process_ids.py")
+]
+
+
+@pytest.fixture
+def scanned_jobs(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """Serial, outside any hook or gate; records how many files each scan was handed."""
+    monkeypatch.setenv("OT_AUDIT_WORKERS", "1")
+    for name in ("CI", "OT_PRECOMMIT_ALL_FILES", "OT_GUARD_CACHE", "PRE_COMMIT"):
+        monkeypatch.delenv(name, raising=False)
+    pool_helper = importlib.import_module("_ast_scan")
+    real_map = pool_helper.map_files
+    scanned: list[int] = []
+
+    def counting[Item, Result](
+        fn: Callable[[Item], Result],
+        items: Sequence[Item],
+        *,
+        initializer: Callable[[], None] | None = None,
+    ) -> list[Result]:
+        scanned.append(len(items))
+        results: list[Result] = real_map(fn, items, initializer=initializer)
+        return results
+
+    monkeypatch.setattr(pool_helper, "map_files", counting)
+    return scanned
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("case", _CACHED_CASES, ids=lambda c: c.script)
+def test_cached_scan_reports_what_a_full_scan_reports(
+    case: _Case,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    scanned_jobs: list[int],
+) -> None:
+    """In a commit hook an unchanged file is not scanned again, and the report does not move."""
+    root = git_tree(tmp_path, case.files)
+    monkeypatch.chdir(root)
+
+    def run() -> tuple[tuple[int, str, str], int]:
+        scanned_jobs.clear()
+        code, out, err, _ = _run(case, root, monkeypatch, capsys)
+        return (code, out, err), sum(scanned_jobs)
+
+    full, everything = run()
+    assert not (root / ".cache").exists()
+    monkeypatch.setenv("PRE_COMMIT", "1")
+    assert run() == (full, everything)  # cold: every file, same report
+    assert run() == (full, 0)  # warm: no file, same report
+
+    edited = next(path for path in case.files if "dirty_0" in path)
+    (root / edited).write_text("VALUE = 2\n", encoding="utf-8")
+    after_edit, rescanned = run()
+    assert rescanned == 1
+    assert "dirty_0" not in after_edit[1] + after_edit[2]
+    assert "dirty_2" in after_edit[1] + after_edit[2]
+    monkeypatch.setenv("CI", "true")
+    assert run() == (after_edit, everything)
+
+
+#: A source file is read as UTF-8 whatever the locale says (PEP 597 flags a read that is not).
+_READ_WITHOUT_LOCALE = """
+import pathlib, sys
+sys.path.insert(0, sys.argv[1])
+from session_lifetime_audit.scan import scan_file
+source = pathlib.Path(sys.argv[2])
+scan_file(source, source.parent)
+"""
+
+
+@pytest.mark.unit
+def test_the_session_audit_reads_sources_as_utf8(tmp_path: Path) -> None:
+    source = tmp_path / "m.py"
+    source.write_text("NAME = 'caf\\u00e9'\n", encoding="utf-8")
+    done = subprocess.run(
+        [sys.executable, "-X", "warn_default_encoding", "-W", "error::EncodingWarning", "-c"]
+        + [_READ_WITHOUT_LOCALE, str(GUARDS_DIR), str(source)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr

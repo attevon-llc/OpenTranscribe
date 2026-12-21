@@ -37,6 +37,8 @@ from app.services.llm.llm_settings_outage import LLM_SETTINGS_UNREADABLE_MESSAGE
 from app.services.summaries.summary_template_resolution import template_for_redispatch
 from app.services.tags.tag_bulk import BulkTagOutcome
 from app.services.tags.tag_bulk import BulkTagResult
+from app.services.takedown.takedown_processing_hold import refuse_if_under_takedown
+from app.services.takedown.takedown_refusal import TAKEDOWN_REFUSAL
 from app.services.takedown.takedown_refusal import FileUnderTakedownError
 from app.services.transcripts.transcript_segment_queries import file_has_transcript
 from app.tasks.summaries.summarization import summarize_transcript_task
@@ -184,17 +186,31 @@ def _handle_cancel_action(db: Session, file_uuid: str, file_id: int) -> BulkActi
     )
 
 
+def bulk_takedown_refusal(file_uuid: str, media_file: MediaFile) -> BulkActionResult | None:
+    """This file's ``FILE_UNDER_TAKEDOWN`` row when it is quarantined, else ``None`` (D-046).
+
+    The batch form of ``takedown_processing_hold.refuse_if_under_takedown``: the refused file is
+    one row, the rest of the batch carries on.
+    """
+    try:
+        refuse_if_under_takedown(media_file)
+    except FileUnderTakedownError:
+        return _takedown_row(file_uuid)
+    return None
+
+
+def _takedown_row(file_uuid: str) -> BulkActionResult:
+    return BulkActionResult(
+        file_uuid=file_uuid, success=False, message=TAKEDOWN_REFUSAL, error="FILE_UNDER_TAKEDOWN"
+    )
+
+
 def _handle_recover_action(db: Session, file_uuid: str, file_id: int) -> BulkActionResult:
     """Handle recover action for bulk operations."""
     try:
         success = recover_stuck_file(db, file_id)
     except FileUnderTakedownError:
-        return BulkActionResult(
-            file_uuid=file_uuid,
-            success=False,
-            message="The file is under a takedown and is not recovered",
-            error="FILE_UNDER_TAKEDOWN",
-        )
+        return _takedown_row(file_uuid)
     return BulkActionResult(
         file_uuid=file_uuid,
         success=success,

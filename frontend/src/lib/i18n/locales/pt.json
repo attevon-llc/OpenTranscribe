@@ -2268,6 +2268,7 @@
   "trash.restoreFailed": "Não foi possível restaurar o arquivo.",
   "trash.notRestorable": "O tempo deste arquivo na lixeira terminou e ele está sendo excluído.",
   "trash.takedownRefused": "Um arquivo em análise de remoção é mantido até que a remoção seja liberada.",
+  "files.takedownRefused": "Este arquivo está sob uma remoção. Ele não pode ser processado, recuperado nem substituído até que a remoção seja liberada.",
   "trash.deleteForeverTitle": "Excluir para sempre?",
   "trash.deleteForeverMessage": "\"{{name}}\" e sua transcrição, resumos e dados de locutores serão excluídos permanentemente. Isso não pode ser desfeito.",
   "trash.purgeQueued": "O arquivo está sendo excluído para sempre.",

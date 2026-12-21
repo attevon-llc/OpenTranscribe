@@ -363,7 +363,7 @@ phase_00_preflight() {
 oi_seed_streaming_sets() {
     local cache="$1" source entry
     for source in "$OFFLINE_MODEL_CACHE_SOURCE" "$(mc_live_cache_dir)" "$OT_SHARED_MODEL_CACHE"; do
-        [[ -z "$(ot_streaming_missing_sets "$source/engine")" ]] || continue
+        [[ -z "$(ot_streaming_missing_sets "$source/engine" "$REPO_ROOT/engine/models/manifest.toml")" ]] || continue
         mkdir -p "$cache/engine"
         for entry in $OT_STREAMING_OPTIN_SETS; do
             cp -aln "$source/engine/${entry%%:*}" "$cache/engine/" 2>/dev/null ||

@@ -1,4 +1,5 @@
-# Build context of the k3s GPU node image: only the two files it copies or reads.
+# Build context of the k3s GPU node image: only the files it copies or reads.
 *
 !Dockerfile
 !device-plugin.yaml
+!isolate-gpu.sh

@@ -249,7 +249,8 @@ require_streaming_models_choice() {
             ;;
     esac
     print_error "The NVIDIA streaming models would be left out of this package: $off"
-    print_info "DEPLOYMENT_MODE=lite, FORCE_CPU_MODE=true or DETECTED_DEVICE=cpu in the environment or .env causes this."
+    print_info "Causes, in the environment or .env: DEPLOYMENT_MODE=lite, FORCE_CPU_MODE=true,"
+    print_info "DETECTED_DEVICE=cpu or DETECTED_DEVICE=mps."
     print_info "Override it for this build (the environment wins over .env, e.g. FORCE_CPU_MODE=false),"
     print_info "or set OT_ENGINE_STREAMING_MODELS=false to build a package without them."
     exit 1
@@ -270,7 +271,7 @@ require_search_tokenizer_in_package() {
 require_streaming_models_in_package() {
     [ "$PACKAGE_STREAMING_MODELS" = true ] || return 0
     local missing
-    missing="$(ot_streaming_missing_sets "${PACKAGE_DIR}/models/engine")"
+    missing="$(ot_streaming_missing_sets "${PACKAGE_DIR}/models/engine" "$(pwd)/engine/models/manifest.toml")"
     [ -n "$missing" ] || return 0
     print_error "The package lacks the NVIDIA streaming model set(s): $(echo $missing)"
     exit 1

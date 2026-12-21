@@ -315,6 +315,8 @@ scripts/gpu-scale-smoke.sh	scripts/test/gpu-scale-smoke.sh	move	ROOT-3	-	y	propo
 scripts/guards/_ast_scan.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/_baseline.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/_svelte_check.py	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/guards/_verdict_cache.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+scripts/guards/_vulture_facts.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/guards/allowlists/doc_references.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/allowlists/file_size.txt	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/guards/allowlists/layout_root.txt	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-

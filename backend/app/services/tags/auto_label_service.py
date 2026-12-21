@@ -44,6 +44,7 @@ from app.services.tags.tag_service import TagName
 from app.services.tags.tag_service import TagResolver
 from app.services.tags.tag_service import names_are_similar
 from app.services.tags.tag_service import normalize_tag_name
+from app.services.takedown.takedown_processing_hold import is_under_takedown
 
 logger = logging.getLogger(__name__)
 
@@ -166,10 +167,11 @@ class AutoLabelService:
             "failed_tags": [],
             "failed_collections": [],
         }
-        # A held file's tags and collections are preserved as they were (legal-hold freeze).
-        # The suggestion is not stamped, so the labels can be applied once the hold is released.
-        if is_frozen(self.db, int(media_file.id)):
-            logger.info(f"Auto-label skipped for file {media_file.id}: under a legal hold")
+        # A held file's tags and collections are preserved as they were (legal-hold freeze), and
+        # a file under takedown is not processed (D-046). The suggestion is not stamped, so the
+        # labels can be applied once the hold or the takedown is released.
+        if is_under_takedown(media_file) or is_frozen(self.db, int(media_file.id)):
+            logger.info(f"Auto-label skipped for file {media_file.id}: held or under takedown")
             return result
 
         file_id = int(media_file.id)
@@ -474,9 +476,11 @@ class AutoLabelService:
         # a batch's files normally share one, but a collection must never hold
         # files of two tenants, so the grouping cannot assume it.
         # A held file joins no new collection (legal-hold freeze).
+        # Nor does a file under takedown (D-046).
         frozen = frozen_states(self.db, batch_file_ids)
         tag_files = self._files_by_suggested_tag(
-            [mf for mf in files_in_batch if int(mf.id) not in frozen], suggestion_by_file
+            [mf for mf in files_in_batch if int(mf.id) not in frozen and not is_under_takedown(mf)],
+            suggestion_by_file,
         )
 
         # Create collections for shared topics (2+ files)

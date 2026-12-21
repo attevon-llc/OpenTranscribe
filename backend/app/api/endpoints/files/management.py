@@ -118,8 +118,9 @@ def recover_file(
             min_permission="editor",
         )
         file_id = db_file.id  # Get internal ID for task operations
-        require_processing_allowed_for_file(db, db_file)
+        # The hold answers first, as it did before the takedown refusal joined the gate.
         refuse_reprocess_if_held(db, int(file_id), actor=current_user, action="recover")
+        require_processing_allowed_for_file(db, db_file)
 
         success = recover_stuck_file(db, file_id)
         if not success:

@@ -160,6 +160,18 @@ describe('getErrorMessage: a refusal with a stable code the client translates', 
     response: { status: 400, data: { detail: { code, message: 'SERVER ENGLISH' } } },
   });
 
+  it('says a file under takedown in the UI language (409, the code in detail.error)', () => {
+    const takedown = {
+      response: {
+        status: 409,
+        data: { detail: { error: 'file_under_takedown', message: 'SERVER ENGLISH' } },
+      },
+    };
+    expect(getErrorMessage(takedown)).toBe(
+      'This file is under a takedown. It cannot be processed, recovered or replaced until the takedown is released.'
+    );
+  });
+
   it('says an invalid invitation link in the UI language, not the server sentence', () => {
     expect(getErrorMessage(coded('invitation_invalid'))).toBe(
       'This invitation link is invalid, expired, or has already been used.'

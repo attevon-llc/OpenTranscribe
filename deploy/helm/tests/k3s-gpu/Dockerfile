@@ -3,9 +3,11 @@
 # CUDA guide (https://k3d.io/v5.9.0/usage/advanced/cuda/), with four changes: bases pinned by digest
 # (literal FROM lines, which Dependabot's docker ecosystem rewrites; test_helm_scripts.py holds them
 # equal to tool-versions.env), the k3s
-# v1.36 stage of ruling R6, device plugin v0.17.1, and the k3s stage copied by tree, not whole. The
-# node runs as root: k3s is the kubelet and the container runtime, which k3d starts privileged. The
-# image is built per run and never published.
+# v1.36 stage of ruling R6, device plugin v0.17.1, and the k3s stage copied by tree, not whole; and
+# one addition: isolate-gpu.sh runs before k3s and leaves the node only the card OT_NODE_GPU_UUID
+# names (k3d starts nodes privileged, so `--gpus device=` alone leaves every card's device node in
+# the node; the script says why and how). The node runs as root: k3s is the kubelet and the
+# container runtime, which k3d starts privileged. The image is built per run and never published.
 FROM rancher/k3s:v1.36.7-k3s1@sha256:554a006738a9a290295ac4bcd3c14ec850e75da3bec7b112da4131d5f9ab202f AS k3s
 
 FROM nvcr.io/nvidia/cuda:13.5.0-base-ubuntu24.04@sha256:8c30b31b13a97ee353c21e666b227dea44f4331d38a221f257de70fc04b437d0 AS node
@@ -29,11 +31,14 @@ RUN apt-get update \
 COPY --from=k3s /bin /bin
 COPY --from=k3s /var/lib/rancher /var/lib/rancher
 COPY device-plugin.yaml /var/lib/rancher/k3s/server/manifests/nvidia-device-plugin.yaml
+# k3d's entrypoint, when it replaces this image's, runs every /bin/k3d-entrypoint-*.sh before k3s;
+# otherwise this script is the entrypoint and execs k3s. Either way it runs first.
+COPY --chmod=0755 isolate-gpu.sh /bin/k3d-entrypoint-ot-gpu.sh
 
 VOLUME /var/lib/kubelet
 VOLUME /var/lib/rancher/k3s
 VOLUME /var/lib/cni
 VOLUME /var/log
 ENV PATH="$PATH:/bin/aux"
-ENTRYPOINT ["/bin/k3s"]
+ENTRYPOINT ["/bin/k3d-entrypoint-ot-gpu.sh"]
 CMD ["agent"]

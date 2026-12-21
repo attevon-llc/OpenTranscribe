@@ -57,8 +57,8 @@ second client-side exporter believing this exception still applies.
   (`test_nginx_upstreams_exist_in_every_mode.py`).
 - **No service worker, deliberately** (an authenticated always-online SPA; Cache Storage survives
   `$lib/session/clearUserState`). `$lib/app/serviceWorkerCleanup` unregisters strays; don't re-add one.
-- **Anything in `static/` is unhashed** and nginx caches it for a year. `app.html` busts `/theme.js` with a `?v=`
-  digest (`PUBLIC_THEME_VERSION`, computed in `vite.config.ts`); a new unhashed asset needs the same.
+- **Anything in `static/` is unhashed** and nginx caches it for a year. `app.html` busts its two scripts with a `?v=`
+  digest (`PUBLIC_*_VERSION`, computed in `vite.config.ts`); a new unhashed asset needs the same.
   `static/fonts/` and `static/ffmpeg/` are gitignored and filled by the `prebuild` scripts
   (`download-fonts.js`, `build-ffmpeg.js`); a clean checkout must still produce a complete image.
   The LGPL-only FFmpeg.wasm core (issue #473) is built by `ffmpeg-wasm-build/build.sh`; `Dockerfile.prod`

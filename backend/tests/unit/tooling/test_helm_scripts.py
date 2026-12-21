@@ -325,7 +325,6 @@ SEGMENTS = (
 # calls in a file; from call STUB_HITS_FROM on (0: never) it returns the file.
 SMOKE_CHECKS = r"""
 source "$RELEASE_LIB/api-client.sh"
-source "$RELEASE_LIB/assertions.sh"
 ac_get_segments() { printf '%s' "$STUB_SEGMENTS"; }
 ac_search() {
     local n
@@ -372,6 +371,20 @@ def test_search_that_never_finds_the_file_fails_with_the_last_answer(
     assert search_calls(stubs) == 20
     assert "did not return fid-1" in proc.stderr
     assert '"attempt": 20' in proc.stderr
+
+
+def test_a_transcript_with_no_segments_fails(stubs: dict[str, str]) -> None:
+    proc = smoke_checks(stubs, segments='{"segments": []}')
+    assert proc.returncode == 1
+    assert "no transcript segments for fid-1" in proc.stderr
+
+
+def test_segments_without_a_speaker_fail_before_search(stubs: dict[str, str]) -> None:
+    unlabelled = '{"segments": [{"text": "Welcome everybody"}, {"text": "thanks again"}]}'
+    proc = smoke_checks(stubs, segments=unlabelled)
+    assert proc.returncode == 1
+    assert "no speaker in the 2 segments of fid-1" in proc.stderr
+    assert not (Path(stubs["HOME"]) / "search-calls").exists()
 
 
 def _pins() -> dict[str, str]:

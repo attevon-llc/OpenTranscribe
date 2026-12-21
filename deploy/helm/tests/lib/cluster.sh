@@ -261,21 +261,19 @@ ht_admin_password() {
 # scenarios do (scripts/release-tests/test-fresh-install.sh); an empty index still fails, with the
 # last answer.
 ht_smoke_checks() {
-    local fid="$1" segs speakers word results="" try
-    segs="$(ac_segment_count "$fid")"
-    as_assert_ge "transcript segments" 1 "$segs"
-    speakers="$(ac_get_segments "$fid" | python3 -c '
-import json, sys
-d = json.load(sys.stdin)
-segs = d if isinstance(d, list) else d.get("transcript_segments") or d.get("segments") or []
-print(len({s.get("speaker_id") or s.get("speaker_label") for s in segs} - {None}))')"
-    as_assert_ge "speakers" 1 "$speakers"
-    word="$(ac_get_segments "$fid" | python3 -c '
+    local fid="$1" segments parsed segs speakers word results="" try
+    segments="$(ac_get_segments "$fid")" || ht_die 1 "cannot read the segments of $fid"
+    parsed="$(python3 -c '
 import json, re, sys
 d = json.load(sys.stdin)
 segs = d if isinstance(d, list) else d.get("transcript_segments") or d.get("segments") or []
-words = [w for s in segs for w in re.findall(r"[A-Za-z]{5,}", s.get("text", ""))]
-print(words[0] if words else "")')"
+speakers = {s.get("speaker_id") or s.get("speaker_label") for s in segs} - {None}
+words = [w for s in segs for w in re.findall(r"[A-Za-z]{5,}", s.get("text") or "")]
+print(len(segs), len(speakers), words[0] if words else "")' <<<"$segments")" ||
+        ht_die 1 "the segments of $fid are not JSON: ${segments:0:300}"
+    read -r segs speakers word <<<"$parsed"
+    ((segs >= 1)) || ht_die 1 "no transcript segments for $fid"
+    ((speakers >= 1)) || ht_die 1 "no speaker in the $segs segments of $fid"
     [[ -n "$word" ]] || ht_die 1 "the transcript has no word to search for"
     for try in $(seq 1 20); do
         results="$(ac_search "$word" 2>&1)" || true
@@ -286,13 +284,11 @@ print(words[0] if words else "")')"
 }
 
 # The smoke: upload one clip through the API, wait for completed, assert segments, a speaker and a
-# search hit. Reuses scripts/release-tests/lib/{api-client,assertions}.sh unchanged.
+# search hit. Reuses scripts/release-tests/lib/api-client.sh unchanged.
 ht_smoke() {
     local port="$1" media fid password
     # shellcheck source=scripts/release-tests/lib/api-client.sh
     source "$HT_REPO_ROOT/scripts/release-tests/lib/api-client.sh"
-    # shellcheck source=scripts/release-tests/lib/assertions.sh
-    source "$HT_REPO_ROOT/scripts/release-tests/lib/assertions.sh"
     timeout 600 "$HT_REPO_ROOT/scripts/release-tests/provision-test-media.sh" >&2 || ht_die 3 "test media"
     media="$(find "${TEST_MEDIA_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/test-media}" \
         -maxdepth 1 -type f \( -name '*.mp3' -o -name '*.wav' -o -name '*.m4a' \) | sort | head -n 1)"

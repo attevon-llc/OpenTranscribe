@@ -14,11 +14,15 @@ set -e
 #                               Its files are hard-linked into the build's cache first, so only the
 #                               missing model sets download; every set is still verified. Default: none.
 #   MODEL_CACHE_DIR             the build machine's model cache (default ./models)
+#   OT_ENGINE_STREAMING_MODELS  false builds the package without the NVIDIA streaming models (also read
+#                               from .env). Any other reason to leave them out stops the build.
 #
 # Source shared functions (colors, print helpers, model selection)
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/lib/offline-common.sh
 source "${SCRIPT_DIR}/../lib/offline-common.sh"
+# shellcheck source=scripts/lib/streaming-optin.sh
+source "${SCRIPT_DIR}/../lib/streaming-optin.sh"
 
 # Parse command line arguments
 # shellcheck disable=SC2034 # used by sourced offline-common.sh
@@ -224,6 +228,40 @@ seed_model_cache_from_source() {
     find "$cache/engine" -name '*.partial' -links +1 -delete
 }
 
+# The package carries the NVIDIA streaming models for live transcription (owner ruling): the
+# installing machine has no network to fetch them. Only an explicit OT_ENGINE_STREAMING_MODELS=false
+# leaves them out; anything else that would (a lite or CPU-only build host's .env) stops the build.
+PACKAGE_STREAMING_MODELS=true
+
+# Called before the images are pulled: asks the downloader, so the build and the download agree on
+# what the environment and .env say.
+require_streaming_models_choice() {
+    local off
+    off="$(bash "$(pwd)/scripts/ops/download-models.sh" --streaming-off-reason)" || exit 1
+    case "$off" in
+        "") return 0 ;;
+        OT_ENGINE_STREAMING_MODELS=false)
+            PACKAGE_STREAMING_MODELS=false
+            print_warning "$off: the package is built without the NVIDIA streaming models"
+            return 0
+            ;;
+    esac
+    print_error "The NVIDIA streaming models would be left out of this package: $off"
+    print_info "DEPLOYMENT_MODE=lite, FORCE_CPU_MODE=true or DETECTED_DEVICE=cpu in the environment or .env causes this."
+    print_info "Override it for this build (the environment wins over .env, e.g. FORCE_CPU_MODE=false),"
+    print_info "or set OT_ENGINE_STREAMING_MODELS=false to build a package without them."
+    exit 1
+}
+
+require_streaming_models_in_package() {
+    [ "$PACKAGE_STREAMING_MODELS" = true ] || return 0
+    local missing
+    missing="$(ot_streaming_missing_sets "${PACKAGE_DIR}/models/engine")"
+    [ -n "$missing" ] || return 0
+    print_error "The package lacks the NVIDIA streaming model set(s): $(echo $missing)"
+    exit 1
+}
+
 download_models() {
     print_header "Provisioning AI Models"
 
@@ -253,6 +291,7 @@ download_models() {
     # The builder's licence acceptances are not the installing operator's (plan D15).
     rm -rf "${PACKAGE_DIR}/models/engine/licences"
     print_info "  Copied verified engine models"
+    require_streaming_models_in_package
 
     if [ -d "${model_cache}/nltk_data" ] && [ "$(ls -A "${model_cache}/nltk_data" 2>/dev/null)" ]; then
         cp -R "${model_cache}/nltk_data"/. "${PACKAGE_DIR}/models/nltk_data/"
@@ -569,6 +608,7 @@ main() {
 
     # Execute build steps
     preflight_checks
+    require_streaming_models_choice
     extract_docker_images
     setup_directories
     pull_and_save_images

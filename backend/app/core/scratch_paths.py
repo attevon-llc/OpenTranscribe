@@ -69,8 +69,10 @@ def resolve_engine_shared_volume_path() -> str:
     to make visible.
 
     So: if the configured directory does not exist but the coded default does, the configured
-    value is stale — prefer the default and say so loudly. On a correctly configured install
-    the configured path exists (the image pre-creates it and the volume mounts over it) —
+    value is stale — prefer the default and say so loudly. The default is judged by its mount point:
+    the image ships only that (a shared volume's image content races at container creation) and the
+    first writer creates ``engine/``. On a correctly configured install the configured path
+    exists or is the default —
     **but existing is NOT sufficient proof it is the real mount.** ``preprocess.py`` used to do
     ``os.makedirs(os.environ.get("ENGINE_SHARED_VOLUME_PATH", "/tmp"))`` unconditionally, which
     recreates a stale configured path *inside the writer's own writable layer* the moment
@@ -83,7 +85,8 @@ def resolve_engine_shared_volume_path() -> str:
         return ENGINE_SHARED_VOLUME_DEFAULT
 
     configured_exists = Path(configured).is_dir()
-    default_exists = Path(ENGINE_SHARED_VOLUME_DEFAULT).is_dir()
+    mount = str(Path(ENGINE_SHARED_VOLUME_DEFAULT).parent)
+    default_exists = Path(mount).is_dir()
 
     if not configured_exists:
         if not default_exists:
@@ -110,7 +113,7 @@ def resolve_engine_shared_volume_path() -> str:
     # device: the real shared mount and the coded default live on the same mounted volume,
     # a stale local directory does not.
     configured_dev = _stat_dev(configured)
-    default_dev = _stat_dev(ENGINE_SHARED_VOLUME_DEFAULT)
+    default_dev = _stat_dev(mount)
     if configured_dev is not None and configured_dev == default_dev:
         return configured
 

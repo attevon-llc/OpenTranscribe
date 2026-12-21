@@ -76,6 +76,21 @@ def test_a_stale_path_falls_back_to_the_default_that_does_exist(
     )
 
 
+def test_a_new_volume_without_the_engine_folder_still_beats_a_stale_path(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    """The image ships only the mount point, so on a new volume ``engine/`` does not exist until
+    the first writer makes it; the stale value must not win in that window."""
+    mount = tmp_path / "scratch"
+    mount.mkdir()
+    default = mount / "engine"
+    monkeypatch.setattr(
+        "app.core.scratch_paths.ENGINE_SHARED_VOLUME_DEFAULT", str(default), raising=True
+    )
+    monkeypatch.setenv("ENGINE_SHARED_VOLUME_PATH", str(tmp_path / "tmp" / "transcription"))
+    assert resolve_engine_shared_volume_path() == str(default)
+
+
 def test_neither_existing_honours_the_operator_value(
     monkeypatch: pytest.MonkeyPatch, tmp_path
 ) -> None:
@@ -86,7 +101,7 @@ def test_neither_existing_honours_the_operator_value(
     """
     monkeypatch.setattr(
         "app.core.scratch_paths.ENGINE_SHARED_VOLUME_DEFAULT",
-        str(tmp_path / "absent"),
+        str(tmp_path / "absent" / "engine"),
         raising=True,
     )
     configured = str(tmp_path / "also-absent")
@@ -166,7 +181,7 @@ def test_a_present_but_stale_configured_dir_falls_back_to_the_default(
     )
     monkeypatch.setenv("ENGINE_SHARED_VOLUME_PATH", str(stale_but_present))
 
-    devices = {str(real_default): 111, str(stale_but_present): 222}
+    devices = {str(real_default.parent): 111, str(stale_but_present): 222}
     monkeypatch.setattr("app.core.scratch_paths._stat_dev", lambda p: devices.get(p), raising=True)
 
     with caplog.at_level(logging.WARNING):

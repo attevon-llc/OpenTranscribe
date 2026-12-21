@@ -42,7 +42,7 @@ Usage: `./opentranscribe.sh restore [--yes] [--no-safety-dump] [--from-s3] [--pa
 `--migrate-forward` restarts unconditionally (a "recover data, stay on the current version" restore);
 `--no-restart` never restarts, for orchestrated callers, and excludes `--migrate-forward`.
 
-:::note[MinIO and OpenSearch are not rolled back]
+:::note[The object store and OpenSearch are not rolled back]
 `backup` and `restore` cover **PostgreSQL and the speaker voiceprints** (the `.voiceprints.ndjson`
 artifact), not media or the transcript search indexes. After a restore, media and search hits may be
 ahead of or behind the database. Reindex from **Settings > Data & Storage > Search & Indexing** if the
@@ -126,17 +126,17 @@ $DC up -d --no-deps backend celery-worker celery-download-worker \
   celery-nlp-worker celery-embedding-worker celery-beat
 ```
 
-### Restoring MinIO Data
+### Restoring object storage data
 
 ```bash
-# Stop MinIO
+# Stop the object store (Silo)
 $DC stop minio
 
 # Restore volume from tar backup
 docker run --rm -v opentranscribe_minio_data:/data -v $(pwd)/backups:/backup \
   alpine sh -c "rm -rf /data/* && tar xzf /backup/minio_data.tar.gz -C /data"
 
-# Start MinIO
+# Start the object store
 $DC start minio
 ```
 

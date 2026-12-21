@@ -59,7 +59,7 @@ never deletes at the destination**, so a source-side mass delete or ransomware e
 into it. Metrics are `media_mirror_last_success_timestamp_seconds` and `media_mirror_runs_total{result}`.
 Bucket versioning is an optional extra. Setup and restore:
 [Backup & Restore: Media Mirror](./scheduled-backups.md#media-mirror-in-app-incremental); for a one-off
-copy, `mc mirror` per [Backup & Restore: Storage backup](./backup-restore.md#minio--storage-backup).
+copy, `mc mirror` per [Backup & Restore: Storage backup](./backup-restore.md#object-storage-backup).
 
 ## OpenSearch
 

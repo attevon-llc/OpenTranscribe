@@ -99,10 +99,10 @@ as an anonymous 200.
 
 `scripts/test/test-matrix.sh --only 3-pki --yes` runs
 [`scripts/ops/pki/run-pki-e2e-leg.sh`](https://github.com/attevon-llc/OpenTranscribe/blob/master/scripts/ops/pki/run-pki-e2e-leg.sh),
-which owns those three commands plus the orchestration they need and nothing else: it clears any
-release-test stack still holding the stock `opentranscribe-*` names from an earlier Stage 3 leg
-(via each scenario's own labelled `--cleanup`, which cannot reach production volumes), generates
-the CA, brings up prod+nginx+PKI, waits for the mTLS listener on 5182, runs the suite with
+which owns those three commands plus the orchestration they need and nothing else: it prepares an
+isolated tree with generated production secrets and its own CA (never the operator's `.env`; see
+[PKI testing](pki-testing.md)), brings up prod+nginx+PKI as the `otfresh-pki` fresh deployment from
+it, probes the block's mTLS listener once, runs the suite with
 `RUN_PKI_E2E=true` (without which `test_pki.py` skips wholesale and the leg would "pass" having
 run nothing), and stops the stack again. `--keep-stack` leaves it up for inspection. It follows
 the standard exit contract: `0`/`1`/`2`/`3`/`4`/`5`.
@@ -129,6 +129,6 @@ the standard exit contract: `0`/`1`/`2`/`3`/`4`/`5`.
   `scripts/release-tests/selftest-rollback-fault-injection.sh`. **Still NOT covered, deliberately**:
   `backup --encrypt` (unattended `gpg` needs a passphrase file the CLI does not support), the
   in-app scheduled-backup system (`app/services/backup/backup_service.py` — a separate implementation
-  with its own real unit/API coverage but no end-to-end restore proof), and MinIO/OpenSearch
+  with its own real unit/API coverage but no end-to-end restore proof), and object store/OpenSearch
   restore (the DB restore does not touch either — asserted as R-11, not merely unclaimed). Full
   detail: `scripts/release-tests/README.md`.

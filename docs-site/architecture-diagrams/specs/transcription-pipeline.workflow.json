@@ -24,7 +24,7 @@
   "mainPath": ["user", "backend", "dispatch", "preprocess", "transcribe", "postprocess", "index"],
   "nodes": [
     { "id": "user", "lane": "web", "col": 0, "type": "external", "label": "User", "sublabel": "uploads media", "width": 132 },
-    { "id": "backend", "lane": "web", "col": 1, "type": "backend", "label": "FastAPI", "sublabel": "stores to MinIO", "width": 132 },
+    { "id": "backend", "lane": "web", "col": 1, "type": "backend", "label": "FastAPI", "sublabel": "stores to Silo", "width": 132 },
     { "id": "dispatch", "lane": "pipeline", "col": 1, "type": "messagebus", "label": "Plan + dispatch", "sublabel": "pipeline_plan", "tag": "refuses invalid", "width": 132 },
     { "id": "preprocess", "lane": "pipeline", "col": 2, "type": "backend", "label": "Preprocess", "sublabel": "cpu: extract audio", "width": 132 },
     { "id": "transcribe", "lane": "pipeline", "col": 3, "type": "backend", "label": "Transcribe", "sublabel": "local or cloud ASR", "tag": "inline speakers", "width": 132 },

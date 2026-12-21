@@ -82,7 +82,7 @@ def latest(records: list[dict[str, str]], name: str) -> dict[str, str] | None:
 def render(rows: list[dict[str, str]], records: list[dict[str, str]]) -> str:
     """The page text."""
     table = [
-        '| Footprint | Layout | Search heap | GPU needed | Containers running | Idle memory | Test clip | Commit |',
+        '| Footprint | Layout | Search heap | GPU memory assumed | Containers running | Idle memory | Test clip | Commit |',
         '|---|---|---|---|---|---|---|---|',
     ]
     for row in rows:
@@ -147,6 +147,9 @@ def render(rows: list[dict[str, str]], records: list[dict[str, str]]) -> str:
             'measured says "not measured"; its minimum memory is then a proposal, not a promise.',
             '',
             *table,
+            '',
+            'The GPU column is the smallest card the engine was measured on, not the least it runs on. For the',
+            'minimum, see [Hardware requirements](../installation/hardware-requirements.md#recommended-configuration).',
             '',
             '## Offline installs',
             '',

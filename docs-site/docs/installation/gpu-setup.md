@@ -12,7 +12,7 @@ A GPU makes the engine tens of times faster than realtime; the CPU path's speed 
 
 Any recent NVIDIA GPU works; the card lists and sizing are in [Hardware Requirements](./hardware-requirements.md).
 
-**Minimum VRAM**: 8GB for everything at full speed. The engine runs with less VRAM using smaller Whisper lanes, down to about 6.2GB; below that it refuses transcription (speaker detection alone fits in about 4GB). See [Hardware Requirements](./hardware-requirements.md).
+**Minimum VRAM**: 8GB for the default models, with a smaller Whisper lane than on a 12GB card. A 4GB card runs transcription only, with a light Whisper model. See [Hardware Requirements](./hardware-requirements.md).
 
 :::warning[macOS Note]
 NVIDIA GPUs are not supported on macOS (Apple deprecated CUDA support). Docker on macOS has no GPU passthrough, so use the `--lite` image with cloud providers; see [Deployment Variants](./deployment-variants.md).

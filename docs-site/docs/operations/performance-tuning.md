@@ -21,7 +21,7 @@ What you can still choose:
 | VRAM budget and lane size | engine profile or operator file (`OT_ENGINE__GPU__VRAM_BUDGET_MB`, `models.whisper-large-v3-turbo.native.lane.groups`) | Smaller values fit smaller cards at lower speed |
 | Reserved memory | `ENGINE_RESERVED_EXTERNAL_MB` | Keeps VRAM free for a neighbour that bursts faster than the engine samples |
 
-**Low-VRAM cards.** There is no hybrid mode. On a 12 GB card the engine was measured with the budget lowered: 8 GB runs at full speed, about 6.6 GB runs with a lane of 4 groups (10 to 20 percent slower for one job), about 6.2 GB with 2 groups (about 1.5 to 1.7 times slower for one job), both slower again when jobs share the lane, and 6 GB or less refuses Whisper with the reason (speaker detection alone fits in about 4 GB). The figures and their conditions are in [Hardware requirements](../installation/hardware-requirements.md#recommended-configuration).
+**Low-VRAM cards.** There is no hybrid mode. The default models need a card of 8 GB or more; on 8 GB the Whisper lane is smaller than on 12 GB, so a job is slower, and 6 GB or less fails the engine's budget check. A 4 GB card runs transcription only, with a light Whisper model. The figures and their conditions are in [Hardware requirements](../installation/hardware-requirements.md#recommended-configuration).
 
 **On the CPU** (no card, or the `cpu` profile) the engine runs the same Whisper graph on its own threads, with decoder weights packed once at model load (some extra RAM) and the voice-activity model on the shared CPU pool; results are bit-identical to the unpacked path on x86-64 with FMA. `cpu.profile` (`OT_ENGINE__CPU__PROFILE`) is `server` (every core, the default) or `desktop` (half of them at a lower priority).
 

@@ -70,18 +70,26 @@ The incident write-ups (background subagents you just dispatched count as writer
 
 ## What a commit costs, and run the fixers first
 
-`git commit` runs the commit-stage hooks one after another. Measured 2026-12-20 with
-`safe-precommit.sh run --files <one file>` in a worktree, warm caches, on a host at load 26 to 28
-(48 cores), so a quiet host is faster:
+`git commit` runs the commit-stage hooks one after another. Measured 2026-12-21 on staged one-line
+changes in a lane worktree, on a host at load 20 to 50 (48 cores), so a quiet host is faster. "Cache
+off" is `OT_GUARD_CACHE=0` in the same session:
 
-| One changed file | Commit-stage hooks |
-|---|---|
-| `backend/app` `.py` | 34 s |
-| `backend/tests` `.py` | 18 s |
-| `scripts` `.py` | 26 s |
-| Shell script | 8 to 9 s |
-| Docs `.md` | 22 to 27 s |
-| `.svelte` component | 65 s (99 s the first time) |
+| One changed file | Cache off | Warm cache |
+|---|---|---|
+| Docs `.md` | 22 to 26 s | 3.5 s |
+| `backend/app` `.py` | 36 to 48 s | 17 to 21 s |
+| `scripts` `.py` | 29 to 35 s | 13 s |
+| `.svelte` component | 66 to 73 s | the same (svelte-check) |
+| Shell script | 6 to 9 s | the same |
+| Engine `.rs` | 14 to 26 s | the same (cargo's own cache) |
+
+**The guard cache** (`scripts/guards/_verdict_cache.py`): inside a commit hook `guard-vulture`,
+`guard-markdown` and seven of the AST guards keep what each unchanged file yielded, under
+`.cache/ot-guards/`, keyed by content. Baselines are compared on every run. Any change under
+`scripts/guards/`, to the tool or to its config empties it, so that commit pays the full price. CI,
+`--all-files` runs, `release.sh`, `scripts/dev/lane-check.sh` and a guard run by hand never use it;
+`OT_GUARD_CACHE=0` turns it off. If a commit passed here and the same guard fails in CI, run it with
+that variable and report the difference as a cache defect.
 
 - **Run the fixers before `git commit`.** A hook that rewrites a file fails the commit, and the whole
   set then runs a second time. `pre-commit run` takes one hook id at a time:

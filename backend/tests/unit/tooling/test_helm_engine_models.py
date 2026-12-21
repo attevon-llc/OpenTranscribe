@@ -131,6 +131,15 @@ def test_no_link_models_without_a_shared_claim_or_with_the_switch_off(args: list
     assert not [d for d in docs if d["metadata"]["name"].endswith("-engine-link-models")]
 
 
+@_needs_helm
+def test_the_smoke_reads_the_admin_password_from_the_secret_the_ci_values_render() -> None:
+    docs = _render("-f", str(CHART / "ci" / "cpu-values.yaml"))
+    secrets = {d["metadata"]["name"]: d for d in docs if d["kind"] == "Secret"}
+    assert "INITIAL_ADMIN_PASSWORD" in secrets["ot-opentranscribe-test"]["stringData"]
+    cluster = (REPO / "deploy" / "helm" / "tests" / "lib" / "cluster.sh").read_text()
+    assert 'HT_SECRET="$HT_RELEASE-opentranscribe-test"' in cluster
+
+
 def _shared(tmp_path: Path, sets: tuple[str, ...] = REQUIRED, marker: str = MARKER) -> Path:
     shared = tmp_path / "shared"
     for name in (*sets, "tune", "cuda-cache"):

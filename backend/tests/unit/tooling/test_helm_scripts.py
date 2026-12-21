@@ -7,6 +7,7 @@ chosen by one UUID and asserted, a busy GPU is refused, and the cluster name is 
 
 from __future__ import annotations
 
+import base64
 import re
 import stat
 import subprocess
@@ -34,6 +35,7 @@ case "$tool $1 $2" in
     "helm template "*) echo "        image: \"$STUB_APP_IMAGE\"" ;;
     "kubectl version "*) echo "Client Version: ${STUB_KUBECTL_VERSION:-v1.37.3}" ;;
     "kubectl apply "*) cat >"$STUB_LOG.apply" ;;
+    "kubectl -n "*) [[ "$*" != *" get secret "* ]] || printf '%s' "${STUB_SECRET_B64:-}" ;;
     "docker inspect "*) echo "${STUB_NODE_LABEL-helm-chart}" ;;
     "docker exec "*) printf '%b' "${STUB_NODE_GPUS:-}" ;;
     "nvidia-smi --query-gpu=index,uuid "*) printf '%b' "$STUB_HOST_GPUS" ;;
@@ -263,6 +265,28 @@ def test_the_read_only_model_volume_is_the_cache_engine_directory(stubs: dict[st
     assert pv["spec"]["hostPath"] == {"path": "/ot-models/engine", "type": "Directory"}
     create = (TESTS_DIR / "lib" / "cluster.sh").read_text()
     assert '--volume "$cache:/ot-models:ro@server:0"' in create
+
+
+def test_the_smoke_password_is_the_release_secrets_initial_admin_password(
+    stubs: dict[str, str],
+) -> None:
+    """The hardened backend's admin password is the Secret's, never a development default."""
+    encoded = base64.b64encode(b"s3cret-Value").decode()
+    proc = source_and_call({**stubs, "STUB_SECRET_B64": encoded}, "ht_admin_password")
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout == "s3cret-Value"
+    assert "s3cret-Value" not in proc.stderr
+    calls = Path(stubs["STUB_LOG"]).read_text().splitlines()
+    assert calls == [
+        "kubectl -n ot get secret ot-opentranscribe-test -o jsonpath={.data.INITIAL_ADMIN_PASSWORD}"
+    ]
+
+
+def test_a_secret_without_the_admin_password_stops_the_smoke(stubs: dict[str, str]) -> None:
+    proc = source_and_call(stubs, 'pw="$(ht_admin_password)"; echo "reached:$pw"')
+    assert proc.returncode == 1
+    assert "has no INITIAL_ADMIN_PASSWORD" in proc.stderr
+    assert "reached" not in proc.stdout
 
 
 def _pins() -> dict[str, str]:

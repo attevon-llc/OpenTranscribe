@@ -20,6 +20,8 @@ HT_LABEL_KEY="org.opentranscribe.test"
 HT_LABEL_VALUE="helm-chart"
 HT_NAMESPACE="ot"
 HT_RELEASE="ot"
+# The Secret testSecret.create renders (opentranscribe.secretName in the chart's _helpers.tpl).
+HT_SECRET="$HT_RELEASE-opentranscribe-test"
 # shellcheck source=deploy/helm/tests/tool-versions.env
 source "$HT_DIR/tool-versions.env"
 
@@ -243,10 +245,21 @@ ht_port_forward() {
     HT_PORT="$(sed -nE 's/^Forwarding from 127\.0\.0\.1:([0-9]+).*/\1/p' "$out" | head -n 1)"
 }
 
+# The chart sets no ENVIRONMENT, so the backend runs hardened and creates the admin with the Secret's
+# random INITIAL_ADMIN_PASSWORD (backend/app/initial_data.py), not a development default. Printed only
+# to the caller's command substitution, never logged.
+ht_admin_password() {
+    local encoded
+    encoded="$(timeout 30 kubectl -n "$HT_NAMESPACE" get secret "$HT_SECRET" \
+        -o jsonpath='{.data.INITIAL_ADMIN_PASSWORD}')" || ht_die 1 "cannot read secret $HT_SECRET"
+    [[ -n "$encoded" ]] || ht_die 1 "secret $HT_SECRET has no INITIAL_ADMIN_PASSWORD"
+    base64 -d <<<"$encoded" || ht_die 1 "INITIAL_ADMIN_PASSWORD of $HT_SECRET is not base64"
+}
+
 # The smoke: upload one clip through the API, wait for completed, assert segments, a speaker and a
 # search hit. Reuses scripts/release-tests/lib/{api-client,assertions}.sh unchanged.
 ht_smoke() {
-    local port="$1" media fid segs speakers word
+    local port="$1" media fid segs speakers word password
     # shellcheck source=scripts/release-tests/lib/api-client.sh
     source "$HT_REPO_ROOT/scripts/release-tests/lib/api-client.sh"
     # shellcheck source=scripts/release-tests/lib/assertions.sh
@@ -256,7 +269,9 @@ ht_smoke() {
         -maxdepth 1 -type f \( -name '*.mp3' -o -name '*.wav' -o -name '*.m4a' \) | sort | head -n 1)"
     [[ -n "$media" ]] || ht_die 3 "no audio clip in the test media directory"
     export API_BASE="http://127.0.0.1:$port/api" API_TIMEOUT=10
-    ac_login "${OT_HELM_ADMIN_EMAIL:-admin@example.com}" "${OT_HELM_ADMIN_PASSWORD:-password}"
+    password="${OT_HELM_ADMIN_PASSWORD:-}"
+    [[ -n "$password" ]] || password="$(ht_admin_password)"
+    ac_login "${OT_HELM_ADMIN_EMAIL:-admin@example.com}" "$password"
     fid="$(ac_upload_file "$media")" || ht_die 1 "upload refused"
     ac_wait_for_file_status "$fid" "${OT_HELM_JOB_TIMEOUT_S:-900}"
     segs="$(ac_segment_count "$fid")"

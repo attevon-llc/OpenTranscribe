@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import importlib
 import os
 import subprocess
 import sys
@@ -19,7 +20,7 @@ _REPO = Path(__file__).resolve().parents[4]
 _SCRIPT = _REPO / "scripts" / "guards" / "check_test_skips.py"
 check_test_skips = load_guard("check_test_skips.py")
 # The guard puts its own folder on the path, so this is the module it calls the pool through.
-_ast_scan = check_test_skips._ast_scan
+_ast_scan = importlib.import_module("_ast_scan")  # the copy the guard imported
 
 # Built from pieces so this file carries no skip site of its own.
 _PY_SKIP = "import pytest\ndef test_a():\n    pytest." + "skip()\n"
@@ -246,10 +247,13 @@ def test_files_are_scanned_through_the_pool_and_match_a_serial_scan(
     real_map = _ast_scan.map_files
 
     def recording[Item, Result](
-        fn: Callable[[Item], Result], items: Sequence[Item]
+        fn: Callable[[Item], Result],
+        items: Sequence[Item],
+        *,
+        initializer: Callable[[], None] | None = None,
     ) -> list[Result]:
         submitted.append(getattr(fn, "__name__", ""))
-        results: list[Result] = real_map(fn, items)
+        results: list[Result] = real_map(fn, items, initializer=initializer)
         return results
 
     monkeypatch.setattr(_ast_scan, "map_files", recording)

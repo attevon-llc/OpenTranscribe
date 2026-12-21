@@ -27,8 +27,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import _ast_scan
 import _baseline
+import _verdict_cache
 
 APP_DIR = 'backend/app'
 HTTP_LAYER_DIRS = ('backend/app/api/', 'backend/app/middleware/', 'backend/app/startup/')
@@ -88,7 +88,13 @@ def scan(root: Path) -> dict[str, int]:
         msg = f'{app} is not a directory'
         raise _baseline.ScanError(msg)
     rels = [path.relative_to(root).as_posix() for path in sorted(app.rglob('*.py'))]
-    per_file = _ast_scan.map_files(_file_counts, [(str(root), rel) for rel in rels])
+    per_file = _verdict_cache.cached_map(
+        _file_counts,
+        [(str(root), rel) for rel in rels],
+        name='api-boundary',
+        root=root,
+        files=[root / rel for rel in rels],
+    )
     return {
         f'{counter}::{rel}': value
         for rel, counts in zip(rels, per_file, strict=True)

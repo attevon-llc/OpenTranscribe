@@ -45,6 +45,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 cd "$REPO_ROOT"
+# A release checks every file: no commit guard reuses a cached result (scripts/guards/_verdict_cache.py).
+export OT_GUARD_CACHE=0
 
 # shellcheck source=scripts/release-tests/lib/versions.sh
 source "$SCRIPT_DIR/../release-tests/lib/versions.sh"

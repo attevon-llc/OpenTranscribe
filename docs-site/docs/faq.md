@@ -30,7 +30,7 @@ Yes, with the lite image, but not with GPU acceleration: Docker Desktop on macOS
 
 ### What GPUs are supported?
 
-Any NVIDIA GPU with CUDA support; 8 GB of VRAM runs the whole pipeline at full speed. See [GPU Setup](./installation/gpu-setup.md) and [Hardware requirements](./installation/hardware-requirements.md). AMD GPUs are not supported.
+Any NVIDIA GPU with CUDA support and 8 GB of VRAM or more for the default models; an 8 GB card runs a smaller Whisper lane than a 12 GB one. See [GPU Setup](./installation/gpu-setup.md) and [Hardware requirements](./installation/hardware-requirements.md). AMD GPUs are not supported.
 
 ### Do I need a HuggingFace account or token?
 

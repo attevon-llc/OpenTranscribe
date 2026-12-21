@@ -158,7 +158,7 @@ computes and writes them; seeded speakers have no voiceprints in the index, so e
 
 #### Seeded files have no media objects (quiet the background repair first)
 
-The seed writes rows only; no MinIO object exists behind a seeded file. Background tasks that
+The seed writes rows only; no stored object exists behind a seeded file. Background tasks that
 touch media (embedding repair, thumbnails, redaction backfill) therefore fail on those rows
 forever and can make the stack noisy enough to void a run. They are not skipped by a marker in
 the code (a seeded row is real data to every one of those tasks), so before a measured run:

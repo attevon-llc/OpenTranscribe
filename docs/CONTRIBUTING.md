@@ -179,7 +179,7 @@ Postgres, vitest), but the complete suite needs the live dev stack
 - **Integration Tests**: Test API endpoints and database operations
 - **Service Tests**: Test business logic and external integrations
 
-MinIO- and OpenSearch-backed tests auto-enable when the dev stack is
+Object-store (Silo) and OpenSearch backed tests auto-enable when the dev stack is
 reachable (see `backend/tests/conftest.py` service detection) and skip
 otherwise. Security suites are opt-in via `RUN_*` env vars (the gate
 script sets them all).

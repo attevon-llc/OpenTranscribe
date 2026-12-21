@@ -102,7 +102,7 @@ $DC exec -T postgres pg_dump -U postgres opentranscribe | gzip > backup.sql.gz
 $DC exec -T postgres pg_dump -U postgres -Fc opentranscribe > backup.dump
 ```
 
-## MinIO / Storage Backup
+## Object storage backup
 
 The scheduled, incremental [Media Mirror](./scheduled-backups.md#media-mirror-in-app-incremental)
 covers the object store; the manual copies below suit one-off or non-standard destinations. The
@@ -150,7 +150,7 @@ Rebuilding from nothing on a new server uses the same restore procedures as abov
    ([Restoring the Database](./restore.md#restoring-the-database)): `./opentranscribe.sh restore <dump>`. It
    drops and recreates the database, replays the dump atomically and verifies the result; do not
    pipe the dump into `psql` by hand.
-5. Restore the object store ([Restoring MinIO Data](./restore.md#restoring-minio-data)), or, if media was lost,
+5. Restore the object store ([Restoring object storage data](./restore.md#restoring-object-storage-data)), or, if media was lost,
    see [Storage recovery](./storage-recovery.md).
 6. Start everything with `./opentranscribe.sh start`. The one-shot `migrate` service applies any
    pending migrations before the backend starts.

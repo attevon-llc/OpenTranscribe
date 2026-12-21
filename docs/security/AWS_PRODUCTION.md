@@ -64,8 +64,8 @@ are AWS-infra recommendations (outside this repo) are marked ☁️.
   `X-Forwarded-For`/`X-Forwarded-Proto` only from `RATE_LIMIT_TRUSTED_PROXIES` (nginx); uvicorn
   runs with `--no-proxy-headers`. Never trust arbitrary clients.
 - **Secrets:** AWS Secrets Manager / SSM Parameter Store → injected as env at deploy. Never bake
-  into the image or the bundle. Rotate DB/MinIO/provider keys.
-- **Object storage:** MinIO → **S3** (or MinIO on EBS with encryption). Presigned URLs already
+  into the image or the bundle. Rotate DB/object-store/provider keys.
+- **Object storage:** bundled Silo → **S3** (or Silo on EBS with encryption). Presigned URLs already
   used app-wide; add an S3 lifecycle rule to expire orphaned `bulk/{job_id}.zip` exports.
 - **Data:** RDS Postgres (Multi-AZ, encrypted, automated backups/PITR); ElastiCache Redis;
   OpenSearch Service (or self-managed). GPU workers on EC2 g5/g6 with the NVIDIA runtime.

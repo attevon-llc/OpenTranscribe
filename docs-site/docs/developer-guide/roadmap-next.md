@@ -26,10 +26,10 @@ while still being wrong, because they could not be exercised on real hardware.
 **Exit criteria, and where they stand**
 
 - A 4 GB card completes a full transcribe and diarize run, and the tier is documented on the
-  hardware requirements page. *Restated from measurement:* a card with an 8 GB budget runs the whole
-  engine at full speed; smaller Whisper lanes bring the floor down to about 6.2 GB at a cost of 1.5 to
-  1.8 times the time; a 6 GB card refuses transcription; diarization alone fits a 4 GB budget. A 4 GB
-  tier with transcription needs a smaller or quantised Whisper model and is not in this release.
+  hardware requirements page. *Restated from the engine's memory leases:* the default models need an
+  8 GB card, with a smaller Whisper lane than on 12 GB (computed, not measured on an 8 GB card); a
+  6 GB card is refused; a 4 GB budget fits transcription with a light Whisper model and not
+  diarization. A 4 GB tier that does both is not in this release.
 - No PyAnnote code path remains reachable in any deployment shape, including `gpu-scale`,
   `gpu-split` and `lite`. *Met:* the images have no PyTorch, a test fails on any import or
   requirements pin of a removed package, and the `gpu-split` and Blackwell PyTorch images are retired.

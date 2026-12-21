@@ -97,9 +97,9 @@ file can be taken down and later restored to exactly its prior state.
 - `quarantine_reason` — free-text reason (DMCA notice ref, AUP clause, report id).
 - `quarantined_at` / `quarantined_by` — when, and which admin applied it.
 - `legal_hold` — source-of-truth flag that the object must not be deleted while a
-  dispute/notice is open. Mirrored best-effort onto the S3/MinIO object as an
+  dispute/notice is open. Mirrored best-effort onto the stored object as an
   object **legal-hold** (requires object-lock on the bucket; degrades gracefully
-  when unavailable, e.g. the dev MinIO).
+  when unavailable, e.g. the dev stack's store).
 
 **Effect:** a quarantined file is **excluded from every read surface** for
 non-admins — gallery list, file detail, search results/snippets, streaming,
@@ -370,21 +370,21 @@ organization keeps its row (and defers the rest) while one of its holds is activ
 
 A takedown revokes **access going forward** — the file 404s on every list/detail/stream/
 download/search-snippet surface, immediately. Historically it did **not** revoke a presigned
-MinIO URL that had already been handed out before the takedown: every presigned media URL is
+object-store URL that had already been handed out before the takedown: every presigned media URL is
 valid for `MEDIA_URL_EXPIRE_SECONDS` (6 hours, default) from the moment it was minted, so a URL
 a viewer opened minutes before an admin quarantined the file kept working for the rest of that
-window regardless of the takedown. **This is now fixed for the bundled MinIO backend.**
+window regardless of the takedown. **This is now fixed for the bundled store (Silo, `STORAGE_BACKEND=minio`).**
 
 ### The mechanism
 
 Browser-facing GET presigns — `GET /api/files/{uuid}/stream-url` (video/audio/thumbnail,
 `backend/app/api/endpoints/files/single_file.py`) and the download/preview equivalents
 (`minio_service.get_presigned_download_url`, `MinIOService.get_presigned_url`) — are signed by
-a dedicated, **non-root MinIO service-account identity** (`backend/app/services/
+a dedicated, **non-root service-account identity** (`backend/app/services/
 storage_presign_identity.py`) instead of the root credential. That identity's inline policy
 **Denies `s3:GetObject`** on any object carrying the object tag
 `STORAGE_QUARANTINE_TAG_KEY=true` (`ot-quarantine`, `backend/app/core/constants.py`), with a
-`StringEquals` condition — MinIO evaluates the Deny against the object's *current* tags on every
+`StringEquals` condition — Silo evaluates the Deny against the object's *current* tags on every
 request, not at signing time, so:
 
 - **Quarantining a file tags it** (`takedown_service.quarantine_file` →
@@ -423,7 +423,7 @@ request, not at signing time, so:
 
 ### Honest limitations
 
-- **MinIO-only.** There is no admin API on native AWS S3 (`STORAGE_BACKEND=s3`): the quarantine
+- **Bundled store only.** There is no admin API on native AWS S3 (`STORAGE_BACKEND=s3`): the quarantine
   tag is still written to the object (harmless), but nothing enforces a Deny on it. An operator
   running against real S3 must attach an equivalent bucket policy by hand:
 
@@ -445,8 +445,8 @@ request, not at signing time, so:
   ```
 
   Note this Denies the **whole bucket policy**, including root-signed requests — S3 bucket
-  policies (unlike root-signed requests under a MinIO service-account Deny) apply regardless of
-  which principal signed the request, so this is actually *stronger* than the MinIO mechanism on
+  policies (unlike root-signed requests under a Silo service-account Deny) apply regardless of
+  which principal signed the request, so this is actually *stronger* than the bundled store's mechanism on
   that one axis, at the cost of needing to be applied by hand rather than shipped automatically.
   It also means the backend itself cannot read a quarantined object until release.
 
@@ -501,7 +501,7 @@ request, not at signing time, so:
   for up to `MEDIA_URL_EXPIRE_SECONDS` (6 h default, capped by `PRESIGNED_URL_MAX_SECONDS`) —
   lower it to shorten that window, at the cost of long recordings needing a fresh URL
   mid-playback. Presigning itself logs nothing on S3; the old per-process "ROOT MinIO
-  credential" ERROR was MinIO-specific and wrong there (issue #1005).
+  credential" ERROR was specific to the bundled store and wrong there (issue #1005).
 
   **Verifying it** (operator recipe, any backend): issue a media URL with
   `GET /api/files/{uuid}/stream-url`, fetch it with `Range: bytes=0-1` (206), quarantine the
@@ -511,10 +511,10 @@ request, not at signing time, so:
   Deployment page ("Verify that an issued URL stops working"). If the quarantine response says
   `false`, `media_revocation.reason` and `missing_permissions` say what to fix.
 
-- **Fails open, visibly.** If the restricted identity cannot be provisioned (MinIO admin API
-  unreachable, `STORAGE_PRESIGN_IDENTITY_ENABLED=false`, or a non-MinIO S3-compatible backend
+- **Fails open, visibly.** If the restricted identity cannot be provisioned (the bundled store's MinIO-compatible admin API
+  unreachable, `STORAGE_PRESIGN_IDENTITY_ENABLED=false`, or another S3-compatible backend
   with no admin API), presigning silently falls back to the root client — today's pre-#907
-  behavior, no regression, but inert. This is made visible: a provisioning *failure* on MinIO
+  behavior, no regression, but inert. This is made visible: a provisioning *failure* on the bundled store
   logs an ERROR at startup and once per process on first presign (disabling the feature is
   reported once at startup at INFO, native S3 as above).
 
@@ -525,7 +525,7 @@ request, not at signing time, so:
   URLs is reported in three places (`backend/app/services/takedown/media_revocation.py`):
   - **The response.** Quarantine and release on the platform routes return
     `presign_revoked` / `presign_tag_cleared` plus `media_revocation`: `complete`, `reason`
-    (`tag_write_failed`, `enforcement_missing` — no presign identity on MinIO or no Deny on
+    (`tag_write_failed`, `enforcement_missing` — no presign identity on the bundled store or no Deny on
     S3, `enforcement_unverified` — the bucket policy could not be read or is narrower than the
     one above, `tag_clear_failed`, `copy_removal_failed`),
     `enforcement` (`presign_identity` | `bucket_policy` | `none` | `unknown`),

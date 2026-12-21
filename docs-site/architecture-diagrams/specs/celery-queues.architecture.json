@@ -8,7 +8,7 @@
     "repository": { "url": "https://github.com/attevon-llc/OpenTranscribe", "revision": "d51af8e02cd4cbcf38a938fda884bc83f9e5c516" },
     "views": [
       { "id": "gpu-work", "label": "Transcription + speakers", "focus": ["dispatch", "gpu", "cloud_asr", "cpu"], "note": "The pipeline plan picks the queue per run: engine for local files, cloud-asr for any vendor, gpu for GPU-preferred tasks." },
-      { "id": "cpu-work", "label": "CPU post-processing", "focus": ["dispatch", "cpu", "redaction", "utility", "minio"], "note": "Voiceprint stage, gender detection, thumbnails, reindex maintenance, backups; several read/write MinIO directly." },
+      { "id": "cpu-work", "label": "CPU post-processing", "focus": ["dispatch", "cpu", "redaction", "utility", "minio"], "note": "Voiceprint stage, gender detection, thumbnails, reindex maintenance, backups; several read/write Silo directly." },
       { "id": "enrichment", "label": "LLM + search enrichment", "focus": ["dispatch", "nlp", "embedding"], "note": "Summaries/topics/speaker-ID call an LLM; chunk-level search indexing needs its own embedding-model queue." }
     ]
   },
@@ -22,7 +22,7 @@
     { "id": "embedding", "type": "database", "label": "embedding", "sublabel": "chunk-level search indexing", "tag": "concurrency=1", "pos": [560, 220], "size": [170, 64], "sources": [{ "path": "docker-compose.yml", "line": 994, "label": "-Q embedding" }] },
     { "id": "redaction", "type": "security", "label": "redaction", "sublabel": "PII/toxicity detection", "pos": [560, 320], "size": [170, 64], "sources": [{ "path": "docker-compose.yml", "line": 804, "label": "celery-redaction" }] },
     { "id": "utility", "type": "backend", "label": "utility", "sublabel": "backups, pipeline errors, index writes", "pos": [560, 420], "size": [170, 64], "sources": [{ "path": "backend/app/core/queues.py", "line": 31, "label": "CeleryQueues.UTILITY" }] },
-    { "id": "minio", "type": "database", "label": "MinIO", "sublabel": "audio, thumbnails, waveforms", "pos": [850, 270], "size": [170, 64] }
+    { "id": "minio", "type": "database", "label": "Silo", "sublabel": "audio, thumbnails, waveforms", "pos": [850, 270], "size": [170, 64] }
   ],
   "boundaries": [
     { "kind": "region", "label": "Celery Workers (lite: both gpu workers at replicas 0; gpu-scale can multiply gpu)", "wraps": ["gpu", "cloud_asr", "cpu", "download", "nlp", "embedding", "redaction", "utility"] }

@@ -184,7 +184,7 @@ can send from.
 ## Object Storage
 
 OpenTranscribe stores uploaded media in an S3-compatible bucket. `STORAGE_BACKEND=minio` (the
-bundled, self-hosted MinIO container) is the default and remains fully backward compatible; a
+bundled, self-hosted Silo container, S3-compatible) is the default and remains fully backward compatible; a
 native AWS S3 backend is also available for cloud deployments.
 
 ```bash
@@ -210,7 +210,7 @@ generally is not yours. Getting this wrong is not a boot failure: the backend st
 subtitle export, subtitle-embedded video download and the admin media-cache screens fail at
 request time instead.
 
-### MinIO (default)
+### Silo (default)
 
 ```bash
 MINIO_ROOT_USER=minioadmin
@@ -241,7 +241,7 @@ construction, not the call sites.
 
 On S3, quarantining a file does not by itself revoke media URLs already issued for it: they stay
 valid for up to `MEDIA_URL_EXPIRE_SECONDS`. See
-[Production Deployment](../operations/s3-quarantine.md#native-aws-s3-backend-alternative-to-minio)
+[Production Deployment](../operations/s3-quarantine.md#native-aws-s3-backend-alternative-to-the-bundled-store)
 for the bucket policy that enforces revocation and the TTL trade-off. Revocation also needs the
 app's identity to hold `s3:GetObjectTagging` and `s3:PutObjectTagging` on the media objects and
 `s3:GetBucketPolicy` on the bucket, plus `s3:ListBucket` and `s3:DeleteObject` on the cache bucket
@@ -271,8 +271,8 @@ they already use the presigned multipart path. With it enabled (the default), th
 body is capped at `MAX_UPLOAD_BYTES` while it streams.
 :::
 
-:::note[S3 vs MinIO single-PUT ceiling]
-MinIO accepts a single-PUT object up to 5 TiB. AWS S3 rejects a single PUT above 5 GiB
+:::note[S3 vs Silo single-PUT ceiling]
+The bundled Silo store accepts a single-PUT object up to 5 TiB. AWS S3 rejects a single PUT above 5 GiB
 (`EntityTooLarge`), so on `STORAGE_BACKEND=s3` an upload above that size always goes through the
 multipart path regardless of `MULTIPART_THRESHOLD_MB`.
 :::
@@ -296,7 +296,7 @@ failure it exists to prevent. Keep the prefix out of any bucket lifecycle expira
 ## Storage Encryption
 
 ```bash
-# MinIO Server-Side Encryption at Rest (AES-256-GCM)
+# Object store server-side encryption at rest (AES-256-GCM)
 # Generate with: echo "opentranscribe-key:$(openssl rand -base64 32)"
 MINIO_KMS_SECRET_KEY=auto_generated_on_install
 MINIO_KMS_AUTO_ENCRYPTION=on  # Default: on (also when unset)
@@ -888,7 +888,7 @@ OPENSEARCH_AWS_SERVICE=es         # aoss for OpenSearch Serverless
 OPENSEARCH_EMBEDDING_MODE=managed
 OPENSEARCH_NEURAL_MODEL_ID=<pre-registered ML Commons model id>
 
-# Object storage: native S3 instead of the bundled MinIO container
+# Object storage: native S3 instead of the bundled Silo container
 STORAGE_BACKEND=s3
 S3_REGION=<same region as the domain, to avoid cross-region egress>
 S3_USE_IAM_ROLE=true              # IRSA/ECS-task/instance-profile credentials, no static keys
@@ -906,7 +906,7 @@ What each line implies:
   URL -- so a managed domain that is reached with `sigv4` but left on `OPENSEARCH_EMBEDDING_MODE=local`
   fails to initialize neural search, not merely runs it inefficiently.
 - **`STORAGE_BACKEND=s3` is independent of the OpenSearch two**, but the AWS profile sets all
-  three together because a managed OpenSearch domain and a self-hosted MinIO container in the
+  three together because a managed OpenSearch domain and a self-hosted Silo container in the
   same deployment is an unusual, unmeasured combination -- nothing forbids it, nothing has
   exercised it.
 - **Replica guidance.** `number_of_replicas` is a per-shard copy count and needs a second data

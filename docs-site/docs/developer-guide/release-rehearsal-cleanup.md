@@ -41,7 +41,7 @@ alone never decides what goes: `OT_SCENARIO_NS=<ns> ./scripts/release-tests/test
 
 No ownership record means no authority to delete, which is what protects a
 machine whose live deployment happens to use named volumes. Bind-mounted data —
-including the NAS MinIO dataset — is not addressable by `docker volume rm` at
+including the NAS object-store dataset — is not addressable by `docker volume rm` at
 all, and is separately listed in `GR_PROTECTED_PATHS`.
 
 `scripts/release-tests/selftest-cleanup.sh` runs these rules against real
@@ -97,7 +97,7 @@ See the dedicated section in the planning doc and the `Edge Cases & Mitigations`
   `--encrypt` (unattended `gpg` needs a passphrase file the CLI does not
   support — filed as a follow-up), the in-app scheduled-backup system
   (`app/services/backup/backup_service.py` — a separate implementation, its own
-  end-to-end restore rehearsal is a follow-up), and MinIO/OpenSearch restore
+  end-to-end restore rehearsal is a follow-up), and object store/OpenSearch restore
   (the DB restore does not touch either — asserted, not merely unclaimed).
   Flags: `--no-rollback` (or `ROLLBACK_REHEARSAL=0`) skips phases 13-17;
   `--only-rollback` resumes at phase 12 against an already-completed

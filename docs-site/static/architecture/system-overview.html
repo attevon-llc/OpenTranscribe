@@ -5314,16 +5314,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <text data-detail="context" x="100" y="344" class="t-muted" font-size="9" text-anchor="middle">Browser</text>
         </g>
 
-        <g id="node-minio" data-node-id="minio" data-node-label="MinIO" tabindex="0" role="button" aria-label="Focus MinIO, media/object storage, Architecture component" aria-pressed="false" data-node-kind="database" data-node-sublabel="media/object storage" data-node-context="Architecture component">
-          <title>MinIO · media/object storage · Architecture component</title>
+        <g id="node-minio" data-node-id="minio" data-node-label="Silo" tabindex="0" role="button" aria-label="Focus Silo, S3 object storage, Architecture component" aria-pressed="false" data-node-kind="database" data-node-sublabel="S3 object storage" data-node-context="Architecture component">
+          <title>Silo · S3 object storage · Architecture component</title>
           <rect x="250" y="150" width="130" height="60" rx="8" class="c-mask"/>
           <rect x="250" y="150" width="130" height="60" rx="8" class="c-database" data-animate="node" style="--step:2" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(256 156) scale(0.6875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="315" y="178" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">MinIO</text>
-        <text data-detail="context" x="315" y="194" class="t-muted" font-size="9" text-anchor="middle">media/object storage</text>
+          <text data-node-label="" data-detail-anchor="" x="315" y="178" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Silo</text>
+        <text data-detail="context" x="315" y="194" class="t-muted" font-size="9" text-anchor="middle">S3 object storage</text>
         </g>
 
         <g id="node-frontend" data-node-id="frontend" data-node-label="SvelteKit SPA" tabindex="0" role="button" aria-label="Focus SvelteKit SPA, frontend/src, Architecture component" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="frontend/src" data-node-context="Architecture component">
@@ -5719,7 +5719,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <ul>
           <li>SvelteKit SPA, httpOnly-cookie auth, no JS-readable token</li>
           <li>Nginx terminates TLS, proxies /api and /ws</li>
-          <li>Frontend media reads/writes go via presigned MinIO URLs — the backend only generates the presign URL string, Celery workers do the actual streaming</li>
+          <li>Frontend media reads/writes go via presigned object-store URLs — the backend only generates the presign URL string, Celery workers do the actual streaming</li>
         </ul>
       </div>
 
@@ -5743,7 +5743,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <ul>
           <li>Postgres is system of record</li>
           <li>OpenSearch does hybrid/neural transcript search</li>
-          <li>MinIO holds original media + derived artifacts</li>
+          <li>Silo (S3-compatible) holds original media + derived artifacts</li>
           <li>Lite image: no local transcription or speaker detection, so the cloud vendors become required; voiceprints still run here on the CPU</li>
         </ul>
       </div>
@@ -14947,4 +14947,4 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   </script>
 </body>
 </html>
-<!-- spec-sha256: a5efb591c8cd64533d6e0ad9fbbf627904956e54c9d7b4cba0ef693db79d06cf -->
+<!-- spec-sha256: dcff0ddc3436beb5c0e5a75c107c7f71cecb69e864c09b09b27ab54a9f9b04c4 -->

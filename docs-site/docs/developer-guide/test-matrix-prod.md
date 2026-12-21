@@ -129,6 +129,6 @@ the standard exit contract: `0`/`1`/`2`/`3`/`4`/`5`.
   `scripts/release-tests/selftest-rollback-fault-injection.sh`. **Still NOT covered, deliberately**:
   `backup --encrypt` (unattended `gpg` needs a passphrase file the CLI does not support), the
   in-app scheduled-backup system (`app/services/backup/backup_service.py` — a separate implementation
-  with its own real unit/API coverage but no end-to-end restore proof), and MinIO/OpenSearch
+  with its own real unit/API coverage but no end-to-end restore proof), and object store/OpenSearch
   restore (the DB restore does not touch either — asserted as R-11, not merely unclaimed). Full
   detail: `scripts/release-tests/README.md`.

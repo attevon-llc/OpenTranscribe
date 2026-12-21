@@ -102,16 +102,31 @@ def test_restarting_an_orphaned_file_respects_quarantine() -> None:
 
 
 def test_a_stuck_file_without_a_transcript_is_marked_orphaned_through_the_machine() -> None:
+    """A quarantined file never reaches this site (D-046: ``recover_stuck_file`` refuses it first,
+    ``tests/unit/jobs/test_quarantine_recovery_exclusion.py``), so the site is driven with the
+    file it does see, and the transition it takes is checked by name: a direct
+    ``media_file.status =`` here would land the same ORPHANED on a free file and pass otherwise.
+    """
     from app.services.jobs import stuck_file_recovery
 
-    media_file = _quarantined(transcript_segments=[], recovery_attempts=0)
+    media_file = MediaFile(
+        id=11,
+        status=FileStatus.PROCESSING,
+        is_quarantined=False,
+        transcript_segments=[],
+        recovery_attempts=0,
+    )
     with (
         patch.object(stuck_file_recovery, "get_refreshed_object", return_value=media_file),
         patch.object(stuck_file_recovery, "_update_recovery_tracking"),
+        patch.object(
+            stuck_file_recovery, "set_media_file_status", wraps=set_media_file_status
+        ) as staged,
     ):
         assert stuck_file_recovery.recover_stuck_file(MagicMock(), 11) is True
 
-    _assert_kept_quarantined(media_file, FileStatus.ORPHANED)
+    staged.assert_called_once_with(media_file, FileStatus.ORPHANED)
+    assert media_file.status == FileStatus.ORPHANED
     assert media_file.force_delete_eligible is True
 
 

@@ -78,6 +78,7 @@ __all__ = [
     "quarantine_exempt",
     "quarantine_file",
     "release_file",
+    "restore_quarantined_display",
     "stamp_completion_time",
 ]
 
@@ -111,6 +112,26 @@ def apply_processing_status(file: MediaFile, new_status: FileStatus) -> None:
         file.pre_quarantine_status = new_status.value
         return
     file.status = new_status
+
+
+def _show_quarantined(file: MediaFile) -> None:
+    """The one write of ``QUARANTINED`` for display: the takedown and the drift repair."""
+    file.status = FileStatus.QUARANTINED
+
+
+def restore_quarantined_display(file: MediaFile) -> None:
+    """Show ``QUARANTINED`` again on a quarantined file an older direct write knocked out of it.
+
+    The D-047 repair (``quarantine_status_repair``). A recorded ``pre_quarantine_status`` wins
+    (the takedown wrote it, or a later guarded write did); a row with none records the status
+    it showed, so :func:`release_file` restores something real instead of its ``COMPLETED``
+    fallback. Writes no takedown flag; a file that is not quarantined is left as it is.
+    """
+    if not file.is_quarantined or file.status == FileStatus.QUARANTINED:
+        return
+    if file.pre_quarantine_status is None:
+        file.pre_quarantine_status = FileStatus(file.status).value
+    _show_quarantined(file)
 
 
 def stamp_completion_time(file: MediaFile, when: datetime) -> None:
@@ -316,7 +337,7 @@ def quarantine_file(
         file.pre_quarantine_status = (
             file.status.value if hasattr(file.status, "value") else str(file.status)
         )
-    file.status = FileStatus.QUARANTINED
+    _show_quarantined(file)
     if legal_hold:
         file.legal_hold = True
 

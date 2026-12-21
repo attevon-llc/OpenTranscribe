@@ -71,6 +71,7 @@ from app.startup.maintenance import _run_chat_source_backfill
 from app.startup.maintenance import _run_imohash_recompute
 from app.startup.maintenance import _run_one_time_embedding_normalization
 from app.startup.maintenance import _run_playback_migration
+from app.startup.maintenance import _run_quarantine_status_repair
 from app.startup.maintenance import _run_search_maintenance
 from app.startup.maintenance import _run_startup_recovery
 from app.startup.maintenance import _run_tag_tenant_repair
@@ -256,6 +257,7 @@ async def _lifespan_body(app: FastAPI) -> AsyncIterator[None]:
     imohash_recompute_task = asyncio.create_task(_run_imohash_recompute())
     chat_source_backfill_task = asyncio.create_task(_run_chat_source_backfill())
     tag_tenant_repair = asyncio.create_task(_run_tag_tenant_repair())
+    quarantine_status_repair = asyncio.create_task(_run_quarantine_status_repair())
     voiceprint_upgrade_detect = asyncio.create_task(_run_voiceprint_upgrade_detect())
     licence_import = asyncio.create_task(run_in_threadpool(_import_model_licence_acceptances))
 
@@ -279,6 +281,7 @@ async def _lifespan_body(app: FastAPI) -> AsyncIterator[None]:
         imohash_recompute_task,
         chat_source_backfill_task,
         tag_tenant_repair,
+        quarantine_status_repair,
         voiceprint_upgrade_detect,
         licence_import,
     ]:

@@ -388,6 +388,37 @@ async def _run_tag_tenant_repair() -> None:
         logger.error(f"Tag tenant repair failed (non-fatal, retried next boot): {e}")
 
 
+def _repair_quarantine_status() -> None:
+    """Run ``quarantine_status_repair`` in its own session; the caller logs a failure."""
+    from app.db.base import SessionLocal
+    from app.services.takedown.quarantine_status_repair import repair_quarantine_status
+
+    db = SessionLocal()
+    try:
+        repair_quarantine_status(db)
+    finally:
+        db.close()
+
+
+async def _run_quarantine_status_repair() -> None:
+    """Show ``QUARANTINED`` again on quarantined files that show another status, once per boot.
+
+    A startup pass rather than an Alembic data revision; ``services/takedown/
+    quarantine_status_repair`` says why. Elected so concurrent replicas do not run the same
+    UPDATE, and run in the threadpool because it is synchronous database work. The recovery
+    sweeps leave quarantined files alone whatever their status, so nothing waits on it.
+    """
+    try:
+        await asyncio.sleep(15)
+        from app.utils.boot_once import run_once_per_boot
+
+        if not run_once_per_boot("quarantine_status_repair"):
+            return
+        await run_in_threadpool(_repair_quarantine_status)
+    except SQLAlchemyError as e:
+        logger.error(f"Quarantine status repair failed (non-fatal, retried next boot): {e}")
+
+
 async def _run_thumbnail_migration() -> None:
     """Dispatch the one-time thumbnail passes (WebP migration, missing backfill) until done.
 

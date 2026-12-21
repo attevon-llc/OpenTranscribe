@@ -345,6 +345,8 @@ description = "lite (CPU-only) topology smoke on its own fresh stack"
 command = 'scripts/test/smoke-on-built.sh 2d {version}'
 modes = ["prep", "round"]
 deps = ["build", "pre"]
+# Its stack going up and down is host network churn, which breaks `test`'s browser phases.
+after = ["test"]
 cpu = 2
 track = "D"
 resources = ["ports:smoke-d"]
@@ -472,6 +474,8 @@ id = "frontend-dev-nonroot"
 description = "dev frontend image runs non-root on reused root-owned volumes (#1372), own labelled containers"
 command = 'scripts/test/test-frontend-dev-nonroot.sh'
 modes = ["prep", "round"]
+# It takes the docker-build singleton: the release build goes first.
+after = ["build"]
 cpu = 1
 track = "D"
 resources = ["docker-build"]

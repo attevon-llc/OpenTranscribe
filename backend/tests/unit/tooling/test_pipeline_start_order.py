@@ -133,6 +133,14 @@ def test_the_release_test_leg_starts_after_the_backend_unit_suite() -> None:
     assert rows["test"][1] >= rows["1.2"][2]
 
 
+def test_the_shipped_smoke_and_dev_image_legs_wait_their_turn() -> None:
+    """2d's stack churns the host network beside `test`'s browser phases; the non-root dev image
+    check took the docker-build singleton ahead of the release build."""
+    legs = model.load(PIPELINE / "legs.toml").legs
+    assert legs["2d"].after == ("test",)
+    assert legs["frontend-dev-nonroot"].after == ("build",)
+
+
 def _env_dump(tmp_path: Path, **extra: Any) -> tuple[Any, Path]:
     dump = tmp_path / "env.txt"
     command = f'printf %s "${{PROOF:-unset}}" > {dump}'

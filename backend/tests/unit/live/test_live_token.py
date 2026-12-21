@@ -149,6 +149,16 @@ def test_the_chosen_whisper_model_rides_in_wm_and_is_absent_when_none(signing):
     assert "wm" not in unnamed
 
 
+def test_a_parakeet_deployment_names_its_model_in_pm_even_the_engines_default(signing):
+    for pm in ("parakeet-tdt-0_6b-v2", ""):
+        claims = _claims(pm=pm)
+        payload = jwt.decode(tokens.mint_live_token(claims), signing.key, algorithms=["EdDSA"])
+        assert payload.claims["pm"] == pm
+        assert tokens.decode_live_token(tokens.mint_live_token(claims)) == claims
+    unnamed = jwt.decode(tokens.mint_live_token(_claims()), signing.key, algorithms=["EdDSA"])
+    assert "pm" not in unnamed.claims
+
+
 def test_an_expired_token_still_decodes_because_exp_bounds_only_the_connect(signing):
     past = int(time.time()) - 3600
     token = tokens.mint_live_token(_claims(iat=past, nbf=past, exp=past + 60))

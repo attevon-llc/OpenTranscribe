@@ -193,7 +193,13 @@ OFFLINE_FALLBACK = "whisper"
 AUTO_LANGUAGE_KINDS: tuple[str, ...] = ("whisper",)
 
 
-def choose_engine(requested: str, default: str, capacity: LiveCapacity, language: str) -> str:
+def choose_engine(
+    requested: str,
+    default: str,
+    capacity: LiveCapacity,
+    language: str,
+    fallbacks: tuple[str, ...] = (OFFLINE_FALLBACK,),
+) -> str:
     """The kind a session runs on.
 
     Args:
@@ -201,10 +207,13 @@ def choose_engine(requested: str, default: str, capacity: LiveCapacity, language
         default: ``live.default_engine``: ``auto`` or a kind; used when ``requested`` is ``auto``.
         capacity: What the engine reported.
         language: The session language, ``auto`` for "detect automatically".
+        fallbacks: The kinds of the chosen offline models, in order: Parakeet then Whisper when
+            the user's files run on Parakeet, Whisper alone otherwise.
 
     A streaming request (named, or the operator's default) whose slots read 0 (no free slot, or no
-    room on the card for the model) runs on the offline Whisper model instead, so live captions
-    work on a small card; the session's resolved engine says which one runs.
+    room on the card for the model) runs on the first of ``fallbacks`` with a free slot instead
+    (only Whisper when the language is left to be detected), so live captions work on a small
+    card; the session's resolved engine says which one runs.
 
     Raises:
         EngineNotOfferedError: A named kind is not offered, or cannot serve the language.
@@ -218,7 +227,14 @@ def choose_engine(requested: str, default: str, capacity: LiveCapacity, language
                 f"The engine '{requested}' cannot detect the language by itself."
             )
     open_kinds = tuple(kind for kind in capacity.offered if capacity.free(kind) >= 1)
-    fallback = OFFLINE_FALLBACK if OFFLINE_FALLBACK in open_kinds else None
+    fallback = next(
+        (
+            kind
+            for kind in fallbacks
+            if kind in open_kinds and (language != "auto" or kind in AUTO_LANGUAGE_KINDS)
+        ),
+        None,
+    )
     if requested != "auto":
         if requested in open_kinds:
             return requested
@@ -240,7 +256,12 @@ def choose_engine(requested: str, default: str, capacity: LiveCapacity, language
     return open_kinds[0]
 
 
-def place(requested: str, default: str, language: str) -> tuple[LiveCapacity, str]:
+def place(
+    requested: str,
+    default: str,
+    language: str,
+    fallbacks: tuple[str, ...] = (OFFLINE_FALLBACK,),
+) -> tuple[LiveCapacity, str]:
     """The engine and the kind a new session runs on.
 
     The kind is chosen over every engine's slots of each kind (:func:`choose_engine`); the engine
@@ -250,6 +271,7 @@ def place(requested: str, default: str, language: str) -> tuple[LiveCapacity, st
         requested: ``auto`` or a kind, from the request.
         default: ``live.default_engine``.
         language: The session language, ``auto`` for "detect automatically".
+        fallbacks: The chosen offline models' kinds a streaming session without room runs on.
 
     Raises:
         EngineNotOfferedError: A named kind is offered by no engine, or cannot serve the language.
@@ -257,7 +279,7 @@ def place(requested: str, default: str, language: str) -> tuple[LiveCapacity, st
             engine cannot be asked.
     """
     engines = read_live_capacities()
-    kind = choose_engine(requested, default, merged(engines), language)
+    kind = choose_engine(requested, default, merged(engines), language, fallbacks)
     best = min(
         (e for e in engines if kind in e.offered and e.free(kind) >= 1),
         key=lambda e: (-e.free(kind), e.engine_id),

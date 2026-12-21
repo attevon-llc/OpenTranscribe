@@ -95,6 +95,7 @@ def _issue_token(
 ) -> tuple[LiveTokenClaims, str]:
     """Decide the policy claims, then sign. ``exp - iat`` is the 60 s maximum."""
     voiceprints = claims_policy.voiceprints_claim(db, int(row.media_file_id))
+    whisper_model, parakeet_model = claims_policy.chosen_model_claims(db, int(user.id))
     org_uuid = q.organization_uuid_of(db, row.organization_id) if row.organization_id else None
     now = int(datetime.now(UTC).timestamp())
     claims = LiveTokenClaims(
@@ -114,7 +115,8 @@ def _issue_token(
         idp=claims_policy.identity_display_claim(db, voiceprints=voiceprints),
         txt=claims_policy.captions_claim(db, int(user.id), row.organization_id),
         fk=_fairness_hex(str(user.uuid)),
-        wm=claims_policy.whisper_model_claim(db),
+        wm=whisper_model,
+        pm=parakeet_model,
     )
     try:
         return claims, mint_live_token(claims)
@@ -146,7 +148,12 @@ def create_session(
     default = get_setting(
         db, live_constants.LIVE_DEFAULT_ENGINE_KEY, live_constants.DEFAULT_LIVE_DEFAULT_ENGINE
     )
-    capacity, resolved = engine_pick.place(request.engine, default or "auto", request.language)
+    capacity, resolved = engine_pick.place(
+        request.engine,
+        default or "auto",
+        request.language,
+        claims_policy.offline_fallbacks(db, int(user.id)),
+    )
 
     title = request.title or f"Live recording {datetime.now(UTC):%Y-%m-%d %H:%M}"
     media_file = q.create_live_file(

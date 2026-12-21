@@ -252,6 +252,28 @@ def test_the_token_names_the_deployments_chosen_whisper_model(
     assert _claims(response).wm == wm
 
 
+@pytest.mark.parametrize(
+    ("family", "local_model", "wm", "pm"),
+    [
+        ("whisper", "small", "whisper-small", None),
+        ("parakeet", "small", "whisper-small", ""),
+        ("parakeet", "parakeet-tdt-0.6b-v2", None, "parakeet-tdt-0_6b-v2"),
+        ("auto", "small", "whisper-small", ""),
+    ],
+)
+def test_the_token_names_every_chosen_file_model_of_the_users_family(
+    client, auth_headers, db_session, engine, family, local_model, wm, pm
+):
+    """``pm`` names the chosen Parakeet model when the user's files run on Parakeet (empty: the
+    engine's default one), so a live session keeps it as it keeps ``wm``."""
+    _setting(db_session, "transcription.default_asr_family", family)
+    _setting(db_session, "asr.local_model", local_model)
+
+    claims = _claims(_start(client, auth_headers))
+
+    assert (claims.wm, claims.pm) == (wm, pm)
+
+
 def test_live_off_answers_403_before_anything_else(client, auth_headers, db_session, engine):
     _setting(db_session, live_constants.LIVE_ENABLED_KEY, "false")
 

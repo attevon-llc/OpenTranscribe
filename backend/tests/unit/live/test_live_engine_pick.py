@@ -88,6 +88,27 @@ def test_streaming_without_room_runs_on_the_offline_whisper_model(monkeypatch) -
     assert engine_pick.choose_engine("nvidia_streaming", "auto", capacity, "en") == "whisper"
 
 
+def test_on_a_parakeet_deployment_streaming_without_room_runs_on_parakeet(monkeypatch) -> None:
+    """The chosen offline model is Parakeet: captions re-decode on it, on Whisper when Parakeet
+    has no slot or the language is left to be detected (only Whisper detects it)."""
+    capacity = _capacity(monkeypatch, nvidia_streaming=0, parakeet=1, whisper=1)
+    parakeet_first = ("parakeet", "whisper")
+
+    assert (
+        engine_pick.choose_engine("nvidia_streaming", "auto", capacity, "en", parakeet_first)
+        == "parakeet"
+    )
+    assert (
+        engine_pick.choose_engine("auto", "nvidia_streaming", capacity, "en", parakeet_first)
+        == "parakeet"
+    )
+    no_parakeet = _capacity(monkeypatch, nvidia_streaming=0, parakeet=0, whisper=1)
+    assert (
+        engine_pick.choose_engine("nvidia_streaming", "auto", no_parakeet, "en", parakeet_first)
+        == "whisper"
+    )
+
+
 def test_streaming_without_room_and_no_whisper_slot_is_no_free_slot(monkeypatch) -> None:
     capacity = _capacity(monkeypatch, nvidia_streaming=0, parakeet=1, whisper=0)
 

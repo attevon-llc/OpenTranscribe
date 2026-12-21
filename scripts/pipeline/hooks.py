@@ -67,6 +67,10 @@ DEFAULT_COST = (2, 20)
 #: Environment a hook is given beside its lock: the variable that sizes its own worker pool, set to
 #: the cores the leg is pinned to, so a hook never runs more workers than it holds cores.
 CORE_ENV: dict[tuple[str, str], str] = {('pre-push', 'eslint-typed'): 'ESLINT_TYPED_CONCURRENCY'}
+#: The same for the guards that scan over a process pool (scripts/guards/_ast_scan.py, audit_tests),
+#: which default to min(8, cpus). Set on every leg: any other hook ignores it, and a guard that
+#: starts using the pool needs no row here.
+POOL_WORKERS_ENV = 'OT_AUDIT_WORKERS'
 
 
 @dataclass(frozen=True)
@@ -95,6 +99,7 @@ class HookLeg:
         argv = [
             'env',
             f'OT_PRECOMMIT_LOCK={lock}',
+            f'{POOL_WORKERS_ENV}={self.cpu}',
             *([f'{sized}={self.cpu}'] if sized else []),
             'scripts/dev/safe-precommit.sh',
             'run',

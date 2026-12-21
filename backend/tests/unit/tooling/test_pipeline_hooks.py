@@ -236,3 +236,14 @@ def test_audit_tests_is_no_longer_ranked_as_a_minutes_long_leg(hooks: ModuleType
     """The pooled scan took it from minutes to seconds; a stale estimate starts it far too early."""
     leg = next(x for x in hooks.hook_legs(stage="pre-commit") if x.hook_id == "audit-tests")
     assert (leg.cpu, leg.expected_s <= 30) == (4, True), leg
+
+
+def test_every_leg_caps_the_pooled_guards_at_the_cores_it_holds(
+    hooks: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A pooled guard defaults to min(8, cpus) processes (scripts/guards/_ast_scan.py)."""
+    for leg in hooks.hook_legs():
+        assert f"OT_AUDIT_WORKERS={leg.cpu}" in leg.argv, leg
+    monkeypatch.setitem(hooks.HEAVY, ("pre-commit", "audit-tests"), (6, 9))
+    wider = next(x for x in hooks.hook_legs(stage="pre-commit") if x.hook_id == "audit-tests")
+    assert "OT_AUDIT_WORKERS=6" in wider.argv, "the variable follows the leg's cores"

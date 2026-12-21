@@ -41,6 +41,7 @@ from sqlalchemy.orm import Session
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
+from app.services.files.file_status import set_media_file_status
 from app.services.ingest_artifacts.date_sources import from_filename
 from app.services.ingest_artifacts.recorded_date import DateCandidate
 from app.services.ingest_artifacts.recorded_date import resolve as resolve_recorded_date
@@ -125,7 +126,7 @@ def upsert_media_file(
     media_file.content_type = content_type
     media_file.file_size = 0
     media_file.duration = round(duration, 3)
-    media_file.status = FileStatus.COMPLETED
+    set_media_file_status(media_file, FileStatus.COMPLETED)
     media_file.completed_at = None  # see the module docstring
     media_file.upload_time = datetime.now(UTC)
     media_file.is_public = False

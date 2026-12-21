@@ -95,11 +95,6 @@ def test_file_lookups_respect_their_own_scope(db_session, no_commit):
     assert _id(q.get_file_by_public_uuid(db_session, media.uuid)) == media.id
     assert _id(q.get_owned_file_by_uuid(db_session, media.uuid, owner.id)) == media.id
     assert q.get_owned_file_by_uuid(db_session, media.uuid, other.id) is None
-    assert q.get_owned_file_in_tenant(db_session, media.id, user_id=owner.id, organization_id=None)
-    assert (
-        q.get_owned_file_in_tenant(db_session, media.id, user_id=other.id, organization_id=None)
-        is None
-    )
 
 
 def test_get_pending_upload_needs_pending_status_and_the_callers_tenant(db_session, no_commit):

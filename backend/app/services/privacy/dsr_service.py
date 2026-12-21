@@ -379,28 +379,22 @@ def assert_exportable_for(
 
 def attach_export(db: Session, request: DataSubjectRequest, export: PrivacyExport) -> None:
     """Link an export this module's caller just created, and mark the request in progress."""
-    row = dsr_queries.transition(
+    dsr_queries.transition_loaded(
         db,
-        int(request.id),
+        request,
         from_statuses=("received",),
         values={"privacy_export_id": int(export.id), "status": "in_progress"},
     )
-    if row is not None:
-        request.privacy_export_id = export.id
-        request.status = "in_progress"
 
 
 def attach_erasure(db: Session, request: DataSubjectRequest, ledger_id: int) -> None:
     """Link the self-service erasure ledger entry, and mark the request in progress."""
-    row = dsr_queries.transition(
+    dsr_queries.transition_loaded(
         db,
-        int(request.id),
+        request,
         from_statuses=("received",),
         values={"erasure_ledger_id": ledger_id, "status": "in_progress"},
     )
-    if row is not None:
-        request.erasure_ledger_id = ledger_id
-        request.status = "in_progress"
 
 
 def receive_self_service(

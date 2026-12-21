@@ -65,6 +65,20 @@ reference them with an absolute path:
 ![Alt text](/img/screenshots/gallery/example.png)
 ```
 
+### Refreshing the screenshots
+
+Screenshots and the workflow GIF are captured from a throwaway `--fresh` stack seeded with the demo
+bundle (never the live data). One command does it all: it starts `--fresh docs` with the mock LLM,
+seeds the bundle, captures the manifest groups (`static/img/screenshots/shots.toml`), assembles the
+GIF and destroys the stack:
+
+```bash
+scripts/dev/docs-screenshots.sh --bundle <demo bundle folder>   # add --dry-run to print the plan
+```
+
+Build the bundle as described in [Build the public demo seed bundle](../operations/public-demo-seed-bundle.md).
+Run it when no other stack work is in flight, then review the changed images before committing.
+
 ## Blog posts
 
 Posts live in `blog/` as `YYYY-MM-DD-slug.md`:

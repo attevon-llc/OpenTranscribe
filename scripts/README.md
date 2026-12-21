@@ -124,6 +124,7 @@ fails when it is stale.
 | `scripts/dev/cleanup-test-data.py` | Signature-scoped cleanup of orphaned test data (issue #629). |
 | `scripts/dev/cleanup-test-leftovers.sh` | OpenTranscribe — sweep what test runs left behind, once or on a timer (issue #1195). |
 | `scripts/dev/cleanup-test-users.py` | Remove orphaned test users left behind by pre-savepoint-isolation test runs. |
+| `scripts/dev/docs-screenshots.sh` | docs-screenshots.sh: refresh the docs-site screenshots and the workflow GIF from a throwaway --fresh stack seeded with the demo bundle, then destroy the stack. |
 | `scripts/dev/feature_inventory.py` | Feature-parity inventory: prove the externally visible surface is unchanged between two refs. |
 | `scripts/dev/feature_inventory_backend.py` | Backend half of the feature-inventory tool (see feature_inventory.py). |
 | `scripts/dev/feature_inventory_diff.py` | Diff and accept-file logic for the feature inventory (see feature_inventory.py). |

@@ -10,6 +10,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import BigInteger
+from sqlalchemy import ColumnElement
 from sqlalchemy import case
 from sqlalchemy import func
 from sqlalchemy import or_
@@ -75,6 +76,39 @@ def count_files_not_in_statuses(db: Session, file_uuids: Collection[str], status
 # --- stuck-file scan ---------------------------------------------------------------------
 
 
+def stuck_file_criteria(
+    threshold_time: datetime, legal_refusal_category: str
+) -> tuple[ColumnElement[bool], ...]:
+    """The WHERE terms that name a file that MAY be stuck: processing, pending, error or orphaned.
+
+    The one definition the recovery scan (:func:`stuck_file_candidates`) and the paged listing
+    (``stuck_file_queries``) both AND onto their own statement. Every arm of the OR names one of
+    ``STUCK_CANDIDATE_STATUSES``, which is how the planner sees that the partial indexes declared
+    over them (``list_indexes.STUCK_USER`` and ``STUCK_ALL``) hold every row this can match; do not
+    add a redundant ``status IN (...)``: it is counted twice and the estimate collapses.
+    """
+    return (
+        or_(
+            # Stuck processing files
+            (MediaFile.status == FileStatus.PROCESSING)
+            & or_(
+                MediaFile.task_last_update < threshold_time,
+                MediaFile.task_last_update.is_(None),
+            ),
+            # Stuck pending files
+            (MediaFile.status == FileStatus.PENDING) & (MediaFile.upload_time < threshold_time),
+            # Failed files (a spent retry budget is filtered by the caller: it needs settings)
+            MediaFile.status == FileStatus.ERROR,
+            # Orphaned files
+            MediaFile.status == FileStatus.ORPHANED,
+        ),
+        # A file the legal processing gate refused would only be refused again.
+        MediaFile.error_category.is_distinct_from(legal_refusal_category),
+        # A live recording belongs to the live sweeper until its session has ended.
+        exclude_open_live_files(),
+    )
+
+
 def stuck_file_candidates(
     db: Session,
     threshold_time: datetime,
@@ -94,26 +128,7 @@ def stuck_file_candidates(
                 MediaFile.is_quarantined,
             )
         )
-        .filter(
-            or_(
-                # Stuck processing files
-                (MediaFile.status == FileStatus.PROCESSING)
-                & or_(
-                    MediaFile.task_last_update < threshold_time,
-                    MediaFile.task_last_update.is_(None),
-                ),
-                # Stuck pending files
-                (MediaFile.status == FileStatus.PENDING) & (MediaFile.upload_time < threshold_time),
-                # Failed files (filter retryable ones in Python — needs system settings)
-                MediaFile.status == FileStatus.ERROR,
-                # Orphaned files
-                MediaFile.status == FileStatus.ORPHANED,
-            ),
-            # A file the legal processing gate refused would only be refused again.
-            MediaFile.error_category.is_distinct_from(legal_refusal_category),
-            # A live recording belongs to the live sweeper until its session has ended.
-            exclude_open_live_files(),
-        )
+        .filter(*stuck_file_criteria(threshold_time, legal_refusal_category))
     )
     if file_id is not None:
         return query.filter(MediaFile.id == file_id).all()

@@ -307,6 +307,30 @@ def test_retry_requeues_a_retryable_row(
     assert refreshed.error_message is None
 
 
+def test_retry_moves_the_row_through_the_row_state_machine(
+    client, db_session, normal_user, user_token_headers, _no_scan, caplog
+):
+    """The reset to ``pending`` is written by ``set_watch_file_status`` (issue #1402, D-007)."""
+    import logging
+
+    from app.services.watch_sources import file_row_status
+
+    source = _make_source(db_session, normal_user)
+    row = _make_row(db_session, source, status="error")
+    row_id = row.id
+    caplog.set_level(logging.DEBUG, logger=file_row_status.__name__)
+
+    response = client.post(
+        f"{BASE}/{source.uuid}/files/retry",
+        json={"file_uuids": [str(row.uuid)]},
+        headers=user_token_headers,
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    moves = [r.getMessage() for r in caplog.records if r.name == file_row_status.__name__]
+    assert moves == [f"Watch file {row_id} state change: error -> pending"]
+
+
 @pytest.mark.parametrize(
     "blocked_status",
     ["imported", "importing", "downloading", "waiting_for_parts", "stitched_part"],

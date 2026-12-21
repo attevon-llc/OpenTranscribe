@@ -26,7 +26,7 @@ The Deployment types and launch commands reference is on [Compose files and depl
 
 On a **fresh start against a large or bind-mounted data directory**, the
 datastores need time to initialize — PostgreSQL creates the cluster and WAL,
-MinIO reconciles buckets/IAM (the real media volume can be hundreds of GB), and
+the object store reconciles buckets/IAM (the real media volume can be hundreds of GB), and
 OpenSearch boots the JVM and recovers shards. The application tier
 (`backend`, workers) starts only after these are healthy, via Docker Compose
 `depends_on: { condition: service_healthy }`.
@@ -65,20 +65,20 @@ of an optimistic "starting up" message.
 
 Transcription is a two-stage pipeline: a CPU worker preprocesses the source media
 into a 16 kHz WAV, and the `gpu` worker hands that WAV to the engine for transcription +
-diarization. To avoid re-downloading the (much larger) source from MinIO,
+diarization. To avoid re-downloading the (much larger) source from the object store,
 same-host workers hand the WAV off through a **shared named volume**,
 `pipeline_scratch`, mounted at `/scratch/opentranscribe`:
 
 - The CPU worker stages the preprocessed WAV into the scratch volume (atomic
   rename + hard-link).
 - The `gpu` worker and the engine read it directly from the same volume.
-- A MinIO fallback covers the multi-host case (different physical hosts can't
+- An object-store fallback covers the multi-host case (different physical hosts can't
   share the volume).
 
 **The contract:** every worker that participates in transcription **must mount
 `pipeline_scratch:/scratch/opentranscribe`**. If a worker is missing the mount it
 can't see the staged WAV and silently falls back to re-downloading each file from
-MinIO — correct, but much slower. This mount is now present on the default GPU
+the object store — correct, but much slower. This mount is now present on the default GPU
 worker and the scaled GPU worker across the dev, prod,
 and offline overlays.
 
@@ -109,7 +109,7 @@ without logging a fallback warning.
 :::warning[Scratch volume permissions]
 The `pipeline_scratch` volume is root-owned when first created, but workers run as
 UID 1000. `./opentr.sh` chowns it to `1000:999` (the container `appuser`) on startup; if you create the
-stack by other means, the handoff will fall back to MinIO until the volume is
+stack by other means, the handoff will fall back to the object store until the volume is
 writable by the worker user.
 :::
 
@@ -131,7 +131,7 @@ generate strong random secrets. What is exposed, how to widen it, and the full c
 
 By default all primary data lives in **Docker named volumes**. The optional
 NAS/NVMe overlay (`deploy/compose/docker-compose.nas.yml`) instead **bind-mounts** custom host
-paths for media (MinIO), the database (PostgreSQL), and the search index
+paths for media (the object store), the database (PostgreSQL), and the search index
 (OpenSearch), configured in `.env`:
 
 ```bash

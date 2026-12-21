@@ -78,7 +78,7 @@ The published host ports fall into two groups. Unsetting the variables does **no
 
 | Binding | Services (variable, default port) | Reachable from the network? |
 |---|---|---|
-| `127.0.0.1` only | PostgreSQL (`POSTGRES_PORT` 5176), Redis (`REDIS_PORT` 5177), MinIO API and console (`MINIO_PORT` 5178, `MINIO_CONSOLE_PORT` 5179), OpenSearch (`OPENSEARCH_PORT` 5180, `OPENSEARCH_ADMIN_PORT` 5181), Flower (`FLOWER_PORT` 5175) | No |
+| `127.0.0.1` only | PostgreSQL (`POSTGRES_PORT` 5176), Redis (`REDIS_PORT` 5177), object store API and console (`MINIO_PORT` 5178, `MINIO_CONSOLE_PORT` 5179), OpenSearch (`OPENSEARCH_PORT` 5180, `OPENSEARCH_ADMIN_PORT` 5181), Flower (`FLOWER_PORT` 5175) | No |
 | `127.0.0.1` by default (`BACKEND_BIND_HOST`, `DOCS_BIND_HOST`) | Backend API (`BACKEND_PORT` 5174), docs (`DOCS_PORT` 5183) | No, unless you set the variable to `0.0.0.0` |
 | Every interface without HTTPS, `127.0.0.1` with the NGINX overlay (`FRONTEND_BIND_HOST`) | Frontend (`FRONTEND_PORT` 5173) | Only when it is the front door |
 | All interfaces | NGINX (`NGINX_HTTP_PORT` 80, `NGINX_HTTPS_PORT` 443) | Yes, by design |

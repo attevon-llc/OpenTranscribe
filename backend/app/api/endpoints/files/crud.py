@@ -22,9 +22,6 @@ from app.schemas.transcript import TranscriptSegment as TranscriptSegmentSchema
 from app.schemas.transcript import TranscriptSegmentUpdate
 from app.services.access.platform_bypass import PlatformBypass
 from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
-from app.services.files.file_availability import is_unavailable
-from app.services.files.file_route_queries import get_file_by_id
-from app.services.files.file_route_queries import get_owned_file_in_tenant
 from app.services.files.file_route_queries import get_segment_with_speaker
 from app.services.ingest_artifacts.recorded_date_service import set_manual_date
 from app.services.opensearch_service import update_transcript_title
@@ -87,51 +84,6 @@ def get_media_file_by_uuid(
         min_permission=min_permission,
         conceal_inaccessible=conceal_inaccessible,
     )
-
-
-def get_media_file_by_id(
-    db: Session,
-    file_id: int,
-    user_id: int,
-    *,
-    bypass: PlatformBypass = PlatformBypass.none(),
-    organization_id: OrgScope = UNSCOPED,
-) -> MediaFile:
-    """Get a media file by ID and user ID (legacy - internal use only).
-
-    Args:
-        db: Database session
-        file_id: File ID
-        user_id: User ID
-        bypass: The request's platform bypass, decided on the loaded file's tenant.
-        organization_id: Active tenant (org id, or None for org-less files); a
-            non-admin's file outside it is not found. UNSCOPED = no tenant gate.
-
-    Returns:
-        MediaFile object
-
-    Raises:
-        HTTPException: If file not found
-    """
-    db_file = get_file_by_id(db, file_id)
-    platform_reached = db_file is not None and bypass.allows(
-        org_id=db_file.organization_id,
-        owner_id=db_file.user_id,
-        need="read",
-        resource_type="media_file",
-        resource_uuid=str(db_file.uuid),
-    )
-    if not platform_reached:
-        db_file = get_owned_file_in_tenant(
-            db, file_id, user_id=user_id, organization_id=organization_id
-        )
-
-    # Same availability rule as the uuid choke point: trashed is not found for anyone,
-    # quarantined is not found unless the platform role reached the row.
-    if not db_file or is_unavailable(db_file, platform_reached=platform_reached):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Media file not found")
-
-    return db_file
 
 
 def _resolve_segment_speaker_name(speaker: Speaker | None) -> str:

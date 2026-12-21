@@ -46,7 +46,7 @@ OpenTranscribe runs as a set of Docker services. The names below are the compose
 
 **opensearch** (OpenSearch 3.10.1)
 - Full-text search
-- Vector search for semantic search (neural search with ML Commons)
+- Vector search for semantic search (the vectors come from the engine; ML Commons computes them only with the legacy `opensearch` embedding provider)
 - Alias-based speaker indices for zero-downtime upgrades
 - Host ports: 5180 (`OPENSEARCH_PORT`), 5181 (`OPENSEARCH_ADMIN_PORT`), both loopback only
 
@@ -104,7 +104,7 @@ The following ports must be available:
 | Flower | 5175 | Task monitoring |
 | PostgreSQL | 5176 | Database (loopback only) |
 | Redis | 5177 | Task queue (loopback only) |
-| MinIO | 5178 (API), 5179 (console) | Object storage (loopback only) |
+| Object store (`minio`) | 5178 (API), 5179 (console) | Object storage (loopback only) |
 | OpenSearch | 5180 (API), 5181 (admin) | Search engine (loopback only) |
 | Docs | 5183 | Embedded documentation site |
 
@@ -122,7 +122,7 @@ In production, expose only the minimum required ports. The compose files publish
 | 5183 (`DOCS_PORT`) | Docs container | `127.0.0.1` (`DOCS_BIND_HOST`) |
 | 5173 (`FRONTEND_PORT`) | Frontend container | All interfaces when it is the front door; `127.0.0.1` behind the NGINX overlay (`FRONTEND_BIND_HOST`) |
 | 5176 / 5177 | PostgreSQL / Redis | `127.0.0.1` only |
-| 5178 / 5179 | MinIO API / console | `127.0.0.1` only |
+| 5178 / 5179 | Object store API / console | `127.0.0.1` only |
 | 5180 / 5181 | OpenSearch API / admin | `127.0.0.1` only |
 | 5175 | Flower | `127.0.0.1` only |
 
@@ -162,5 +162,5 @@ With NGINX active everything is served from one HTTPS port.
 | `/api/ws` | Backend WebSocket | Real-time notifications |
 | `/api/` | Backend REST API | All API endpoints |
 | `/flower/` | Flower | Celery task monitoring |
-| `/minio/` | MinIO console | S3 storage management |
-| `/s3/` | MinIO API | Presigned upload and playback URLs |
+| `/minio/` | Object store console | S3 storage management |
+| `/s3/` | Object store API | Presigned upload and playback URLs |

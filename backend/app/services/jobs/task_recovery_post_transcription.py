@@ -16,6 +16,8 @@ from app.core.task_config import TaskRecoveryConfig
 from app.models.task import Task
 from app.services.jobs.task_recovery_stuck import _recovery_attempts
 from app.services.jobs.task_row_supersede_queries import reopen_pending_if_slot_free
+from app.services.jobs.task_status import settle_task_row
+from app.utils.task_utils import TASK_STATUS_FAILED
 
 logger = logging.getLogger(__name__)
 
@@ -224,10 +226,11 @@ class TaskRecoveryPostTranscriptionMixin:
                     f"stuck in progress for {stuck_for}"
                 )
 
-                task.status = "failed"
-                task.error_message = "Task timeout - stuck in progress for > 6 hours"
-                task.completed_at = datetime.now(UTC)
-                task.updated_at = datetime.now(UTC)
+                settle_task_row(
+                    task,
+                    TASK_STATUS_FAILED,
+                    error_message="Task timeout - stuck in progress for > 6 hours",
+                )
                 stats["tasks_marked_failed"] += 1
 
             except Exception as e:  # boundary: per-item isolation in the recovery sweep

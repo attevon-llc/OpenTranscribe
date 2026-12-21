@@ -1,0 +1,2 @@
+# D-007: the allowlist test now pins every row-type state machine, not only the task-row one
+backend/tests/unit/tooling/test_guard_status_writes.py::test_the_task_row_state_machine_is_allowlisted_and_no_other_file_is	backend/tests/unit/tooling/test_guard_status_writes.py::test_only_the_row_state_machines_are_allowlisted

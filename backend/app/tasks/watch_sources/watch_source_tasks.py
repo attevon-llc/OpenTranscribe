@@ -39,6 +39,7 @@ from app.db.session_utils import session_scope
 from app.legal.processing_gate import ProcessingRefusal
 from app.legal.processing_gate import check_processing_allowed
 from app.models.watch_source import WatchSourceFile
+from app.schemas.watch_source import WatchFileStatus
 from app.services.organizations.tenant_limits import effective_upload_ceiling
 from app.services.watch_sources import create_client
 from app.services.watch_sources import import_single_file
@@ -47,6 +48,7 @@ from app.services.watch_sources import watch_settings_service
 from app.services.watch_sources.base import BaseWatchSourceClient
 from app.services.watch_sources.base import RemoteFileInfo
 from app.services.watch_sources.base import parse_extensions
+from app.services.watch_sources.file_row_status import set_watch_file_status
 from app.services.watch_sources.multipart import MultipartGroup
 from app.services.watch_sources.processing import TERMINAL_STATUSES
 from app.services.watch_sources.processing import disable_if_owner_left_org
@@ -436,7 +438,7 @@ def _handle_group(source_id: int, group: MultipartGroup, wait_scans: int) -> boo
                 # missing-parts timeout would never fire.
                 if row.status != "waiting_for_parts":
                     row.retry_count = 0
-                row.status = "waiting_for_parts"
+                set_watch_file_status(row, WatchFileStatus.WAITING_FOR_PARTS)
                 row.part_group = group.base_name
                 row.part_number = part_num
                 row.retry_count = (row.retry_count or 0) + 1
@@ -572,7 +574,7 @@ def stitch_and_import(
                             part_group=base_name,
                         )
                         db.add(part_row)
-                    part_row.status = "stitched_part"
+                    set_watch_file_status(part_row, WatchFileStatus.STITCHED_PART)
                     part_row.media_file_id = stitched_media_id
                     part_row.processed_at = datetime.now(UTC)
                 db.commit()

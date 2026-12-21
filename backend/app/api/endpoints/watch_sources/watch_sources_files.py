@@ -21,12 +21,14 @@ from app.models.user import User
 from app.models.watch_source import WatchSource
 from app.models.watch_source import WatchSourceFile
 from app.schemas.watch_source import RETRYABLE_FILE_STATUSES
+from app.schemas.watch_source import WatchFileStatus
 from app.schemas.watch_source import WatchSourceFileActionRequest
 from app.schemas.watch_source import WatchSourceFileActionResponse
 from app.schemas.watch_source import WatchSourceFileActionResult
 from app.schemas.watch_source import WatchSourceFilesList
 from app.schemas.watch_source import WatchSourceStats
 from app.services.access.request_context import RequestContext
+from app.services.watch_sources.file_row_status import set_watch_file_status
 from app.services.watch_sources.watch_source_queries import file_status_counts
 from app.services.watch_sources.watch_source_queries import find_tracked_file
 from app.services.watch_sources.watch_source_queries import list_file_history
@@ -234,7 +236,7 @@ def retry_source_files(
                 f"last {source.skip_files_older_than_days} days, so the next scan will skip "
                 "it again. Clear that limit first."
             )
-        row.status = "pending"
+        set_watch_file_status(row, WatchFileStatus.PENDING)
         row.skip_reason = None
         row.error_message = None
         reset_any = True

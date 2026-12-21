@@ -25,16 +25,34 @@ TAKEDOWN = "file_under_takedown"
 
 
 @pytest.fixture(autouse=True)
-def _no_object_store(monkeypatch):
-    """The presigned completion's storage phase answers 400 here: no object store is reached."""
+def _object_store(monkeypatch) -> list[str]:
+    """The same object store whether or not the run has a real one (``SKIP_S3``).
+
+    The file's media is present, a part URL signs, the presigned completion finds no object
+    (400) and an upload's bytes are recorded here instead of written, so every outcome below
+    is the route's own and no test object lands in a real store.
+    """
     from fastapi import HTTPException
 
     from app.api.endpoints.files import complete_upload
+    from app.api.endpoints.files import upload
+    from app.services.files import multipart_upload
+    from app.services.jobs import file_retry
 
     def _absent(*_args: Any, **_kwargs: Any) -> int:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="no object (test)")
 
+    def _signed(object_name: str, upload_id: str, numbers: list[int]):
+        return {n: f"/signed/{object_name}?part={n}&upload={upload_id}" for n in numbers}, 3600
+
+    written: list[str] = []
     monkeypatch.setattr(complete_upload, "_verify_object_landed", _absent)
+    monkeypatch.setattr(file_retry, "media_object_is_resolvable", lambda _file: True)
+    monkeypatch.setattr(multipart_upload, "presign_parts", _signed)
+    monkeypatch.setattr(
+        upload, "upload_file_tuned", lambda **kwargs: written.append(kwargs["object_name"])
+    )
+    return written
 
 
 def _file(db_session, owner, *, quarantined: bool, file_status: str = "error") -> MediaFile:
@@ -111,10 +129,9 @@ CONTROL_STATUS: dict[str, int] = {
     "admin retry": status.HTTP_200_OK,
     "recover": status.HTTP_200_OK,
     "upload onto the row": status.HTTP_200_OK,
+    "multipart parts": status.HTTP_200_OK,
     # The stubbed storage phase: the takedown check is behind it.
     "complete upload": status.HTTP_400_BAD_REQUEST,
-    # No multipart upload exists in object storage here.
-    "multipart parts": status.HTTP_409_CONFLICT,
     # The file is in ERROR, so it has no transcript to summarize.
     "retry summary": status.HTTP_400_BAD_REQUEST,
     # No LLM provider is configured here.
@@ -155,7 +172,7 @@ def test_every_route_has_a_control_status():
 
 @pytest.mark.parametrize("route", sorted(ROUTES))
 def test_a_content_action_on_a_file_under_takedown_is_a_409_and_keeps_the_transcript(
-    route, client, admin_token_headers, admin_user, db_session, dispatched
+    route, client, admin_token_headers, admin_user, db_session, dispatched, _object_store
 ):
     media_file = _file(db_session, admin_user, quarantined=True)
     file_id = int(media_file.id)
@@ -164,6 +181,7 @@ def test_a_content_action_on_a_file_under_takedown_is_a_409_and_keeps_the_transc
 
     assert _refused(response), response.text
     assert dispatched == []
+    assert _object_store == []
     assert _segments(db_session, file_id) == 1
     refreshed = db_session.get(MediaFile, file_id, populate_existing=True)
     assert refreshed is not None

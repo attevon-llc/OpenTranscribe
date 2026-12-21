@@ -712,6 +712,12 @@ def _no_host_default_gateway(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _coded_audit_retention_default(monkeypatch):
+    # Something in a full run leaves this set, and tests assert the coded default.
+    monkeypatch.delenv("AUDIT_LOG_RETENTION_DAYS", raising=False)
+
+
+@pytest.fixture(autouse=True)
 def _release_burst_connections():
     """Close the idle connections a concurrent test left in the shared app engine's pool.
 

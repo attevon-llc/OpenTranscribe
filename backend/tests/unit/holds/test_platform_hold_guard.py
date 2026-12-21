@@ -152,6 +152,11 @@ def test_a_collection_badge_names_the_authority_that_holds_it(gov):
 
 def test_the_organization_list_never_shows_a_platform_hold_and_the_platform_list_only_those(gov):
     f = gov.file(gov.alice)
+    # A released platform hold older than this test's own, as an earlier run leaves behind.
+    older = _hold(gov, f)
+    older.released_at = datetime.now(UTC)
+    gov.db.commit()
+    gov.prior_holds[str(older.uuid)] = (AUTHORITY_PLATFORM, False)
     p = _hold(gov, f)
     o = _hold(gov, f, authority=AUTHORITY_ORGANIZATION)
     released = _hold(gov, f)
@@ -169,4 +174,7 @@ def test_the_organization_list_never_shows_a_platform_hold_and_the_platform_list
     first, cursor = list_platform_holds(gov.db, active_only=False, limit=1)
     page, last = list_platform_holds(gov.db, active_only=False, limit=1, cursor=cursor)
     assert [h.uuid for h in first] == [released.uuid]
-    assert [h.uuid for h in page] == [p.uuid] and last is None
+    assert [h.uuid for h in page] == [p.uuid]
+    # The database is shared, so the list need not end here; the older hold comes next.
+    after_p, _ = list_platform_holds(gov.db, active_only=False, limit=1, cursor=last)
+    assert [h.uuid for h in after_p] == [older.uuid]

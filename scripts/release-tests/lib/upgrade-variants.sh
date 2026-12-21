@@ -43,11 +43,15 @@ source "$(dirname "${BASH_SOURCE[0]}")/contracts.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/upgrade-layout.sh"
 # shellcheck source=volume-snapshot.sh
 source "$(dirname "${BASH_SOURCE[0]}")/volume-snapshot.sh"
+# shellcheck source=offline-db-read.sh
+source "$(dirname "${BASH_SOURCE[0]}")/offline-db-read.sh"
 
 # The scenario's own compose project (scenario-targeting.sh): a namespaced hop's namespace, else the
 # installer's stock project. The variants judge the project and its volumes through this name.
 UV_PROJECT="${UV_PROJECT:-${GR_SCENARIO_PROJECT:-opentranscribe}}"
 UV_SOURCE_STARTED=0
+# The image of the FROM postgres, recorded before B-legacy removes its container.
+UV_PG_IMAGE=""
 UV_VARIANTS="${UPGRADE_VARIANTS:-1}"
 
 uv_ref() { printf '%s' "${OT_REHEARSE_INSTALL_VERSION:-v${TO_VERSION#v}}"; }
@@ -82,9 +86,15 @@ uv_verdict() {
 # stack in the same command, so the namespace sc_apply_namespace wrote into the installed files is
 # gone before anything could write it again. This overlay rides on every compose call the manager
 # makes (OPENTRANSCRIBE_EXTRA_COMPOSE_FILES), so it carries the names instead (D-050 F3).
+# The services are read from base + prod, the pair every release chain starts with: the base file
+# alone is not a valid project (its app services take their image from an overlay), and an overlay
+# entry for a service the chain lacks would itself be invalid. Not interpolated, so no .env is read
+# and a name built from COMPOSE_PROJECT_NAME stays the install's own. uv_overlay_uncovered checks
+# the chain that actually ran.
 uv_write_overlay() {
     local out="$1" config
-    config="$(docker compose -p "$UV_PROJECT" -f "$REPO_ROOT/docker-compose.yml" config --format json)" || return 1
+    config="$(docker compose -p "$UV_PROJECT" -f "$REPO_ROOT/docker-compose.yml" \
+        -f "$REPO_ROOT/deploy/compose/docker-compose.prod.yml" config --no-interpolate --format json)" || return 1
     printf '%s' "$config" | python3 -I -c '
 import json, sys
 key, value, ns, stock = sys.argv[1:5]
@@ -245,25 +255,55 @@ uv_new_update_full() {
         ./opentranscribe.sh restart </dev/null || rc=$?
     as_assert_eq "${label}: restart after update-full exits 0" "0" "$rc"
     popd >/dev/null || true
-    ac_wait_for_health 900
+    # In a subshell: ac_wait_for_health exits on timeout, which would end the hop with no verdict.
+    if (ac_wait_for_health 900) >&2; then
+        as_record PASS "${label}: the backend is healthy after the upgrade"
+    else
+        as_record FAIL "${label}: the backend is healthy after the upgrade" "no /health within 900s"
+    fi
 }
 
-# uv_removed_services DIR -> containers of this project whose service the new chain no longer defines.
-uv_removed_services() {
-    local dir="$1" chain services svc chain_args=()
-    chain="$(cd "$dir" && ./opentranscribe.sh compose-files 2>/dev/null | tail -n 1)" || chain=""
+# uv_chain_services DIR -> the services of the install's own chain, sorted; prints the reason and
+#   returns 1 when the chain defines none.
+uv_chain_services() {
+    local dir="$1" chain services chain_args=()
+    chain="$(uv_chain "$dir")"
     read -r -a chain_args <<<"$chain"
     services="$(cd "$dir" && docker compose "${chain_args[@]}" config --services 2>/dev/null | sort)" || services=""
     if [[ -z "$services" ]]; then
         echo "(the chain defines no service: ${chain:-no chain printed})"
-        return 0
+        return 1
     fi
+    printf '%s\n' "$services"
+}
+
+# uv_removed_services DIR -> containers of this project whose service the new chain no longer defines.
+# `.Label`, not `index .Labels`: in `docker ps` .Labels is one comma-joined string, so the index form
+# failed on every container and the check passed on no input at all.
+uv_removed_services() {
+    local services svc
+    services="$(uv_chain_services "$1")" || {
+        printf '%s\n' "$services"
+        return 0
+    }
     while IFS= read -r svc; do
         if [[ -n "$svc" ]] && ! grep -qx "$svc" <<<"$services"; then
             printf '%s\n' "$svc"
         fi
     done < <(docker ps -a --filter "label=com.docker.compose.project=${UV_PROJECT}" \
-        --format '{{index .Labels "com.docker.compose.service"}}' | sort -u)
+        --format '{{.Label "com.docker.compose.service"}}' | sort -u)
+}
+
+# uv_overlay_uncovered DIR -> services of the chain that ran which the variant overlay leaves without
+# pull_policy never, the label and the namespace's name (an optional overlay can add a service).
+uv_overlay_uncovered() {
+    local services covered
+    services="$(uv_chain_services "$1")" || {
+        printf '%s\n' "$services"
+        return 0
+    }
+    covered="$(sed -n 's/^  \([^ :]*\):$/\1/p' "$1/.variant-overlay.yml" 2>/dev/null | sort)"
+    comm -23 <(printf '%s\n' "$services") <(printf '%s\n' "$covered")
 }
 
 # uv_chain DIR -> the compose chain the install's manager would use (one line).
@@ -295,6 +335,8 @@ uv_assert_upgraded() {
     as_assert_eq "${label}: backups/layout-* holds every file the target manifest dropped" "" \
         "$(uv_layout_unbacked "$source_dir" "$dir" "$manifest")"
     as_assert_eq "${label}: no container of a removed service" "" "$(uv_removed_services "$dir")"
+    as_assert_eq "${label}: the variant overlay covers every service of the chain" "" \
+        "$(uv_overlay_uncovered "$dir" | tr '\n' ' ')"
     if [[ -n "${OT_SCENARIO_NS:-}" ]]; then
         as_assert_eq "${label}: every container keeps the ${OT_SCENARIO_NS} name" "" \
             "$(uv_stock_named_containers | tr '\n' ' ')"
@@ -318,9 +360,13 @@ uv_run_legacy_failure() {
     as_assert "${label}: the ${FROM_VERSION} update-full fails" '(( rc != 0 ))'
     as_assert_eq "${label}: volumes survive the failed update-full" "" \
         "$(comm -23 <(printf '%s\n' "$vols") <(uv_volumes))"
-    # The failed run may have left the database stopped; the rows are read once it is back.
-    docker start "$(sc_container postgres)" >/dev/null 2>&1 || true
-    as_assert_eq "${label}: rows survive the failed update-full" "$media" "$(uv_media_rows)"
+    # The 0.6.x update-full removes every container before it fails, so the rows are read from the
+    # volume by a throwaway server of the image that last opened it (lib/offline-db-read.sh).
+    if odr_media_rows "$UV_PROJECT" "$UV_PG_IMAGE"; then
+        as_assert_eq "${label}: rows survive the failed update-full" "$media" "$(odr_rows | sort)"
+    else
+        as_record FAIL "${label}: rows survive the failed update-full" "$(odr_error)"
+    fi
     if grep -q migrate_install_layout "$dir/opentranscribe.sh"; then
         as_record PASS "${label}: the failed run left the 0.7.0 manager on disk"
         uv_trust_rehearsal_key "$dir" || as_record FAIL "${label}: the manager left on disk is the served one"
@@ -349,6 +395,7 @@ uv_run_variant() {
     dir="$UV_DIR"
     vols="$(uv_volumes)"
     media="$(uv_media_rows)"
+    UV_PG_IMAGE="$(docker inspect --format '{{.Image}}' "$(sc_container postgres)" 2>/dev/null)" || UV_PG_IMAGE=""
     pushd "$dir" >/dev/null || gr_die "cannot enter ${dir}"
     ./opentranscribe.sh backup || rc=$?
     as_assert_eq "${label}: backup with the ${FROM_VERSION} script exits 0" "0" "$rc"

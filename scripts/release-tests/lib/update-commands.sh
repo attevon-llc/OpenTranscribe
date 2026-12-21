@@ -113,10 +113,12 @@ rb_stack_snapshot() {
         --format '{{.ID}} {{.Names}} {{.Image}} {{.State}}' 2>/dev/null | sort
 }
 
-# The media_file rows the API serves from, as `id|filename|status`.
+# The media_file rows the API serves from, as `id|filename|status` (lib/offline-db-read.sh reads
+# the same rows with the stack gone).
+RB_MEDIA_ROWS_SQL="SELECT id, filename, status FROM media_file ORDER BY id;"
 rb_media_rows() {
     docker exec "$(sc_container postgres)" psql -tA -F'|' -U postgres opentranscribe \
-        -c "SELECT id, filename, status FROM media_file ORDER BY id;" 2>/dev/null || true
+        -c "$RB_MEDIA_ROWS_SQL" 2>/dev/null || true
 }
 
 # rb_api_state -> `version|files` as the running backend reports them (login included).

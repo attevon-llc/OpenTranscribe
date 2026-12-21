@@ -138,6 +138,10 @@ gates are in `scripts/release/release-criteria.yaml` and the knobs in each `NN-<
   `origin/release/...`, asking origin, not the local ref.
 - **`promote` refuses to move `:latest` backwards.** An older version is a pass, not a failure; see
   [Cutting a patch release](./release-run-details.md#cutting-a-patch-release).
+- **The footprints page is published after a round, never during it.** Inside a pipeline run the
+  rehearsal verdict keeps the measured rows in `.release/<version>/footprints.tsv` and prints the
+  command that lands them on the page; a write to the checkout would fail the round. Run it after the
+  round and commit the page (`docs-site/` changes do not stale the ledger for `tag`).
 
 ## Criteria live in one file
 

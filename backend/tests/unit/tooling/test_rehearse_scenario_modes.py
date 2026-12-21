@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import json
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
 
+from tests.unit.support._shell_extract import extract_function
 from tests.unit.tooling.test_release_cold_model_download import _WRITE_EVIDENCE
 from tests.unit.tooling.test_release_cold_model_download import _scratch
 
@@ -340,3 +342,56 @@ def test_verdict_only_ignores_an_rc_recorded_for_another_commit(tmp_path: Path) 
     state.write_text("0\tdeadbeef\t2026-01-01T00:00:00Z\n")
     _, outcomes, _ = _verdict(repo)
     assert outcomes["lite-mode"] == "not-measured", outcomes
+
+
+# ── Pre-flight R4 (2026-12-21): two upgrade legs list the sources on the same tick ──────────────
+# Both wrote one `upgrade-sources.tmp` in the shared state folder. A leg that truncated it while the
+# other was moving it into place handed that leg an empty list (rc 3). A slow `mv` in the first leg
+# and a slow source list in the second put the truncation inside that window every time.
+
+SCENARIOS_LIB = (
+    Path(__file__).resolve().parents[4] / "scripts" / "release" / "rehearse-scenarios.sh"
+)
+_SOURCES_STUB = """#!/bin/bash
+sleep "${STUB_DELAY:-0}"
+printf 'v0.6.1\\nv0.6.0\\n'
+"""
+_SLOW_MV = """#!/bin/bash
+sleep "${MV_DELAY:-0}"
+exec /usr/bin/mv "$@"
+"""
+
+
+def test_two_legs_listing_the_upgrade_sources_at_once_both_get_the_list(tmp_path: Path) -> None:
+    lister = tmp_path / "scripts" / "release-tests" / "test-upgrade.sh"
+    lister.parent.mkdir(parents=True)
+    lister.write_text(_SOURCES_STUB)
+    lister.chmod(0o755)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "mv").write_text(_SLOW_MV)
+    (bin_dir / "mv").chmod(0o755)
+    body = extract_function(SCENARIOS_LIB, "rh_upgrade_sources_raw")
+    script = f'RH_STATE_DIR="{tmp_path / "state"}"\n{body}\nrh_upgrade_sources_raw\n'
+
+    def leg(stub_delay: str, mv_delay: str) -> subprocess.Popen[str]:
+        env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "STUB_DELAY": stub_delay, "MV_DELAY": mv_delay}
+        return subprocess.Popen(
+            ["bash", "-c", script],
+            cwd=tmp_path,
+            env=env,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+
+    first = leg("0", "1")
+    # The second leg starts once the first has written its list and is inside its (slow) move.
+    state, deadline = tmp_path / "state", time.monotonic() + 30
+    while not (state.is_dir() and any(f.stat().st_size for f in state.iterdir())):
+        assert time.monotonic() < deadline and first.poll() is None, "the first leg never wrote"
+    second = leg("2", "0")
+    for proc in (first, second):
+        out, err = proc.communicate(timeout=60)
+        assert out.split() == ["v0.6.1", "v0.6.0"], (out, err)
+    assert sorted(p.name for p in (tmp_path / "state").iterdir()) == ["upgrade-sources"]

@@ -322,9 +322,10 @@ phase_03_pin_and_layer_overlays() {
     local shared_cache="$OT_SHARED_MODEL_CACHE"
     if [[ -d "$shared_cache" && -f "$shared_cache/.seeded-from-live" ]]; then
         # Repair the SHARED cache first — see the same call in test-fresh-install.sh.
-        mc_topup_from_live "$(mc_live_cache_dir)" "$shared_cache" engine
+        # Under the cache's lock: an upgrade leg may be seeding or topping it up (lib/model-cache.sh).
+        mc_with_cache_lock "$shared_cache" mc_topup_from_live "$(mc_live_cache_dir)" "$shared_cache" engine
         gr_log "seeding engine model cache from shared cache …"
-        mc_seed_cache "$shared_cache" "$model_cache_dir" engine
+        mc_with_cache_lock --shared "$shared_cache" mc_seed_cache "$shared_cache" "$model_cache_dir" engine
         gr_ok "model cache seeded from $shared_cache"
     else
         gr_warn "shared model cache not found at $shared_cache — the engine will not be ready until its models are provisioned"

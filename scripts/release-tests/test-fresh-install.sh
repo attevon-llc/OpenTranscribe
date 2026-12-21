@@ -394,12 +394,13 @@ phase_03_pin_local_image() {
         # Repair the SHARED cache first (it once lacked a subdirectory this scenario asked for
         # and reported "model cache seeded"). Deliberately inside this branch, not above it: hub
         # mode leaves the cache empty ON PURPOSE, to rehearse the fresh-user download path.
-        mc_topup_from_live "$(mc_live_cache_dir)" "$shared_cache" \
+        # Under the cache's lock: an upgrade leg may be seeding or topping it up (lib/model-cache.sh).
+        mc_with_cache_lock "$shared_cache" mc_topup_from_live "$(mc_live_cache_dir)" "$shared_cache" \
             huggingface nltk_data engine
         gr_log "seeding model cache from shared cache …"
         # Hardlinks for the big trees and the engine's pinned weights; the engine's writable
         # files are real copies. See lib/model-cache.sh.
-        mc_seed_cache "$shared_cache" "$model_cache_dir" \
+        mc_with_cache_lock --shared "$shared_cache" mc_seed_cache "$shared_cache" "$model_cache_dir" \
             huggingface nltk_data engine
         echo "shared-warm:$shared_cache" >"$TEST_ROOT/model-cache-source.txt"
         gr_ok "model cache seeded from $shared_cache"

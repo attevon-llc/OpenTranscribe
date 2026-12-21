@@ -446,7 +446,9 @@ def index_file_summary(file_id: int) -> dict[str, Any]:
         meta = FileIndexMetadata.from_media_file(db, media_file)
 
     indexing_service = TranscriptIndexingService()
-    use_neural, provenance = indexing_service.embedding_mode(meta.organization_id)
+    use_neural, provenance = indexing_service.embedding_mode(
+        meta.organization_id, wait_for_engine=False
+    )
     leaves = indexing_service._index_summary_plane(
         file_id=file_id,
         file_uuid=str(file_uuid),

@@ -1659,6 +1659,8 @@ backend/tests/unit/search/test_chunk_plane_write_lock.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_chunk_rebuild_task_bodies.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_chunk_rebuild_task_branches.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_language_filter.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/search/test_late_engine_parity.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/search/test_maintenance_legacy_chunk_plane.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_reindex_lock_lease.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_reindex_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_search_maintenance_task_body.py	keep	keep	-	-	-	keep	-
@@ -4010,6 +4012,7 @@ backend/tests/unit/tooling/test_docs_heading_id_syntax.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_docs_screenshot_setup_scripts.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_docs_screenshots.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_docs_screenshots_manifest.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_docs_screenshots_wrapper.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_doctor.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_e2e_chat_lanes.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_e2e_navigation_retry.py	keep	keep	-	-	-	keep	-
@@ -4127,6 +4130,7 @@ backend/tests/unit/tooling/test_rehearse_stage_preflight.py	keep	keep	-	-	-	keep
 backend/tests/unit/tooling/test_rehearse_stock_install_criterion.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_from_tree_version_probe.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_raw_mirror.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_release_rehearse_verdict_ledger.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_test_shard_guards.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_test_shard_runners.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_test_shards.py	keep	keep	-	-	-	keep	-

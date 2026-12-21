@@ -13,6 +13,7 @@ from app.services.chat import reranker_probe
 from app.services.chat import usage as chat_usage
 from app.services.redaction import detector_probe
 from app.services.search import neural_bootstrap
+from app.services.search.neural_bootstrap import BootstrapResult
 from app.startup import warmups
 from app.utils import boot_once
 from app.utils import task_lock
@@ -26,7 +27,7 @@ def neural(monkeypatch):
         elected=True,
         acquired=True,
         runs=0,
-        result=SimpleNamespace(state="ok", model_id="m1", stage="", detail=""),
+        result=BootstrapResult(state="ok", stage=None, detail=None, model_id="m1"),
         elections=[],
     )
     monkeypatch.setattr(warmups.settings, "OPENSEARCH_NEURAL_SEARCH_ENABLED", True, raising=False)
@@ -88,7 +89,7 @@ def test_a_beat_run_holding_the_lock_makes_startup_skip(neural, caplog):
 
 
 def test_a_degraded_bootstrap_warns_and_names_the_stage(neural, caplog):
-    neural.result = SimpleNamespace(state="degraded", model_id=None, stage="deploy", detail="slow")
+    neural.result = BootstrapResult(state="degraded", stage="deploy", detail="slow", model_id=None)
 
     with caplog.at_level(logging.WARNING):
         _run()

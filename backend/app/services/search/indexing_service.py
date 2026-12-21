@@ -25,6 +25,7 @@ from .indexing.chunk_plane import serialised_per_file
 from .indexing.digest_plane import DigestPlaneMixin
 from .indexing.summary_plane import SummaryPlaneMixin
 from .indexing.vectors import app_index_embedding
+from .neural_bootstrap_gate import settle_app_provider_for_write
 from .pipelines import ensure_search_pipeline_exists
 from .pipelines import is_neural_pipeline_available
 
@@ -76,21 +77,41 @@ class TranscriptIndexingService(ChunkPlaneMixin, DigestPlaneMixin, SummaryPlaneM
         """Write to ``target_index`` (a rebuild target), or to the live index when None."""
         self.target_index = target_index
 
-    def embedding_mode(self, organization_id: int | None) -> tuple[bool, str | None]:
+    def embedding_mode(
+        self, organization_id: int | None, *, wait_for_engine: bool = True
+    ) -> tuple[bool, str | None]:
         """``(vectors wanted, the model that makes them)`` for one tenant's writes.
 
         The one answer the chunk path and the digest and summary re-index tasks share, so a
         tenant on a named space never gets the ML Commons pipeline's label or availability.
         With the ingest pipeline the label is resolved by the pipeline check (``"neural"`` =
         unknown, #437); an app provider stamps its own model; a rebuild target its own.
+
+        Before answering "no vectors", a pending parity verdict of the app provider is settled
+        (``neural_bootstrap_gate``): text-only chunks are never repaired by anything.
+
+        Args:
+            organization_id: The tenant (None = personal).
+            wait_for_engine: Raise ``EmbeddingProviderError`` (``parity_pending``) while the
+                engine has not answered the parity check, so the chunk task retries and is
+                re-driven. False only for a summary or digest refresh, which the file's next
+                transcript index rewrites.
+
+        Raises:
+            EmbeddingProviderError: See ``wait_for_engine``.
         """
         app_embedding = app_index_embedding(self.target_index, organization_id)
         if app_embedding is not None:
             return app_embedding
         if self.target_index is not None:
             return self.target_index.ingest_pipeline is not None, self.target_index.provenance
-        use_neural = is_neural_pipeline_available()
-        return use_neural, active_embedding_model() if use_neural else None
+        if is_neural_pipeline_available():
+            return True, active_embedding_model()
+        if settle_app_provider_for_write(wait_for_engine=wait_for_engine):
+            settled = app_index_embedding(None, organization_id)
+            if settled is not None:
+                return settled
+        return False, None
 
     @serialised_per_file
     def index_transcript_chunks(

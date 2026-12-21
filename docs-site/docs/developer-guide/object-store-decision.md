@@ -5,11 +5,7 @@ description: Architecture decision record for replacing MinIO with Silo as OpenT
 
 Status: accepted, 2026-10-31. Revisit: 2027-04-30 (six months).
 
-Evidence lives in two research reports in the repository:
-[`docs/design/s3_object_store_alternatives_v060.md`](https://github.com/attevon-llc/OpenTranscribe/blob/master/docs/design/s3_object_store_alternatives_v060.md)
-(registry probes, feature inventory, options) and
-[`docs/design/s3_object_store_adoption_survey.md`](https://github.com/attevon-llc/OpenTranscribe/blob/master/docs/design/s3_object_store_adoption_survey.md)
-(what other projects did). For operators, see [Object storage](../operations/object-storage.md).
+For operators, see [Object storage](../operations/object-storage.md).
 
 ## Context
 
@@ -29,28 +25,12 @@ multipart, prefix lifecycle, tagging) is portable. Three things are tied to the 
 restricted presign identity created through MinIO's admin API, KMS-encrypted data at rest, and
 small operational dependencies (`/minio/health/live`, `mc` in the container).
 
-## Options considered
+## Why Silo
 
-| Option | Summary | Verdict |
-|---|---|---|
-| **Silo** (PGSTY fork of MinIO) | Anonymous multi-arch pull, same env, routes, admin API and on-disk format. Release notes describe fixes for the advisories. | **Chosen** |
-| Mirror the old MinIO image | Minutes of work, no data risk. | Rejected: ships the unpatched HIGH advisories. Emergency fallback only |
-| Build old MinIO from source | Fixes one advisory only. | Rejected: worse than Silo at higher maintenance |
-| Chainguard MinIO | Company-staffed security fork. Free tier has `latest` only, runs as UID 65532, no curl. | Fallback. Needs compose and data-ownership changes |
-| SeaweedFS | Apache-2.0, very active, widely adopted. No MinIO admin API, no in-place read of MinIO data. | Long-term candidate, not for 0.6.0 |
-| RustFS | Apache-2.0, easy to run. MinIO-format compatibility is preview and cannot read encrypted objects. Many 2026 advisories. CLA allows relicensing. | Not chosen |
-| Garage | No object tagging, bucket policy or object lock. | Rejected: would disable takedown revocation and legal holds |
-| Ceph RGW | Full S3 feature set. Cluster-shaped footprint. | Rejected: wrong size for a single-box app |
-| versitygw | POSIX gateway with its own IAM. Lifecycle and tag-policy support unverified. | Not chosen |
-| AIStor Free | Proprietary licence-key gated edition. | Rejected: not redistributable inside an AGPL product |
-
-Zenko CloudServer (no arm64), LocalStack (a test emulator), Apache Ozone (multi-service JVM) and
-the Bitnami image (gone) were also disqualified. Full table with image refs and probe results:
-the alternatives report, section 2.
-
-Projects that must keep their data in place mostly chose a patched MinIO fork. Every project that
-left the MinIO on-disk format copied its data side by side into a new volume; none did it in place.
-The per-project evidence is in the adoption survey linked above.
+Silo is a maintained fork of MinIO with an anonymous multi-arch pull, the same environment
+variables, routes, admin API and on-disk format, and release notes that describe fixes for the
+advisories above. Mirroring the old MinIO image would re-ship those unpatched HIGH advisories, so it
+stays an emergency fallback only.
 
 ## Decision
 
@@ -62,8 +42,6 @@ Follow-up work, not yet done:
 
 1. Mirror the pinned Silo digest into our own Docker Hub namespace under a non-"minio" name.
 2. Make the backend S3-generic by putting the presign identity behind an interface.
-3. Evaluate SeaweedFS as a non-MinIO default. Any move is an API-copy migration into a new volume,
-   never in place.
 
 ## Consequences
 
@@ -82,18 +60,8 @@ Follow-up work, not yet done:
   person, who says so plainly. The project commits to releases every one to two months and to
   public notice plus archiving if maintenance stops for six months. Mitigation: mirror the image
   into our namespace and keep a copy of the source for the pinned tag.
-- **Why not mirror the old image.** It is the fastest fix and carries no data risk, but it
-  re-ships published HIGH advisories that have no community fix. It stays an emergency fallback
-  only.
-- **Fallback if Silo stalls.** Chainguard maintains a company-staffed public fork
-  (`chainguard-forks/minio`) of the same on-disk format with the same advisory fixes. Its tags are
-  public AGPL source, so we could build it ourselves.
 - **In-place compatibility.** The claim comes from PGSTY's documentation; upgrade notes ask for a
   backup first for that reason.
-
-If SeaweedFS is evaluated as the long-term default, the adoption survey lists the caveats to plan for
-(anonymous default, telemetry default, `/tmp` data directory, space reclamation, no in-place
-migration from MinIO).
 
 ## Revisit
 

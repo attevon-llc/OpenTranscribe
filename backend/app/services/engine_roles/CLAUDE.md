@@ -36,7 +36,7 @@ without it, `state` + `features`. Admin view: `status.role_status_report`, serve
 
 | Work | Role | Retry bound today | Terminal state | Re-driven |
 |---|---|---|---|---|
-| `index_transcript_search` | `text.embed` | this policy (OpenSearch failures keep their own 6 h horizon) | `waiting` | yes; the search sweep pauses while the embedder is not ready |
+| `index_transcript_search` | `text.embed` (also while the engine has not answered the search parity check: `parity_pending`, `search/neural_bootstrap_gate.py`) | this policy (OpenSearch failures keep their own 6 h horizon) | `waiting` | yes; the search sweep pauses while the embedder is not ready |
 | `extract_speaker_embeddings` (voiceprint stage) | `embed.windows` | this policy | `waiting`, the run is closed completed | yes, `closes_pipeline=False` |
 | `transcription.engine_job`, diarization post stage | `jobs.asr`, `jobs.diarize` | `engine_client.errors.Outcome` table: busy retries (cap 120), infra requeue budget, then the one retry policy | file `error` (`retries_exhausted`) | no: manual retry (follow-up) |
 | `redaction.detect` | `text.pii`, `text.classify` | gRPC `retryPolicy` on the Text service, then this policy (the scan stays `pending`, `RedactionEngineWaitingError`) | not served: detector "unavailable" (coverage gap, masking fails closed); a transient engine error: `waiting`; any other failure: detector FAILED, `redaction_status=failed` | yes (`redaction_detection`) |

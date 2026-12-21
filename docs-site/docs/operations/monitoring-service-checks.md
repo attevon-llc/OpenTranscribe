@@ -12,7 +12,7 @@ Every service in OpenTranscribe has a Docker health check. These are defined in 
 | Service | Container | Health Check | Interval | What It Verifies |
 |---------|-----------|-------------|----------|------------------|
 | PostgreSQL | `opentranscribe-postgres` | `pg_isready -U postgres` | 5s | Database accepts connections |
-| MinIO | `opentranscribe-minio` | `curl -f http://localhost:9000/minio/health/live` | 5s | Object storage API is responsive |
+| Object store (Silo) | `opentranscribe-minio` | `curl -f http://localhost:9000/minio/health/live` | 5s | Object storage API is responsive |
 | Redis | `opentranscribe-redis` | `redis-cli ping` (with auth if configured) | 5s | Cache/broker responds to PING |
 | OpenSearch | `opentranscribe-opensearch` | `curl -sS http://localhost:9200` | 5s | Search cluster is reachable |
 | Backend | `opentranscribe-backend` | `python3 -I /app/scripts/http_probe.py --connect-timeout 2 --max-time 4 http://localhost:8080/health/ready` (`curl -sf` on an image without the probe) | 10s | The API is serving, PostgreSQL and Redis answer, and the database schema is at head |
@@ -165,4 +165,4 @@ curl -s http://localhost:5180/_plugins/_ml/models/_search -H 'Content-Type: appl
 | Redis memory | `redis-cli info memory` | >80% of maxmemory | Increase limit or tune eviction |
 | Container restarts | `docker inspect` | >3 in 1 hour | Check OOM kills, review logs |
 | Celery task failures | Flower tasks tab | >5% failure rate | Review failed task args and exceptions |
-| MinIO disk usage | MinIO Console | Under 10% free | Archive old media, expand storage |
+| Object store disk usage | Object store console | Under 10% free | Archive old media, expand storage |

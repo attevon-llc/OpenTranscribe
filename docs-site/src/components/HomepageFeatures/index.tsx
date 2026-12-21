@@ -15,8 +15,8 @@ const FeatureList: FeatureItem[] = [
     emoji: '🎧',
     description: (
       <>
-        Powered by WhisperX with word-level timestamps and 70x realtime speed on GPU. Supports 50+
-        languages with automatic English translation.
+        Whisper and NVIDIA Parakeet in the Rust engine, with word-level timestamps and tens of times
+        realtime speed on GPU. Whisper covers 100+ languages, with English translation.
       </>
     ),
   },
@@ -25,8 +25,8 @@ const FeatureList: FeatureItem[] = [
     emoji: '👥',
     description: (
       <>
-        Automatic speaker diarization with PyAnnote.audio. Cross-video speaker recognition with
-        voice fingerprinting and AI-powered identification.
+        Automatic speaker detection in the Rust engine. Cross-video speaker recognition with voice
+        fingerprinting and AI-powered identification.
       </>
     ),
   },
@@ -44,10 +44,7 @@ const FeatureList: FeatureItem[] = [
     title: 'Hybrid Search',
     emoji: '🔍',
     description: (
-      <>
-        Lightning-fast full-text and semantic search with OpenSearch 3.3.1. 9.5x faster vector
-        search and 25% faster queries.
-      </>
+      <>Fast full-text and semantic search with OpenSearch, merged into one ranked result list.</>
     ),
   },
   {

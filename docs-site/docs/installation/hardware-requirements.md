@@ -1,6 +1,6 @@
 # Hardware Requirements
 
-OpenTranscribe is designed to run on a wide range of hardware configurations, from minimal setups to high-performance systems. This guide outlines the requirements and recommendations for different use cases.
+OpenTranscribe is designed to run on a wide range of hardware configurations, from minimal setups to high-performance systems. This guide outlines the requirements and recommendations for different use cases. The installer also sizes the stack to the host with a deployment footprint (`tiny`, `small` or `standard`); see [Deployment footprints](../operations/footprints.md) for who each is for and the memory and GPU it expects.
 
 :::tip[Full image or lite image?]
 What you need depends on which variant you install. The **full** image transcribes and detects speakers on this server with the engine (a GPU makes it fast; it also runs on CPU). The **lite** image never transcribes or detects speakers locally: both are done by cloud providers you configure, so it needs no GPU but does need a cloud provider account and an internet connection. See [Deployment Variants](./deployment-variants.md) to choose.

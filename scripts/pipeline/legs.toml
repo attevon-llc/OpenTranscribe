@@ -18,6 +18,7 @@
 #                (4, 2 or 1 slots, as many as the pool holds, own ones first, then the lazy slots that
 #                run the lazy engine profile; ports:<x>-1 then holds <x>-1..<x>-N) |
 #                gpu:card+1 (every slot of one card, then one slot of another: a vLLM beside an engine) |
+#                gpu:card (every slot of one card, the smallest free one, and no other: the Helm GPU install) |
 #                stock | docker-build | browser | release-gate | ports:<block>; all but the gpu
 #                forms are held by one leg at a time
 #   contract     standard (0 pass, 3 blocked, 4 abort, 5 not measured, 70 harness failed) or
@@ -291,6 +292,9 @@ description = "release test on the built legs: integration gate, e2e, frontend, 
 command = 'scripts/release/release.sh test {version}'
 modes = ["prep", "round"]
 deps = ["build", "pre"]
+# After 1.2: a leg above 8 cores waits while a browser leg runs and is BLOCKED after 30 min, so
+# `test` (2 h, browser) starting first would block the 16-core 1.2. Measured +201 s on plan round.
+after = ["1.2"]
 # No `after = ["1.1b"]`: 60-test.sh waits for leg 1.1b's status row at the frontend step, and runs
 # that check itself when the row is not a PASS for this commit (never skipped).
 cpu = 4

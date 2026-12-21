@@ -27,7 +27,7 @@ bootstrap.memory_lock=true
 
 `Xms == Xmx` means the full 4 GB is claimed **at startup**, and `memory_lock` **pins it in
 RAM** where it cannot be swapped or reclaimed. On a 16 GB laptop that is 4 GB gone before
-Postgres, MinIO, Redis, the backend and the ASR models get anything.
+Postgres, the object store, Redis, the backend and the ASR models get anything.
 
 ### Verified smaller profiles
 

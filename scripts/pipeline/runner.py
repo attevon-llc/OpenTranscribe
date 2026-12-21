@@ -91,7 +91,8 @@ def leg_env(
         OT_PIPELINE_GPU_CARDS=' '.join(dict.fromkeys(cards)),
         CUDA_DEVICE_ORDER='PCI_BUS_ID',
     )
-    if len(cards) == 1:
+    # One card: a one-slot grant, or every slot of one card (``gpu:card``) for an unsharded leg.
+    if len(cards) == 1 or (not shards and len(set(cards)) == 1):
         env.update(TEST_GPU_DEVICE_ID=cards[0], GPU_DEVICE_ID=cards[0])
         if cards[0] in uuids:
             env['OT_HELM_GPU_UUID'] = uuids[cards[0]]

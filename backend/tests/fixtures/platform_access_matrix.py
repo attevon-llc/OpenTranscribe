@@ -737,11 +737,15 @@ ALLOWS_KINDS: dict[str, str] = {
     "api/endpoints/files/media_delivery.py::get_thumbnail": "thumbnail",
     "services/speakers/speaker_provenance_view.py::_can_see_actor": "media_file",
     "services/takedown/takedown_predicates.py::quarantine_exempt": "media_file",
-    "services/jobs/stuck_file_listing.py::_record_platform_reads": "media_file",
+    "services/jobs/stuck_file_listing.py::_confirm_reads": "media_file",
 }
 
 #: Attribute reads that widen a request's reach, and the call names that create one.
-WIDENERS = {"sees_all_in_scope": "scope-widener", "admin_reveal_allowed": "reveal-widener"}
+WIDENERS = {
+    "sees_all_in_scope": "scope-widener",
+    "admin_reveal_allowed": "reveal-widener",
+    "reach_criterion": "scope-widener",
+}
 CALLS = {
     "allows": "allows",
     "build_bypass": "bypass-builder",

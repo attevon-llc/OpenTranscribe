@@ -80,7 +80,7 @@ def _list(
 
 
 def _page_plan(db, call) -> dict[str, Any]:
-    captured = [c for c in capture(db, call) if "FROM media_file" in c.statement]
+    captured = [c for c in capture(db, call) if "ORDER BY media_file.id" in c.statement]
     assert len(captured) == 1, [c.statement[:100] for c in captured]
     plan: dict[str, Any] = app_explain(db, captured[0], analyze=True)
     return plan

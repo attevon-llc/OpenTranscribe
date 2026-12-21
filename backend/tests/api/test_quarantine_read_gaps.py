@@ -143,7 +143,6 @@ def test_collections_on_files_answers_for_an_available_file(
 
 
 # --- GET /files/management/stuck --------------------------------------------------------------
-# ------------------------------------
 
 
 def _stuck_uuids(client, headers) -> set[str]:

@@ -112,6 +112,20 @@ def test_each_index_is_scope_then_sort_then_id_and_the_model_declares_it(spec):
     assert spec.name in {i.name for i in cast(Table, model.__table__).indexes}
 
 
+@pytest.mark.parametrize(
+    "spec",
+    [spec for spec in {**SPECS} if spec.where],
+    ids=lambda s: s.name,
+)
+def test_the_model_declares_the_same_partial_predicate_as_the_spec(spec):
+    """The runner builds the spec's DDL; the model declaration must carry the same predicate text,
+    or a database built from one and a schema compared against the other drift apart."""
+    model, _sql = SPECS[spec]
+    index = next(i for i in cast(Table, model.__table__).indexes if i.name == spec.name)
+    declared = index.dialect_options["postgresql"]["where"]
+    assert str(declared) == spec.where
+
+
 def test_the_speaker_index_holds_exactly_the_expression_the_list_sorts_on():
     from sqlalchemy.dialects import postgresql
 

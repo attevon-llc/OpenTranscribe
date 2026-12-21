@@ -13,7 +13,6 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm import load_only
 
 from app.core.enums import FileStatus
-from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.models.media import MediaFile
 from app.services.access.platform_bypass import PlatformBypass
@@ -23,7 +22,7 @@ from app.utils.db_helpers import owned_in_tenant
 
 
 def readable_by(
-    bypass: PlatformBypass, user_id: int, organization_id: OrgScope = UNSCOPED
+    bypass: PlatformBypass, user_id: int, organization_id: OrgScope
 ) -> ColumnElement[bool]:
     """The files a caller may read, as a WHERE term (the per-file rule of the read surfaces).
 

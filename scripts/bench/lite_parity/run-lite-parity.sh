@@ -95,6 +95,8 @@ bank=("$py" "$LEG_REPO/scripts/bench/speaker_bank/bank.py")
 space=("$py" "$LEG_REPO/scripts/bench/speaker_bank/space.py")
 gate=("$py" "$LEG_REPO/scripts/bench/parity_gate.py" --thresholds "$LEG_REPO/docs/results/benchmark-corpus/parity_thresholds.json" --family voiceprint)
 tsv="$out/recordings.tsv"
+# One feature set for every leg, so leg A's build serves A2, B and C (run-bank.sh runs CUDA unless it is `cpu`).
+features="cuda-rtx30,cpu"
 IFS=, read -r -a recipe_list <<<"$recipes"
 slug() { printf '%s' "$1" | sed 's/:/_/g; s/@/_at_/g; s#/#_#g'; }
 
@@ -110,7 +112,7 @@ embed_leg() {
     local mode="$1" math="$2" seg="$3" items="$4" devices="$5"
     leg_step "$step_timeout" env -C "$LEG_REPO/engine" CUDA_DEVICE_ORDER=PCI_BUS_ID \
         CUDA_VISIBLE_DEVICES="$devices" RAYON_NUM_THREADS="$cpu_threads" nice -n 19 cargo --locked xtask patched \
-        run --release -p ot-engine-diar --features cuda-rtx30,cpu --example diar_bank -- embed \
+        run --release -p ot-engine-diar --features "$features" --example diar_bank -- embed \
         --models-dir "$models_dir" --recordings "$tsv" --bank-root "$OT_SPEAKER_BANK_ROOT" \
         --items-dir "$items" --segmentation "$seg" --mode "$mode" --math "$math" \
         --code-commit "$(git -C "$LEG_REPO" rev-parse HEAD)"
@@ -121,7 +123,7 @@ mkdir -p "$out"
 
 if has_leg a; then
     leg_step "$step_timeout" "$LEG_REPO/scripts/bench/speaker_bank/run-bank.sh" --gpu "$gpu" \
-        --set "$set_name" --producers rust-speakrs --models-dir "$models_dir" --rust-features cuda-rtx30 \
+        --set "$set_name" --producers rust-speakrs --models-dir "$models_dir" --rust-features "$features" \
         --step-timeout-min "$step_timeout"
 fi
 a_key="${a_key:-$(find_key --producer rust-speakrs --kind chunk --execution cuda)}"

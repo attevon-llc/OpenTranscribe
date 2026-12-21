@@ -56,6 +56,7 @@ from app.services.files.file_status import update_media_file_status
 from app.services.jobs.task_status import settle_task_row
 from app.services.jobs.task_status import update_task_status
 from app.services.system import system_settings_service
+from app.services.takedown.takedown_processing_hold import is_under_takedown
 from app.services.transcription.error_categorization_service import ErrorCategorizationService
 from app.services.transcription.error_categorization_service import FailureClassification
 from app.services.transcription.transcription_task_queries import find_task
@@ -205,7 +206,7 @@ def _retry_file(
 
     A file under takedown is parked instead (:func:`_park_quarantined`): no replacement run.
     """
-    if media_file.is_quarantined:
+    if is_under_takedown(media_file):
         return _park_quarantined(db, media_file, task_id)
     file_id = int(media_file.id)
     file_uuid = str(media_file.uuid)
@@ -382,7 +383,7 @@ def recover_overrun_run(db: Session, task: Task) -> RunOutcome | None:
     media_file = get_file_by_id(db, task.media_file_id) if task.media_file_id is not None else None
     if media_file is None:
         return None
-    if media_file.is_quarantined:
+    if is_under_takedown(media_file):
         return _park_quarantined(db, media_file, str(task.id))
     return _finish(
         db,
@@ -445,7 +446,7 @@ def run_status(run_id: str) -> str:
                 and has_newer_transcription(db, task.media_file_id, run_id, task.created_at)
             ):
                 return "finished"
-            if media_file is not None and media_file.is_quarantined:
+            if is_under_takedown(media_file):
                 return "parked"
             return "current"
     except SQLAlchemyError as e:  # see docstring
@@ -475,7 +476,7 @@ def park_quarantined_run(task_id: str) -> RunOutcome | None:
         if task is None or task.media_file_id is None:
             return None
         media_file = get_file_by_id(db, task.media_file_id)
-        if media_file is None or not media_file.is_quarantined:
+        if not is_under_takedown(media_file):
             return None
         return _park_quarantined(db, media_file, task_id)
 
@@ -571,7 +572,7 @@ def recover_lost_run(db: Session, task: Task) -> RunOutcome | None:
     # Its message may still sit in the broker's unacked set, where it would inflate the
     # reserved metric and be redelivered when the visibility timeout ends.
     discard_run_deliveries(str(task.id))
-    if media_file.is_quarantined:
+    if is_under_takedown(media_file):
         return _park_quarantined(db, media_file, str(task.id))
     allowed, count = allow_infra_requeue(str(media_file.uuid))
     if not allowed:

@@ -24,6 +24,7 @@ from app.db.session_utils import end_read_transaction
 from app.models.media import MediaFile
 from app.services.jobs.task_row_queries import active_task_count
 from app.services.live import assembly_queries
+from app.services.takedown.takedown_processing_hold import is_under_takedown
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +40,7 @@ def restart_if_left_pending(db: Session, file: MediaFile) -> bool:
     Returns:
         True when an assembly was queued or a retry dispatched.
     """
-    if file.is_quarantined:
+    if is_under_takedown(file):
         return False
     pending = assembly_queries.pending_assemblies(db, [file.uuid])
     if pending:

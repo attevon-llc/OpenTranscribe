@@ -1659,6 +1659,8 @@ backend/tests/unit/search/test_chunk_plane_write_lock.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_chunk_rebuild_task_bodies.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_chunk_rebuild_task_branches.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_language_filter.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/search/test_late_engine_parity.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/search/test_maintenance_legacy_chunk_plane.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_reindex_lock_lease.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_reindex_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/search/test_search_maintenance_task_body.py	keep	keep	-	-	-	keep	-

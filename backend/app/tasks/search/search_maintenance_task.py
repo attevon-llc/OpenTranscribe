@@ -12,6 +12,7 @@ from kombu.exceptions import OperationalError as BrokerUnavailableError
 from opensearchpy.exceptions import OpenSearchException
 
 from app.core.celery import celery_app
+from app.core.constants.search import NEURAL_BOOTSTRAP_LOCK_KEY
 from app.core.constants.search import NEURAL_BOOTSTRAP_LOCK_TIMEOUT_SECONDS
 from app.core.queues import CPUPriority
 from app.core.queues import NLPPriority
@@ -32,8 +33,24 @@ logger = logging.getLogger(__name__)
 FACTS_BACKFILL_BATCH_SIZE = 200
 
 
-def _get_indexed_uuids() -> set[str] | None:
+#: Files per page of the "which files have chunks" survey (one composite-aggregation page).
+INDEXED_UUIDS_PAGE_SIZE = 10_000
+
+
+def _get_indexed_uuids(page_size: int = INDEXED_UUIDS_PAGE_SIZE) -> set[str] | None:
     """Query OpenSearch to get all file UUIDs currently in the chunks index.
+
+    Reads through the all alias, which a 0.6.x chunk index is not in until something adds it:
+    probing the alias without adding it first read an upgraded library as "nothing indexed" and
+    queued a reindex of every file at the first start (pre-release review F6). The alias add is
+    the cheap, idempotent one ``ensure_chunks_index_exists`` does; no index is created here.
+
+    Pages with a composite aggregation, the documented way to read every bucket
+    (https://docs.opensearch.org/latest/aggregations/bucket/composite/): a ``terms`` aggregation
+    stops at its ``size``, and every file past it read as unindexed on every pass.
+
+    Args:
+        page_size: Files per page.
 
     Returns:
         Set of file UUID strings already indexed, or None if OpenSearch
@@ -41,39 +58,46 @@ def _get_indexed_uuids() -> set[str] | None:
         treating a query failure as "nothing is indexed").
     """
     from app.services.opensearch_service import opensearch_client
+    from app.services.search.index_admin import ensure_all_alias
 
     if not opensearch_client:
         return None
 
     index_name = all_alias()
     try:
-        if not opensearch_client.indices.exists(index=index_name):
+        if not ensure_all_alias(opensearch_client):
             return set()
 
         with contextlib.suppress(Exception):
             opensearch_client.indices.refresh(index=index_name)
 
-        response = opensearch_client.search(
-            index=index_name,
-            body={
-                "size": 0,
-                # Addendum G4: "is this file indexed?" must mean "does it have
-                # CHUNKS?". Counting any document per file_uuid makes a
-                # digest-only file — what a partially failed rebuild leaves —
-                # look indexed, so auto-repair never fires for it.
-                "query": {"bool": {"filter": [chunk_plane_clause()]}},
-                "aggs": {
-                    "file_uuids": {
-                        "terms": {
-                            "field": "file_uuid",
-                            "size": 50000,
-                        }
-                    }
+        found: set[str] = set()
+        after: dict[str, Any] | None = None
+        while True:
+            composite: dict[str, Any] = {
+                "size": page_size,
+                "sources": [{"file_uuid": {"terms": {"field": "file_uuid"}}}],
+            }
+            if after is not None:
+                composite["after"] = after
+            response = opensearch_client.search(
+                index=index_name,
+                body={
+                    "size": 0,
+                    # Addendum G4: "is this file indexed?" must mean "does it have
+                    # CHUNKS?". Counting any document per file_uuid makes a
+                    # digest-only file — what a partially failed rebuild leaves —
+                    # look indexed, so auto-repair never fires for it.
+                    "query": {"bool": {"filter": [chunk_plane_clause()]}},
+                    "aggs": {"file_uuids": {"composite": composite}},
                 },
-            },
-        )
-        buckets = response.get("aggregations", {}).get("file_uuids", {}).get("buckets", [])
-        return {b["key"] for b in buckets}
+            )
+            agg = response.get("aggregations", {}).get("file_uuids", {})
+            buckets = agg.get("buckets", [])
+            found.update(b["key"]["file_uuid"] for b in buckets)
+            after = agg.get("after_key")
+            if not buckets or after is None:
+                return found
     except OpenSearchException as e:
         logger.warning(f"Could not check indexed files: {e}", exc_info=True)
         return None
@@ -223,13 +247,10 @@ def search_index_selfheal_task() -> list[str]:
     return check_and_repair_indices() + check_and_repair_chunks_index()
 
 
-#: Lock key for the neural-search bootstrap self-heal (issue #625). The recovery arm can
-#: block up to ~420s inside ``_deploy_registered``, so the lock timeout must exceed that
-#: worst case by a wide margin — see NEURAL_BOOTSTRAP_LOCK_TIMEOUT_SECONDS's docstring in
-#: constants.py.
-NEURAL_BOOTSTRAP_LOCK_KEY = "neural_search_bootstrap"
-
-
+# The neural-search bootstrap self-heal (issue #625) takes NEURAL_BOOTSTRAP_LOCK_KEY. The
+# recovery arm can block up to ~420s inside ``_deploy_registered``, so the lock timeout must
+# exceed that worst case by a wide margin: see NEURAL_BOOTSTRAP_LOCK_TIMEOUT_SECONDS in
+# constants.py.
 @celery_app.task(name="neural_search_bootstrap", base=OneShotTask, priority=UtilityPriority.ROUTINE)
 @with_task_lock(NEURAL_BOOTSTRAP_LOCK_KEY, timeout=NEURAL_BOOTSTRAP_LOCK_TIMEOUT_SECONDS)
 def neural_search_bootstrap_task() -> dict[str, Any]:

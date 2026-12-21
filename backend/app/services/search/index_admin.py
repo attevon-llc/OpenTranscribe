@@ -58,8 +58,7 @@ def ensure_chunks_index_exists() -> bool:
         ensure_derived_fields_pipeline()
         current = topology.describe(client)
         if current.exists:
-            # Planes made before #978 are not in the all alias yet (idempotent add).
-            apply_alias_actions(client, topology.all_alias_actions(current.rewrite_indices))
+            _join_all_alias(client, current)
             # Every vector space's live index is brought up to date, not only the original
             # family's: an additive mapping step (SQ-M) must reach a named space too.
             for index in indices_to_maintain(client, current.rewrite_indices):
@@ -89,6 +88,35 @@ def ensure_chunks_index_exists() -> bool:
     except OpenSearchException as e:
         logger.exception(f"Error creating chunks index: {e}")
         return False
+
+
+def _join_all_alias(client: Any, current: topology.ChunkTopology) -> None:
+    """Planes made before #978 are not in the all alias yet (idempotent add)."""
+    apply_alias_actions(client, topology.all_alias_actions(current.rewrite_indices))
+
+
+def ensure_all_alias(client: Any | None = None) -> bool:
+    """Put an existing chunk plane into :func:`~.chunk_index_topology.all_alias`, nothing else.
+
+    A 0.6.x index (the concrete ``transcript_chunks``) joins the alias as it is: one topology
+    read and one idempotent ``_aliases`` call, no index created and no document copied. For a
+    caller that only needs to READ through the all alias, such as the maintenance pass, which
+    must not create an index from a worker that lacks the synonym mount.
+
+    Args:
+        client: The OpenSearch client; the shared one when None.
+
+    Returns:
+        Whether a chunk plane exists (False: there is nothing to alias, and nothing is indexed).
+
+    Raises:
+        OpenSearchException: The cluster could not answer.
+    """
+    client = client or _client.opensearch_client
+    current = topology.describe(client)
+    if current.exists:
+        _join_all_alias(client, current)
+    return current.exists
 
 
 def current_target_spec() -> EmbeddingSpec:

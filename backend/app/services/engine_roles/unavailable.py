@@ -43,6 +43,9 @@ _EMBEDDING_REASONS: Final[dict[str, UnavailableReason]] = {
     "connection": UnavailableReason.UNREACHABLE,
     "timeout": UnavailableReason.TIMEOUT,
     "model_not_served": UnavailableReason.NOT_SERVED,
+    # ``parity_state.PARITY_PENDING_REASON``: the engine has not answered the startup parity
+    # check yet, so a chunk write waits for it instead of indexing without vectors.
+    "parity_pending": UnavailableReason.NOT_READY,
 }
 
 #: gRPC status name of an ``EngineError`` -> what it says about the role.

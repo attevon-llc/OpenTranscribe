@@ -3581,8 +3581,9 @@ export interface paths {
          * Set Active Local Model
          * @description Set the active local Whisper model (admin only).
          *
-         *     Stores the model name in SystemSettings. The engine loads the model for each job, so
-         *     the change applies from the next file and nothing is restarted. Lite has no local
+         *     Stores the model name in SystemSettings, the one source of truth: every job names it, and
+         *     each engine swaps the Whisper model it holds for it (one at a time, the previous one given
+         *     back once idle), so the change applies from the next file and nothing is restarted. Lite has no local
          *     Whisper: 409 ``local_asr_unavailable`` (#1228).
          */
         post: operations["set_active_local_model_api_asr_settings_local_model_set_post"];

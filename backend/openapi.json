@@ -45414,7 +45414,7 @@
     },
     "/api/asr-settings/local-model/set": {
       "post": {
-        "description": "Set the active local Whisper model (admin only).\n\nStores the model name in SystemSettings. The engine loads the model for each job, so\nthe change applies from the next file and nothing is restarted. Lite has no local\nWhisper: 409 ``local_asr_unavailable`` (#1228).",
+        "description": "Set the active local Whisper model (admin only).\n\nStores the model name in SystemSettings, the one source of truth: every job names it, and\neach engine swaps the Whisper model it holds for it (one at a time, the previous one given\nback once idle), so the change applies from the next file and nothing is restarted. Lite has no local\nWhisper: 409 ``local_asr_unavailable`` (#1228).",
         "operationId": "set_active_local_model_api_asr_settings_local_model_set_post",
         "requestBody": {
           "content": {

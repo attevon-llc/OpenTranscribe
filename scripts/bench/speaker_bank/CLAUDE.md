@@ -152,7 +152,7 @@ and AMI test-16 once those key sets are exported. A metric missing from the scor
 
 `engine/crates/ot-engine-diar/src/bank.rs` is the safetensors container, JSONL rows and key id in
 this layout; `engine/crates/ot-engine-diar/examples/diar_bank.rs` (`export`) writes the `rust-speakrs` `chunk` key set through
-`SpeakrsBackend::diarize_full`. `engine/crates/ot-engine-diar/tests/bank_format.rs` reads what Python wrote (`py_written.*`), and
+`SpeakrsBackend::diarize_full` (`embed`: `rust-embed` keys per device, `scripts/bench/lite_parity/run-lite-parity.sh`). `engine/crates/ot-engine-diar/tests/bank_format.rs` reads what Python wrote (`py_written.*`), and
 `backend/tests/unit/tooling/test_speaker_bank_rust_format.py` reads what Rust wrote (`rust_written.safetensors`, regenerated with
 `cargo test -p ot-engine-diar --test bank_format -- --ignored regenerate_rust_fixture`). The example
 needs the speakrs native weights (`segmentation-3.0.safetensors`, `wespeaker-multimask-tail.safetensors`,

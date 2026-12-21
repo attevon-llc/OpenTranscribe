@@ -36,6 +36,7 @@ class _Result:
 @dataclass
 class _Fingerprint:
     model_revision: str
+    math: str = "fp32"
 
 
 def _recording():
@@ -67,9 +68,10 @@ def _unit(seed):
 class _Engine:
     """Stands in for ``embed_items``; records the call and answers a fixed vector per ref."""
 
-    def __init__(self, revision=_REVISION, skip=()):
+    def __init__(self, revision=_REVISION, skip=(), math="fp32"):
         self.calls = []
         self.revision = revision
+        self.math = math
         self.skip = set(skip)
         self.vectors = {}
 
@@ -88,7 +90,7 @@ class _Engine:
                     len(item.windows),
                 )
             )
-        return out, _Fingerprint(self.revision)
+        return out, _Fingerprint(self.revision, self.math)
 
 
 @pytest.fixture
@@ -99,14 +101,26 @@ def models(tmp_path):
     return path
 
 
-def _producer(tmp_path, models, engine, segmentation="reference-rttm"):
+def _producer(
+    tmp_path,
+    models,
+    engine,
+    segmentation="reference-rttm",
+    *,
+    device="cpu",
+    math="fp32",
+    probe="cpu",
+):
     return RustEmbedProducer(
         store.Layout(tmp_path / "bank"),
         segmentation=segmentation,
         models_dir=models,
         model_revision=_REVISION,
         bucket="media",
+        device=device,
+        math=math,
         embed=engine,
+        device_probe=lambda: probe,
     )
 
 
@@ -118,6 +132,48 @@ def test_the_segmentation_is_part_of_the_key(tmp_path, models):
     assert len({ref["key_id"], sys_a["key_id"], sys_b["key_id"]}) == 3
     assert keys.validate_key_document(sys_a)["identity"]["producer"] == "rust-embed"
     assert sys_a["identity"]["policy"]["select"] == "top5_longest_merged"
+
+
+def test_the_engine_device_and_math_are_part_of_the_key(tmp_path, models):
+    """Lite (CPU) and GPU vectors over one segmentation are two keys, never one (lite parity)."""
+    engine = _Engine()
+    seg = "system:" + "a" * 16
+    cpu = _producer(tmp_path, models, engine, seg).key_document("speaker")
+    cuda = _producer(tmp_path, models, engine, seg, device="cuda", math="tf32").key_document(
+        "speaker"
+    )
+    cuda32 = _producer(tmp_path, models, engine, seg, device="cuda").key_document("speaker")
+    assert len({cpu["key_id"], cuda["key_id"], cuda32["key_id"]}) == 3
+    assert (cpu["identity"]["policy"]["execution"], cpu["identity"]["policy"]["math"]) == (
+        "cpu",
+        "fp32",
+    )
+    assert (cuda["identity"]["policy"]["execution"], cuda["identity"]["policy"]["math"]) == (
+        "cuda",
+        "tf32",
+    )
+
+
+def test_a_reply_in_other_math_stores_nothing(tmp_path, models):
+    engine = _Engine(math="tf32")
+    with pytest.raises(BankError, match="nothing is stored"):
+        _producer(tmp_path, models, engine).produce(_recording(), _labels(), ["speaker"])
+
+
+def test_an_engine_on_another_device_is_refused_before_any_call(tmp_path, models):
+    engine = _Engine()
+    with pytest.raises(BankError, match="embeds on 'cuda'"):
+        _producer(tmp_path, models, engine, probe="cuda").produce(
+            _recording(), _labels(), ["speaker"]
+        )
+    assert engine.calls == []
+
+
+def test_an_unknown_device_or_math_is_refused(tmp_path, models):
+    with pytest.raises(BankError, match="device must be one of"):
+        _producer(tmp_path, models, _Engine(), device="gpu")
+    with pytest.raises(BankError, match="device must be one of"):
+        _producer(tmp_path, models, _Engine(), math="fp16")
 
 
 def test_windows_follow_the_apps_rule_and_every_vector_is_the_engines(tmp_path, models):

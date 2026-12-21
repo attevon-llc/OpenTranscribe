@@ -19,6 +19,7 @@ from speaker_bank import keys
 from speaker_bank import store
 from speaker_bank.catalog import Recording
 from speaker_bank.errors import BankError
+from speaker_bank.paths import load_path
 from speaker_bank.producers.rust_embed import RustEmbedProducer
 from speaker_bank.producers.vendor_embed import VendorSimEmbedProducer
 from vendor_sim import items
@@ -42,6 +43,7 @@ class _Result:
 @dataclass
 class _Fingerprint:
     model_revision: str
+    math: str = "fp32"
 
 
 class _Engine:
@@ -100,7 +102,10 @@ def _producer(tmp_path: Path, engine: _Engine, slug: str = "room_A+B") -> Vendor
         models_dir=models,
         model_revision=_REVISION,
         bucket="media",
+        device="cpu",
+        math="fp32",
         embed=engine,
+        device_probe=lambda: "cpu",
     )
 
 
@@ -114,6 +119,8 @@ def test_the_recipe_is_part_of_the_key(tmp_path: Path) -> None:
         models_dir=models,
         model_revision=_REVISION,
         bucket="media",
+        device="cpu",
+        math="fp32",
     ).key_document("speaker")
     assert len({one["key_id"], other["key_id"], plain["key_id"]}) == 3
     assert keys.validate_key_document(one)["identity"]["segmentation"]["kind"] == "vendor-sim"
@@ -128,6 +135,8 @@ def test_only_a_named_recipe_is_a_vendor_sim_segmentation(tmp_path: Path) -> Non
             models_dir=None,
             model_revision=_REVISION,
             bucket="media",
+            device="cpu",
+            math="fp32",
         )
 
 
@@ -179,3 +188,25 @@ def test_the_exported_key_is_what_the_scorer_reads(tmp_path: Path) -> None:
         json.loads(layout.key_json(key_id).read_text())["identity"]["segmentation"]["recipe"]
         == "room_A+B"
     )
+
+
+def test_a_vendor_key_read_as_a_voiceprint_path_holds_only_the_voiceprint_items(
+    tmp_path: Path,
+) -> None:
+    """``space.py`` compares voiceprints: a probe item (one 2-10 s window) is not one.
+
+    A probe can carry as much speech as a short voiceprint item, so the per-participant choice in
+    ``space.py`` (most speech wins) could pick it if it were loaded.
+    """
+    producer = _producer(tmp_path, _Engine())
+    layout = producer.layout
+    store.publish(
+        layout, layout.labels("ami", "R1"), store.dump_jsonl([{"participant_id": "ami:A"}])
+    )
+    exporter.export_producer(
+        layout, tmp_path / "bank.sha256", producer, [_recording()], log=lambda _: None
+    )
+    key_id = producer.key_document("speaker")["key_id"]
+    path = load_path(layout, key_id, [_recording()])
+    assert sorted(s.label for s in path.speakers) == ["p00", "p01"]
+    assert sorted(s.participant for s in path.speakers) == ["ami:A", "ami:C"]

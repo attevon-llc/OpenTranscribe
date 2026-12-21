@@ -252,6 +252,27 @@ pub fn chunk_policy_v1() -> Value {
     })
 }
 
+/// The released `speaker_embed` policy of version 1 (the engine's `Embed` over the windows the
+/// app selects), before the runtime choices are added. Must stay byte-identical to
+/// `POLICIES[1]["speaker_embed"]` in `scripts/bench/speaker_bank/keys.py`; the integration test
+/// pins its digest.
+#[must_use]
+pub fn speaker_embed_policy_v1() -> Value {
+    json!({
+        "policy_version": POLICY_VERSION,
+        "sample_rate_hz": 16000,
+        "window_s": 10.0,
+        "window_rule": "tile_to_10s",
+        "repeat_fill_below_window": true,
+        "max_tiles": 60,
+        "select": "top5_longest_merged",
+        "min_window_s": 0.5,
+        "overlap": "segmentation_as_given",
+        "pooling": "mean_of_unit_window_vectors_then_l2",
+        "dtype": "float32",
+    })
+}
+
 /// A complete `KEY.json` for a `chunk` key: identity (hashed), stages and provenance (not).
 ///
 /// # Errors

@@ -1,4 +1,105 @@
 {
+  "2ee27d3b54594501": {
+    "identity": {
+      "embedding_model": {
+        "name": "wespeaker-voxceleb-resnet34-LM-engine",
+        "repository": "pyannote/speaker-diarization-community-1/embedding",
+        "revision": "avencera/speakrs-models@67f963b6a1d94fcd4678948237b3cc8bd69bf1d8+real-frame-cmn",
+        "weights_sha256": {
+          "wespeaker-multimask-tail.safetensors": "b97b090ceebcf10924732ad4552a2d867d76d38dcc1409a13687a6ba71ff1ef3"
+        }
+      },
+      "kind": "speaker",
+      "policy": {
+        "dtype": "float32",
+        "execution": "cpu",
+        "math": "fp32",
+        "max_tiles": 60,
+        "min_window_s": 0.5,
+        "normalisation": "l2",
+        "overlap": "segmentation_as_given",
+        "policy_version": 1,
+        "pooling": "mean_of_unit_window_vectors_then_l2",
+        "repeat_fill_below_window": true,
+        "sample_rate_hz": 16000,
+        "select": "top5_longest_merged",
+        "window_rule": "tile_to_10s",
+        "window_s": 10.0
+      },
+      "producer": "rust-embed",
+      "segmentation": {
+        "chunk_key_id": "e095a4e03c9e46cb",
+        "kind": "system"
+      }
+    },
+    "key_id": "2ee27d3b54594501",
+    "provenance": {
+      "attribution": "Audio and transcripts from the AMI Meeting Corpus (Carletta et al., 2005) and the ICSI Meeting Corpus (Janin et al., 2003), University of Edinburgh, CC BY 4.0",
+      "code_commit": "403fea848ac0758e4aa2f2a7249f2d373a2484ea",
+      "created_utc": "unix:1797828067",
+      "gpu": "none",
+      "host": "linux",
+      "licence": "AMI and ICSI: CC BY 4.0 (University of Edinburgh)",
+      "tool_version": "diar_bank embed/0.8.0"
+    },
+    "schema": "ot-speaker-bank-key/v1",
+    "stages_available": [
+      "quality",
+      "vectors",
+      "windows_used"
+    ]
+  },
+  "30ae6cf14338985c": {
+    "identity": {
+      "embedding_model": {
+        "name": "wespeaker-voxceleb-resnet34-LM-engine",
+        "repository": "pyannote/speaker-diarization-community-1/embedding",
+        "revision": "avencera/speakrs-models@67f963b6a1d94fcd4678948237b3cc8bd69bf1d8+real-frame-cmn",
+        "weights_sha256": {
+          "wespeaker-multimask-tail.safetensors": "b97b090ceebcf10924732ad4552a2d867d76d38dcc1409a13687a6ba71ff1ef3"
+        }
+      },
+      "kind": "speaker",
+      "policy": {
+        "dtype": "float32",
+        "execution": "cpu",
+        "math": "fp32",
+        "max_tiles": 60,
+        "min_window_s": 0.5,
+        "normalisation": "l2",
+        "overlap": "segmentation_as_given",
+        "policy_version": 1,
+        "pooling": "mean_of_unit_window_vectors_then_l2",
+        "repeat_fill_below_window": true,
+        "sample_rate_hz": 16000,
+        "select": "top5_longest_merged",
+        "window_rule": "tile_to_10s",
+        "window_s": 10.0
+      },
+      "producer": "rust-embed",
+      "segmentation": {
+        "items_schema": "ot-vendor-items/v1",
+        "kind": "vendor-sim",
+        "recipe": "clean"
+      }
+    },
+    "key_id": "30ae6cf14338985c",
+    "provenance": {
+      "attribution": "Audio and transcripts from the AMI Meeting Corpus (Carletta et al., 2005) and the ICSI Meeting Corpus (Janin et al., 2003), University of Edinburgh, CC BY 4.0",
+      "code_commit": "403fea848ac0758e4aa2f2a7249f2d373a2484ea",
+      "created_utc": "unix:1797828489",
+      "gpu": "none",
+      "host": "linux",
+      "licence": "AMI and ICSI: CC BY 4.0 (University of Edinburgh)",
+      "tool_version": "diar_bank embed/0.8.0"
+    },
+    "schema": "ot-speaker-bank-key/v1",
+    "stages_available": [
+      "quality",
+      "vectors",
+      "windows_used"
+    ]
+  },
   "36dbe535a96708b6": {
     "identity": {
       "embedding_model": {
@@ -76,6 +177,158 @@
     "schema": "ot-speaker-bank-key/v1",
     "stages_available": [
       "centroids"
+    ]
+  },
+  "4c3ba6a85229ae72": {
+    "identity": {
+      "embedding_model": {
+        "name": "wespeaker-voxceleb-resnet34-LM-engine",
+        "repository": "pyannote/speaker-diarization-community-1/embedding",
+        "revision": "avencera/speakrs-models@67f963b6a1d94fcd4678948237b3cc8bd69bf1d8+real-frame-cmn",
+        "weights_sha256": {
+          "wespeaker-multimask-tail.safetensors": "b97b090ceebcf10924732ad4552a2d867d76d38dcc1409a13687a6ba71ff1ef3"
+        }
+      },
+      "kind": "speaker",
+      "policy": {
+        "dtype": "float32",
+        "execution": "cpu",
+        "math": "fp32",
+        "max_tiles": 60,
+        "min_window_s": 0.5,
+        "normalisation": "l2",
+        "overlap": "segmentation_as_given",
+        "policy_version": 1,
+        "pooling": "mean_of_unit_window_vectors_then_l2",
+        "repeat_fill_below_window": true,
+        "sample_rate_hz": 16000,
+        "select": "top5_longest_merged",
+        "window_rule": "tile_to_10s",
+        "window_s": 10.0
+      },
+      "producer": "rust-embed",
+      "segmentation": {
+        "items_schema": "ot-vendor-items/v1",
+        "kind": "vendor-sim",
+        "recipe": "shift_-0.25"
+      }
+    },
+    "key_id": "4c3ba6a85229ae72",
+    "provenance": {
+      "attribution": "Audio and transcripts from the AMI Meeting Corpus (Carletta et al., 2005) and the ICSI Meeting Corpus (Janin et al., 2003), University of Edinburgh, CC BY 4.0",
+      "code_commit": "403fea848ac0758e4aa2f2a7249f2d373a2484ea",
+      "created_utc": "unix:1797829355",
+      "gpu": "none",
+      "host": "linux",
+      "licence": "AMI and ICSI: CC BY 4.0 (University of Edinburgh)",
+      "tool_version": "diar_bank embed/0.8.0"
+    },
+    "schema": "ot-speaker-bank-key/v1",
+    "stages_available": [
+      "quality",
+      "vectors",
+      "windows_used"
+    ]
+  },
+  "4fc960916377e22f": {
+    "identity": {
+      "embedding_model": {
+        "name": "wespeaker-voxceleb-resnet34-LM-engine",
+        "repository": "pyannote/speaker-diarization-community-1/embedding",
+        "revision": "avencera/speakrs-models@67f963b6a1d94fcd4678948237b3cc8bd69bf1d8+real-frame-cmn",
+        "weights_sha256": {
+          "wespeaker-multimask-tail.safetensors": "b97b090ceebcf10924732ad4552a2d867d76d38dcc1409a13687a6ba71ff1ef3"
+        }
+      },
+      "kind": "speaker",
+      "policy": {
+        "dtype": "float32",
+        "execution": "cuda",
+        "math": "tf32",
+        "max_tiles": 60,
+        "min_window_s": 0.5,
+        "normalisation": "l2",
+        "overlap": "segmentation_as_given",
+        "policy_version": 1,
+        "pooling": "mean_of_unit_window_vectors_then_l2",
+        "repeat_fill_below_window": true,
+        "sample_rate_hz": 16000,
+        "select": "top5_longest_merged",
+        "window_rule": "tile_to_10s",
+        "window_s": 10.0
+      },
+      "producer": "rust-embed",
+      "segmentation": {
+        "chunk_key_id": "e095a4e03c9e46cb",
+        "kind": "system"
+      }
+    },
+    "key_id": "4fc960916377e22f",
+    "provenance": {
+      "attribution": "Audio and transcripts from the AMI Meeting Corpus (Carletta et al., 2005) and the ICSI Meeting Corpus (Janin et al., 2003), University of Edinburgh, CC BY 4.0",
+      "code_commit": "403fea848ac0758e4aa2f2a7249f2d373a2484ea",
+      "created_utc": "unix:1797828053",
+      "gpu": "cuda",
+      "host": "linux",
+      "licence": "AMI and ICSI: CC BY 4.0 (University of Edinburgh)",
+      "tool_version": "diar_bank embed/0.8.0"
+    },
+    "schema": "ot-speaker-bank-key/v1",
+    "stages_available": [
+      "quality",
+      "vectors",
+      "windows_used"
+    ]
+  },
+  "535a44e60b206288": {
+    "identity": {
+      "embedding_model": {
+        "name": "wespeaker-voxceleb-resnet34-LM-engine",
+        "repository": "pyannote/speaker-diarization-community-1/embedding",
+        "revision": "avencera/speakrs-models@67f963b6a1d94fcd4678948237b3cc8bd69bf1d8+real-frame-cmn",
+        "weights_sha256": {
+          "wespeaker-multimask-tail.safetensors": "b97b090ceebcf10924732ad4552a2d867d76d38dcc1409a13687a6ba71ff1ef3"
+        }
+      },
+      "kind": "speaker",
+      "policy": {
+        "dtype": "float32",
+        "execution": "cpu",
+        "math": "fp32",
+        "max_tiles": 60,
+        "min_window_s": 0.5,
+        "normalisation": "l2",
+        "overlap": "segmentation_as_given",
+        "policy_version": 1,
+        "pooling": "mean_of_unit_window_vectors_then_l2",
+        "repeat_fill_below_window": true,
+        "sample_rate_hz": 16000,
+        "select": "top5_longest_merged",
+        "window_rule": "tile_to_10s",
+        "window_s": 10.0
+      },
+      "producer": "rust-embed",
+      "segmentation": {
+        "items_schema": "ot-vendor-items/v1",
+        "kind": "vendor-sim",
+        "recipe": "late_off_0.5"
+      }
+    },
+    "key_id": "535a44e60b206288",
+    "provenance": {
+      "attribution": "Audio and transcripts from the AMI Meeting Corpus (Carletta et al., 2005) and the ICSI Meeting Corpus (Janin et al., 2003), University of Edinburgh, CC BY 4.0",
+      "code_commit": "403fea848ac0758e4aa2f2a7249f2d373a2484ea",
+      "created_utc": "unix:1797829898",
+      "gpu": "none",
+      "host": "linux",
+      "licence": "AMI and ICSI: CC BY 4.0 (University of Edinburgh)",
+      "tool_version": "diar_bank embed/0.8.0"
+    },
+    "schema": "ot-speaker-bank-key/v1",
+    "stages_available": [
+      "quality",
+      "vectors",
+      "windows_used"
     ]
   },
   "5d5e9edd98fa7e30": {
@@ -320,6 +573,57 @@
       "vbx_pi"
     ]
   },
+  "a96b438bc9bd6fee": {
+    "identity": {
+      "embedding_model": {
+        "name": "wespeaker-voxceleb-resnet34-LM-engine",
+        "repository": "pyannote/speaker-diarization-community-1/embedding",
+        "revision": "avencera/speakrs-models@67f963b6a1d94fcd4678948237b3cc8bd69bf1d8+real-frame-cmn",
+        "weights_sha256": {
+          "wespeaker-multimask-tail.safetensors": "b97b090ceebcf10924732ad4552a2d867d76d38dcc1409a13687a6ba71ff1ef3"
+        }
+      },
+      "kind": "speaker",
+      "policy": {
+        "dtype": "float32",
+        "execution": "cpu",
+        "math": "fp32",
+        "max_tiles": 60,
+        "min_window_s": 0.5,
+        "normalisation": "l2",
+        "overlap": "segmentation_as_given",
+        "policy_version": 1,
+        "pooling": "mean_of_unit_window_vectors_then_l2",
+        "repeat_fill_below_window": true,
+        "sample_rate_hz": 16000,
+        "select": "top5_longest_merged",
+        "window_rule": "tile_to_10s",
+        "window_s": 10.0
+      },
+      "producer": "rust-embed",
+      "segmentation": {
+        "items_schema": "ot-vendor-items/v1",
+        "kind": "vendor-sim",
+        "recipe": "shift_+0.25"
+      }
+    },
+    "key_id": "a96b438bc9bd6fee",
+    "provenance": {
+      "attribution": "Audio and transcripts from the AMI Meeting Corpus (Carletta et al., 2005) and the ICSI Meeting Corpus (Janin et al., 2003), University of Edinburgh, CC BY 4.0",
+      "code_commit": "403fea848ac0758e4aa2f2a7249f2d373a2484ea",
+      "created_utc": "unix:1797828940",
+      "gpu": "none",
+      "host": "linux",
+      "licence": "AMI and ICSI: CC BY 4.0 (University of Edinburgh)",
+      "tool_version": "diar_bank embed/0.8.0"
+    },
+    "schema": "ot-speaker-bank-key/v1",
+    "stages_available": [
+      "quality",
+      "vectors",
+      "windows_used"
+    ]
+  },
   "d9afb5fdf1d8df9b": {
     "identity": {
       "embedding_model": {
@@ -367,6 +671,117 @@
       "quality",
       "vectors",
       "window_count"
+    ]
+  },
+  "e095a4e03c9e46cb": {
+    "identity": {
+      "embedding_model": {
+        "name": "wespeaker-voxceleb-resnet34-onnx",
+        "repository": "avencera/speakrs-models",
+        "revision": "67f963b6a1d94fcd4678948237b3cc8bd69bf1d8",
+        "weights_sha256": {
+          "wespeaker-multimask-tail.safetensors": "b97b090ceebcf10924732ad4552a2d867d76d38dcc1409a13687a6ba71ff1ef3",
+          "wespeaker-voxceleb-resnet34.min_num_samples.txt": "e4df891c484d7abb985dadf539fa1883a646dab6337af5cae4159c587b7050cc"
+        }
+      },
+      "kind": "chunk",
+      "policy": {
+        "dtype": "float32",
+        "execution": "cuda",
+        "math": "fp32",
+        "normalisation": "none",
+        "overlap": "as_produced",
+        "policy_version": 1,
+        "pooling": "none",
+        "sample_rate_hz": 16000,
+        "step_s": 1.0,
+        "window_s": 10.0
+      },
+      "producer": "rust-speakrs",
+      "segmentation": {
+        "kind": "model",
+        "name": "speakrs-segmentation-and-plda",
+        "repository": "avencera/speakrs-models",
+        "revision": "67f963b6a1d94fcd4678948237b3cc8bd69bf1d8",
+        "weights_sha256": {
+          "plda_lda.npy": "e20c9b012bebd1aabda5a38a127e63a43cf35debdc502715fc143e2fb6bc3c4b",
+          "plda_mean1.npy": "e424c0c352182aa8e0f555dec1f3b30e29a20b9ed6b25d339f112af92e51e36f",
+          "plda_mean2.npy": "6f6fb708a2037197b5b84ffeaa8f140cb878088fbecd6ab042ad26a7691bd2cf",
+          "plda_mu.npy": "d286d48acf99bbc1ed1502fed0a3e361ae5626ce1870c8be9f7397c5e47886c6",
+          "plda_psi.npy": "d7128c9ed2f28a9781971805131129f077c04f948e2df12e52dcdb99f2b4e5f5",
+          "plda_tr.npy": "e700b68cb319de3fafb5fa093eb9222c23c447084741f8d3a533640d425510ee",
+          "segmentation-3.0.safetensors": "88e7883cf56f679170e162419efddf970f929915281ebce80e351c42b5a7115d"
+        }
+      }
+    },
+    "key_id": "e095a4e03c9e46cb",
+    "provenance": {
+      "attribution": "Audio and transcripts from the AMI Meeting Corpus (Carletta et al., 2005) and the ICSI Meeting Corpus (Janin et al., 2003), University of Edinburgh, CC BY 4.0",
+      "code_commit": "403fea848ac0758e4aa2f2a7249f2d373a2484ea",
+      "created_utc": "unix:1797827986",
+      "gpu": "cuda",
+      "host": "linux",
+      "licence": "AMI and ICSI: CC BY 4.0 (University of Edinburgh)",
+      "tool_version": "diar_bank/0.8.0"
+    },
+    "schema": "ot-speaker-bank-key/v1",
+    "stages_available": [
+      "centroids",
+      "chunk_start_s",
+      "embeddings",
+      "hard_clusters",
+      "segmentation_u8"
+    ]
+  },
+  "e1430e3bc03bc511": {
+    "identity": {
+      "embedding_model": {
+        "name": "wespeaker-voxceleb-resnet34-LM-engine",
+        "repository": "pyannote/speaker-diarization-community-1/embedding",
+        "revision": "avencera/speakrs-models@67f963b6a1d94fcd4678948237b3cc8bd69bf1d8+real-frame-cmn",
+        "weights_sha256": {
+          "wespeaker-multimask-tail.safetensors": "b97b090ceebcf10924732ad4552a2d867d76d38dcc1409a13687a6ba71ff1ef3"
+        }
+      },
+      "kind": "speaker",
+      "policy": {
+        "dtype": "float32",
+        "execution": "cpu",
+        "math": "fp32",
+        "max_tiles": 60,
+        "min_window_s": 0.5,
+        "normalisation": "l2",
+        "overlap": "segmentation_as_given",
+        "policy_version": 1,
+        "pooling": "mean_of_unit_window_vectors_then_l2",
+        "repeat_fill_below_window": true,
+        "sample_rate_hz": 16000,
+        "select": "top5_longest_merged",
+        "window_rule": "tile_to_10s",
+        "window_s": 10.0
+      },
+      "producer": "rust-embed",
+      "segmentation": {
+        "items_schema": "ot-vendor-items/v1",
+        "kind": "vendor-sim",
+        "recipe": "coarse_1.0"
+      }
+    },
+    "key_id": "e1430e3bc03bc511",
+    "provenance": {
+      "attribution": "Audio and transcripts from the AMI Meeting Corpus (Carletta et al., 2005) and the ICSI Meeting Corpus (Janin et al., 2003), University of Edinburgh, CC BY 4.0",
+      "code_commit": "403fea848ac0758e4aa2f2a7249f2d373a2484ea",
+      "created_utc": "unix:1797830389",
+      "gpu": "none",
+      "host": "linux",
+      "licence": "AMI and ICSI: CC BY 4.0 (University of Edinburgh)",
+      "tool_version": "diar_bank embed/0.8.0"
+    },
+    "schema": "ot-speaker-bank-key/v1",
+    "stages_available": [
+      "quality",
+      "vectors",
+      "windows_used"
     ]
   }
 }

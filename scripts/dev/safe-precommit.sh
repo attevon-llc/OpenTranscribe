@@ -148,6 +148,15 @@ main() {
     for arg in "$@"; do
         [[ $arg == --all-files || $arg == -a ]] && export OT_PRECOMMIT_ALL_FILES=1
     done
+    # A fresh worktree's index is "racily clean": each `git diff` pre-commit runs (two per hook)
+    # re-hashes the tree until the refreshed stat data is written back (`git help update-index`).
+    # A caller running many legs at once brings its own lock: leave the index alone then, so the
+    # legs do not meet on index.lock. Failing to refresh only costs time.
+    if [[ -z "${OT_PRECOMMIT_LOCK:-}" ]]; then
+        git -C "$REPO_ROOT" update-index -q --refresh 2>/dev/null ||
+            echo -e "${YELLOW}safe-precommit: could not refresh the git index; hooks run anyway${NC}" >&2
+    fi
+
     echo -e "${GREEN}safe-precommit: guards clear -- running pre-commit${NC}"
     "$pre_commit_bin" "$@"
 }

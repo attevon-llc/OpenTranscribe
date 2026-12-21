@@ -9,7 +9,9 @@
 #   add     worktree .claude/worktrees/<lane> on a new branch cut from [base] (default: the current branch of
 #           the main checkout), then backend/venv and docs-site/node_modules as symlinks to the main checkout
 #           and frontend/node_modules as per-package links (scripts/dev/link-shared-node-modules.sh, which
-#           also runs `svelte-kit sync`). No install runs. Refuses when run from inside a worktree.
+#           also runs `svelte-kit sync`). Copies the main checkout's type-check caches (.mypy_cache and
+#           the scripts mypy cache), so the lane's first commit does not check from nothing, and
+#           refreshes the new index. No install runs. Refuses when run from inside a worktree.
 #   status  per lane worktree: minutes since the last file edit, processes whose cwd is inside it, dirty
 #           files and the head commit. --stalled MIN prints only lanes idle for MIN minutes with no process.
 #   remove  `git worktree remove` then `git branch -d`. Refuses a dirty worktree and a branch that is not
@@ -34,13 +36,46 @@ usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0
 main="$(model_cache_main_root "$root")"
 lanes_dir="$main/.claude/worktrees"
 
+# A lane's first commit otherwise type-checks from nothing (mypy 48 s and scripts mypy 80 s cold,
+# 10 s and 3 s from a copy). mypy re-validates every entry of a copied cache by size, mtime and
+# hash. Its caches are SQLite, so they are copied with the online backup API
+# (https://docs.python.org/3/library/sqlite3.html#sqlite3.Connection.backup): a copy taken while a
+# commit writes them is still consistent. A cache that cannot be copied whole is left out.
+seed_cache() {
+    python3 - "$1" "$2" <<'PY'
+import shutil, sqlite3, sys
+from contextlib import closing
+from pathlib import Path
+
+source, target = Path(sys.argv[1]), Path(sys.argv[2])
+partial = target.with_name(target.name + '.seeding')
+try:
+    for path in source.rglob('*'):
+        out = partial / path.relative_to(source)
+        if path.is_dir():
+            out.mkdir(parents=True, exist_ok=True)
+        elif path.name != 'lock' and not path.name.endswith(('.db-wal', '.db-shm', '.db-journal')):
+            out.parent.mkdir(parents=True, exist_ok=True)
+            if path.suffix != '.db':
+                shutil.copy2(path, out)
+                continue
+            with closing(sqlite3.connect(f'{path.as_uri()}?mode=ro', uri=True)) as src:
+                with closing(sqlite3.connect(out)) as dst:
+                    src.backup(dst)
+    partial.rename(target)
+except (OSError, sqlite3.Error) as exc:
+    shutil.rmtree(partial, ignore_errors=True)
+    sys.exit(str(exc))
+PY
+}
+
 in_worktree() { [[ "$(git -C "$root" rev-parse --absolute-git-dir)" != "$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)" ]]; }
 
 cmd_add() {
     (($# >= 2 && $# <= 3)) || {
         usage >&2; exit 2
     }
-    local lane="$1" branch="$2" base="${3:-}" wt="$lanes_dir/$1"
+    local lane="$1" branch="$2" base="${3:-}" wt="$lanes_dir/$1" d
     [[ "$lane" =~ ^[A-Za-z0-9._-]+$ ]] || {
         log_error "lane '$lane' is not a plain name"; exit 2
     }
@@ -62,6 +97,14 @@ cmd_add() {
         }
     (cd "$wt" && timeout 300 scripts/dev/link-shared-node-modules.sh "$main/frontend/node_modules" >/dev/null) ||
         log_error "frontend dependency link or svelte-kit sync failed in $lane"
+    for d in .mypy_cache .cache/ot-guards/scripts-mypy; do
+        [[ -d "$main/$d" ]] || continue
+        mkdir -p "$(dirname "$wt/$d")"
+        seed_cache "$main/$d" "$wt/$d" || log_error "could not copy $d; $lane starts cold"
+    done
+    # A fresh index is "racily clean": every `git diff` (pre-commit runs two per hook) re-hashes
+    # the tree until something writes the refreshed stat data back.
+    git -C "$wt" update-index -q --refresh
     echo "$lane ready at $(git -C "$wt" rev-parse --short HEAD) on $branch"
 }
 

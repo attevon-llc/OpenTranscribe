@@ -1,16 +1,16 @@
 {
   "baseline": "__screenshots__/speakers-dark.png",
-  "captured_at": "2026-12-21T10:14:01Z",
-  "git_sha": "e3c834fb2e55fd82a59e0b4985dc59fbd95240de",
+  "captured_at": "2026-12-21T17:05:32Z",
+  "git_sha": "30d56cb51072e7feadb8d23365e96d37d83b3658",
   "git_branch": "release/v0.7.0",
   "git_dirty": false,
   "git_dirty_paths": 0,
-  "reason": "v0.7.0: reload once when a page module fails to load at boot (no visual change intended)",
+  "reason": "model library download-and-use button and takedown refusal copy since the last capture",
   "captured_by": "scripts/test/e2e/update-visual-baselines.sh",
   "stack": {
     "compose_project": "otfresh-visual",
     "port_offset": 100,
-    "gpu_device": 1,
+    "gpu_device": 2,
     "seeded": true,
     "mode": "dev (local source bind-mounted)"
   },

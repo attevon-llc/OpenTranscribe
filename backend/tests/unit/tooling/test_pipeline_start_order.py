@@ -141,11 +141,12 @@ def test_the_backend_unit_suite_starts_at_once_and_before_the_release_test_leg(m
 
 
 def test_the_unit_suite_still_starts_first_when_hook_shards_outrank_it() -> None:
-    """Measured hook times may outrank 1.2 on the critical path and fill its track first: it starts
-    later then, but `test` still does not overtake it."""
+    """With recorded times a hook shard's chain (its group and `verify`) outranks 1.2, and shards
+    admitted first fill its track: it started 390 s late and `test` waited behind it."""
     hooks = [x for x in model.load(PIPELINE / "legs.toml").legs if x.startswith("hooks-")]
     rows = _simulated("prep", **dict.fromkeys(hooks, 1500))
-    assert 0 < rows["1.2"][1] < rows["test"][1]
+    assert rows["1.2"][1] == 0
+    assert rows["test"][1] > 0
 
 
 @pytest.mark.parametrize("mode", ["prep", "round"])

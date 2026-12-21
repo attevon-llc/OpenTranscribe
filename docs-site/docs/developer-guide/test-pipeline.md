@@ -84,7 +84,7 @@ while they run:
 
 ## Resources and scheduling
 
-The scheduler starts each ready leg as soon as its resources are free, longest expected first:
+The scheduler starts each ready leg as soon as its resources are free, legs above 8 cores and browser legs first, then the longest chain first:
 
 | Resource | Meaning |
 |---|---|

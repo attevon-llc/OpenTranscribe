@@ -2,8 +2,8 @@
 
 The order comes from ``graphlib.TopologicalSorter`` used the documented parallel way
 (``prepare``, ``get_ready``, ``done``; docs.python.org/3/library/graphlib.html). Ready legs start
-critical-path-first (the longest chain of expected times behind a leg, itself included) as soon as
-their resources are free; each runs as a task of one
+wide and browser legs first and then critical-path-first (the longest chain of expected times
+behind a leg, itself included), as soon as their resources are free; each runs as a task of one
 ``asyncio.TaskGroup`` (docs.python.org/3/library/asyncio-task.html#task-groups), so an
 interrupt or a harness error stops every running leg. A leg runs once: a red is never retried.
 
@@ -420,12 +420,21 @@ def critical_paths(table: Table, ids: list[str]) -> dict[str, int]:
     return path
 
 
-def by_critical_path(legs: list[Leg], paths: dict[str, int]) -> list[Leg]:
-    """Longest chain behind a leg first, so the leg that decides the run's end starts first.
+def start_order(legs: list[Leg], paths: dict[str, int]) -> list[Leg]:
+    """Wide and browser legs first, and within each group the longest chain behind a leg first.
 
-    Stable, so file order breaks ties; a leg outside ``paths`` ranks by its own expected time.
+    A leg above :data:`BROWSER_CPU_CAP` cores goes ahead of the small ones so that none of them
+    takes its cores; a browser leg keeps its rank against it (:func:`overtaken` decides which of
+    the two starts). The longest chain decides the run's end. Stable, so file order breaks ties; a
+    leg outside ``paths`` ranks by its own expected time.
     """
-    return sorted(legs, key=lambda leg: -paths.get(leg.id, leg.expected_s))
+    return sorted(
+        legs,
+        key=lambda lg: (
+            lg.cpu <= BROWSER_CPU_CAP and 'browser' not in lg.resources,
+            -paths.get(lg.id, lg.expected_s),
+        ),
+    )
 
 
 def overtaken(leg: Leg, unstarted: list[Leg], bound_s: float) -> Leg | None:
@@ -597,7 +606,7 @@ class Scheduler:
     def _admit(self, tg: asyncio.TaskGroup, ready: list[Leg]) -> list[Leg]:
         """Start every ready leg that may start; return the ones still waiting."""
         waiting: list[Leg] = []
-        order = by_critical_path(ready, self._paths)
+        order = start_order(ready, self._paths)
         for position, leg in enumerate(order):
             if self._changed:
                 self._settle(leg, f'not started: the checkout changed ({self._changed})')
@@ -696,7 +705,7 @@ class Scheduler:
 def simulate(table: Table, ids: list[str], pool: ResourcePool) -> list[tuple[str, int, int, str]]:
     """The predicted schedule from each leg's ``expected_s``: (leg, start_s, end_s, resources).
 
-    Uses the same pool, critical-path order and wide-leg hold (:func:`overtaken`) as a real run,
+    Uses the same pool, start order and wide-leg hold (:func:`overtaken`) as a real run,
     without the host gates or reuse. A leg that cannot run (pending, never fits, or a dependency
     that cannot run) has ``start_s == -1`` and its reason in the last field.
     """
@@ -727,7 +736,7 @@ def simulate(table: Table, ids: list[str], pool: ResourcePool) -> list[tuple[str
             else:
                 ready.append(leg)
         still: list[Leg] = []
-        order = by_critical_path(ready, paths)
+        order = start_order(ready, paths)
         for position, leg in enumerate(order):
             held = overtaken(leg, [*still, *order[position + 1 :]], GATE_MAX_WAIT_S)
             grant = None if held else pool.try_acquire(leg)

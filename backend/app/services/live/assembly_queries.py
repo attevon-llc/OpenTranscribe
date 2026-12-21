@@ -27,6 +27,7 @@ from sqlalchemy.dialects.postgresql import UUID
 
 from app.models.live_session import LiveSession
 from app.models.media import MediaFile
+from app.services.files.file_availability import available_pred
 from app.services.holds.hold_guard import not_held_pred
 from app.services.takedown.takedown_processing_hold import under_takedown_pred
 
@@ -171,7 +172,8 @@ def pending_assemblies(db: Session, file_uuids: Sequence[uuid_pkg.UUID]) -> list
     recording), but a held file's parts are kept untouched until the hold is released, and the
     next tick picks the session up then. A quarantined file is left out too (D-046): the
     assembly would write a recording object carrying no quarantine tag and start a batch pass;
-    ``takedown.release_restart`` queues it on release.
+    ``takedown.release_restart`` queues it on release. So is a trashed one, until its restore
+    (``files.file_availability``).
     """
     if not file_uuids:
         return []
@@ -185,7 +187,7 @@ def pending_assemblies(db: Session, file_uuids: Sequence[uuid_pkg.UUID]) -> list
             func.coalesce(LiveSession.end_reason, "") != "revoked",
             func.coalesce(MediaFile.storage_path, "") == "",
             not_held_pred(),
-            ~under_takedown_pred(),
+            available_pred(),
         )
     )
     return [

@@ -22,17 +22,18 @@ from app.core.task_replay import REPLAY_HASH
 from app.core.task_replay import decode_field
 from app.core.task_replay import is_replayable
 from app.db.session_utils import session_scope
+from app.services.files.file_availability import unavailable_among
 from app.services.jobs import task_row_queries
 from app.services.jobs.task_status import update_task_status
-from app.services.takedown.quarantined_file_queries import quarantined_among
 
 logger = logging.getLogger(__name__)
 
 #: Replayable tasks that send a file's transcript to an LLM. Not replayed for a file under
-#: takedown (D-046): the post-transcription sweep produces their results after release. Every
-#: other replay still goes out; the access-index and availability rewrites carry the takedown.
+#: takedown (D-046) or in the trash (``files.file_availability``): the post-transcription sweep
+#: produces their results after the release or the restore. Every other replay still goes out;
+#: the access-index and availability rewrites carry the takedown and the trash.
 LLM_REPLAY_TASKS = frozenset({"ai.generate_summary", "ai.extract_topics", "ai.identify_speakers"})
-_UNDER_TAKEDOWN_MESSAGE = "Not replayed: the file is under a takedown"
+_UNAVAILABLE_MESSAGE = "Not replayed: the file is under a takedown or in the trash"
 
 
 def _record_file_uuid(record: dict[str, Any]) -> str | None:
@@ -43,8 +44,8 @@ def _record_file_uuid(record: dict[str, Any]) -> str | None:
     return str(value) if value else None
 
 
-def _llm_runs_under_takedown(decoded: dict[str | None, str | None]) -> set[str]:
-    """Ids of the recorded LLM runs whose file is quarantined, with one database read."""
+def _llm_runs_of_unavailable_files(decoded: dict[str | None, str | None]) -> set[str]:
+    """Ids of the recorded LLM runs whose file is quarantined or trashed, in one database read."""
     files: dict[str, str] = {}
     for task_id, raw in decoded.items():
         try:
@@ -57,7 +58,7 @@ def _llm_runs_under_takedown(decoded: dict[str | None, str | None]) -> set[str]:
     if not files:
         return set()
     with session_scope() as db:
-        held = quarantined_among(db, set(files.values()))
+        held = unavailable_among(db, set(files.values()))
     return {task_id for task_id, file_uuid in files.items() if file_uuid in held}
 
 
@@ -95,7 +96,7 @@ def reclaim_lost_tasks(send_task: Callable[..., Any] | None = None) -> dict[str,
         "replayed": 0,
         "exhausted": 0,
         "dropped": 0,
-        "under_takedown": 0,
+        "unavailable": 0,
     }
     try:
         client = redis_core.get_request_redis()
@@ -122,7 +123,7 @@ def reclaim_lost_tasks(send_task: Callable[..., Any] | None = None) -> dict[str,
         summary["error"] = 1
         return summary
 
-    under_takedown = _llm_runs_under_takedown(decoded)
+    unavailable = _llm_runs_of_unavailable_files(decoded)
     config = task_recovery_config
     now = time.time()
     for task_id, beat in zip(ids, beats, strict=True):
@@ -151,10 +152,10 @@ def reclaim_lost_tasks(send_task: Callable[..., Any] | None = None) -> dict[str,
             client.hdel(REPLAY_HASH, task_id)
             summary["dropped"] += 1
             continue
-        if task_id in under_takedown:
+        if task_id in unavailable:
             client.hdel(REPLAY_HASH, task_id)
-            _mark_task_row(task_id, "failed", _UNDER_TAKEDOWN_MESSAGE)
-            summary["under_takedown"] += 1
+            _mark_task_row(task_id, "failed", _UNAVAILABLE_MESSAGE)
+            summary["unavailable"] += 1
             continue
         if attempt >= config.TASK_REPLAY_MAX_ATTEMPTS:
             client.hdel(REPLAY_HASH, task_id)

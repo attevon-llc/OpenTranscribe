@@ -19,13 +19,13 @@ from app.core.enums import TranscriptionStage
 from app.core.task_config import TaskRecoveryConfig
 from app.db.session_utils import end_read_transaction
 from app.models.media import MediaFile
+from app.services.files.file_availability import is_unavailable
 from app.services.files.file_status import update_media_file_status
 from app.services.jobs import file_job_queries
 from app.services.jobs import task_row_queries
 from app.services.jobs.file_retry import reset_file_for_retry
 from app.services.jobs.task_status import settle_task_row
 from app.services.system import system_settings_service
-from app.services.takedown.takedown_processing_hold import is_under_takedown
 from app.services.transcripts.transcript_segment_queries import file_has_transcript
 from app.utils.task_utils import TASK_STATUS_FAILED
 
@@ -90,7 +90,9 @@ class TaskRecoveryRetryMixin:
 
         A file under takedown is not dispatched (D-046): it stays as the caller left it
         (PENDING, recorded in ``pre_quarantine_status``) and ``release_file`` starts it on
-        release. That deferral counts as scheduled, so no caller marks the file failed.
+        release. A trashed file is not dispatched either (``files.file_availability``): its
+        restore puts it back in front of the recovery sweeps. That deferral counts as
+        scheduled, so no caller marks the file failed.
 
         Args:
             media_file_id: ID of the media file to retry
@@ -105,10 +107,10 @@ class TaskRecoveryRetryMixin:
                 if not media_file:
                     logger.error(f"File {media_file_id} not found for retry")
                     return False
-                if is_under_takedown(media_file):
+                if is_unavailable(media_file):
                     logger.info(
-                        f"Retry of file {media_file_id} deferred: it is under takedown, and "
-                        "its release starts it"
+                        f"Retry of file {media_file_id} deferred: it is under takedown or in the "
+                        "trash, and its release or restore puts it back in front of recovery"
                     )
                     return True
 

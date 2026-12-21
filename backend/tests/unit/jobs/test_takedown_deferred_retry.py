@@ -282,6 +282,53 @@ def test_the_broker_reaper_parks_a_quarantined_files_orphaned_stage(
     assert stored.pre_quarantine_status == FileStatus.PENDING.value
 
 
+def test_the_broker_reaper_drops_a_trashed_files_orphaned_stage_and_leaves_the_run(
+    db_session, normal_user, world, monkeypatch
+):
+    """Owner ruling 2026-12-21: no automatic path runs a trashed file. The message is discarded
+    (it is not redelivered into the trash); the run is left for the lost-run recovery to pick up
+    once the file is restored."""
+    from app.core import broker_orphans
+    from app.core.broker_orphans import UnackedDelivery
+    from app.services.transcription import orphan_reaper
+
+    restored: list[str] = []
+    discarded: list[str] = []
+    monkeypatch.setattr(
+        broker_orphans, "restore_to_front", lambda tag, connection=None: restored.append(tag)
+    )
+    monkeypatch.setattr(
+        broker_orphans, "discard_delivery", lambda client, tag: discarded.append(tag)
+    )
+    when = datetime.now(UTC) - timedelta(minutes=5)
+    media_file = _file(
+        db_session,
+        normal_user,
+        deleted_at=when,
+        purge_after=when + timedelta(days=30),
+        trash_origin="user",
+    )
+    run = _run(db_session, normal_user, media_file)
+    delivery = UnackedDelivery(
+        tag="tag-2",
+        queue="gpu",
+        exchange="gpu",
+        task_name="transcription.gpu_transcribe",
+        stage_id="stage-2",
+        run_id=str(run.id),
+        file_uuid=str(media_file.uuid),
+        delivered_at=None,
+        eta=None,
+    )
+
+    outcome = orphan_reaper._requeue_or_fail(delivery, client=None, connection=None)
+
+    assert outcome == "trashed"
+    assert (restored, discarded, world) == ([], ["tag-2"], [])
+    db_session.expire_all()
+    assert db_session.get(Task, run.id).status == "in_progress"
+
+
 def test_a_released_live_file_whose_assembly_was_held_back_is_assembled(
     db_session, normal_user, admin_user, world, monkeypatch
 ):

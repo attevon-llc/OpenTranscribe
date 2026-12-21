@@ -18,7 +18,7 @@ decision meets a contract, the contract wins. The layout inside `backend/`, `fro
 | Project files | `README.md`, `LICENSE`, `NOTICE`, `SECURITY.md`, `CHANGELOG.md`, `CLAUDE.md`, `VERSION` |
 | User contract (C1, C4) | `docker-compose.yml`, `opentranscribe.sh`, `setup-opentranscribe.sh`, `release-manifest.txt`, `.env.example` |
 | Developer entry | `opentr.sh`, `pyproject.toml` |
-| Tool configuration found by path | `.gitignore`, `.gitleaks.toml`, `.hadolint.yaml`, `.markdownlint-cli2.jsonc`, `.pre-commit-config.yaml`, `.shellcheckrc`, `.dockleignore`, `.git-blame-ignore-revs` (new, FE-2: the hosting site reads it at the root) |
+| Tool configuration found by path | `.gitignore`, `.gitattributes` (LF shell scripts for Windows clones run from WSL), `.gitleaks.toml`, `.hadolint.yaml`, `.markdownlint-cli2.jsonc`, `.pre-commit-config.yaml`, `.shellcheckrc`, `.dockleignore`, `.git-blame-ignore-revs` (new, FE-2: the hosting site reads it at the root) |
 
 That is 33 entries, down from 82.
 

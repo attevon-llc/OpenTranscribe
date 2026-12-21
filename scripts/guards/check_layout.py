@@ -74,6 +74,7 @@ ROOT_ALLOWED = frozenset(
         'pyproject.toml',
         # tool configuration found by path
         '.gitignore',
+        '.gitattributes',
         '.gitleaks.toml',
         '.hadolint.yaml',
         '.markdownlint-cli2.jsonc',

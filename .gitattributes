@@ -1,0 +1,2 @@
+# Shell scripts stay LF in every clone: a Git for Windows checkout run from WSL must not get CRLF.
+*.sh text eol=lf

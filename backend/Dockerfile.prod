@@ -282,6 +282,13 @@ RUN mkdir -p /scratch/opentranscribe && \
 RUN mkdir -p /app/data /var/log/opentranscribe && \
     chown appuser:appuser /app/data /var/log/opentranscribe
 
+# The image fails to build if anything sits under a named-volume mount point, whatever put it
+# there (a new step, or an untracked host folder that `COPY . .` brought in). Content here is
+# what two containers copy into one new volume at once (see the first mount point above).
+# test_backend_named_volume_ownership.py keeps this list equal to what compose mounts.
+RUN found="$(find /scratch/opentranscribe /app/data /app/temp /var/log/opentranscribe -mindepth 1 -print -quit)" && \
+    [ -z "$found" ] || { echo "image content under a volume mount point: $found" >&2; exit 1; }
+
 # Remove pip from the runtime image. Nothing runs pip after the build, and pip vendors
 # its own urllib3/requests that lag the app's pinned versions, so every vulnerability
 # scan flags the vendored copy. Two copies exist: the base image's (/usr/local) and the

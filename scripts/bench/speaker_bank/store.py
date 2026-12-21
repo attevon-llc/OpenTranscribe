@@ -161,8 +161,26 @@ def publish(layout: Layout, path: Path, data: bytes) -> bool:
 
 
 def tensors_bytes(tensors: dict[str, np.ndarray], metadata: dict[str, str]) -> bytes:
-    """Safetensors bytes of ``tensors`` with string ``metadata`` in the header."""
-    return st_save({k: np.ascontiguousarray(v) for k, v in tensors.items()}, metadata=metadata)
+    """Safetensors bytes of ``tensors`` with string ``metadata`` in the header, the same every time.
+
+    ``safetensors.numpy.save`` (0.8.0) writes ``__metadata__`` in the order of a Rust ``HashMap``,
+    which changes from call to call: one content had two byte forms, so :func:`publish` refused
+    a re-publish of identical content about half the time and a manifest pinned whichever form
+    was written first. The header's metadata is put in key order here; tensor entries are already
+    ordered by the library. The format is an 8-byte little-endian header length, the JSON header
+    padded with spaces, then the data (https://github.com/huggingface/safetensors#format), so the
+    reordered header (same keys and values, so the same length) goes back in place.
+    """
+    raw = st_save({k: np.ascontiguousarray(v) for k, v in tensors.items()}, metadata=metadata)
+    size = int.from_bytes(raw[:8], 'little')
+    header = json.loads(raw[8 : 8 + size])
+    if not header.get('__metadata__'):
+        return raw
+    header['__metadata__'] = dict(sorted(header['__metadata__'].items()))
+    text = json.dumps(header, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+    if len(text) > size:
+        raise BankError(f'canonical safetensors header grew from {size} to {len(text)} bytes')
+    return raw[:8] + text.ljust(size, b' ') + raw[8 + size :]
 
 
 def read_tensors(path: Path) -> tuple[dict[str, np.ndarray], dict[str, str]]:

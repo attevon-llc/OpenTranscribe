@@ -180,3 +180,28 @@ def test_the_python_written_format_fixture_round_trips_bit_equal():
     rows = store.parse_jsonl((_FIXTURES / "py_written.rows.jsonl").read_bytes())
     store.validate_rows(rows, tensors, doc)
     assert metadata["key_id"] == doc["key_id"]
+
+
+def test_one_content_serializes_to_one_byte_form_and_republishes_as_a_no_op(tmp_path):
+    """safetensors writes the header metadata in HashMap order, different from call to call.
+
+    Before the canonical header, identical content had two byte forms, so ``publish`` refused a
+    re-publish of the same key's recording with "different bytes" about half the time.
+    """
+    tensors = {"vectors": np.arange(8, dtype=np.float32).reshape(2, 4)}
+    metadata = {
+        **store.rows_schema_header("k" * 16),
+        "recording_id": "ES2004a",
+        "recording_sha256": "f" * 64,
+    }
+    forms = {store.tensors_bytes(tensors, metadata) for _ in range(64)}
+    assert len(forms) == 1
+
+    layout = store.Layout(tmp_path / "bank")
+    path = layout.recording_file("k" * 16, "ami", "ES2004a", "safetensors")
+    assert store.publish(layout, path, store.tensors_bytes(tensors, metadata)) is True
+    for _ in range(16):
+        assert store.publish(layout, path, store.tensors_bytes(tensors, metadata)) is False
+    read, meta = store.read_tensors(path)
+    assert read["vectors"].tobytes() == tensors["vectors"].tobytes()
+    assert meta == metadata

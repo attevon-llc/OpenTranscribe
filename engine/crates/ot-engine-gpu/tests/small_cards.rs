@@ -209,22 +209,28 @@ fn on_12_gb_an_embedder_takes_an_idle_whispers_room_at_once() {
     assert_eq!(w.state("pinned"), Some(ModelState::Ready));
 }
 
-/// 12 GB: while Whisper transcribes a file and the streaming model serves a session... there is
-/// no room for both beside the pinned set, so the streaming model is not offered; the work that
-/// is left (an embedder, a PII detector) still loads in the free room, and voiceprints (the
-/// pinned speakrs lease) never lose theirs.
+/// 12 GB: while Whisper transcribes a file the streaming model has no room beside it, and the
+/// other work still loads: an embedder in the free room, then a PII detector in the room of an
+/// idle Parakeet model used a moment ago. The recognition models yield first, so the detector
+/// (backfill, the lowest class) does not wait out the Parakeet model's hold; voiceprints (the
+/// pinned speakrs lease) never lose their room.
 #[test]
 fn on_12_gb_embedding_and_pii_still_load_while_whisper_transcribes() {
     let w = card(11_908, PINNED_12G, TURBO);
+    recognition(&w, "parakeet", Class::Bulk, 1_000, Keep::Idle);
     w.model_as("embedder", Class::Interactive, Residency::Lazy, (1_000, 1));
     w.model_as("pii", Class::Backfill, Residency::Lazy, (900, 1));
+    w.load("parakeet").unwrap();
     let file = w
         .reg
         .acquire(&ModelId::new("whisper"), w.clock.now())
         .unwrap();
     assert!(!w.reg.has_room(&ModelId::new("streaming")));
+    // 4941 - 1000 - 2852 = 1089 MiB free: the embedder fits, the detector needs Parakeet's room.
     w.load("embedder").unwrap();
     w.load("pii").unwrap();
+    assert_eq!(w.state("parakeet"), Some(ModelState::Absent));
+    assert_eq!(w.state("whisper"), Some(ModelState::Ready));
     assert_eq!(w.state("pinned"), Some(ModelState::Ready));
     drop(file);
 }

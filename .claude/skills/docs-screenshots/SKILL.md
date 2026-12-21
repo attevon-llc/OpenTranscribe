@@ -20,6 +20,15 @@ list, sizes and exact UI states are in `docs/design/v070_docs_site_audit_plan.md
   `E2E_ADMIN_PASSWORD` (defaults `admin@example.com` / `password`, dev stacks only).
 - Headless by default; `--headed` needs a desktop `DISPLAY`.
 
+## One command
+
+`scripts/dev/docs-screenshots.sh --bundle <demo bundle dir> [--groups none,llm] [--only ids] [--keep-stack] [--dry-run]`
+runs everything below in order: `./opentr.sh start dev --fresh docs --port-offset 400 --with-mock-llm`, the
+seed, `capture-group.sh` per group, the workflow GIF (`capture-gif.sh` plus its provenance row) and
+`./opentr.sh fresh-destroy docs --yes --keep-images` (also after a failure; `--keep-stack` skips it).
+Use it for a full refresh; the sections below are the pieces for a single shot or a manual look.
+Start with `--dry-run`. The wrapper refuses a project that already exists.
+
 ## Seeding a fresh stack (plan section 8)
 
 ```bash

@@ -34,9 +34,11 @@ import ast
 import re
 import subprocess
 import sys
+import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _ast_scan
 import _baseline as bl
 
 _HERE = Path(__file__).resolve().parent
@@ -64,6 +66,16 @@ _PY_CALLS: dict[str, tuple[str, int | None, bool]] = {
     'mark.xfail': ('xfail', None, True),
     'unittest.expectedFailure': ('xfail', None, True),
 }
+
+#: Every ``_PY_CALLS`` key contains one of these, so a file without them has no site to find.
+_PY_TOKENS = ('skip', 'xfail', 'expectedFailure')
+
+
+def _may_contain_site(text: str) -> bool:
+    """False only when the file cannot name any skip call (names are NFKC-normalised by Python)."""
+    if not text.isascii():
+        text = unicodedata.normalize('NFKC', text)
+    return any(token in text for token in _PY_TOKENS)
 
 
 def _chain(node: ast.expr) -> str:
@@ -95,10 +107,15 @@ def _py_findings(text: str) -> list[tuple[str, int]]:
     except SyntaxError as exc:
         msg = f'cannot parse: {exc}'
         raise bl.ScanError(msg) from exc
+    if not _may_contain_site(text):
+        return []
     found: list[tuple[str, int]] = []
-    called = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)}
+    # ``ast.walk`` is breadth first, so a call is seen before its ``func`` attribute: one pass
+    # is enough to know which attributes are the called ones.
+    called: set[int] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
+            called.add(id(node.func))
             kind = _py_kind(_chain(node.func))
             if kind is None:
                 continue
@@ -157,25 +174,26 @@ def tracked_files(root: Path) -> list[str]:
     return [p for p in out.stdout.decode().split('\0') if p]
 
 
+def _file_findings(job: tuple[str, str]) -> list[tuple[str, int]]:
+    """Findings of one ``(root, relative path)``. Module level, so a pool worker can run it."""
+    root, rel = job
+    try:
+        text = (Path(root) / rel).read_text(encoding='utf-8', errors='replace')
+    except OSError as exc:
+        msg = f'cannot read {rel}: {exc}'
+        raise bl.ScanError(msg) from exc
+    try:
+        return classify(rel, text)
+    except bl.ScanError as exc:
+        msg = f'{rel}: {exc}'
+        raise bl.ScanError(msg) from exc
+
+
 def findings_by_file(root: Path) -> dict[str, list[tuple[str, int]]]:
     """Findings per tracked test file. An unreadable or unparsable file raises ``ScanError``."""
-    found: dict[str, list[tuple[str, int]]] = {}
-    for rel in tracked_files(root):
-        if not TEST_PATH.search(rel):
-            continue
-        try:
-            text = (root / rel).read_text(encoding='utf-8', errors='replace')
-        except OSError as exc:
-            msg = f'cannot read {rel}: {exc}'
-            raise bl.ScanError(msg) from exc
-        try:
-            hits = classify(rel, text)
-        except bl.ScanError as exc:
-            msg = f'{rel}: {exc}'
-            raise bl.ScanError(msg) from exc
-        if hits:
-            found[rel] = hits
-    return found
+    rels = [rel for rel in tracked_files(root) if TEST_PATH.search(rel)]
+    all_hits = _ast_scan.map_files(_file_findings, [(str(root), rel) for rel in rels])
+    return {rel: hits for rel, hits in zip(rels, all_hits, strict=True) if hits}
 
 
 def scan(root: Path) -> dict[str, int]:

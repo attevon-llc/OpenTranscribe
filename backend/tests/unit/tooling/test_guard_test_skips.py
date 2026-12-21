@@ -2,14 +2,24 @@
 
 from __future__ import annotations
 
+import ast
+import os
 import subprocess
 import sys
+from collections.abc import Callable
+from collections.abc import Iterator
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
 
 _REPO = Path(__file__).resolve().parents[4]
 _SCRIPT = _REPO / "scripts" / "guards" / "check_test_skips.py"
+sys.path.insert(0, str(_SCRIPT.parent))
+
+import _ast_scan
+import check_test_skips
+
 # Built from pieces so this file carries no skip site of its own.
 _PY_SKIP = "import pytest\ndef test_a():\n    pytest." + "skip()\n"
 _RS_SKIP = "#[" + "ignore]\n#[test]\nfn t() {}\n"
@@ -186,3 +196,83 @@ def test_report_counts_per_class_and_file(tmp_path: Path) -> None:
     assert result.returncode == 0
     assert "skip\t1" in result.stdout
     assert "backend/tests/test_a.py\t1" in result.stdout
+
+
+@pytest.mark.unit
+def test_a_file_that_names_no_skip_is_parsed_but_not_walked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    walked: list[ast.AST] = []
+    real_walk = ast.walk
+
+    def walk(node: ast.AST) -> Iterator[ast.AST]:
+        walked.append(node)
+        return real_walk(node)
+
+    monkeypatch.setattr(ast, "walk", walk)
+    assert check_test_skips.classify("t/test_a.py", _CLEAN) == []
+    assert walked == []
+
+
+@pytest.mark.unit
+def test_an_unparsable_file_that_names_no_skip_is_still_an_error() -> None:
+    with pytest.raises(check_test_skips.bl.ScanError):
+        check_test_skips.classify("t/test_a.py", "def (:\n")
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "text",
+    [
+        "import pytest\npytestmark = pytest.mark." + "skip\n",
+        "import unittest\n@unittest.expected" + "Failure\ndef test_a():\n    pass\n",
+        # Python normalises identifiers (NFKC), so a full-width letter still names ``skip``.
+        "import pytest\ndef test_a():\n    pytest.\uff53kip()\n",
+    ],
+    ids=["bare-mark-attribute", "bare-expected-failure", "full-width-identifier"],
+)
+def test_a_site_the_text_filter_must_not_lose(text: str) -> None:
+    assert len(check_test_skips.classify("t/test_a.py", text)) == 1
+
+
+@pytest.mark.unit
+def test_files_are_scanned_through_the_pool_and_match_a_serial_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    files = {f"t/test_{i}.py": (_PY_SKIP if i % 3 == 0 else _CLEAN) for i in range(40)}
+    root = _tree(tmp_path, files)
+    submitted: list[str] = []
+    real_map = _ast_scan.map_files
+
+    def recording[Item, Result](
+        fn: Callable[[Item], Result], items: Sequence[Item]
+    ) -> list[Result]:
+        submitted.append(getattr(fn, "__name__", ""))
+        results: list[Result] = real_map(fn, items)
+        return results
+
+    monkeypatch.setattr(_ast_scan, "map_files", recording)
+    monkeypatch.setenv("OT_AUDIT_WORKERS", "4")
+    parallel = check_test_skips.findings_by_file(root)
+    monkeypatch.setenv("OT_AUDIT_WORKERS", "1")
+    serial = check_test_skips.findings_by_file(root)
+    assert submitted == ["_file_findings", "_file_findings"]
+    assert parallel == serial
+    assert len(parallel) == 14
+
+
+@pytest.mark.unit
+def test_the_pool_and_a_serial_run_report_the_same_parse_error(tmp_path: Path) -> None:
+    root = _tree(tmp_path, {"t/test_a.py": _CLEAN, "t/test_b.py": "def (:\n"})
+    runs = [
+        subprocess.run(
+            [sys.executable, str(_SCRIPT), "--root", str(root)],
+            env={**os.environ, "OT_AUDIT_WORKERS": workers},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        for workers in ("1", "4")
+    ]
+    assert [r.returncode for r in runs] == [2, 2]
+    assert runs[0].stderr == runs[1].stderr

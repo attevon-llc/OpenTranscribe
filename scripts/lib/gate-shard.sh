@@ -51,8 +51,11 @@ gate_shard_split() {
         # Same-path mount: the gate container (uid 1000, as the checkout's owner) writes it.
         mkdir -p -- "$(dirname -- "$durations")" || return 1
     fi
+    # One token: pytest picks its rootdir before pytest-split registers --durations-path, so a
+    # separate value that exists becomes a path argument and the repo root's pyproject.toml the
+    # config (D-055, backend/tests/unit/tooling/test_shard_split_keeps_suite_config.py).
     printf '%s\n' -p tests.shard_manifest --splits "$splits" --group "$group" \
-        --splitting-algorithm duration_based_chunks --durations-path "$durations"
+        --splitting-algorithm duration_based_chunks "--durations-path=$durations"
     [[ "${OT_TEST_STORE_DURATIONS:-}" != 1 ]] || printf '%s\n' --store-durations
 }
 

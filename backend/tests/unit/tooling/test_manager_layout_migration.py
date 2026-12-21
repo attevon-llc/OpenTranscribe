@@ -439,33 +439,62 @@ def test_the_offline_installer_moves_nothing_when_no_front_end_can_stop_the_stac
     assert not [c for c in _calls(tmp_path) if " down" in c]
 
 
-@pytest.mark.parametrize("running", ["db123", ""], ids=["running", "not-running"])
-def test_the_offline_installer_gives_the_old_database_its_grace(tmp_path: Path, running: str):
-    """The installed opentr.sh and its containers predate the stop grace, so its ``down`` would
-    SIGKILL postgres after 10 s."""
+def _offline_stop(tmp_path: Path, containers: list[str], fail: str = "") -> tuple[int, list[str]]:
+    """``offline_stop_stack`` over fake ``<service> <id>`` containers; a stop naming ``fail`` fails.
+
+    Returns the exit status and the calls in order."""
     install = tmp_path / "opt"
     install.mkdir()
-    (install / "opentr.sh").write_text('#!/bin/bash\necho "front end $*"\n')
+    calls = tmp_path / "stop.calls"
+    (install / "opentr.sh").write_text(f'#!/bin/bash\necho "front end $*" >> "{calls}"\n')
     (install / "opentr.sh").chmod(0o755)
+    listing = "".join(f"{line}\\n" for line in containers)
     snippet = f"""
 set -euo pipefail
 INSTALL_DIR="{install}"
 . "{_packaged_block(tmp_path)}"
+print_warning() {{ echo "WARNING $*"; }}
 docker() {{
   if [ "$1" = ps ]; then
-    case "$*" in *"working_dir={install} "*service=postgres*) echo "{running}" ;; esac
+    case "$*" in *"working_dir={install} --format"*) printf '{listing}' ;; esac
   else
-    echo "docker $*" >&2
+    echo "docker $*" >> "{calls}"
+    case " $* " in *" {fail or "nothing-fails"} "*) return 1 ;; esac
   fi
 }}
 {extract_function(OFFLINE_INSTALLER, "offline_stop_stack")}
 offline_stop_stack
 """
     proc = subprocess.run(["bash", "-c", snippet], capture_output=True, text=True, check=False)
-    assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert proc.stdout.splitlines() == ["front end stop"], proc.stdout
-    # The docker call goes to /dev/null in the installer, so the stub reports on stderr.
-    assert proc.stderr.splitlines() == ([f"docker stop -t 120 {running}"] if running else [])
+    return proc.returncode, calls.read_text().splitlines() if calls.exists() else []
+
+
+def test_the_offline_installer_gives_the_old_database_its_grace(tmp_path: Path):
+    """The installed opentr.sh and its containers predate the stop grace, so its ``down`` would
+    SIGKILL postgres after 10 s. Nothing may still be writing when the database stops."""
+    rc, calls = _offline_stop(
+        tmp_path, ["backend b1", "postgres p1", "redis r1", "celery-worker w1", "minio m1"]
+    )
+    assert rc == 0, calls
+    assert calls == ["docker stop -t 30 b1 w1", "docker stop -t 120 p1", "front end stop"]
+
+
+def test_the_offline_installer_stops_each_database_container(tmp_path: Path):
+    """Two postgres containers of one folder used to reach ``docker stop`` as one argument."""
+    rc, calls = _offline_stop(tmp_path, ["postgres p1", "postgres p2"])
+    assert rc == 0, calls
+    assert calls == ["docker stop -t 120 p1", "docker stop -t 120 p2", "front end stop"]
+
+
+@pytest.mark.parametrize("failing", ["b1", "p1"], ids=["application", "database"])
+def test_a_failed_stop_does_not_abort_the_offline_install(tmp_path: Path, failing: str):
+    rc, calls = _offline_stop(tmp_path, ["backend b1", "postgres p1", "postgres p2"], failing)
+    assert rc == 0, calls
+    assert calls[-2:] == ["docker stop -t 120 p2", "front end stop"], calls
+
+
+def test_the_offline_installer_stops_nothing_by_hand_when_nothing_runs(tmp_path: Path):
+    assert _offline_stop(tmp_path, []) == (0, ["front end stop"])
 
 
 # --- update-full: the handover -------------------------------------------------------------------

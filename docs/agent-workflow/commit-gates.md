@@ -84,7 +84,8 @@ off" is `OT_GUARD_CACHE=0` in the same session:
 | Engine `.rs` | 14 to 26 s | the same (cargo's own cache) |
 
 **The guard cache** (`scripts/guards/_verdict_cache.py`): inside a commit hook `guard-vulture`,
-`guard-markdown` and seven of the AST guards keep what each unchanged file yielded, under
+`guard-markdown`, `check-test-skips` and seven AST guards (session lifetime, error disclosure, SQL
+layer, query bounds, API boundary, raw env, status writes) keep what each unchanged file yielded, under
 `.cache/ot-guards/`, keyed by content. Baselines are compared on every run. Any change under
 `scripts/guards/`, to the tool or to its config empties it, so that commit pays the full price. CI,
 `--all-files` runs, `release.sh`, `scripts/dev/lane-check.sh` and a guard run by hand never use it;

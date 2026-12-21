@@ -58,6 +58,7 @@ EPICS: dict[str, tuple[str, str]] = {
     'desktop': ('Desktop App', 'Standalone cross-platform application'),
     'test-suite-health': ('Test Suite Health', 'Coverage, gates, and verification matrices'),
     'docs-release-ops': ('Docs & Release Ops', 'Docs site, release pipeline, repo tooling'),
+    'repo-hardening': ('Repository Hardening', 'Code standards, gates and structural cleanup'),
 }
 
 #: Release -> (headline, one-sentence summary). Keep the summary to a single

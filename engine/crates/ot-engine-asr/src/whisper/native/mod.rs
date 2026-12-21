@@ -452,6 +452,12 @@ impl AsrBackend for NativeWhisper {
         Ok(self.work()?.map(|work| Box::new(work) as ModelHold))
     }
 
+    fn keep(&self) {
+        if let Some((registry, id)) = &self.registry {
+            registry.keep(id);
+        }
+    }
+
     fn planner(&self, opts: &AsrOptions) -> Box<dyn WindowPlanner> {
         Box::new(WhisperPlanner::new(SpeechRules::whisper(&opts.vad)))
     }

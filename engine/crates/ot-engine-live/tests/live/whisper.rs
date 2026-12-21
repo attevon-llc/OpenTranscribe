@@ -34,6 +34,9 @@ impl AsrBackend for Recording {
     fn planner(&self, opts: &AsrOptions) -> Box<dyn WindowPlanner> {
         self.inner.planner(opts)
     }
+    fn keep(&self) {
+        self.inner.keep();
+    }
     fn submit(
         &self,
         ctx: &JobCtx,
@@ -382,4 +385,7 @@ fn a_session_runs_on_the_model_it_names_and_reports_it() {
         "identified on the named model"
     );
     assert_eq!(slot.identified(), 0);
+    // The token names the deployment's choice: the card keeps that model, not the one a session
+    // that names none runs on.
+    assert_eq!((other.inner.kept(), slot.backend.inner.kept()), (1, 0));
 }

@@ -33,10 +33,12 @@ use crate::ingest::Ingest;
 use crate::routes::{Components, RouteCtx, RouteError};
 
 /// The features a recogniser adds: speech recognition, the Whisper model a routed job names
-/// (`AsrOptions.whisper_model`), and `RAW` and `ASSIGNED` assembly.
-pub(crate) const ASR_FEATURES: [&str; 4] = [
+/// (`AsrOptions.whisper_model`), the deployment's choice the card keeps
+/// (`AsrOptions.deployment_choice`), and `RAW` and `ASSIGNED` assembly.
+pub(crate) const ASR_FEATURES: [&str; 5] = [
     "jobs.asr",
     "jobs.asr.whisper_model",
+    "jobs.asr.deployment_choice",
     "jobs.assembly",
     "jobs.assembly.assigned",
 ];

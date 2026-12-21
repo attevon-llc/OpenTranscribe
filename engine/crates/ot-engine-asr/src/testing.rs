@@ -283,6 +283,8 @@ pub struct FakeBackend {
     admission: Option<String>,
     /// Whether [`AsrBackend::open`] opens a job.
     opens: bool,
+    /// How many times the deployment named this model its choice ([`AsrBackend::keep`]).
+    kept: Arc<AtomicUsize>,
 }
 
 impl std::fmt::Debug for FakeBackend {
@@ -351,7 +353,14 @@ impl FakeBackend {
             worker: Some(worker),
             admission: None,
             opens: true,
+            kept: Arc::default(),
         }
+    }
+
+    /// How many times the deployment named this model its choice ([`AsrBackend::keep`]).
+    #[must_use]
+    pub fn kept(&self) -> usize {
+        self.kept.load(Ordering::SeqCst)
     }
 
     /// The same backend, refusing admission with `detail` as a model that no budget can hold.
@@ -539,6 +548,10 @@ impl AsrBackend for FakeBackend {
             Some(detail) => Err(AsrError::ExceedsBudget(detail.clone())),
             None => Ok(()),
         }
+    }
+
+    fn keep(&self) {
+        self.kept.fetch_add(1, Ordering::SeqCst);
     }
 
     fn planner(&self, opts: &AsrOptions) -> Box<dyn WindowPlanner> {

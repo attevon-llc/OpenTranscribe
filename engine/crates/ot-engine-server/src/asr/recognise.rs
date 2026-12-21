@@ -151,6 +151,9 @@ pub(crate) struct Accepted {
     whisper_on: Option<usize>,
     /// `AsrOptions.align_languages`: the languages whose words are re-timed when served.
     align_languages: Vec<String>,
+    /// `AsrOptions.deployment_choice`: the model the route settles on is the deployment's
+    /// choice, which the card keeps when idle.
+    deployment_choice: bool,
     /// The VAD scan the ingest started while the recording was decoding, when it did.
     pub(crate) scan: Option<PlannedScan>,
 }
@@ -339,6 +342,17 @@ impl Recogniser {
         self.backend.descriptor()
     }
 
+    /// The model a route settled on is the deployment's choice: the card keeps it when idle
+    /// (`AsrBackend::keep`), one per family; a model a file named never reaches here.
+    fn keep(&self, target: Target) -> Result<(), EngineError> {
+        match target {
+            Target::Whisper => self.backend.keep(),
+            Target::WhisperOn(index) => self.on_demand_model(index)?.backend.keep(),
+            Target::Parakeet(index) => self.parakeet_model(index)?.backend.keep(),
+        }
+        Ok(())
+    }
+
     /// Whether the model a route settled on biases decoding with hotwords.
     fn boosts_vocabulary(&self, target: Target) -> Result<bool, EngineError> {
         Ok(match target {
@@ -421,6 +435,7 @@ impl Recogniser {
             first,
             whisper_on,
             align_languages: req.align_languages.clone(),
+            deployment_choice: req.deployment_choice,
             scan: None,
         })
     }
@@ -460,6 +475,7 @@ impl Recogniser {
             first,
             whisper_on,
             scan,
+            deployment_choice,
             ..
         } = job;
         let mut plan = match scan {
@@ -473,7 +489,7 @@ impl Recogniser {
             decoding,
         };
         match self
-            .recognise(run, want, (first, whisper_on), &mut plan)
+            .recognise(run, want, (first, whisper_on, deployment_choice), &mut plan)
             .await
         {
             Ok(transcript) => {
@@ -493,12 +509,13 @@ impl Recogniser {
     }
 
     /// The route, then the transcript of the model it settled on: a route to Whisper runs the
-    /// on-demand model the request chose (`whisper_on`) when it chose one.
+    /// on-demand model the request chose (`whisper_on`) when it chose one. For a job that runs the
+    /// deployment's choice (`deployment_choice`) that model is the one the card keeps.
     async fn recognise(
         &self,
         run: Run,
         want: Want,
-        (first, whisper_on): (First, Option<usize>),
+        (first, whisper_on, deployment_choice): (First, Option<usize>, bool),
         plan: &mut PlanStream,
     ) -> Result<Transcript, EngineError> {
         let hotwords = want.hotwords;
@@ -525,6 +542,9 @@ impl Recogniser {
             },
             _ => run,
         };
+        if deployment_choice {
+            self.keep(target)?;
+        }
         let boosts = self.boosts_vocabulary(target)?;
         let mut transcript = match target {
             Target::Whisper => self.whisper(run, plan, verdict).await?,

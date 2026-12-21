@@ -14,6 +14,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use native_support::{Res, audio, batcher, descriptor, model, run, windows};
+use ot_engine_asr::AsrBackend;
 use ot_engine_asr::whisper::native::{
     Budget, DeviceProbe, LaneSizes, NativeConfig, NativeDevice, NativeResidence, NativeWhisper,
     slot_lease,
@@ -157,6 +158,8 @@ fn with_room_for_both_the_chosen_model_replaces_the_idle_one() -> Res {
     assert_eq!(card.state(TURBO), Some(ModelState::Ready));
     card.clock.advance(Duration::from_secs(10));
     card.job(1)?;
+    // The job ran the deployment's choice: the backend names it to the card it is kept on.
+    card.models[1].0.keep();
     assert_eq!(card.state(TURBO), Some(ModelState::Absent));
     assert_eq!(card.state(SMALL), Some(ModelState::Ready));
     assert_eq!(

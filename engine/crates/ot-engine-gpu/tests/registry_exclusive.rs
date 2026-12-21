@@ -131,12 +131,19 @@ fn a_model_outside_the_group_is_not_given_back() {
     assert_eq!(w.state("turbo"), Some(ModelState::Absent));
 }
 
+/// The idle reaper keeps the member the deployment named, and only once it has named one: the most
+/// recently used model is not a choice (after a restart, before any job ran the deployment's
+/// choice, nothing is kept).
 #[test]
-fn the_idle_reaper_keeps_the_last_used_member_and_gives_back_the_rest() {
+fn the_idle_reaper_keeps_only_the_member_the_deployment_named() {
     let w = World::new(&[]).unwrap();
     member(&w, "turbo", 3_000);
     member(&w, "small", 1_000);
     w.model("embedder", Residency::Lazy, 1_000, 1);
+    w.load("small").unwrap();
+    w.clock.advance(3_600 * SECOND);
+    assert_eq!(w.reg.evict_idle(900 * SECOND), [ModelId::new("small")]);
+    assert!(w.reg.keep(&ModelId::new("small")));
     w.load("embedder").unwrap();
     w.load("small").unwrap();
     w.clock.advance(3_600 * SECOND);
@@ -160,6 +167,7 @@ fn the_idle_reaper_keeps_no_member_of_a_group_that_is_not_the_chosen_model() {
     member_of(&w, "streaming", 2_000, Group::new("live", Keep::WhileUsed));
     member_of(&w, "parakeet", 1_000, Group::new("parakeet", Keep::Idle));
     member(&w, "small", 1_000);
+    assert!(w.reg.keep(&ModelId::new("small")));
     w.load("streaming").unwrap();
     w.load("parakeet").unwrap();
     w.load("small").unwrap();

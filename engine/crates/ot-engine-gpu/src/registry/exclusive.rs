@@ -9,10 +9,11 @@
 //! chosen offline model stays resident when idle):
 //!
 //! - [`Keep::Chosen`] (the Whisper models): the idle reaper keeps the group's **kept member**, the
-//!   member the deployment chose ([`super::ModelRegistry::keep`]) while it is on the card (another
-//!   member a request asked for is given back when idle), or with none chosen the most recently
-//!   used member on the card. It is still lazy: another model's load takes its room
-//!   when it needs it, except a [`Keep::WhileUsed`] one.
+//!   member the deployment chose ([`super::ModelRegistry::keep`]: a job that runs the
+//!   deployment's choice, or a live session naming it) while it is on the card. A member a file
+//!   asked for by name is given back when idle, and so is every member until the deployment has
+//!   named one (the most recently used model is not a choice). It is still lazy: another model's
+//!   load takes its room when it needs it, except a [`Keep::WhileUsed`] one.
 //! - [`Keep::WhileUsed`] (the live streaming models): loaded only while something uses it, and
 //!   only into room beside every kept member (owner ruling 2026-12-21: the streaming model is
 //!   used only if there is room beside the chosen offline model). It never evicts a kept member,
@@ -90,18 +91,13 @@ pub(super) fn siblings_to_release(
         .collect()
 }
 
-/// The kept member of `group` (module docs): the chosen member when the deployment named one, and
-/// only while it is on the card (another member a request asked for is given back when idle);
-/// with none named, the most recently used member on the card.
+/// The kept member of `group` (module docs): the member the deployment named, while it is on the
+/// card; `None` before the deployment has named one.
 fn kept_member(entries: &Entries, group: Group) -> Option<&ModelId> {
-    let members = || entries.iter().filter(move |(_, e)| e.group == Some(group));
-    match members().find(|(_, e)| e.chosen) {
-        Some((k, e)) => (e.state != ModelState::Absent).then_some(k),
-        None => members()
-            .filter(|(_, e)| e.state != ModelState::Absent)
-            .max_by_key(|(_, e)| e.last_used)
-            .map(|(k, _)| k),
-    }
+    entries
+        .iter()
+        .find(|(_, e)| e.group == Some(group) && e.chosen && e.state != ModelState::Absent)
+        .map(|(k, _)| k)
 }
 
 /// Whether `id` is the kept member of a [`Keep::Chosen`] group: the model the idle reaper leaves on

@@ -366,6 +366,10 @@ impl FamilyDecoder for WhisperDecoder {
         model: Option<&str>,
     ) -> Result<Option<ModelHold>, LiveError> {
         let session = self.picked(model)?;
+        if model.is_some() {
+            // The token names the deployment's chosen model: the card keeps it when idle.
+            session.backend.keep();
+        }
         let hold = held(&*session.backend)?;
         self.sessions().insert(session_uuid.to_owned(), session);
         Ok(hold)

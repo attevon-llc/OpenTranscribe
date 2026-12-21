@@ -354,6 +354,11 @@ impl AsrBackend for ParakeetBackend {
         Ok(Some(Box::new(work)))
     }
 
+    fn keep(&self) {
+        let (registry, model) = &self.place;
+        registry.keep(model);
+    }
+
     fn planner(&self, opts: &AsrOptions) -> Box<dyn WindowPlanner> {
         Box::new(SlicePlanner::new(
             self.config.slices.for_request(&opts.vad),

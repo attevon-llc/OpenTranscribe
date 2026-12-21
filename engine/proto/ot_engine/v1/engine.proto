@@ -346,6 +346,10 @@ message AsrOptions {
   // engine does not serve is refused with FAILED_PRECONDITION (`ERROR_REASON_MODEL_NOT_SERVED`)
   // whatever `on_unsupported` says; ignored when `model` is set. Feature `jobs.asr.whisper_model`.
   string whisper_model = 15;
+  // The job runs the deployment's chosen model: no model was named for this file. The model the
+  // route settles on is then the one the card keeps loaded when idle (one per family); a model a
+  // file names never moves it. Feature `jobs.asr.deployment_choice`.
+  bool deployment_choice = 16;
 }
 
 // Voice activity detection settings. Unset optional fields take the engine's defaults.

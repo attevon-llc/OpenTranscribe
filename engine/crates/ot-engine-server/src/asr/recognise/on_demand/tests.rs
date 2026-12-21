@@ -314,3 +314,39 @@ fn live_whisper_runs_the_model_the_session_names_not_the_last_jobs() -> Res {
     );
     Ok(())
 }
+
+/// A job that runs the deployment's choice (`deployment_choice`) marks the model it ran as the one
+/// the card keeps; a model a file names by itself never moves it, whichever model ran.
+#[tokio::test]
+async fn only_a_job_that_runs_the_deployments_choice_marks_the_kept_model() -> Res {
+    let rig = rig()?;
+    let chosen = |model: &str| pb::AsrOptions {
+        deployment_choice: true,
+        ..named(model, "en", pb::AsrTask::Transcribe)
+    };
+    run(
+        &rig,
+        &named("whisper-medium.en", "en", pb::AsrTask::Transcribe),
+    )
+    .await?;
+    assert_eq!(rig.english.kept(), 0, "a per-file model is not kept");
+    run(&rig, &chosen("whisper-small")).await?;
+    assert_eq!((rig.small.kept(), rig.slot.kept()), (1, 0));
+    run(
+        &rig,
+        &named("whisper-large-v3-turbo", "en", pb::AsrTask::Transcribe),
+    )
+    .await?;
+    assert_eq!(
+        rig.slot.kept(),
+        0,
+        "a per-file job does not move the kept model"
+    );
+    run(&rig, &chosen("whisper-large-v3-turbo")).await?;
+    assert_eq!(
+        rig.slot.kept(),
+        1,
+        "a default job on another model moves it"
+    );
+    Ok(())
+}

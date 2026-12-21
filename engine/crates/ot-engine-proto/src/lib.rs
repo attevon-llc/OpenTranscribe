@@ -65,6 +65,9 @@ pub const FEATURES: &[&str] = &[
     // `AsrOptions.whisper_model`: the Whisper model a job routed by language runs when the route
     // settles on Whisper.
     "jobs.asr.whisper_model",
+    // `AsrOptions.deployment_choice`: the job runs the deployment's chosen model, which the card
+    // then keeps loaded when idle.
+    "jobs.asr.deployment_choice",
     "jobs.assembly",
     "jobs.assembly.assigned",
     "jobs.catalog_profile",

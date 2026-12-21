@@ -4115,6 +4115,7 @@ backend/tests/unit/tooling/test_rehearse_stage_preflight.py	keep	keep	-	-	-	keep
 backend/tests/unit/tooling/test_rehearse_stock_install_criterion.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_from_tree_version_probe.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_raw_mirror.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_release_rehearse_verdict_ledger.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_test_shard_guards.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_test_shard_runners.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_release_test_shards.py	keep	keep	-	-	-	keep	-

@@ -19,8 +19,13 @@ from .model import Leg, Table, TableError
 
 SERIAL = 'rehearse-serial'
 VERDICT = 'rh-verdict'
+RESET = 'rehearse-reset'
 PREWARM = 'prewarm-from'
 _SCRIPT = 'scripts/release/65-rehearse.sh'
+#: The verdict goes through release.sh so run_stage writes `.release/<v>/steps/rehearse` at HEAD
+#: (70-tag reads that row); the reset clears only that row when the round starts.
+_VERDICT_COMMAND = 'scripts/release/release.sh rehearse {version} --verdict-only'
+_RESET_COMMAND = 'scripts/release/release.sh reset {version} --only rehearse --yes'
 _STATE_DIR = 'OT_REHEARSE_STATE_DIR="$OT_PIPELINE_OUT/rehearse"'
 #: A round rehearses the commit it pinned (``--expect-head``), so the scenarios install HEAD itself
 #: from a loopback server with the signature check on (``rehearse-local-source.sh``). The default
@@ -86,7 +91,7 @@ def _after(scenario: str, ids: list[str]) -> tuple[str, ...]:
 
 
 def scenario_legs(ids: list[str], template: Leg, *, prewarm: bool = False) -> list[Leg]:
-    """One leg per scenario id, then ``rh-verdict`` after all of them.
+    """One leg per scenario id, then ``rh-verdict`` after all of them and ``rehearse-reset``.
 
     Every leg keeps the template's deps (``build`` and ``preflight``), so no scenario starts before
     the images it rehearses exist. ``prewarm`` makes only the Scenario B legs also depend on
@@ -136,16 +141,26 @@ def scenario_legs(ids: list[str], template: Leg, *, prewarm: bool = False) -> li
         )
         for s in ids
     ]
+    reset = one(
+        RESET,
+        "deployment rehearsal: clear this version's rehearse ledger row before the round records it",
+        _RESET_COMMAND,
+        (),
+        (),
+        5,
+        1,
+        (),
+    )
     verdict = one(
         VERDICT,
         'deployment rehearsal: record every criterion from the scenario results',
-        f'{_ENV} {_SCRIPT} --verdict-only {{version}}',
-        tuple(x.id for x in legs),
+        f'{_STATE_DIR} {_VERDICT_COMMAND}',
+        (*(x.id for x in legs), RESET),
         (),
         60,
         1,
     )
-    return [*legs, verdict]
+    return [*legs, reset, verdict]
 
 
 def expand(table: Table, ids: list[str], *, keep_serial: bool = False) -> Table:

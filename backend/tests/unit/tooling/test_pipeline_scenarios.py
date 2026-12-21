@@ -168,9 +168,30 @@ def test_scenario_legs_rehearse_the_local_commit_unless_the_operator_says_otherw
     behind HEAD every A, B and C scenario of a round exited 3. A round rehearses the pinned local
     commit (--expect-head), so its scenario legs serve HEAD itself; an explicit operator choice wins."""
     legs = scenarios.expand(_table(tmp_path), IDS).legs
-    for leg_key in ("rh-B-stock", "rh-A-std", "rh-C", "rh-verdict"):
+    for leg_key in ("rh-B-stock", "rh-A-std", "rh-C"):
         assert _source_mode_of(legs[leg_key], tmp_path) == "source=local", leg_key
     assert (
         _source_mode_of(legs["rh-B-stock"], tmp_path, RELEASE_REHEARSE_SOURCE="origin")
         == "source=origin"
     )
+
+
+def test_the_verdict_is_recorded_through_release_sh_after_a_reset_of_its_row(
+    tmp_path: Path,
+) -> None:
+    """Pre-review 2026-12-21 F4: rh-verdict called 65-rehearse.sh directly, so nothing wrote
+    `.release/<v>/steps/rehearse` and a failed row from 2026-12-02 made 70-tag refuse. The verdict
+    now runs through release.sh (run_stage writes the row at HEAD), and `rehearse-reset` clears that one
+    row at the start of the round, so no earlier row can stand in for this round's verdict."""
+    legs = scenarios.expand(_table(tmp_path), IDS).legs
+    verdict = legs["rh-verdict"]
+    assert verdict.command.endswith(
+        "scripts/release/release.sh rehearse {version} --verdict-only"
+    ), verdict.command
+    assert "65-rehearse.sh" not in verdict.command
+    reset = legs["rehearse-reset"]
+    assert reset.command == "scripts/release/release.sh reset {version} --only rehearse --yes"
+    assert reset.deps == () and reset.after == () and not reset.cacheable
+    assert "rehearse-reset" in verdict.after
+    got = _run(_fast(scenarios.expand(_table(tmp_path), IDS), "sleep 0.2"), tmp_path)
+    assert got["rh-verdict"].start >= got["rehearse-reset"].end

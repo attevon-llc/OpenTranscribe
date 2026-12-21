@@ -86,6 +86,12 @@ _CASES = [
         _ratchet_argv,
         ("_file_counts",),
     ),
+    _Case(
+        "check_api_boundary.py",
+        _planted("backend/app", "import fastapi\n"),
+        _ratchet_argv,
+        ("_file_counts",),
+    ),
 ]
 
 

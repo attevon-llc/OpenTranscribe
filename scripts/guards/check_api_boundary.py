@@ -27,6 +27,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _ast_scan
 import _baseline
 
 APP_DIR = 'backend/app'
@@ -70,24 +71,30 @@ def count_source(source: str, rel: str) -> dict[str, int]:
     return counts
 
 
+def _file_counts(job: tuple[str, str]) -> dict[str, int]:
+    """Counters of one ``(root, module)``. Module level, so a pool worker can run it."""
+    root, rel = job
+    try:
+        return count_source((Path(root) / rel).read_text(encoding='utf-8'), rel)
+    except (SyntaxError, ValueError, UnicodeDecodeError) as exc:
+        msg = f'cannot parse {rel}: {exc}'
+        raise _baseline.ScanError(msg) from exc
+
+
 def scan(root: Path) -> dict[str, int]:
     """Baseline-shaped findings (``counter::path`` -> count) for every file under ``app/``."""
     app = root / APP_DIR
     if not app.is_dir():
         msg = f'{app} is not a directory'
         raise _baseline.ScanError(msg)
-    findings: dict[str, int] = {}
-    for path in sorted(app.rglob('*.py')):
-        rel = path.relative_to(root).as_posix()
-        try:
-            counts = count_source(path.read_text(encoding='utf-8'), rel)
-        except (SyntaxError, ValueError, UnicodeDecodeError) as exc:
-            msg = f'cannot parse {rel}: {exc}'
-            raise _baseline.ScanError(msg) from exc
-        for counter, value in counts.items():
-            if value:
-                findings[f'{counter}::{rel}'] = value
-    return findings
+    rels = [path.relative_to(root).as_posix() for path in sorted(app.rglob('*.py'))]
+    per_file = _ast_scan.map_files(_file_counts, [(str(root), rel) for rel in rels])
+    return {
+        f'{counter}::{rel}': value
+        for rel, counts in zip(rels, per_file, strict=True)
+        for counter, value in counts.items()
+        if value
+    }
 
 
 def main(argv: list[str] | None = None) -> int:

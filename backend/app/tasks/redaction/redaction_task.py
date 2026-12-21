@@ -190,6 +190,7 @@ def redaction_detect_task(
     from app.services.jobs.task_status import create_task_record
     from app.services.jobs.task_status import update_task_status
     from app.services.redaction.service import RedactionService
+    from app.services.takedown.takedown_processing_hold import is_under_takedown
 
     task_id = self.request.id
     logger.info("Redaction detection task %s started for file %s", task_id, file_id)
@@ -207,6 +208,10 @@ def redaction_detect_task(
             media = get_file_by_id(db, file_id)
             if media is None:
                 return {"status": "skipped", "reason": "file_not_found"}
+            if is_under_takedown(media):
+                # D-046: no detection on a file under takedown; the first open after the
+                # release queues it (and the release itself does, for a completed file).
+                return {"status": "skipped", "reason": "file_under_takedown"}
             refusal = check_processing_allowed_for_file(db, media)
             if refusal is not None:
                 return skipped_result(refusal)

@@ -49,6 +49,7 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     "transcription.engine_job": {"queue": CeleryQueues.ENGINE},
     "transcription.engine_save": {"queue": CeleryQueues.CPU},
     "transcription.enrich_and_dispatch": {"queue": CeleryQueues.CPU},
+    "transcription.restart_released_content": {"queue": CeleryQueues.CPU},
     "transcription.pipeline_error": {"queue": CeleryQueues.UTILITY},
     "transcription.reconcile_cancellation": {"queue": CeleryQueues.UTILITY},
     # The speaker/diarization family that PREFERS a GPU but runs correctly

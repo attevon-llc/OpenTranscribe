@@ -71,3 +71,33 @@ def restart_if_left_pending(db: Session, file: MediaFile) -> bool:
     started = task_recovery_service.schedule_file_retry(file_id)
     logger.info(f"File {file_id} available again, PENDING with no run queued; restart: {started}")
     return started
+
+
+#: ``transcription.restart_released_content`` (``tasks/transcription/enrich.py``), sent by name
+#: for the same layer reason as :data:`ASSEMBLE_TASK`.
+RELEASED_CONTENT_TASK = "transcription.restart_released_content"
+
+
+def restart_released_content(file: MediaFile) -> bool:
+    """Queue the content work a takedown stood down on a just-released COMPLETED file (D-046).
+
+    The per-file content tasks skip a quarantined file (``tasks/holds/hold_skip``); the
+    post-transcription sweep re-runs the AI steps on its own, and this queues the rest
+    (redaction and speaker attribute detection). A file still unavailable, or not COMPLETED
+    (its retry or assembly runs the whole fan-out), is left alone.
+
+    Returns:
+        True when the work was queued.
+    """
+    if is_unavailable(file) or file.status != FileStatus.COMPLETED:
+        return False
+    from app.core.celery import celery_app
+    from app.core.media_origin import has_media
+
+    celery_app.send_task(
+        RELEASED_CONTENT_TASK,
+        args=[int(file.id), str(file.uuid), int(file.user_id)],
+        kwargs={"media": has_media(file.source_kind)},
+    )
+    logger.info(f"File {file.id} released: queued its held-back content work")
+    return True

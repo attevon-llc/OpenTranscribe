@@ -222,3 +222,122 @@ def test_a_transcription_stage_of_a_file_not_taken_down_runs(scoped, normal_user
     assert superseded_result(str(run.id), str(free.uuid), stage="Preprocess") is None
     scoped.expire_all()
     assert scoped.get(Task, run.id).status == "pending"
+
+
+# --- the other per-file content tasks (shared backstop: tasks/holds/hold_skip) ------------------
+
+
+@pytest.mark.parametrize("quarantined", [True, False])
+def test_speaker_attribute_detection_stands_down_on_a_file_under_takedown(
+    quarantined, scoped, normal_user, monkeypatch
+):
+    from app.tasks.holds.hold_skip import SKIPPED_UNDER_TAKEDOWN
+    from app.tasks.speakers import speaker_attribute_task as sat
+
+    _trip(monkeypatch, "app.tasks.speakers.speaker_attribute_task._resolve_file_id_for_tracking")
+    media_file = _file(scoped, normal_user, quarantined=quarantined)
+
+    if quarantined:
+        result = sat.detect_speaker_attributes_task.run(str(media_file.uuid), normal_user.id)
+        assert (result["status"], REACHED) == (SKIPPED_UNDER_TAKEDOWN, [])
+    else:
+        assert _runs_past_the_guard(
+            sat.detect_speaker_attributes_task, str(media_file.uuid), normal_user.id
+        )
+
+
+@pytest.mark.parametrize("quarantined", [True, False])
+def test_redaction_detection_stands_down_on_a_file_under_takedown(
+    quarantined, scoped, normal_user, monkeypatch
+):
+    from app.tasks.redaction import redaction_task
+
+    # The first step past the guards: the run's Task row.
+    _trip(monkeypatch, "app.services.jobs.task_status.create_task_record")
+    media_file = _file(scoped, normal_user, quarantined=quarantined)
+
+    if quarantined:
+        result = redaction_task.redaction_detect_task.run(file_id=media_file.id)
+        assert (result, REACHED) == ({"status": "skipped", "reason": "file_under_takedown"}, [])
+    else:
+        assert _runs_past_the_guard(redaction_task.redaction_detect_task, file_id=media_file.id)
+
+
+@pytest.mark.parametrize("quarantined", [True, False])
+def test_auto_labelling_leaves_a_file_under_takedown_unlabelled_and_unstamped(
+    quarantined, scoped, normal_user
+):
+    """The suggestion stays unstamped, so its labels are applied after the release."""
+    from app.services.tags.auto_label_service import AutoLabelService
+
+    media_file = _file(scoped, normal_user, quarantined=quarantined)
+    from app.models.topic import TopicSuggestion
+
+    # Never added to the session: only the stamp on it is read back.
+    suggestion = TopicSuggestion(
+        media_file_id=media_file.id,
+        user_id=normal_user.id,
+        suggested_tags=[],
+        suggested_collections=[],
+    )
+
+    AutoLabelService(scoped).auto_apply_suggestions(
+        media_file=media_file, suggestion=suggestion, user_id=normal_user.id
+    )
+
+    assert (suggestion.auto_apply_completed_at is None) is quarantined
+
+
+# --- the release produces what stood down -------------------------------------------------------
+
+
+def test_releasing_a_completed_file_queues_its_held_back_content_work(
+    scoped, normal_user, monkeypatch
+):
+    from app.core.celery import celery_app
+    from app.services.takedown import release_restart
+
+    sent: list[tuple[str, list[Any], dict[str, Any]]] = []
+    monkeypatch.setattr(
+        celery_app,
+        "send_task",
+        lambda name, args=None, kwargs=None, **_o: sent.append((name, args, kwargs)),
+    )
+    released = _file(scoped, normal_user, quarantined=False)
+    still_held = _file(scoped, normal_user, quarantined=True)
+
+    assert release_restart.restart_released_content(still_held) is False
+    assert release_restart.restart_released_content(released) is True
+
+    assert sent == [
+        (
+            release_restart.RELEASED_CONTENT_TASK,
+            [released.id, str(released.uuid), normal_user.id],
+            {"media": True},
+        )
+    ]
+
+
+def test_the_released_content_task_queues_redaction_and_speaker_attributes(monkeypatch):
+    from app.tasks.transcription import enrich
+
+    calls: list[tuple[str, tuple[Any, ...]]] = []
+
+    def _redaction(*args: Any, **_kwargs: Any) -> None:
+        calls.append(("redaction", args))
+
+    def _attributes(*args: Any) -> dict[str, Any]:
+        calls.append(("attributes", args))
+        return {}
+
+    monkeypatch.setattr(enrich, "_dispatch_redaction", _redaction)
+    monkeypatch.setattr(enrich, "_dispatch_speaker_attributes", _attributes)
+
+    enrich.restart_released_content.run(7, "file-7", 3)
+    enrich.restart_released_content.run(8, "file-8", 3, media=False)
+
+    assert calls == [
+        ("redaction", (7, 3)),
+        ("attributes", ("file-7", 3, None)),
+        ("redaction", (8, 3)),
+    ]

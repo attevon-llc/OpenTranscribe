@@ -4,7 +4,7 @@ description: Install OpenTranscribe on a Kubernetes cluster with the experimenta
 ---
 
 The chart at `deploy/helm/opentranscribe/` runs the same services as the `standard` compose stack
-(API, workers, engine, web server, Postgres, Redis, MinIO, OpenSearch) on any Kubernetes cluster.
+(API, workers, engine, web server, Postgres, Redis, the object store, OpenSearch) on any Kubernetes cluster.
 
 :::warning Experimental
 The chart is version `0.x` and experimental: values and templates can change between `0.x`

@@ -347,3 +347,40 @@ def test_both_scenarios_run_the_one_liner_through_install_source() -> None:
         assert 'source "$LIB_DIR/install-source.sh"' in text, name
         assert 'env "${ref_env[@]}"' in text and 'bash "$installer"' in text, name
         assert 'bash "$REPO_ROOT/setup-opentranscribe.sh"' not in text, name
+
+
+def test_two_legs_serving_at_once_keep_their_own_files(tmp_path: Path) -> None:
+    """Pre-review 2026-12-21 F3: the round starts rh-B-stock and rh-B-v0.6.0 at the same instant,
+    and every rls_start used one root that it deleted first. The second leg then replaced the
+    first leg's CA bundle, key and served tree under it (TLS failure, or a signature check
+    against the other tree). Each pipeline leg (OT_PIPELINE_LEG) gets its own root."""
+    repo = _repo(tmp_path)
+    proc = _bash(
+        repo,
+        "export OT_PIPELINE_LEG=rh-B-stock\nrls_start 1.2.3 || exit 9\n"
+        'a_root="$RLS_ROOT" a_ca="$CURL_CA_BUNDLE" a_base="$OPENTRANSCRIBE_RAW_BASE" a_pid="$RLS_PID"\n'
+        'RLS_PID=""\nexport OT_PIPELINE_LEG=rh-B-v0.6.0\nrls_start 1.2.3 || exit 8\n'
+        'echo "A_ROOT=$a_root B_ROOT=$RLS_ROOT"\n'
+        'CURL_CA_BUNDLE="$a_ca" curl -fsS --max-time 5 "$a_base/v1.2.3/a.txt" && echo A-STILL-SERVES\n'
+        'rls_stop; RLS_PID="$a_pid"; rls_stop\n',
+    )
+    assert proc.returncode == 0, proc.stderr
+    a_root = proc.stdout.split("A_ROOT=", 1)[1].split()[0]
+    b_root = proc.stdout.split("B_ROOT=", 1)[1].split()[0]
+    assert a_root != b_root
+    assert a_root.endswith("rehearse-src-rh-B-stock"), a_root
+    assert "A-STILL-SERVES" in proc.stdout, (
+        f"the second leg's rls_start broke the first leg's server:\n{proc.stderr}"
+    )
+
+
+def test_outside_the_pipeline_the_root_is_the_documented_one(tmp_path: Path) -> None:
+    """CONTROL: a manual `release.sh rehearse` (no OT_PIPELINE_LEG) keeps .release/<v>/rehearse-src."""
+    repo = _repo(tmp_path)
+    proc = _bash(
+        repo, 'unset OT_PIPELINE_LEG\nrls_start v1 || exit 9\necho "ROOT=$RLS_ROOT"; rls_stop\n'
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout.split("ROOT=", 1)[1].split()[0] == str(
+        repo / ".release" / "v1" / "rehearse-src"
+    )

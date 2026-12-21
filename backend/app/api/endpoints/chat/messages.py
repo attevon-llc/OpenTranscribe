@@ -43,7 +43,6 @@ from app.api.response_docs import event_stream_response
 from app.core.config import settings
 from app.db.base import get_db
 from app.models.chat import ROLE_USER
-from app.models.chat import STATUS_SUPERSEDED
 from app.models.chat import ChatConversation
 from app.models.chat import ChatMessage
 from app.schemas.chat import MAX_MESSAGE_CHARS
@@ -534,7 +533,7 @@ def regenerate(
 
     supersede_assistant_replies_after(db, conversation.id, last_user.id)
     # The question is re-sent as a fresh turn, so retire the original too.
-    last_user.status = STATUS_SUPERSEDED
+    supersede_message_range(db, conversation.id, first_id=last_user.id, last_id=last_user.id)
     # Read before the commit: expire_on_commit would make `ctx.user.id` a lazy reload that
     # reopens a transaction on the request's session, held until the reply finishes.
     user_id = ctx.user.id

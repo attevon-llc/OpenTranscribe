@@ -393,6 +393,7 @@ def copy_rehearse_support(repo: Path) -> None:
     real = REPO_ROOT
     for rel in (
         "scripts/lib/stock-port-owners.sh",
+        "scripts/lib/fresh-stack-claim.sh",
         "scripts/lib/port-blocks.sh",
         "scripts/lib/port_blocks.py",
         "scripts/lib/gpu_slots.py",

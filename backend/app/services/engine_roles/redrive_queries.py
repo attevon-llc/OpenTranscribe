@@ -6,14 +6,11 @@ One statement per function, the session first, nothing commits (the caller does)
 from __future__ import annotations
 
 from collections.abc import Collection
-from datetime import UTC
-from datetime import datetime
 
 from sqlalchemy import case
 from sqlalchemy import func
 from sqlalchemy import literal
 from sqlalchemy import select
-from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.models.media import MediaFile
@@ -66,27 +63,6 @@ def waiting_rows_by_role(
     for task, role in rows:
         out.setdefault((task.task_type, role), []).append(task)
     return out
-
-
-def set_status_from(
-    db: Session, task_id: str, *, from_status: str, to_status: str, message: str, done: bool
-) -> bool:
-    """Move one row from ``from_status`` to ``to_status`` if it is still there; no commit.
-
-    Returns:
-        Whether the row was claimed.
-    """
-    now = datetime.now(UTC)
-    values: dict[str, object] = {"status": to_status, "error_message": message, "updated_at": now}
-    if done:
-        values["completed_at"] = now
-    result = db.execute(
-        update(Task)
-        .where(Task.id == task_id, Task.status == from_status)
-        .values(**values)
-        .execution_options(synchronize_session=False)
-    )
-    return bool(getattr(result, "rowcount", 0))
 
 
 def media_file_of(db: Session, media_file_id: int) -> MediaFile | None:

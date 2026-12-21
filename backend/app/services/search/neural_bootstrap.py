@@ -55,14 +55,25 @@ _NEXT_AT_KEY = "neural_bootstrap:next_at"
 _LAST_ERROR_KEY = "neural_bootstrap:last_error"
 
 
+#: The stage of a degraded result whose app provider could not answer yet (the engine loads its
+#: models after it starts serving): nothing was compared, so the check is worth running again.
+ENGINE_NOT_READY_STAGE = "engine"
+
+
 @dataclass(frozen=True)
 class BootstrapResult:
     """Outcome of one :func:`ensure_neural_search_bootstrap` call."""
 
     state: str  # "ok" | "disabled" | "degraded"
-    stage: str | None  # "ml_settings" | "register_deploy" | "pipeline" | "parity" | None
+    # "ml_settings" | "register_deploy" | "pipeline" | "parity" | ENGINE_NOT_READY_STAGE | None
+    stage: str | None
     detail: str | None  # human-readable failure cause
     model_id: str | None
+
+    @property
+    def waits_for_engine(self) -> bool:
+        """Whether this result is the engine not answering yet, not a verdict."""
+        return self.stage == ENGINE_NOT_READY_STAGE
 
 
 def _managed_embedding_mode() -> bool:
@@ -88,6 +99,7 @@ def _bootstrap_app_provider() -> BootstrapResult:
     No cluster settings, no download, no register: the provider embeds. The parity check
     reads the still-deployed ML Commons model only to compare (``embeddings/parity.py``).
     """
+    from app.services.embeddings.parity import PARITY_UNAVAILABLE
     from app.services.embeddings.parity import run_startup_check
 
     verdict = run_startup_check()
@@ -99,7 +111,8 @@ def _bootstrap_app_provider() -> BootstrapResult:
 
         run_space_checks()
         return BootstrapResult(state="ok", stage=None, detail=verdict.detail, model_id=None)
-    return BootstrapResult(state="degraded", stage="parity", detail=verdict.detail, model_id=None)
+    stage = ENGINE_NOT_READY_STAGE if verdict.state == PARITY_UNAVAILABLE else "parity"
+    return BootstrapResult(state="degraded", stage=stage, detail=verdict.detail, model_id=None)
 
 
 def neural_search_ready() -> bool:

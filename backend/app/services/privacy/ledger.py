@@ -64,6 +64,22 @@ logger = logging.getLogger(__name__)
 ERASURE_SLA_DAYS = 30
 
 
+def start_scheduled_run(entry: ErasureLedgerEntry) -> None:
+    """Move a due grace-period entry from ``deferred`` to ``pending`` for its run (no commit).
+
+    The scheduled executor holds the row lock and commits; ``pending`` is what the
+    reconciliation sweep re-runs if the worker dies mid-erasure.
+
+    Raises:
+        ValueError: The entry is not ``deferred``.
+    """
+    if entry.status != "deferred":
+        msg = f"erasure ledger entry {entry.uuid} is {entry.status!r}, not deferred"
+        raise ValueError(msg)
+    entry.status = "pending"
+    entry.deferred_reason = None
+
+
 def reopen_entry(db: Session, entry: ErasureLedgerEntry) -> None:
     """Re-open a completed entry whose delayed receipt found a leftover, so the sweep retries.
 

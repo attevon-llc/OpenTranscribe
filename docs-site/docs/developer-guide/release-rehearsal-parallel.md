@@ -51,13 +51,22 @@ them as parallel legs instead, then records the verdict once:
 ```bash
 ./scripts/release/65-rehearse.sh --scenario B-stock <version>   # one scenario; its rc is recorded
 ./scripts/release/65-rehearse.sh --scenario A-tiny <version>
-./scripts/release/65-rehearse.sh --verdict-only <version>       # every criterion, nothing run
+./scripts/release/release.sh rehearse <version> --verdict-only  # every criterion, nothing run
 ```
 
 `--scenario` never stops the live stack: a stock scenario refuses (exit 3) while the stock names or
 ports are taken. Each run writes `<id>.rc` (rc and commit) under `OT_REHEARSE_STATE_DIR` (default
 `.release/<version>/rehearse/`); `--verdict-only` reads a missing record, or one from another
 commit, as not measured. Scenario D's cache is removed by the verdict, after every A copied it.
+
+`ot-pipeline round` runs these as its `rh-<id>` legs with `RELEASE_REHEARSE_SOURCE=local` unless the
+operator set the variable: the round rehearses the commit it pinned, and the default `origin` source
+refuses (exit 3) whenever origin does not hold that exact commit. Each leg serves HEAD from its own
+`.release/<version>/rehearse-src-<leg>/`, so scenarios that start together never share the throwaway
+key, certificate or served tree. Its `rehearse-reset` leg clears this version's `rehearse` ledger row
+when the round starts (`release.sh reset <version> --only rehearse`), and `rh-verdict` records the
+verdict through `release.sh`, which writes that row at HEAD: `tag` then reads this round's verdict
+or none, never a row left by an earlier run.
 
 ## Local assets only, until the release is published
 

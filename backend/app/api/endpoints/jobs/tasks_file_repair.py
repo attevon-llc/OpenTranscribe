@@ -5,8 +5,6 @@ checked by ``get_file_by_uuid_with_permission``; non-admins also hit the retry c
 """
 
 import logging
-from datetime import UTC
-from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter
@@ -31,6 +29,7 @@ from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
 from app.services.jobs.task_detection_service import task_detection_service
 from app.services.jobs.task_endpoint_queries import open_tasks_of_file
 from app.services.jobs.task_recovery_service import task_recovery_service
+from app.services.jobs.task_status import settle_task_row
 from app.services.system import system_settings_service
 from app.utils.task_utils import TASK_STATUS_FAILED
 
@@ -143,9 +142,9 @@ def retry_file_processing(
         old_tasks = open_tasks_of_file(db, int(file_id))
 
         for task in old_tasks:
-            task.status = TASK_STATUS_FAILED
-            task.error_message = "Task marked as failed for retry"
-            task.completed_at = datetime.now(UTC)
+            settle_task_row(
+                task, TASK_STATUS_FAILED, error_message="Task marked as failed for retry"
+            )
 
         db.commit()
 

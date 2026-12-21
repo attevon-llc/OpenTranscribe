@@ -321,13 +321,26 @@ fresh_stack_check_volumes() {
 }
 
 # fresh_stack_check_load: 1-minute load average below the ceiling.
+#
+# Under ot-pipeline (OT_PIPELINE_LEG set) the ceiling is advisory: /proc/loadavg also counts this
+# run's own legs (a prep peaked at 90.8 against 72 with 1.2, scan and the smokes beside `test`),
+# and the scheduler's browser load gate, which subtracts them, already decided when this leg
+# started. A manual run keeps the ceiling; an unreadable load fails either way.
 fresh_stack_check_load() {
     local cores="${RELEASE_TEST_CORES:-$(nproc 2>/dev/null || echo 1)}" file="${RELEASE_TEST_LOADAVG_FILE:-/proc/loadavg}" load max
     # 1.5 x cores, never below 40: the pipeline starts this stage beside the 16-worker backend suite.
     max="${RELEASE_TEST_MAX_LOAD:-$((cores * 3 / 2 > 40 ? cores * 3 / 2 : 40))}"
     load="$(cut -d' ' -f1 "$file" 2>/dev/null)"
-    if [[ -z "$load" ]] || ! python3 -c "import sys; sys.exit(0 if float('$load') < float('$max') else 1)" 2>/dev/null; then
-        echo "host 1-min load ${load:-unknown} is not below ${max} (RELEASE_TEST_MAX_LOAD)" >&2
+    if [[ -z "$load" ]]; then
+        echo "host 1-min load unknown (${file} unreadable)" >&2
+        return 1
+    fi
+    if ! python3 -c "import sys; sys.exit(0 if float('$load') < float('$max') else 1)" 2>/dev/null; then
+        if [[ -n "${OT_PIPELINE_LEG:-}" ]]; then
+            echo "host 1-min load ${load} is not below ${max}: advisory under ot-pipeline (leg ${OT_PIPELINE_LEG}), whose load gate subtracts this run's own legs" >&2
+            return 0
+        fi
+        echo "host 1-min load ${load} is not below ${max} (RELEASE_TEST_MAX_LOAD)" >&2
         return 1
     fi
 }

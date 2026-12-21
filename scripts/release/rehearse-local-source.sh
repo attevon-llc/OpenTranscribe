@@ -32,7 +32,8 @@
 #     is HEAD's, so it accepts the served HEAD scripts/lib/release-verify.sh and nothing else.
 #
 # The tree must have no uncommitted tracked changes, because the ledger records the rehearsal against
-# HEAD. Everything lives under .release/<version>/rehearse-src/ (git-ignored); the key is removed as
+# HEAD. Everything lives under .release/<version>/rehearse-src/ (git-ignored; a pipeline leg gets
+# rehearse-src-<OT_PIPELINE_LEG>/, so parallel scenarios never share a root); the key is removed as
 # soon as the list is signed. The server is stopped by rls_stop from the caller's EXIT trap (a plain
 # TERM to the one pid this file started; never pkill, never -9).
 #
@@ -193,7 +194,11 @@ rls_start() {
         echo "uncommitted tracked changes: the rehearsal is recorded against HEAD, so commit first" >&2
         return 1
     fi
-    RLS_ROOT="$REPO_ROOT/.release/${version}/rehearse-src"
+    # One root per pipeline leg: the round starts several scenarios at once, and a shared root that
+    # each start deletes first would swap one leg's CA bundle, key and served tree under another.
+    local leg="${OT_PIPELINE_LEG:-}"
+    leg="${leg//[^A-Za-z0-9._-]/-}"
+    RLS_ROOT="$REPO_ROOT/.release/${version}/rehearse-src${leg:+-$leg}"
     www="$RLS_ROOT/www"
     assets="$www/releases/${ref}"
     rm -rf "$RLS_ROOT"

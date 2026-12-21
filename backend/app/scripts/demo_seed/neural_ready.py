@@ -32,9 +32,9 @@ def wait_for_neural_search(
         True when neural search is ready or switched off; False (with the reason on stderr)
         when it never became ready.
     """
+    from app.core.constants.search import NEURAL_BOOTSTRAP_LOCK_KEY
     from app.core.constants.search import NEURAL_BOOTSTRAP_LOCK_TIMEOUT_SECONDS
     from app.services.search.neural_bootstrap import ensure_neural_search_bootstrap
-    from app.tasks.search.search_maintenance_task import NEURAL_BOOTSTRAP_LOCK_KEY
     from app.utils.task_lock import task_lock_manager
 
     deadline = time.monotonic() + timeout

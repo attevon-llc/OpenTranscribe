@@ -615,3 +615,28 @@ def test_every_video_of_a_playlist_is_stamped_with_the_requested_options(
     for row in (first, second):
         db_session.refresh(row)
         assert row.requested_whisper_model == "base"
+
+
+def test_a_download_onto_a_quarantined_row_keeps_it_quarantined(
+    monkeypatch, db_session, normal_user, yt_url_seams
+):
+    """Both status writes go through the file-status state machine (issue #824, D-007).
+
+    The task used to assign DOWNLOADING and then PENDING directly, replacing QUARANTINED.
+    """
+    media_file = _make_media_file(db_session, normal_user)
+    media_file.status = FileStatus.QUARANTINED
+    media_file.is_quarantined = True
+    media_file.pre_quarantine_status = FileStatus.QUEUED.value
+    db_session.commit()
+    fake_service = _FakeMediaDownloadService()
+    monkeypatch.setattr(youtube_processing, "MediaDownloadService", lambda: fake_service)
+
+    process_youtube_url_task.apply(
+        args=("https://youtu.be/abc123", normal_user.id, str(media_file.uuid)),
+    ).get()
+
+    assert len(fake_service.calls) == 1
+    db_session.refresh(media_file)
+    assert media_file.status == FileStatus.QUARANTINED
+    assert media_file.pre_quarantine_status == FileStatus.PENDING.value

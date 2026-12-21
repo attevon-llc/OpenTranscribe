@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Every `importorskip` in the tests states its reason, and the skip baseline is down to one line; the bench engine-backend test and the real loudness stitch test now run.
 - The stuck-files listing (`GET /api/files/management/stuck`) only reads now; it no longer changes any file's status. The repair sweep stays on `POST cleanup-orphaned`.
 - Retrying a failed file no longer fails the run it has just started: only the earlier attempts' task rows are marked failed.
+- **The first start after an upgrade no longer reindexes every file.** The existing transcript index is added to the new rewrite alias instead, and the check for unindexed files now reads every file rather than stopping at 50,000.
+- **Files indexed while the engine is still loading are no longer indexed keyword-only.** The search parity check runs again until the engine answers, and a file waits for search embeddings (shown as waiting, picked up again once the engine is ready) instead of being written without vectors that nothing would ever add.
 
 ### Removed
 

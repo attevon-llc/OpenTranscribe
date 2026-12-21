@@ -23,8 +23,10 @@ from app.services.files.file_status import update_media_file_status
 from app.services.jobs import file_job_queries
 from app.services.jobs import task_row_queries
 from app.services.jobs.file_retry import reset_file_for_retry
+from app.services.jobs.task_status import settle_task_row
 from app.services.system import system_settings_service
 from app.services.transcripts.transcript_segment_queries import file_has_transcript
+from app.utils.task_utils import TASK_STATUS_FAILED
 
 logger = logging.getLogger(__name__)
 
@@ -414,9 +416,9 @@ class TaskRecoveryRetryMixin:
                 # Clear old task records and reset to PENDING
                 stale_tasks = tasks_by_file.get(int(media_file.id), [])
                 for task in stale_tasks:
-                    task.status = "failed"
-                    task.error_message = "Reset for automatic retry"
-                    task.completed_at = datetime.now(UTC)
+                    settle_task_row(
+                        task, TASK_STATUS_FAILED, error_message="Reset for automatic retry"
+                    )
 
                 media_file.active_task_id = None
                 media_file.task_started_at = None

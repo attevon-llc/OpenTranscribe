@@ -33,7 +33,6 @@ from app.core.constants.engine_roles import ENGINE_ROLE_REDRIVE_SPACING_S
 from app.models.task import Task
 from app.services.engine_roles.redrive_queries import count_waiting
 from app.services.engine_roles.redrive_queries import media_file_of
-from app.services.engine_roles.redrive_queries import set_status_from
 from app.services.engine_roles.redrive_queries import waiting_rows_by_role
 from app.services.engine_roles.roles import ROLE_LABELS
 from app.services.engine_roles.roles import EngineRole
@@ -42,6 +41,7 @@ from app.services.engine_roles.waiting import WaitingState
 from app.services.engine_roles.waiting import parse_waiting
 from app.services.engine_roles.waiting import waiting_message
 from app.services.jobs.task_row_supersede_queries import reopen_if_slot_free
+from app.services.jobs.task_status import settle_task_row_if
 from app.utils.task_utils import TASK_STATUS_FAILED
 from app.utils.task_utils import TASK_STATUS_PENDING
 from app.utils.task_utils import TASK_STATUS_WAITING
@@ -93,8 +93,13 @@ def _count_redrive(task_id: str) -> None:
 def _set_status_from(
     db: Session, task_id: str, *, from_status: str, to_status: str, message: str, done: bool
 ) -> bool:
-    claimed = set_status_from(
-        db, task_id, from_status=from_status, to_status=to_status, message=message, done=done
+    claimed = settle_task_row_if(
+        db,
+        task_id,
+        from_status=from_status,
+        to_status=to_status,
+        error_message=message,
+        completed=done,
     )
     db.commit()
     return claimed

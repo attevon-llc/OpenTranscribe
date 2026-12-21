@@ -215,3 +215,17 @@ def test_a_retry_after_a_hold_releases_does_not_erase_the_last_super_admin(
     assert summary["complete"] is False
     assert db_session.get(ErasureLedgerEntry, entry.id).status == "cancelled"
     assert audit_actions == ["gdpr_self_erasure_blocked"]
+
+
+def test_a_due_entry_is_started_by_the_ledger_state_machine(db_session, normal_user, erased):
+    """The executor's ``deferred -> pending`` move is ``ledger.start_scheduled_run`` (D-007)."""
+    from unittest.mock import patch
+
+    from app.services.privacy import ledger
+
+    entry = _entry(db_session, normal_user)
+    with patch.object(ledger, "start_scheduled_run", wraps=ledger.start_scheduled_run) as start:
+        assert executor._execute_one(db_session, int(entry.id), DUE) is True
+
+    assert [c.args[0].id for c in start.call_args_list] == [entry.id]
+    assert erased == [normal_user.id]

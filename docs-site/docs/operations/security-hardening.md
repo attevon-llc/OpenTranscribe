@@ -11,7 +11,7 @@ Use this checklist before deploying to production.
 
 ### Pre-Deployment
 
-- [ ] Change all default passwords (database, MinIO, Redis, admin account)
+- [ ] Change all default passwords (database, object store, Redis, admin account)
 - [ ] Generate a strong `JWT_SECRET_KEY` (minimum 64 characters): `openssl rand -hex 64`
 - [ ] Generate a strong `ENCRYPTION_KEY`: `openssl rand -hex 32`
 
@@ -98,7 +98,7 @@ encryption strategy must cover all of them:
 |---|---|---|
 | **PostgreSQL** | Transcript text, summaries, speaker names, user emails | No native encryption — use volume/disk encryption (below) |
 | **OpenSearch** | Full transcript text (search index) + embeddings | No native encryption — use volume/disk encryption (below) |
-| **MinIO** | Original media files, exports, thumbnails | **AES-256-GCM server-side encryption, enabled by default** |
+| **Object store (Silo)** | Original media files, exports, thumbnails | **AES-256-GCM server-side encryption, enabled by default** |
 | **Redis** | In-flight task payloads, notifications | Volume/disk encryption (if persistence enabled) |
 | **Backups** | Complete database dump (all transcripts) | `./opentranscribe.sh backup --encrypt` (GPG AES-256) |
 
@@ -127,7 +127,7 @@ audit logging. For masking PII/profanity at display and export time, see
 
 ### Encryption in Transit
 
-Client to NGINX uses TLS 1.2+; NGINX to backend is the internal Docker network. Enable `sslmode=require` for the backend to PostgreSQL, TLS on MinIO, and HTTPS on OpenSearch.
+Client to NGINX uses TLS 1.2+; NGINX to backend is the internal Docker network. Enable `sslmode=require` for the backend to PostgreSQL, TLS on the object store, and HTTPS on OpenSearch.
 
 ### Backup Encryption
 

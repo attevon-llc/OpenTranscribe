@@ -151,6 +151,7 @@ def captured(monkeypatch) -> dict[str, Any]:
 
     for name, value in (
         ("is_neural_pipeline_available", lambda: False),
+        ("settle_app_provider_for_write", lambda **_: False),
         ("ensure_chunks_index_exists", lambda: True),
         ("ensure_search_pipeline_exists", lambda: True),
         ("get_opensearch_client", lambda: object()),

@@ -229,3 +229,22 @@ def test_a_complete_group_stitches_immediately_regardless_of_the_counter(
 
     assert dispatched is True
     _no_stitch.assert_called_once()
+
+
+def test_a_row_joining_a_group_moves_through_the_row_state_machine(
+    db_session, normal_user, _no_stitch, caplog
+):
+    """``waiting_for_parts`` is written by ``set_watch_file_status`` (issue #1402, D-007)."""
+    import logging
+
+    from app.services.watch_sources import file_row_status
+
+    source = _make_source(db_session, normal_user)
+    group = _incomplete_group()
+    row = _seed_part(db_session, source, group.parts[0][1], status="error")
+    caplog.set_level(logging.DEBUG, logger=file_row_status.__name__)
+
+    watch_source_tasks._handle_group(source.id, group, WAIT_SCANS)
+
+    moves = [r.getMessage() for r in caplog.records if r.name == file_row_status.__name__]
+    assert f"Watch file {row.id} state change: error -> waiting_for_parts" in moves

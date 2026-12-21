@@ -125,7 +125,7 @@ TASK_REPLAY_MAX_ATTEMPTS=2           # Default: 2 (0 = never re-send)
 TASK_REPLAY_MAX_AGE_SECONDS=86400    # Default: 86400
 ```
 
-`MINIO_KMS_AUTO_ENCRYPTION` is `on` unless `.env` sets it, so bundled MinIO needs a valid
+`MINIO_KMS_AUTO_ENCRYPTION` is `on` unless `.env` sets it, so the bundled object store needs a valid
 `MINIO_KMS_SECRET_KEY` to start. A production deployment refuses to start with it `off` unless
 `ALLOW_UNENCRYPTED_OBJECT_STORE=true` is also set. The opt-out is for installs that knowingly keep
 objects unencrypted (for example when encryption is provided by the disk or storage layer) and

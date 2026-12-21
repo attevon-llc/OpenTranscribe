@@ -105,7 +105,9 @@ def regenerate_rename_digests(
                 user_id = int(media_file.user_id)
                 meta = FileIndexMetadata.from_media_file(db, media_file)
 
-            use_neural, provenance = indexing_service.embedding_mode(meta.organization_id)
+            use_neural, provenance = indexing_service.embedding_mode(
+                meta.organization_id, wait_for_engine=False
+            )
             base_metadata = meta.plane_metadata(
                 user_id=user_id,
                 indexed_at=now,

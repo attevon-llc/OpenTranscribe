@@ -308,6 +308,11 @@ INLINE_ROLE_ROUTES: dict[str, tuple[str, str]] = {
 #: an admin reveal unredacted text (``reveal-widener``), keyed ``rel::function``. A widener in a
 #: function that is not listed is ``UNCLASSIFIED``: a new widener is a new decision.
 SCOPE_WIDENER_SITES: dict[str, str] = {
+    "services/jobs/stuck_file_queries.py::readable_by": (
+        "SQL form of allows(read): a list may include the rows the platform role reaches, decided "
+        "per row by the grant's organization or subject; the listing still calls allows for each "
+        "row it returns, which writes the use row"
+    ),
     "services/trash/trash_access.py::_sees_whole_trash": (
         "widens the trash list (and empty trash) to every user's trashed rows; trash_query keeps "
         "the organization predicate, so it never reaches beyond the active tenant"
@@ -403,6 +408,9 @@ REVEAL_WIDENER_SITES: dict[str, str] = {
 #: ``test_every_scope_widener_still_applies_its_tenant_predicate``. An empty tuple means the
 #: tenant gate is applied by the caller, and the site's reason says where.
 TENANT_MARKERS: dict[str, tuple[str, ...]] = {
+    # reach_criterion carries the tenant test (the grant's organization or subject); owned_in_tenant
+    # is the non-platform arm.
+    "services/jobs/stuck_file_queries.py::readable_by": ("reach_criterion", "owned_in_tenant"),
     "services/files/file_availability.py::unavailable_list_exempt": (),
     # Both only decide; trash_access.trash_query applies org_stamp_is beside the widening.
     "services/trash/trash_access.py::_sees_whole_trash": (),

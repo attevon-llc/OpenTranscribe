@@ -31,6 +31,16 @@ class FileStatus(str, enum.Enum):  # noqa: UP042 - str() format is load-bearing,
     QUARANTINED = "quarantined"
 
 
+#: The statuses a file that MAY be stuck is in: what ``file_job_queries.stuck_file_criteria``
+#: selects, and what the partial indexes behind the stuck listing (``app.db.list_indexes``) hold.
+STUCK_CANDIDATE_STATUSES = (
+    FileStatus.PENDING,
+    FileStatus.PROCESSING,
+    FileStatus.ERROR,
+    FileStatus.ORPHANED,
+)
+
+
 class TranscriptionStage(enum.StrEnum):
     """The user-facing sub-stage a ``transcription_status`` progress frame belongs to.
 

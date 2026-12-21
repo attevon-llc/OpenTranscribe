@@ -373,6 +373,12 @@ TEST_TMP_SPECS: list[ArtifactSpec] = [
         'unit/tooling/test_compose_project_container_lookup_sigpipe.py',
     ),
     # Playwright storage state: holds a session cookie, so a leftover is worth removing.
+    _spec(
+        'smoke-on-built-claims',
+        r'ot-smoke-claims-[A-Za-z0-9_]{8}',
+        TIER_A,
+        'tests/unit/tooling/test_smoke_on_built.py',
+    ),
     _spec('e2e-storage-state', rf'ot-e2e-storage-{_MKDTEMP}\.json', TIER_A, 'tests/e2e/*.py'),
     # TemporaryDirectory trees: removed by their context manager, except on SIGKILL.
     _spec(

@@ -5,6 +5,15 @@ application version is `appVersion` in `Chart.yaml`.
 
 ## [Unreleased]
 
+### Fixed
+
+- The engine now becomes ready when its models come from `engine.models.sharedExistingClaim`. A new
+  `link-models` init container (engine image, 1000:999, read-only root) links every provisioned set
+  of that claim into the writable models claim the engine serves from, copies the provisioning
+  marker and appends the licence record, as a `--fresh` compose stack does; nothing is copied. It
+  fails, naming them, when a set of `engine.models.requiredSets` is missing or no set is verified.
+  `engine.models.linkShared=false` turns it off.
+
 ### Security
 
 - The API, migrate, workers, beat, internal-rpc, Flower, web server, docs, Postgres and Redis

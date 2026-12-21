@@ -184,8 +184,11 @@ ht_import_images() {
     timeout 1800 k3d image import "${given[@]}" -c "$HT_NAME" >&2 || ht_die 1 "k3d image import failed"
 }
 
-# The two claims the ci/ values name: ot-models-ro (the host cache, read-only, a cluster object so the
-# chart's pods stay free of hostPath) and ot-models (writable, k3s's local-path class).
+# The two claims the ci/ values name: ot-models-ro (the host cache's engine/ directory, read-only, a
+# cluster object so the chart's pods stay free of hostPath) and ot-models (writable, k3s's local-path
+# class). The read-only volume is <cache>/engine, as compose mounts it at /models/engine-shared, so the
+# chart's link-models init container finds each set at /models/engine-shared/<set>
+# (https://kubernetes.io/docs/concepts/storage/volumes/#hostpath).
 ht_model_claims() {
     timeout 120 kubectl create namespace "$HT_NAMESPACE" >/dev/null || ht_die 1 "namespace"
     timeout 120 kubectl apply -n "$HT_NAMESPACE" -f - >/dev/null <<YAML || ht_die 1 "model claims"
@@ -199,7 +202,7 @@ spec:
   persistentVolumeReclaimPolicy: Retain
   storageClassName: ""
   claimRef: {namespace: $HT_NAMESPACE, name: ot-models-ro}
-  hostPath: {path: /ot-models, type: Directory}
+  hostPath: {path: /ot-models/engine, type: Directory}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim

@@ -13,6 +13,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPO = Path(__file__).resolve().parents[4]
 TESTS_DIR = REPO / "deploy" / "helm" / "tests"
@@ -32,6 +33,7 @@ case "$tool $1 $2" in
     "helm install "*) exit "${STUB_HELM_INSTALL_RC:-0}" ;;
     "helm template "*) echo "        image: \"$STUB_APP_IMAGE\"" ;;
     "kubectl version "*) echo "Client Version: ${STUB_KUBECTL_VERSION:-v1.37.3}" ;;
+    "kubectl apply "*) cat >"$STUB_LOG.apply" ;;
     "docker inspect "*) echo "${STUB_NODE_LABEL-helm-chart}" ;;
     "docker exec "*) printf '%b' "${STUB_NODE_GPUS:-}" ;;
     "nvidia-smi --query-gpu=index,uuid "*) printf '%b' "$STUB_HOST_GPUS" ;;
@@ -235,6 +237,32 @@ def test_without_yes_nothing_runs(stubs: dict[str, str]) -> None:
     )
     assert proc.returncode == 2
     assert not Path(stubs["STUB_LOG"]).exists()
+
+
+def source_and_call(env: dict[str, str], body: str) -> subprocess.CompletedProcess[str]:
+    """Source cluster.sh with the stubs on PATH, then run BODY (bash) in the same shell."""
+    lib = TESTS_DIR / "lib" / "cluster.sh"
+    return subprocess.run(
+        ["bash", "-c", f'set -euo pipefail; source "$1"; {body}', "_", str(lib)],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+
+
+def test_the_read_only_model_volume_is_the_cache_engine_directory(stubs: dict[str, str]) -> None:
+    """The node mounts <cache> at /ot-models; the engine's sets live in <cache>/engine."""
+    proc = source_and_call(
+        stubs, 'HT_NAME=ot-helm-cpu-0123abcd; HT_RUN_DIR="$HOME"; ht_model_claims'
+    )
+    assert proc.returncode == 0, proc.stderr
+    docs = list(yaml.safe_load_all(Path(stubs["STUB_LOG"] + ".apply").read_text()))
+    (pv,) = [d for d in docs if d["kind"] == "PersistentVolume"]
+    assert pv["spec"]["hostPath"] == {"path": "/ot-models/engine", "type": "Directory"}
+    create = (TESTS_DIR / "lib" / "cluster.sh").read_text()
+    assert '--volume "$cache:/ot-models:ro@server:0"' in create
 
 
 def _pins() -> dict[str, str]:

@@ -341,6 +341,16 @@
           "properties": {
             "sharedExistingClaim": {
               "type": "string"
+            },
+            "linkShared": {
+              "type": "boolean"
+            },
+            "requiredSets": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+              }
             }
           }
         },

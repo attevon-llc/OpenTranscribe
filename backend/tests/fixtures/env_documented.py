@@ -13,7 +13,11 @@ import re
 from functools import cache
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+from tests.fixtures.stack_preflight import find_repo_root
+
+#: Searched, not ``parents[3]``: the mutation harness runs the suite from a copy under
+#: ``backend/mutants/``, one level deeper, where a fixed index lands on ``backend/``.
+REPO_ROOT = find_repo_root(Path(__file__))
 ENV_EXAMPLE = REPO_ROOT / ".env.example"
 REFERENCE_PAGE = REPO_ROOT / "docs-site/docs/configuration/environment-variables.md"
 _BEGIN = "{/*BEGIN GENERATED"

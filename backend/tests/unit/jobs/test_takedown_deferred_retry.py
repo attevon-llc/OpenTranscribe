@@ -282,6 +282,36 @@ def test_the_broker_reaper_parks_a_quarantined_files_orphaned_stage(
     assert stored.pre_quarantine_status == FileStatus.PENDING.value
 
 
+def test_the_broker_reaper_keeps_the_message_of_a_file_released_before_the_park(
+    monkeypatch,
+):
+    """Nothing was parked, so the run is current again: its message is not thrown away."""
+    from app.core import broker_orphans
+    from app.services.transcription import orphan_reaper
+    from app.services.transcription import transcription_retry
+
+    discarded: list[str] = []
+    monkeypatch.setattr(
+        broker_orphans, "discard_delivery", lambda client, tag: discarded.append(tag)
+    )
+    monkeypatch.setattr(transcription_retry, "run_status", lambda _run_id: "parked")
+    monkeypatch.setattr(transcription_retry, "park_quarantined_run", lambda _run_id: None)
+    delivery = broker_orphans.UnackedDelivery(
+        tag="tag-3",
+        queue="gpu",
+        exchange="gpu",
+        task_name="transcription.gpu_transcribe",
+        stage_id="stage-3",
+        run_id="run-3",
+        file_uuid="file-3",
+        delivered_at=None,
+        eta=None,
+    )
+
+    assert orphan_reaper._requeue_or_fail(delivery, client=None, connection=None) == "skipped"
+    assert discarded == []
+
+
 def test_the_broker_reaper_drops_a_trashed_files_orphaned_stage_and_leaves_the_run(
     db_session, normal_user, world, monkeypatch
 ):

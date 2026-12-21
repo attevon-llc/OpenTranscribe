@@ -22,6 +22,7 @@ from app.engine_client import playback as engine_playback
 from app.models.media import MediaFile
 from app.services.playback import pre_render_service as service
 from app.services.playback import pre_render_storage as storage
+from app.services.playback import queries
 from app.services.playback import settings as playback_settings
 from app.services.playback.decision import PlaybackRoute
 from app.services.system import system_settings_service
@@ -323,6 +324,69 @@ def test_a_file_removed_while_its_render_is_stored_leaves_no_objects(
     assert bucket.deleted_prefixes == [f"{row.storage_path}.hls/"]
     db_session.refresh(row)
     assert row.playback_path is None
+
+
+def test_a_render_of_a_file_taken_down_while_the_engine_rendered_is_never_uploaded(
+    row, db_session, engine, bucket, own_session, monkeypatch
+):
+    def _done_after_a_takedown(_sid):
+        row.is_quarantined = True
+        db_session.commit()
+        return engine_playback.RenderProgress("done", 3, 3)
+
+    monkeypatch.setattr(engine_playback, "render_progress", _done_after_a_takedown)
+
+    assert service.advance(str(row.uuid)).step is service.Step.GONE
+    assert bucket.uploaded == []
+
+
+def test_a_takedown_landing_just_before_the_link_is_not_linked(
+    row, db_session, engine, bucket, own_session, monkeypatch
+):
+    """The quarantine tags the objects the row names: a link made after it would stay untagged."""
+    engine.progress = engine_playback.RenderProgress("done", 3, 3)
+    link = queries.set_pre_render_path
+
+    def _taken_down_first(db, file_id, path, record):
+        row.is_quarantined = True
+        db_session.commit()
+        return link(db, file_id, path, record)
+
+    monkeypatch.setattr(queries, "set_pre_render_path", _taken_down_first)
+
+    assert service.advance(str(row.uuid)).step is service.Step.GONE
+    assert bucket.deleted_prefixes == [f"{row.storage_path}.hls/"]
+    db_session.refresh(row)
+    assert row.playback_path is None
+    assert "render" not in row.playback_profile
+
+
+@pytest.mark.parametrize("taken_down", [True, False])
+def test_a_render_another_run_linked_first_is_kept_only_while_the_file_is_available(
+    taken_down, row, db_session, engine, bucket, own_session
+):
+    engine.progress = engine_playback.RenderProgress("done", 3, 3)
+
+    def _another_run_links(key: str) -> None:
+        if key.endswith("main.m3u8"):
+            row.playback_path = key
+            row.is_quarantined = taken_down
+            db_session.commit()
+
+    bucket.on_upload = _another_run_links
+
+    outcome = service.advance(str(row.uuid))
+
+    db_session.refresh(row)
+    if taken_down:
+        # This run's uploads replaced the objects the takedown tagged: none may survive.
+        assert outcome.step is service.Step.GONE
+        assert bucket.deleted_prefixes == [f"{row.storage_path}.hls/"]
+        assert row.playback_path is None
+    else:
+        assert outcome.step is service.Step.STORED
+        assert bucket.deleted_prefixes == []
+        assert row.playback_path == f"{row.storage_path}.hls/main.m3u8"
 
 
 def test_a_busy_engine_and_a_failed_render_are_not_stored(

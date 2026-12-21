@@ -139,13 +139,14 @@ def _profile_or_empty() -> Any:
 
 
 def set_pre_render_path(db: Session, file_id: int, path: str, record: dict[str, Any]) -> bool:
-    """Point a file at its stored render and record what it was made for, only while it has none.
+    """Point a file at its stored render and record what it was made for.
 
-    Does not commit.
+    Only while it has none and is still available: a takedown or a trashing that commits first
+    must not gain a new object. Does not commit.
     """
     result = db.execute(
         update(MediaFile)
-        .where(MediaFile.id == file_id, MediaFile.playback_path.is_(None))
+        .where(MediaFile.id == file_id, MediaFile.playback_path.is_(None), available_pred())
         .values(
             playback_path=path,
             playback_profile=_profile_or_empty().op("||")(

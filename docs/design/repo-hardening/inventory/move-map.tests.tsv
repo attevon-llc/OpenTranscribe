@@ -1309,6 +1309,7 @@ backend/tests/parity/ledger/speed-l2b.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/sps.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/sql-final.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/stuck-list.tsv	keep	keep	-	-	-	keep	-
+backend/tests/parity/ledger/takedown-races.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/takedown-rules.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/tst-3.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/tst-4.tsv	keep	keep	-	-	-	keep	-
@@ -1737,6 +1738,7 @@ backend/tests/unit/tags/test_tag_scope_catalog_query_plans.py	keep	keep	-	-	-	ke
 backend/tests/unit/tags/test_tag_service_files_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tags/test_tag_tenant_repair_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/takedown/__init__.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/takedown/test_park_release_race.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/takedown/test_quarantine_status_repair.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/takedown/test_quarantine_status_repair_race.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/takedown/test_quarantined_file_query_plans.py	keep	keep	-	-	-	keep	-

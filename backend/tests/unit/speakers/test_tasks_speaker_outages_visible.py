@@ -55,7 +55,7 @@ def test_predicted_check_db_outage_runs_detection_and_logs_traceback(caplog):
         patch.object(mod, "session_scope", side_effect=OperationalError("s", {}, Exception("x"))),
         caplog.at_level(logging.WARNING, logger=mod.logger.name),
     ):
-        assert mod._attributes_already_predicted("u-1") is False
+        assert mod.attributes_already_predicted("u-1") is False
 
     rec = [r for r in caplog.records if "already-predicted check failed" in r.getMessage()]
     assert rec and rec[0].exc_info is not None

@@ -40,8 +40,10 @@ def _requeue_or_fail(delivery: UnackedDelivery, client: Any, connection: Any) ->
     if status == "parked":
         # The file is under takedown: no automatic path runs it again (D-046). Retire the run;
         # its release restarts the file (``takedown.release_restart``).
+        if transcription_retry.park_quarantined_run(run_id) is None:
+            # Released meanwhile: the run is current again, so the next pass requeues it.
+            return "skipped"
         broker_orphans.discard_delivery(client, delivery.tag)
-        transcription_retry.park_quarantined_run(run_id)
         return "parked"
     if status == "trashed":
         # The file is in the trash: never redelivered into it. The run is left as it is, and

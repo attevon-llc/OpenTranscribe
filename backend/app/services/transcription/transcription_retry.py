@@ -58,6 +58,8 @@ from app.services.jobs.task_status import settle_task_row
 from app.services.jobs.task_status import update_task_status
 from app.services.system import system_settings_service
 from app.services.takedown.takedown_processing_hold import is_under_takedown
+from app.services.takedown.takedown_record_queries import lock_file_row
+from app.services.takedown.takedown_service import apply_processing_status
 from app.services.transcription.error_categorization_service import ErrorCategorizationService
 from app.services.transcription.error_categorization_service import FailureClassification
 from app.services.transcription.transcription_task_queries import find_task
@@ -208,7 +210,9 @@ def _retry_file(
     A file under takedown is parked instead (:func:`_park_quarantined`): no replacement run.
     """
     if is_under_takedown(media_file):
-        return _park_quarantined(db, media_file, task_id)
+        parked = _park_quarantined(db, media_file, task_id)
+        if parked is not None:
+            return parked
     file_id = int(media_file.id)
     file_uuid = str(media_file.uuid)
     _retire_run(db, task_id, file_uuid, task_message)
@@ -259,19 +263,28 @@ def _retry_file(
     return RunOutcome.RETRIED
 
 
-def _park_quarantined(db: Session, media_file: MediaFile, task_id: str) -> RunOutcome:
+def _park_quarantined(db: Session, media_file: MediaFile, task_id: str) -> RunOutcome | None:
     """Retire a sweep-recovered run of a file under takedown instead of re-dispatching it.
 
     The file goes back to PENDING, which ``apply_processing_status`` records in
     ``pre_quarantine_status``: release restores PENDING and starts it
     (``takedown.release_restart``). No automatic retry dispatches work for a quarantined file
     (D-046). ``PARKED`` tells a failing stage that no replacement run owns its temp audio.
+
+    The takedown is re-checked under the file's row lock (the one release takes), held until the
+    run and the PENDING status are committed together. None when a release landed first: nothing
+    is parked and the run is current again.
     """
     file_id = int(media_file.id)
-    _retire_run(db, task_id, str(media_file.uuid), _PARKED_MESSAGE)
-    update_media_file_status(db, file_id, FileStatus.PENDING)
-    _release_reservation(media_file, task_id)
-    end_read_transaction(db, media_file)
+    db.flush()  # the lock re-reads the row over the session's copy (autoflush is off)
+    locked = lock_file_row(db, file_id)
+    if not is_under_takedown(locked):
+        db.commit()
+        return None
+    apply_processing_status(locked, FileStatus.PENDING)
+    _retire_run(db, task_id, str(locked.uuid), _PARKED_MESSAGE)  # commits, releasing the lock
+    _release_reservation(locked, task_id)
+    end_read_transaction(db, locked)
     logger.warning(
         "Run %s of file %s retired, not requeued: the file is under takedown", task_id, file_id
     )
@@ -477,7 +490,8 @@ def park_quarantined_run(task_id: str) -> RunOutcome | None:
     """Park a run of a file under takedown, its run left by a dead worker or not started yet.
 
     Called by the broker reaper and by a stage that starts after the takedown landed
-    (``run_ownership.superseded_result``). None when the run or its file is unknown, or the file is not quarantined.
+    (``run_ownership.superseded_result``). None when the run or its file is unknown, or the file
+    is not (or no longer) quarantined.
     """
     with session_scope() as db:
         task = find_task(db, task_id)

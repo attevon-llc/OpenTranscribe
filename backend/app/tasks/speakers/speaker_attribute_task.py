@@ -313,7 +313,7 @@ def detect_speaker_attributes_task(self: Any, file_uuid: str, user_id: int) -> d
     # The diarization engine may already have classified these speakers from the audio it
     # had decoded, in which case re-running wav2vec2 here costs 87-90 s of CPU to reach the
     # same answer. attributes_predicted_at is the marker either path sets.
-    if _attributes_already_predicted(file_uuid):
+    if attributes_already_predicted(file_uuid):
         logger.info("Speaker attributes already present for %s; skipping detection", file_uuid)
         _update_attr_task(task_id, "skipped", progress=1.0)
         _dispatch_llm_speaker_identification(file_uuid)
@@ -376,7 +376,7 @@ def _take_over_guard(client: Redis, key: str, task_id: str) -> bool:
     return True
 
 
-def _attributes_already_predicted(file_uuid: str) -> bool:
+def attributes_already_predicted(file_uuid: str) -> bool:
     """True when every speaker on this file already carries a prediction.
 
     Partial coverage returns False so a file whose speakers were only half-classified still

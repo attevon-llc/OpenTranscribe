@@ -83,8 +83,9 @@ def restart_released_content(file: MediaFile) -> bool:
 
     The per-file content tasks skip a quarantined file (``tasks/holds/hold_skip``); the
     post-transcription sweep re-runs the AI steps on its own, and this queues the rest
-    (redaction and speaker attribute detection). A file still unavailable, or not COMPLETED
-    (its retry or assembly runs the whole fan-out), is left alone.
+    (redaction and speaker attribute detection, where no result exists). A file
+    still unavailable, or not COMPLETED (its retry or assembly runs the whole fan-out), is left
+    alone.
 
     Returns:
         True when the work was queued.

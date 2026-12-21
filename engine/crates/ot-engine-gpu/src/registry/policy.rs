@@ -99,7 +99,7 @@ fn retry_hint(
         .max(MIN_RETRY)
 }
 
-fn is_idle_lazy(e: &Entry) -> bool {
+pub(super) fn is_idle_lazy(e: &Entry) -> bool {
     e.state == ModelState::Ready && e.residency == Residency::Lazy && e.work == 0
 }
 

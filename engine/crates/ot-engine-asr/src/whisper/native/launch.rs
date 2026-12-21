@@ -16,6 +16,9 @@ use super::resident::{Device, DeviceLink, DeviceThread, LOAD_POLL, LOAD_TIMEOUT}
 use super::{NativeConfig, NativeResidence};
 use crate::error::AsrError;
 
+/// The registry's exclusive group of the Whisper models ([`ModelRegistry::register_exclusive`]).
+pub const WHISPER_GROUP: &str = "whisper";
+
 /// A started backend's threads.
 pub(super) struct Launched {
     pub(super) link: Arc<DeviceLink>,
@@ -106,8 +109,11 @@ fn place(
         residency: *residency,
         loader: Arc::new(WhisperLoader::new(Arc::clone(link), sizing)),
     };
+    // Every Whisper model on the card is one exclusive group: the model a job asks for is the
+    // one that stays loaded, and the one before is given back once idle (the app's model choice
+    // takes effect without a restart).
     registry
-        .register_as(spec, *class)
+        .register_exclusive(spec, *class, WHISPER_GROUP)
         .map_err(|e| AsrError::Backend(e.to_string()))?;
     let mut room = 1;
     if *residency == Residency::Pinned {

@@ -29,7 +29,7 @@ use std::time::{Duration, Instant};
 use native_support::{Res, audio, batcher, collect, descriptor, model, run, submit, windows};
 use ot_engine_asr::whisper::native::{
     Budget, DeviceProbe, LaneSizes, NativeConfig, NativeDevice, NativeResidence, NativeWhisper,
-    OnFault, slot_lease,
+    OnFault, WHISPER_GROUP, slot_lease,
 };
 use ot_engine_asr::{AsrError, WindowResult};
 use ot_engine_core::Class;
@@ -417,6 +417,17 @@ fn jobs_and_evictions_churning_from_two_threads_never_deadlock() -> Res {
         };
         let w = World::new(plan, DeviceProbe::default())?;
         w.stand_in("diar", Class::Bulk, STAND_IN_MIB)?;
+        // Another Whisper model (the app's choice moving back and forth): each request for it
+        // gives Whisper back when idle, and makes Whisper one the idle reaper may unload.
+        w.reg.register_exclusive(
+            ModelSpec {
+                id: ModelId::new("whisper-other"),
+                residency: Residency::Lazy,
+                loader: Arc::new(StandIn { mib: 1 }),
+            },
+            Class::Interactive,
+            WHISPER_GROUP,
+        )?;
         let (pcm, chunks) = audio()?;
         let one = windows(&chunks[..1], 1);
         let stop = AtomicBool::new(false);
@@ -424,12 +435,15 @@ fn jobs_and_evictions_churning_from_two_threads_never_deadlock() -> Res {
         std::thread::scope(|s| -> Res {
             let churn = s.spawn(|| -> Result<(), String> {
                 let diar = ModelId::new("diar");
+                let other = ModelId::new("whisper-other");
                 while !stop.load(Ordering::SeqCst) {
-                    let handle = w
-                        .reg
-                        .acquire_waiting(&diar, w.reg.now(), POLL)
-                        .map_err(|e| e.to_string())?;
-                    drop(handle);
+                    for id in [&diar, &other] {
+                        let handle = w
+                            .reg
+                            .acquire_waiting(id, w.reg.now(), POLL)
+                            .map_err(|e| e.to_string())?;
+                        drop(handle);
+                    }
                     let evicted = w.reg.evict_idle(Duration::ZERO);
                     evictions.fetch_add(evicted.len(), Ordering::SeqCst);
                 }

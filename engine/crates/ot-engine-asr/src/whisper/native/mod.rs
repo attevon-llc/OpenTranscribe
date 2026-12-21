@@ -82,6 +82,7 @@ pub use probe::DeviceProbe;
 
 use device::WhisperDevice;
 use feed::Feed;
+pub use launch::WHISPER_GROUP;
 use launch::{Launched, launch};
 use layout::Layout;
 use resident::{Device, DeviceLink, DeviceThread};

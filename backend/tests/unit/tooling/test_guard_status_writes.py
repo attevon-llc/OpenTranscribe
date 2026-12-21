@@ -60,6 +60,41 @@ def test_reads_self_fields_sql_text_and_other_columns_are_not_counted(source: st
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize(
+    "source",
+    [
+        "def f(db):\n    db.execute(update(Task).where(Task.id == 1).values(status='failed'))\n",
+        "def f(db):\n    db.execute(update(MediaFile).values(status='error', progress=1))\n",
+        "def f(db, v):\n    db.execute(update(Task).where(Task.id == 1).values(**v))\n",
+        "def f(db, v):\n    db.execute(update(Task).values(v))\n",
+        "def f(db):\n    db.execute(update(Task).values({Task.status: 'failed'}))\n",
+        "def f(db):\n    db.query(Task).filter(Task.id == 1).update({Task.status: 'x'})\n",
+        "def f(db):\n    db.query(MediaFile).filter(MediaFile.id == 1).update({'status': 'x'})\n",
+    ],
+)
+def test_a_core_status_update_of_a_job_table_is_counted(source: str) -> None:
+    """D-007 review: a Core or bulk UPDATE can move a job row's status past the transitions."""
+    assert _count(source) == 1
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "source",
+    [
+        "def f(db):\n    db.execute(update(MediaFile).values(playback_path=None))\n",
+        "def f(db, v):\n    db.execute(update(MediaFile).values(**v))\n",
+        "def f(db):\n    db.query(MediaFile).update({MediaFile.summary_status: None})\n",
+        "def f(db, v):\n    db.execute(update(ChatMessage).values(status='x'))\n",
+        "def f(db):\n    db.query(ChatMessage).update({ChatMessage.status: 'x'})\n",
+        "def f(db):\n    db.execute(update(Task).values(progress=1.0))\n",
+        "def f(db):\n    db.execute(select(Task).where(Task.status == 'x'))\n",
+    ],
+)
+def test_other_tables_and_other_job_columns_are_not_counted(source: str) -> None:
+    assert _count(source) == 0
+
+
+@pytest.mark.unit
 def test_two_writes_in_one_file_count_twice() -> None:
     assert _count(TWO) == 2
 
@@ -122,11 +157,26 @@ def test_unparseable_file_fails_closed(tmp_path: Path) -> None:
     assert run_guard(guard, root, tmp_path / "b.txt") == 2
 
 
+#: The row-type state machines: the only modules that may assign a row's ``status``. Adding one
+#: is a reviewed decision (a new row type with its own lifecycle), never a way around the guard.
+STATE_MACHINES = [
+    "backend/app/services/jobs/task_status.py",
+    "backend/app/services/watch_sources/file_row_status.py",
+    "backend/app/services/privacy/ledger.py",
+    "backend/app/services/takedown/takedown_service.py",
+    "backend/app/services/takedown/takedown_notice_service.py",
+    "backend/app/services/takedown/takedown_notification_service.py",
+    "backend/app/services/jobs/task_row_queries.py",
+    "backend/app/services/jobs/task_row_supersede_queries.py",
+]
+
+
 @pytest.mark.unit
-def test_the_task_row_state_machine_is_allowlisted_and_no_other_file_is() -> None:
+def test_only_the_row_state_machines_are_allowlisted() -> None:
     allowlist = (REPO / "scripts/guards/allowlists/status_writes.txt").read_text(encoding="utf-8")
-    keys = [ln.split("\t")[0] for ln in allowlist.splitlines() if ln and not ln.startswith("#")]
-    assert keys == ["backend/app/services/jobs/task_status.py"]
+    rows = [ln.split("\t") for ln in allowlist.splitlines() if ln and not ln.startswith("#")]
+    assert [row[0] for row in rows] == STATE_MACHINES
+    assert all("state machine" in row[2] for row in rows)
 
 
 @pytest.mark.unit

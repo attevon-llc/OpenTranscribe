@@ -221,3 +221,35 @@ def test_a_failing_auto_apply_never_loses_the_stored_suggestion(
         .one()
     )
     assert [t["name"] for t in persisted.suggested_tags] == ["budget"]
+
+
+def test_a_regenerated_suggestion_is_reopened_by_the_suggestion_query(
+    db_session, media_file, monkeypatch
+):
+    """The ``pending`` reopen is ``topic_suggestion_queries.reopen_suggestion`` (D-007).
+
+    The service used to assign ``existing.status`` itself; the row's one status transition
+    after creation now lives in the repository module.
+    """
+    from app.services.summaries import topic_extraction_service as module
+
+    real = module.reopen_suggestion
+    reopened: list[int] = []
+
+    def spy(db, suggestion_id, **content):
+        reopened.append(suggestion_id)
+        real(db, suggestion_id, **content)
+
+    monkeypatch.setattr(module, "reopen_suggestion", spy)
+    service = TopicExtractionService(db_session)
+    first = service._store_suggestion(media_file, _response(("budget", 0.9)))
+    assert first is not None
+    first.status = "accepted"
+    db_session.commit()
+
+    second = service._store_suggestion(media_file, _response(("roadmap", 0.8)))
+
+    assert second is not None
+    assert reopened == [first.id]
+    assert second.status == "pending"
+    assert [t["name"] for t in second.suggested_tags or []] == ["roadmap"]

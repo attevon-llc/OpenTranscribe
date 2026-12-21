@@ -65,6 +65,9 @@ def _calls(db: Session, uid: int) -> dict[str, Callable[[], object]]:
             db, 1, datetime.now(UTC)
         ),
         "link_files_to_new_batch": lambda: tq.link_files_to_new_batch(db, [some], uid),
+        "reopen_suggestion": lambda: tq.reopen_suggestion(
+            db, 1, suggested_tags=[], suggested_collections=[]
+        ),
         "clear_columns": lambda: fq.clear_columns(db, 1, ["summary_data"]),
     }
 
@@ -91,6 +94,7 @@ _CASES = [
     "suggestion_for_file",
     "topic_extraction_in_flight",
     "link_files_to_new_batch",
+    "reopen_suggestion",
     "clear_columns",
 ]
 

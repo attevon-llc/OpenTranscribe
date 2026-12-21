@@ -16,6 +16,7 @@ from app.core.enums import FileStatus
 from app.core.env import env_bool
 from app.db.session_utils import get_refreshed_object
 from app.models.media import MediaFile
+from app.services.files.file_status import set_media_file_status
 from app.services.jobs import file_job_queries
 from app.services.jobs.file_retry import reset_file_for_retry
 from app.services.jobs.task_cancel import cancel_active_task
@@ -194,7 +195,7 @@ def _recover_orphaned_file(db: Session, media_file: MediaFile) -> bool:
     logger.info(f"File {media_file.id} orphaned, attempting recovery restart")
 
     # Reset status to pending and try again
-    media_file.status = FileStatus.PENDING
+    set_media_file_status(media_file, FileStatus.PENDING)
     media_file.active_task_id = None
     media_file.task_started_at = None
     db.commit()
@@ -264,7 +265,7 @@ def recover_stuck_file(db: Session, file_id: int) -> bool:
             stamp_completion_time(media_file, datetime.now(UTC))
         else:
             # No transcript data, mark as orphaned for potential retry
-            media_file.status = FileStatus.ORPHANED
+            set_media_file_status(media_file, FileStatus.ORPHANED)
             media_file.force_delete_eligible = True
 
         # Update recovery tracking

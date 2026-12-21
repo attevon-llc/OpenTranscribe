@@ -32,9 +32,6 @@ CASES: dict[str, Callable[[Any, int], object]] = {
     "waiting_rows_by_role": lambda db, fid: rq.waiting_rows_by_role(
         db, ["transcription", "embed"], ROLES, 5
     ),
-    "set_status_from": lambda db, fid: rq.set_status_from(
-        db, "no-such-task", from_status="waiting", to_status="failed", message="x", done=True
-    ),
     "media_file_of": lambda db, fid: rq.media_file_of(db, fid),
     "waiting_message_counts": lambda db, fid: rq.waiting_message_counts(db),
 }

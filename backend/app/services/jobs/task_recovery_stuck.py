@@ -24,12 +24,14 @@ from app.services.files.file_status import update_media_file_status
 from app.services.jobs import task_row_queries
 from app.services.jobs.file_retry import reset_file_for_retry
 from app.services.jobs.task_recovery_retry import TaskRecoveryRetryMixin
+from app.services.jobs.task_status import settle_task_row
 from app.services.jobs.task_status import update_task_status
 from app.services.system import system_settings_service
 from app.services.transcripts.transcript_segment_queries import file_has_transcript
 from app.utils.error_classification import get_retry_delay
 from app.utils.error_classification import should_retry
 from app.utils.error_classification import stored_category
+from app.utils.task_utils import TASK_STATUS_FAILED
 
 logger = logging.getLogger(__name__)
 
@@ -188,10 +190,9 @@ class TaskRecoveryStuckMixin(TaskRecoveryRetryMixin):
                 logger.info(f"Marking orphaned task {task.id} as failed")
 
                 _retire_if_transcription(task)
-                task.status = "failed"
-                task.error_message = "Task interrupted by system restart"
-                task.completed_at = datetime.now(UTC)
-                task.updated_at = datetime.now(UTC)
+                settle_task_row(
+                    task, TASK_STATUS_FAILED, error_message="Task interrupted by system restart"
+                )
 
                 recovered_count += 1
 

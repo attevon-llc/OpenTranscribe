@@ -95,7 +95,7 @@ The Cards without a shipped profile reference is on [Engine images per GPU famil
 
 `gpu.classes` (`OT_ENGINE__GPU__CLASSES='["vram-4g","light-small"]'`) applies shipped presets over the
 profile and under the operator file. `vram-4g` is the budget of a 4 GB card (3716 MiB, no PCM arena,
-`server.roles = ["asr"]`): a 4 GB card holds recognition or diarization, not both, and `config check`
+`server.roles = ["asr"]`): a 4 GB card serves recognition only, because speaker detection's lease does not fit it, and `config check`
 refuses large-v3-turbo under it with the message that the lazy Whisper can never load. The
 `light-*` classes (`light-tiny`, `light-tiny-en`, `light-base`, `light-base-en`, `light-small`,
 `light-small-en`, `light-distil-large-v3`) point the Whisper slot at that model's export with its

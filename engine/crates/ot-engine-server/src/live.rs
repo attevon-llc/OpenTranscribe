@@ -119,7 +119,7 @@ pub(crate) struct LiveMount {
     /// (without its embedding space there is nothing to match against).
     voiceprints: Option<Arc<IndexSync>>,
     /// The model set the streaming engine serves, when it runs.
-    streaming_set: LiveStreamingSet,
+    streaming_sets: Vec<LiveStreamingSet>,
 }
 
 /// What a live mount reads from the rest of the server.
@@ -267,9 +267,11 @@ fn build(
         redis,
         cap,
         voiceprints: voiceprints.map(|(sync, _)| sync),
-        // The set the streaming engine runs on: the configured one, or the one installed instead.
-        streaming_set: crate::live_stream::served(config)
-            .map_or(config.live.streaming.set, |s| s.set),
+        // The sets the streaming engine runs on: every installed one, the configured one first.
+        streaming_sets: crate::live_stream::served_all(config).map_or_else(
+            |_| vec![config.live.streaming.set],
+            |all| all.into_iter().map(|s| s.set).collect(),
+        ),
     })
 }
 
@@ -295,19 +297,27 @@ const fn feature(kind: LiveEngineKind) -> &'static str {
 }
 
 /// Advertised beside `live.nvidia_streaming` while the streaming engine serves the multilingual
-/// set (`live.streaming.set`): the API lists that engine's languages from it.
+/// set: the API lists that engine's languages from it.
 const MULTILINGUAL_STREAMING: &str = "live.nvidia_streaming.multilingual";
+/// Advertised beside `live.nvidia_streaming` while the streaming engine serves the English set,
+/// with or without the multilingual one: the model library says which models serve.
+const ENGLISH_STREAMING: &str = "live.nvidia_streaming.english";
 
-/// The features of the live engine `kinds` served, with the streaming one on `set`.
+/// The features of the live engine `kinds` served, with the streaming one on `sets`.
 fn advertised(
     kinds: impl IntoIterator<Item = LiveEngineKind>,
-    set: LiveStreamingSet,
+    sets: &[LiveStreamingSet],
 ) -> Vec<&'static str> {
     let mut features = Vec::new();
     for kind in kinds {
         features.push(feature(kind));
-        if kind == LiveEngineKind::NvidiaStreaming && set == LiveStreamingSet::Nemotron35 {
-            features.push(MULTILINGUAL_STREAMING);
+        if kind == LiveEngineKind::NvidiaStreaming {
+            if sets.contains(&LiveStreamingSet::Nemotron35) {
+                features.push(MULTILINGUAL_STREAMING);
+            }
+            if sets.contains(&LiveStreamingSet::NemotronEn) {
+                features.push(ENGLISH_STREAMING);
+            }
         }
     }
     features
@@ -325,7 +335,7 @@ impl LiveMount {
             .iter()
             .map(|a| a.kind())
             .filter(|k| self.svc.slots.capacity(*k) > 0);
-        advertised(kinds, self.streaming_set)
+        advertised(kinds, &self.streaming_sets)
     }
 
     /// Runs the background work until `stop`: the revocation subscriber, key reloads every
@@ -573,6 +583,7 @@ mod tests {
             );
         }
         assert!(ot_engine_proto::FEATURES.contains(&MULTILINGUAL_STREAMING));
+        assert!(ot_engine_proto::FEATURES.contains(&ENGLISH_STREAMING));
     }
 
     /// The API lists the streaming engine's languages from what the engine advertises: the
@@ -584,7 +595,7 @@ mod tests {
         use ot_engine_config::LiveStreamingSet::{Nemotron35, NemotronEn};
 
         assert_eq!(
-            advertised([NvidiaStreaming, Parakeet], Nemotron35),
+            advertised([NvidiaStreaming, Parakeet], &[Nemotron35]),
             [
                 "live.nvidia_streaming",
                 MULTILINGUAL_STREAMING,
@@ -592,10 +603,19 @@ mod tests {
             ]
         );
         assert_eq!(
-            advertised([NvidiaStreaming, Parakeet], NemotronEn),
-            ["live.nvidia_streaming", "live.parakeet"]
+            advertised([NvidiaStreaming, Parakeet], &[NemotronEn]),
+            ["live.nvidia_streaming", ENGLISH_STREAMING, "live.parakeet"]
         );
-        assert_eq!(advertised([Parakeet], Nemotron35), ["live.parakeet"]);
+        // Both installed: English by default, the multilingual set for the other languages.
+        assert_eq!(
+            advertised([NvidiaStreaming], &[NemotronEn, Nemotron35]),
+            [
+                "live.nvidia_streaming",
+                MULTILINGUAL_STREAMING,
+                ENGLISH_STREAMING
+            ]
+        );
+        assert_eq!(advertised([Parakeet], &[Nemotron35]), ["live.parakeet"]);
     }
 
     #[test]

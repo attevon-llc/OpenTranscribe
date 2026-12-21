@@ -310,3 +310,25 @@ def test_the_selector_lists_the_multilingual_set_only_when_every_streaming_engin
     fleet([_rec("ot-engine", 1, features=multi), _rec("ot-engine-b", 1, features=multi)])
     rows = {row.engine: row for row in engine_catalog.list_engines()}
     assert "de" in rows["nvidia_streaming"].languages
+
+
+class _BothSetsEngine:
+    def capacity_reply(self) -> pb.CapacityResponse:
+        return pb.CapacityResponse(
+            engine_id="9b2e6c1e-process-uuid",
+            live_slots_free=2,
+            features=[
+                "live.nvidia_streaming",
+                "live.nvidia_streaming.multilingual",
+                "live.nvidia_streaming.english",
+            ],
+        )
+
+
+def test_an_engine_serving_both_streaming_sets_says_so(monkeypatch) -> None:
+    monkeypatch.setenv("OT_ENGINE_URL", "http://ot-engine:8710")
+    monkeypatch.setattr(engine_pick, "get_client", _BothSetsEngine)
+
+    capacity = engine_pick.read_live_capacity()
+
+    assert (capacity.streaming_english, capacity.streaming_multilingual) == (True, True)

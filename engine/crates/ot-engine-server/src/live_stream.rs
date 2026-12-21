@@ -5,7 +5,8 @@
 //! The engine exists only when `live.max_streams` gives it slots **and** a streaming model set is
 //! provisioned: the set's licence accepted, the set pulled, converted and verified
 //! (`provision::serve_status` reads the acceptance first). The set `live.streaming.set` names is
-//! preferred; when only the other one is provisioned, that one is served (`served`), so
+//! preferred; every provisioned set is served (`served_all`, the configured set first: English
+//! sessions on the English model by default, the other languages on the multilingual one), so
 //! installing either model is enough. Otherwise it is left out with the reason in the log, and
 //! `auto` falls through to the re-decode engines; nothing advertises a streaming slot that cannot
 //! be served.
@@ -32,11 +33,15 @@ use crate::models::provision::{self, State};
 mod languages;
 #[cfg(any(test, feature = "parakeet"))]
 mod registry;
+#[cfg(any(test, feature = "parakeet"))]
+mod sets;
 
 pub use languages::languages;
 
 #[cfg(feature = "parakeet")]
 pub(crate) use registry::register;
+#[cfg(feature = "parakeet")]
+pub(crate) use sets::StreamingSets;
 
 const MIB: u64 = 1024 * 1024;
 
@@ -147,12 +152,33 @@ pub(crate) fn provisioned(set: LiveStreamingSet, dir: &Path) -> Result<(), Strin
 ///
 /// The configured set's reason when no streaming set may be served.
 pub(crate) fn served(cfg: &EngineConfig) -> Result<StreamingSettings, String> {
+    served_all(cfg)?
+        .into_iter()
+        .next()
+        .ok_or_else(|| "no streaming set is installed".to_owned())
+}
+
+/// The settings of every set this engine serves, in [`served`]'s order: the configured set first
+/// (the English model by default), then the other one when it is provisioned too. Each is a model
+/// of its own, loaded on the first session that needs it (`StreamingSets`).
+///
+/// # Errors
+///
+/// The configured set's reason when no streaming set may be served.
+pub(crate) fn served_all(cfg: &EngineConfig) -> Result<Vec<StreamingSettings>, String> {
     let configured = settings(cfg);
-    let Err(reason) = provisioned(configured.set, &configured.dir) else {
-        return Ok(configured);
-    };
+    let configured_reason = provisioned(configured.set, &configured.dir).err();
+    let mut found = Vec::new();
+    if configured_reason.is_none() {
+        found.push(configured.clone());
+    }
+    let reason = configured_reason.unwrap_or_default();
     let Some(root) = configured.dir.ancestors().nth(2) else {
-        return Err(reason);
+        return if found.is_empty() {
+            Err(reason)
+        } else {
+            Ok(found)
+        };
     };
     let manifest = Manifest::embedded().map_err(|e| e.to_string())?;
     let others = LiveStreamingSet::ALL
@@ -163,7 +189,10 @@ pub(crate) fn served(cfg: &EngineConfig) -> Result<StreamingSettings, String> {
             continue;
         };
         let dir = pinned.path_under(root);
-        if dir == configured.dir || provisioned(set, &dir).is_err() {
+        if dir == configured.dir
+            || found.iter().any(|f: &StreamingSettings| f.set == set)
+            || provisioned(set, &dir).is_err()
+        {
             continue;
         }
         let weights_bytes = pinned
@@ -171,15 +200,19 @@ pub(crate) fn served(cfg: &EngineConfig) -> Result<StreamingSettings, String> {
             .iter()
             .find(|c| c.name == "model.safetensors")
             .map_or(configured.weights_bytes, |c| c.size.div_ceil(MIB) * MIB);
-        return Ok(StreamingSettings {
+        found.push(StreamingSettings {
             set,
             dir,
             lookahead: nearest_lookahead(set, configured.lookahead),
             weights_bytes,
-            ..configured
+            ..configured.clone()
         });
     }
-    Err(reason)
+    if found.is_empty() {
+        Err(reason)
+    } else {
+        Ok(found)
+    }
 }
 
 /// `lookahead` when `set` was trained with it, else the nearest value it was (the smaller on a tie).
@@ -452,6 +485,25 @@ mod tests {
         // The lease the defaults' comment documents for this set: 2434 MiB.
         assert_eq!(s.weights_bytes, 2_434 * MIB);
         assert_eq!((s.lookahead, s.max_streams), (6, 4));
+    }
+
+    /// Both sets installed: both are served, the configured English one first (the default a
+    /// session runs on), the multilingual one for the other languages.
+    #[test]
+    fn both_sets_installed_are_both_served_english_first() {
+        let root = tempfile::tempdir().unwrap();
+        provision(root.path(), LiveStreamingSet::NemotronEn);
+        provision(root.path(), LiveStreamingSet::Nemotron35);
+        let all = served_all(&config_under(root.path())).unwrap();
+        let sets: Vec<LiveStreamingSet> = all.iter().map(|s| s.set).collect();
+        assert_eq!(
+            sets,
+            [LiveStreamingSet::NemotronEn, LiveStreamingSet::Nemotron35]
+        );
+        assert_eq!(all[1].weights_bytes, 2_434 * MIB);
+        let one = tempfile::tempdir().unwrap();
+        provision(one.path(), LiveStreamingSet::NemotronEn);
+        assert_eq!(served_all(&config_under(one.path())).unwrap().len(), 1);
     }
 
     /// The set named by the environment alone (the table's `dir` still the English one's) is found

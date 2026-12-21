@@ -136,60 +136,67 @@ fn streaming(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAs
     let registry = deps
         .registry
         .ok_or("the process has no card, so there is no registry to load the model through")?;
-    let settings = live_stream::served(cfg)?;
     let reaper = (cfg.text.idle_evict_s > 0)
         .then(|| registry.idle_reaper(Duration::from_secs(cfg.text.idle_evict_s)))
         .transpose()
         .map_err(|e| format!("the idle reaper cannot start: {e}"))?;
-    let lookaheads = Lookaheads {
-        default: u32::try_from(settings.lookahead).unwrap_or(cfg.live.streaming.lookahead),
-        offered: settings.set.lookaheads().to_vec(),
-        timing_offsets_ms: settings
-            .set
-            .lookaheads()
-            .iter()
-            .map(|&l| (l, settings.set.timing_offset_ms(l)))
-            .collect(),
-    };
-    let languages = live_stream::languages(settings.set);
-    let registry = registry.clone();
-    let make: BackendFactory<_> = Box::new(move |lookahead| {
-        let at = settings.for_lookahead(usize::try_from(lookahead).unwrap_or(usize::MAX));
-        let load = at.clone();
-        live_stream::register(&registry, &at, reaper.clone(), move || {
-            ScriptrsStreaming::load(&load).map_err(|e| LoadError::Failed(e.to_string()))
-        })
-        .map_err(LiveError::Failed)
-    });
-    let histogram = deps
-        .metrics
-        .live
-        .chunk_latency_seconds
-        .get_or_create(&EngineLabels {
-            engine: LiveEngine::NvidiaStreaming,
-        })
-        .clone();
-    let latency: TickObserver = crate::live_cap::observe_tick(
-        move |d| histogram.observe(d.as_secs_f64()),
-        deps.control
-            .and_then(|a| a.recorder(LiveEngine::NvidiaStreaming.as_str())),
-    );
-    let ticks = TickSettings {
-        timing: TickTiming {
-            batch_window: Duration::from_millis(cfg.live.streaming.batch_window_ms.into()),
-            deadline: Duration::from_millis(cfg.live.streaming.tick_deadline_ms.into()),
-        },
-        observe: Some(tick_times(deps.metrics, latency)),
-    };
-    let engine = StreamingEngine::start(
-        make,
-        lookaheads,
-        languages,
-        speech_factory(&cfg.live, source),
-        ticks,
-    )
-    .map_err(|e| e.to_string())?;
-    Ok(Arc::new(engine))
+    // Every installed set, the configured one (English by default) first: a session runs on the
+    // first that serves its language (`live_stream::StreamingSets`).
+    let mut engines: Vec<Arc<dyn LiveAsr>> = Vec::new();
+    for settings in live_stream::served_all(cfg)? {
+        let lookaheads = Lookaheads {
+            default: u32::try_from(settings.lookahead).unwrap_or(cfg.live.streaming.lookahead),
+            offered: settings.set.lookaheads().to_vec(),
+            timing_offsets_ms: settings
+                .set
+                .lookaheads()
+                .iter()
+                .map(|&l| (l, settings.set.timing_offset_ms(l)))
+                .collect(),
+        };
+        let languages = live_stream::languages(settings.set);
+        let registry = registry.clone();
+        let reaper = reaper.clone();
+        let make: BackendFactory<_> = Box::new(move |lookahead| {
+            let at = settings.for_lookahead(usize::try_from(lookahead).unwrap_or(usize::MAX));
+            let load = at.clone();
+            live_stream::register(&registry, &at, reaper.clone(), move || {
+                ScriptrsStreaming::load(&load).map_err(|e| LoadError::Failed(e.to_string()))
+            })
+            .map_err(LiveError::Failed)
+        });
+        let histogram = deps
+            .metrics
+            .live
+            .chunk_latency_seconds
+            .get_or_create(&EngineLabels {
+                engine: LiveEngine::NvidiaStreaming,
+            })
+            .clone();
+        let latency: TickObserver = crate::live_cap::observe_tick(
+            move |d| histogram.observe(d.as_secs_f64()),
+            deps.control
+                .and_then(|a| a.recorder(LiveEngine::NvidiaStreaming.as_str())),
+        );
+        let ticks = TickSettings {
+            timing: TickTiming {
+                batch_window: Duration::from_millis(cfg.live.streaming.batch_window_ms.into()),
+                deadline: Duration::from_millis(cfg.live.streaming.tick_deadline_ms.into()),
+            },
+            observe: Some(tick_times(deps.metrics, latency)),
+        };
+        let engine = StreamingEngine::start(
+            make,
+            lookaheads,
+            languages,
+            speech_factory(&cfg.live, source),
+            ticks,
+        )
+        .map_err(|e| e.to_string())?;
+        engines.push(Arc::new(engine));
+    }
+    let sets = live_stream::StreamingSets::new(engines).ok_or("no streaming set is installed")?;
+    Ok(Arc::new(sets))
 }
 
 /// A build without scriptrs (the CPU image) has no streaming backend.

@@ -80,7 +80,7 @@ The transcription engine installs a model itself, the same way `scripts/ops/down
 
 Only one install runs at a time across the whole deployment. All listed models are public, so no Hugging Face token is needed; `HF_ENDPOINT` on the engine points it at a mirror.
 
-**A Whisper or Parakeet model is usable as soon as its install finishes**, with no restart: on a GPU engine the engine adds it to the models it serves, and its weights load on the first file that uses it, within the GPU memory budget like every other model. A **live streaming** model is the exception: the live sessions' model slots are fixed when the engine starts, so its row reads **Installed, not in use yet** until the engine restarts (`./opentr.sh restart-backend --only ot-engine` in a source checkout). A Whisper or Parakeet row that reads the same means the running engine could not add it (the engine log says why) and the next start serves it. The engine never restarts by itself, so a running transcription or live session is not interrupted.
+**A Whisper or Parakeet model is usable as soon as its install finishes**, with no restart: on a GPU engine the engine adds it to the models it serves, and its weights load on the first file that uses it, within the GPU memory budget like every other model. A Whisper or Parakeet row that reads **Installed, not in use yet** means the running engine could not add it (the engine log says why) and the next start serves it. A **live streaming** model installed while the engine runs is the exception: the live engine's models are set when it starts, so its row reads **Installed, not in use yet** until the engine restarts (`./opentr.sh restart-backend --only ot-engine` in a source checkout); once served, both streaming models load and unload with the sessions that use them. A CPU engine runs only the model it started with: it has no GPU memory manager to load and give back models while it runs, so another model needs `WHISPER_MODEL` set to it and the engine restarted. The engine never restarts by itself, so a running transcription or live session is not interrupted.
 
 Errors are shown as fixed messages: the engine could not download the model, a file did not match its pinned checksum, the conversion failed, the disk is full, the engine's models folder is not writable, the engine could not be reached, or downloads are disabled (offline deployment). An offline deployment installs models with `scripts/ops/download-models.sh` on a connected host instead.
 
@@ -92,7 +92,7 @@ An installed Whisper model can be served at FP16 (the default) or, on a GPU engi
 
 A model must be served by the engine before it can be made active. Only Whisper models can be the active model; Parakeet models have no **Set active** button and are chosen with the ASR engine setting.
 
-Choose **Set active** on a model the engine serves. The server stores the choice and the engine loads the model on demand: no restart is involved, jobs already running finish on the old model, and the new one is used from the next file.
+Choose **Set active** on a model the engine serves, or **Download and use** on one that is not installed yet: it is downloaded and verified first, and becomes active only once the engine serves it (a failed download keeps the active model). The server stores the choice and the engine applies it from the next file with no restart: it holds one Whisper model at a time, so jobs already running finish on the old model, which is then given back. Live Whisper captions follow the same model.
 
 ## Remove a model
 
@@ -130,8 +130,8 @@ Some NVIDIA models are published under a licence that asks for acceptance. The t
 - **Cost:** 4.8 GB download and 9.9 GB of disk (the downloaded files and the converted weights), on top of the other models. An install that upgrades downloads them the next time it runs `download-models`.
 - **Opt out:** set `OT_ENGINE_STREAMING_MODELS=false` in `.env` or the environment, or pass `--no-streaming-models` to `download-models.sh` or `setup-opentranscribe.sh`. For the offline installer: `sudo OT_ENGINE_STREAMING_MODELS=false ./install.sh`. Opting out does not remove models already installed.
 - **CPU-only and lite deployments** skip them: the CPU engine has no streaming backend.
-- **Which one serves:** the English model when both are installed. The default live engine (**Auto**) picks NVIDIA streaming for the languages it covers, ahead of Parakeet and Whisper.
-- **GPU memory:** the model loads when the first live session opens. The 24 GB class profiles keep it loaded from the start (see [Live sessions](../operations/live-engine.md#live-sessions)).
+- **Which one serves:** both, when both are installed. English sessions run on the English model, the default; choosing another language (or automatic detection) in the live view runs the session on the multilingual model, which loads on demand and gives the English one back when that is idle. The default live engine (**Auto**) picks NVIDIA streaming for the languages it covers, ahead of Parakeet and Whisper.
+- **GPU memory:** the model loads when the first live session opens and is given back when the last one ends, on every profile. On a card without room for it beside a file being transcribed, live captions run on the chosen Whisper model instead (see [Live sessions](../operations/live-engine.md#live-sessions)).
 
 ### Installing another licensed model
 
@@ -139,6 +139,6 @@ Some NVIDIA models are published under a licence that asks for acceptance. The t
 2. Choose **Install** on the same row: the engine downloads the model at its pinned revision, converts it to its format and verifies every file. (On the host, `./scripts/ops/download-models.sh` does the same for every set whose licence is accepted, or name it: `OT_ENGINE_OPTIONAL_SETS=<set> ./scripts/ops/download-models.sh`.) The engine refuses to install a set whose licence has no acceptance on record.
 3. Restart the engine: `./opentr.sh restart-backend --only ot-engine` in a source checkout.
 
-The 110M model is then served for files that name it. For live sessions, the engine serves whichever streaming model is installed (the English one when both are), and the live view's engine list offers **NVIDIA streaming** for its languages; the panel shows the streaming model the engine is serving. The default batch transcription model does not change.
+The 110M model is then served for files that name it. For live sessions, the engine serves every installed streaming model (English sessions on the English one), and the live view's engine list offers **NVIDIA streaming** for their languages; the panel shows the streaming models the engine is serving. The default batch transcription model does not change.
 
 The Whisper models: see [Whisper models: catalog and measurements](./whisper-models.md).

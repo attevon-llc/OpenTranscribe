@@ -49,6 +49,9 @@ from app.services.live.errors import NoFreeSlotError
 
 FEATURE_PREFIX = "live."
 MULTILINGUAL_STREAMING_FEATURE = "live.nvidia_streaming.multilingual"
+#: Beside ``live.nvidia_streaming`` while the engine serves the English set, alone or with the
+#: multilingual one (English sessions then run on the English model, the rest on the other).
+ENGLISH_STREAMING_FEATURE = "live.nvidia_streaming.english"
 #: Lowest latency first: what ``auto`` picks when the operator named no default.
 PREFERENCE: tuple[str, ...] = ENGINES
 RETRY_AFTER_S = 5
@@ -67,6 +70,9 @@ class LiveCapacity:
     free_by_kind: Mapping[str, int] = field(default_factory=dict)
     #: The streaming engine serves the multilingual model set.
     streaming_multilingual: bool = False
+    #: The streaming engine serves the English model set (an engine that predates the feature and
+    #: serves streaming without the multilingual set serves the English one).
+    streaming_english: bool = False
 
     def free(self, kind: str) -> int:
         """Free slots of one kind; the shared count when the engine reports no per-kind one."""
@@ -103,6 +109,7 @@ def read_live_capacity() -> LiveCapacity:
         offered=_offered(reply.features),
         free_by_kind=dict(reply.live_slots_free_by_kind),
         streaming_multilingual=MULTILINGUAL_STREAMING_FEATURE in reply.features,
+        streaming_english=ENGLISH_STREAMING_FEATURE in reply.features,
     )
 
 
@@ -113,6 +120,7 @@ def _from_record(record: EngineRecord) -> LiveCapacity:
         offered=_offered(record.features),
         free_by_kind=dict(record.live_slots_free_by_kind),
         streaming_multilingual=MULTILINGUAL_STREAMING_FEATURE in record.features,
+        streaming_english=ENGLISH_STREAMING_FEATURE in record.features,
     )
 
 

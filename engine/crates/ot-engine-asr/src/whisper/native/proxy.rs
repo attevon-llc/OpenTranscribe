@@ -15,7 +15,7 @@ use ot_engine_gpu::{ModelHandle, ModelId, ModelRegistry, RegistryError};
 
 use super::exec::{Kind, Work, reject};
 use super::loader::LoadedWhisper;
-use super::resident::{ADMIT_TIMEOUT, DeviceLink, LOAD_POLL, LinkError, Reply, STEP_TIMEOUT};
+use super::resident::{ADMIT_STALL, DeviceLink, LOAD_POLL, LinkError, Reply, STEP_STALL};
 use crate::error::AsrError;
 
 /// Who decides when the model is on the card.
@@ -121,7 +121,7 @@ impl Continuous<Work, Kind> for Proxy {
             reject(batch, &|| AsrError::from(e.clone()));
             return;
         }
-        let answer = self.link.admit(batch, ADMIT_TIMEOUT);
+        let answer = self.link.admit(batch, ADMIT_STALL);
         if !self.answer(answer) {
             self.handle = None;
         }
@@ -131,7 +131,7 @@ impl Continuous<Work, Kind> for Proxy {
         if self.broken.is_some() || self.absent() {
             return false;
         }
-        let answer = self.link.step(STEP_TIMEOUT);
+        let answer = self.link.step(STEP_STALL);
         let busy = self.answer(answer);
         if !busy {
             // The lanes ran dry: the work count falls and the model may be evicted.

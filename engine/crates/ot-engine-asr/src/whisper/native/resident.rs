@@ -17,10 +17,23 @@
 //! **The protocol.** [`Command`]s run one at a time in arrival order, each answered on its own
 //! one-slot reply channel. `Load` builds the frame ([`Device::with_resident`]) and serves
 //! `Admit` and `Step` inside it; `Unload` and `Stop` end the frame, which is dropped before
-//! `Unload` is answered. Every wait on an answer is bounded by a timeout, and a timeout or a
-//! vanished thread trips `on_fault` (the engine's fault latch): it is never silently ignored. A
+//! `Unload` is answered. Every wait on an answer is bounded (the watchdog, below), and a stall or
+//! a vanished thread trips `on_fault` (the engine's fault latch): it is never silently ignored. A
 //! panic inside a command is caught, answered [`LinkError::Broken`] and reported; every later
 //! command of that residency gets `Broken` too.
+//!
+//! **The watchdog measures a lack of progress, not a slow answer.** One `Step` encodes every
+//! window waiting for a group (up to the batcher's `max_batch`, 12 on the CPU profile), then
+//! decodes until the soonest group may finish, then aligns. On the CPU that one call outlasted a
+//! 120 s wall-clock bound on the answer, which read it as a hang (release rehearsal 2026-12-21:
+//! `large-v3-turbo`, three files at once on a loaded 48-thread host, `did not answer within
+//! 120s`, every job cancelled and the engine stopped). So the frame counts
+//! its finished units of work in a [`Progress`] (the CPU frames once per window encoded and once
+//! per decoder step), and a caller gives up only when the stall bound passes with neither an
+//! answer nor a tick. A CPU computation that is merely slow keeps ticking; a deadlock does not.
+//! The CUDA frame never ticks: a step there is short, and a kernel or a stream
+//! synchronisation that never returns (the hang this guards against) is caught exactly as
+//! before, the bound counted from the moment the command was sent.
 //!
 //! **No deadlock.** The device thread never takes a work guard or a model handle and never calls
 //! the registry; it only drops work, whose guards keep the model's work count above zero while
@@ -40,16 +53,21 @@ use ot_engine_gpu::runner::Continuous;
 
 use super::exec::{Kind, OnFault, Work};
 
+mod progress;
 mod serve;
 
-/// The longest a load (upload, tune file, capture) may take.
+pub(crate) use progress::Progress;
+
+/// The longest a load (upload, tune file, capture) may take; a load does not tick.
 pub(crate) const LOAD_TIMEOUT: Duration = Duration::from_secs(600);
-/// The longest one `step` (a check's worth of decode steps) may take.
-pub(crate) const STEP_TIMEOUT: Duration = Duration::from_secs(120);
-/// The longest an `admit` (featurisation, encoder, a language detection) may take.
-pub(crate) const ADMIT_TIMEOUT: Duration = Duration::from_secs(120);
+/// The longest one `step` (encodes, a check's worth of decode steps, alignment) may go without
+/// a tick: on the CPU, the longest single unit is one window's encoder pass.
+pub(crate) const STEP_STALL: Duration = Duration::from_secs(120);
+/// The longest an `admit` (featurisation; for detections, the encoder and the decode) may go
+/// without a tick.
+pub(crate) const ADMIT_STALL: Duration = Duration::from_secs(120);
 /// The longest an unload (save the tune file, drop the frame) may take; the registry's lock is
-/// held meanwhile.
+/// held meanwhile. An unload does not tick.
 pub(crate) const UNLOAD_TIMEOUT: Duration = Duration::from_secs(60);
 /// How often a batch waiting for the registry to make room asks again, at most.
 pub(crate) const LOAD_POLL: Duration = Duration::from_millis(250);
@@ -95,6 +113,8 @@ pub(crate) struct Reply {
 pub(crate) enum LinkError {
     #[error("the Whisper device thread did not answer within {0:?}")]
     Timeout(Duration),
+    #[error("the Whisper device thread made no progress for {0:?}")]
+    Stalled(Duration),
     #[error("the Whisper device thread is gone")]
     Gone,
     #[error("the model is not resident")]
@@ -120,7 +140,8 @@ pub(crate) enum Exit {
 /// What builds the frame on the device thread.
 pub(crate) trait Device: Send + 'static {
     /// Builds the frame inside `budget` bytes (`None`: unbudgeted), runs `serve` inside it, and
-    /// drops the frame before returning what `serve` returned.
+    /// drops the frame before returning what `serve` returned. A frame whose units of work can
+    /// take long (the CPU's) ticks `progress` as it finishes each.
     ///
     /// # Errors
     ///
@@ -128,6 +149,7 @@ pub(crate) trait Device: Send + 'static {
     fn with_resident(
         &mut self,
         budget: Option<u64>,
+        progress: &Progress,
         serve: &mut dyn FnMut(&mut dyn Resident) -> Exit,
     ) -> Result<Exit, String>;
 }
@@ -161,6 +183,7 @@ impl DeviceThread {
 pub(crate) struct DeviceLink {
     tx: SyncSender<Command>,
     on_fault: OnFault,
+    progress: Progress,
 }
 
 impl std::fmt::Debug for DeviceLink {
@@ -182,15 +205,21 @@ impl DeviceLink {
         let (tx, rx) = mpsc::sync_channel(COMMAND_QUEUE);
         let (done_tx, done) = mpsc::sync_channel(1);
         let fault = Arc::clone(&on_fault);
+        let progress = Progress::default();
+        let ticks = progress.clone();
         let thread = std::thread::Builder::new()
             .name("ot-whisper-device".into())
             .spawn(move || {
-                serve::run(device, &rx, &fault);
+                serve::run(device, &rx, &fault, &ticks);
                 // Nobody waits when the thread ends without a shutdown.
                 let _ = done_tx.send(());
             })?;
         Ok((
-            Arc::new(Self { tx, on_fault }),
+            Arc::new(Self {
+                tx,
+                on_fault,
+                progress,
+            }),
             DeviceThread { thread, done },
         ))
     }
@@ -206,7 +235,7 @@ impl DeviceLink {
         match self.call(|reply| Command::Load { budget, reply }, timeout) {
             Ok(answer) => answer,
             Err(e) => {
-                if matches!(e, LinkError::Timeout(_)) {
+                if matches!(e, LinkError::Stalled(_)) {
                     let (reply, _) = mpsc::sync_channel(1);
                     let _ = self.tx.try_send(Command::Unload { reply });
                 }
@@ -219,22 +248,22 @@ impl DeviceLink {
     ///
     /// # Errors
     ///
-    /// [`LinkError`].
+    /// [`LinkError`]; [`LinkError::Stalled`] after `stall` with no answer and no progress.
     pub(crate) fn admit(
         &self,
         batch: Batch<Work, Kind>,
-        timeout: Duration,
+        stall: Duration,
     ) -> Result<Reply, LinkError> {
-        self.call(|reply| Command::Admit { batch, reply }, timeout)?
+        self.call(|reply| Command::Admit { batch, reply }, stall)?
     }
 
     /// Advances the work in flight once.
     ///
     /// # Errors
     ///
-    /// [`LinkError`].
-    pub(crate) fn step(&self, timeout: Duration) -> Result<Reply, LinkError> {
-        self.call(|reply| Command::Step { reply }, timeout)?
+    /// [`LinkError`]; [`LinkError::Stalled`] after `stall` with no answer and no progress.
+    pub(crate) fn step(&self, stall: Duration) -> Result<Reply, LinkError> {
+        self.call(|reply| Command::Step { reply }, stall)?
     }
 
     /// Drops the frame (after saving the tune file) and returns once it is gone.
@@ -252,19 +281,19 @@ impl DeviceLink {
         let _ = self.tx.try_send(Command::Stop);
     }
 
-    /// Sends a command and waits up to `timeout` for its answer. A timeout or a thread that is
-    /// gone trips `on_fault`; a batch that never reached the thread fails here.
+    /// Sends a command and waits for its answer for as long as the device thread makes progress,
+    /// giving up once `stall` passes with neither (module docs). A stall or a thread that is gone
+    /// trips `on_fault`; a batch that never reached the thread fails here.
     fn call<T>(
         &self,
         command: impl FnOnce(SyncSender<T>) -> Command,
-        timeout: Duration,
+        stall: Duration,
     ) -> Result<T, LinkError> {
         let (reply, answer) = mpsc::sync_channel(1);
         let error = match self.tx.try_send(command(reply)) {
-            Ok(()) => match answer.recv_timeout(timeout) {
+            Ok(()) => match progress::wait(&answer, &self.progress, stall) {
                 Ok(t) => return Ok(t),
-                Err(RecvTimeoutError::Timeout) => LinkError::Timeout(timeout),
-                Err(RecvTimeoutError::Disconnected) => LinkError::Gone,
+                Err(e) => e,
             },
             Err(TrySendError::Full(c)) => {
                 serve::refuse(c, "its command queue is full");

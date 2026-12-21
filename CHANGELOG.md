@@ -82,6 +82,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A fresh install from `.env.example` starts every service.** Postgres now creates the database the backend connects to, the bundled object store gets a root user, and Flower reaches Redis.
 - **An engine that cannot be reached is reported as unreachable.** A waiting file used to say the engine did not serve the embedding model.
 - **Helm chart: the engine becomes ready with a shared model claim.** A new init container links the provisioned model sets into the engine's models folder, and backend processes get a 120 second startup budget so that a slow first start is not restarted in a loop. See `deploy/helm/opentranscribe/CHANGELOG.md`.
+- **A CPU-only engine finishes slow transcriptions instead of stopping.** The engine's hang guard for Whisper gave each lane step 120 seconds to answer, and on the CPU one step (a batch of windows encoded, decoded and aligned) can take longer on a loaded host: with several files at once the engine read that as a hung device, cancelled every job and stopped. The guard now counts work done (each window encoded, each decoder step) and trips only after 120 seconds with no progress; a GPU step is guarded as before. A language detection waiting behind slow work is no longer failed after 5 minutes: it waits until the job's deadline and ends at once when the job is cancelled.
 
 ### Security
 

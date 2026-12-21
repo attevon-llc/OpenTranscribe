@@ -8,11 +8,14 @@
 An ``own`` slot runs the engine profile the card picks at start (engine/config/profiles/,
 profile ``auto``). ``slot_mib(card)`` is what that profile needs, by the card's class:
 
-    20 GiB or more  16384 MiB. The 24 and 48 GB profiles pin Whisper, Parakeet v3, the streaming
-                    model, speakrs, the gender classifier and the live diarizer's copy. The engine's
-                    own validator reported this set at 15966 MB on the A6000 on 2026-12-20:
-                    14466 MB of pinned weights and workspaces, plus 512 MB for the PCM arena,
-                    928 MB of headroom and 60 MB of live reserve. Rounded up to a whole GiB.
+    20 GiB or more  16384 MiB. The 24 and 48 GB profiles pin the Whisper slot, the streaming
+                    model, speakrs, the gender classifier and the live diarizer's copy, and load
+                    Parakeet v3 lazily (owner ruling D-061, one offline recognition model resident).
+                    The slot holds that set with Parakeet v3 loaded: the engine's own validator
+                    reported it at 15966 MB on the A6000 on 2026-12-20 when Parakeet was pinned
+                    (14466 MB of pinned weights and workspaces, plus 512 MB for the PCM arena,
+                    928 MB of headroom and 60 MB of live reserve); the pinned set alone now commits
+                    12186 MB and Parakeet's 3780 MB lease comes on top. Rounded up to a whole GiB.
     smaller         12720 MiB. Models load lazily. The measured peak was 10,602 MiB (M-1,
                     2026-12-19, one stack: idle 6.8 GiB, ~10.4 GiB after the first
                     transcription), plus 20 % headroom.
@@ -84,9 +87,10 @@ import tomllib
 from collections.abc import Mapping
 from pathlib import Path
 
-#: A card at least this large runs a profile that pins every model (the 24 and 48 GB classes).
+#: A card at least this large runs a profile that pins the Whisper slot (the 24 and 48 GB classes).
 PINNED_CLASS_MIN_MIB = 20480
-#: The pinned profile's 15966 MB commitment (the engine's validator), rounded up to a whole GiB.
+#: The pinned profile's 15966 MB with Parakeet v3 loaded (the engine's validator), rounded up to a
+#: whole GiB.
 PINNED_CLASS_SLOT_MIB = 16384
 #: The lazy-loading profile's measured peak (M-1) plus 20 %.
 LAZY_CLASS_SLOT_MIB = 12720

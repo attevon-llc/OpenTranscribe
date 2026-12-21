@@ -232,6 +232,8 @@ oi_check_no_pulls() {
 
 # oi_package_images DIR -- "<tag> sha256:<config id>" for every image tar of the package, read from the
 #   manifest.json inside each tar (docker save format), so the expected ids come from the package itself.
+#   An image the archive names by no tag (`docker save` of a digest reference) is "<untagged:FILE> <id>":
+#   `docker load` restores nothing a compose file could ask for.
 oi_package_images() {
     python3 -I - "$1/docker-images" <<'PY'
 import json, sys, tarfile
@@ -242,9 +244,39 @@ for tar_path in sorted(Path(sys.argv[1]).glob("*.tar")):
         manifest = json.load(tar.extractfile("manifest.json"))
     for entry in manifest:
         config_id = entry["Config"].rsplit("/", 1)[-1].removesuffix(".json")
-        for tag in entry.get("RepoTags") or []:
+        for tag in entry.get("RepoTags") or [f"<untagged:{tar_path.name}>"]:
             print(f"{tag} sha256:{config_id}")
 PY
+}
+
+# oi_familiar -- stdin's image references in the short form `docker save` writes into RepoTags: no
+#   `docker.io/` and no `library/` prefix. Applied to both sides of a comparison.
+oi_familiar() {
+    sed -E 's#^docker\.io/##; s#^library/##'
+}
+
+# oi_check_compose_refs DIR -- every image the installed compose files name literally (the base file and
+#   the offline overlay; an interpolated line names nothing until compose resolves it) is a tag one of
+#   the package's archives carries. This daemon already holds every image, so a reference the package
+#   cannot satisfy on a clean machine (a digest-pinned name, which `docker load` never restores) would
+#   otherwise start here and fail only for a real air-gapped user.
+oi_check_compose_refs() {
+    local tags ref n=0 missing=()
+    tags="$(oi_package_images "$1" | awk '{print $1}' | oi_familiar)" || tags=""
+    while IFS= read -r ref; do
+        [[ -n "$ref" ]] || continue
+        n=$((n + 1))
+        grep -qxF -- "$(oi_familiar <<<"$ref")" <<<"$tags" || missing+=("$ref")
+    done < <(sed -n 's/^[[:space:]]*image:[[:space:]]*//p' "$INSTALL_DIR/docker-compose.yml" \
+        "$INSTALL_DIR/deploy/compose/docker-compose.offline.yml" 2>/dev/null |
+        sed -E "s/[\"']//g; s/[[:space:]]+\$//" | awk 'index($0, "$") == 0' | sort -u)
+    if ((n == 0)); then
+        as_record FAIL "every compose image is a tag the package loads" "no image: line read under $INSTALL_DIR"
+    elif ((${#missing[@]})); then
+        as_record FAIL "every compose image is a tag the package loads" "not in any archive: ${missing[*]}"
+    else
+        as_record PASS "every compose image is a tag the package loads" "$n images"
+    fi
 }
 
 # oi_containerd_store -- true when the daemon uses the containerd image store, where `docker image inspect`
@@ -268,6 +300,11 @@ oi_check_image_ids() {
     oi_containerd_store && containerd=1
     while read -r tag want; do
         n=$((n + 1))
+        if [[ "$tag" == "<untagged:"* ]]; then
+            bad=$((bad + 1))
+            as_record FAIL "every package image archive names a tag" "$tag ($want) loads as an image nothing can name"
+            continue
+        fi
         if ! grep -qE "^load .*(${tag//./\\.}|${want#sha256:})" "$log" 2>/dev/null; then
             bad=$((bad + 1))
             as_record FAIL "install.sh loaded the package image: $tag" "no load event for $tag or $want"
@@ -348,6 +385,7 @@ phase_02_install_no_network() {
 
 phase_03_image_ids() {
     oi_check_image_ids "$OI_PACKAGE"
+    oi_check_compose_refs "$OI_PACKAGE"
 }
 
 phase_04_start_internal_stack() {

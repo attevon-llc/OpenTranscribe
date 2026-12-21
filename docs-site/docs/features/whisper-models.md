@@ -58,16 +58,19 @@ A class (`gpu.classes`, for example `light-small`) moves a light model into the 
 A home install runs **one file model**: the ASR engine setting **Whisper** (the default) and the
 Whisper size you choose. That size is the one that runs: a model chosen for one file, else the
 model chosen in **Settings > Transcription**, else `WHISPER_MODEL`. A chosen model the engine does
-not serve fails the file with a message; it never runs on another model.
+not serve fails the file at once with a message that it is not installed; it never runs on another
+model. The model download (`download-models`, `update`) fetches the model `WHISPER_MODEL` names,
+and the launchers warn at start when it is missing.
 
 The engine keeps one Whisper model in its slot. At every start, `./opentr.sh` and
 `./opentranscribe.sh` put the model `WHISPER_MODEL` names in the slot when the engine ships a
 `light-*` class for it (Tiny, Base, Small, their English builds and Distil Large V3) and the model
 is downloaded, unless you set `OT_ENGINE__GPU__CLASSES` yourself. Every other size (Medium, Large
 V1, V2, V3, CrisperWhisper and the other distil builds) runs on demand beside the slot's Large V3
-Turbo, and so does a model chosen later in the settings, until the next start maps
-`WHISPER_MODEL` again. To make such a model the resident one, point the slot at it in the operator
-file (`native.model` and `native.dir`) and restart the engine. A CPU engine runs only the slot's
+Turbo. So does a model chosen in the settings: the slot follows `WHISPER_MODEL` only, and a restart
+does not move a settings choice into it. To make such a model the resident one, set
+`WHISPER_MODEL` to it (Tiny to Small, Distil Large V3), or point the slot at it in the operator file
+(`native.model` and `native.dir`), then restart the engine. A CPU engine runs only the slot's
 model.
 
 At most one offline recognition model is pinned (loaded at start, never evicted). On the

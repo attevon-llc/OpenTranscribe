@@ -24,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The first start after an upgrade no longer reindexes every file.** The existing transcript index is added to the new rewrite alias instead, and the check for unindexed files now reads every file rather than stopping at 50,000.
 - **Files indexed while the engine is still loading are no longer indexed keyword-only.** The search parity check runs again until the engine answers, and a file waits for search embeddings (shown as waiting, picked up again once the engine is ready) instead of being written without vectors that nothing would ever add.
 
+### Changed
+
+- **One offline transcription model stays loaded on large cards.** The 24 GB and 48 GB engine profiles (and a card the engine derives a profile for with 22,000 MiB or more) pin only the Whisper model the engine serves; Parakeet v3 now loads on the first file that needs it and is given back when idle, which frees its 3780 MiB lease while it is unused. The live streaming model keeps its residency. An operator who transcribes with Parakeet can pin it instead in the engine's operator file.
+
 ### Removed
 
 - `GET /api/embeddings/migration/status` and the code only it used: nothing called it.

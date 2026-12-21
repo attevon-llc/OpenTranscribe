@@ -23,6 +23,7 @@
 #   06b take the pre-upgrade backup — the rollback oracle (shipped pg_dump
 #       recipe + opentranscribe.sh backup, cross-checked; scratch-restore
 #       verified; issue #613 — this is the SHIPPED command now, not opentr.sh)
+#   06c stop $FROM_VERSION, copy every named volume for phase 17b's variants, start it again
 #   07  down $FROM_VERSION, swap compose to current head, re-patch, point to local images
 #   08  './opentranscribe.sh update --version $TO_VERSION' — the real upgrade
 #       path, which also records the rollback bookkeeping phase 12 checks
@@ -468,6 +469,7 @@ phase 04 phase_04_start_from_stack
 phase 05 phase_05_seed_data
 phase 06 phase_06_snapshot_pre
 phase 06b phase_06b_pre_upgrade_backup
+phase 06c uv_phase_snapshot_volumes
 phase 07 phase_07_swap_to_new
 phase 08 phase_08_start_new
 phase 09 phase_09_snapshot_post

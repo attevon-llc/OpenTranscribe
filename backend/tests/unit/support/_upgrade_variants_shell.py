@@ -37,8 +37,8 @@ case "$1 $2" in
                 "$FAKE_COMPOSE_JSON"
         fi ;;
     "run --rm")
-        # The live-data marker probe finds no marker on any test volume.
-        [[ " $* " == *" .opentranscribe-live-data "* ]] && exit 1
+        # The live-data marker probe: no marker (1) unless FAKE_MARKER_RC says otherwise.
+        [[ " $* " == *"/.opentranscribe-live-data "* ]] && exit "${FAKE_MARKER_RC:-1}"
         exit "${FAKE_RUN_RC:-0}" ;;
 esac
 exit 0

@@ -844,6 +844,7 @@ scripts/release-tests/lib/upgrade-layout.sh	keep	keep	-	-	-	keep	-	confirmed (ol
 scripts/release-tests/lib/upgrade-variants.sh	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/release-tests/lib/versions.sh	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/release-tests/lib/voiceprint-upgrade.sh	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+scripts/release-tests/lib/volume-snapshot.sh	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/release-tests/provision-test-media.sh	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/release-tests/reap-abandoned-stacks.sh	keep	keep	-	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/release-tests/rehearse-preflight.sh	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-

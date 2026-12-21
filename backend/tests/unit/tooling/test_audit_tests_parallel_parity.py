@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import importlib
 import json
 import os
 import subprocess
@@ -15,10 +16,12 @@ _REPO = Path(__file__).resolve().parents[4]
 _SCRIPT = _REPO / "scripts" / "guards" / "audit-tests.py"
 sys.path.insert(0, str(_REPO / "scripts" / "guards"))
 
-import _ast_scan
 from audit_tests import cli
 from audit_tests.scan import scan_file
 from audit_tests.selftest_cases import SELFTEST_CASES
+
+# ``cli`` imported it already; by name, so mypy is not asked to resolve a guards-folder module.
+_ast_scan = importlib.import_module("_ast_scan")
 
 
 def _plant(root: Path) -> None:

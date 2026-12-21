@@ -6,7 +6,9 @@ use std::sync::Arc;
 
 use ot_engine_gpu::batcher::BatcherCore;
 use ot_engine_gpu::runner::ModelRunner;
-use ot_engine_gpu::{ClassCap, ModelId, ModelRegistry, ModelSpec, Residency, SystemClock};
+use ot_engine_gpu::{
+    ClassCap, Group, Keep, ModelId, ModelRegistry, ModelSpec, Residency, SystemClock,
+};
 
 use super::device::{self, Setup, WhisperDevice};
 use super::exec::{Kind, OnFault, Work};
@@ -16,8 +18,9 @@ use super::resident::{Device, DeviceLink, DeviceThread, LOAD_POLL, LOAD_TIMEOUT}
 use super::{NativeConfig, NativeResidence};
 use crate::error::AsrError;
 
-/// The registry's exclusive group of the Whisper models ([`ModelRegistry::register_exclusive`]).
-pub const WHISPER_GROUP: &str = "whisper";
+/// The registry's exclusive group of the Whisper models ([`ModelRegistry::register_exclusive`]):
+/// the deployment's chosen model is the one the idle reaper keeps ([`Keep::Chosen`]).
+pub const WHISPER_GROUP: Group = Group::new("whisper", Keep::Chosen);
 
 /// A started backend's threads.
 pub(super) struct Launched {

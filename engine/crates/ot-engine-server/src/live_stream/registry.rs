@@ -29,8 +29,8 @@ use std::time::{Duration, Instant};
 use ot_engine_asr::parakeet::words::Token;
 use ot_engine_core::Class;
 use ot_engine_gpu::{
-    IdleReaper, Lease, LoadError, LoadedModel, ModelHandle, ModelId, ModelLoader, ModelRegistry,
-    ModelSpec, ModelState, RegistryError, Residency, WorkGuard,
+    Group, IdleReaper, Keep, Lease, LoadError, LoadedModel, ModelHandle, ModelId, ModelLoader,
+    ModelRegistry, ModelSpec, ModelState, RegistryError, Residency, WorkGuard,
 };
 use ot_engine_live::asr::streaming::StreamingBackend;
 use ot_engine_live::error::LiveError;
@@ -129,7 +129,7 @@ pub(crate) fn register<M: Send + Sync + 'static>(
                 }),
             },
             Class::Live,
-            "live-streaming",
+            Group::new("live-streaming", Keep::WhileUsed),
         )
         .map_err(|e| e.to_string())?;
     if settings.residency == Residency::Pinned {
@@ -236,8 +236,18 @@ impl<M> RegistryStreaming<M> {
             Arc::clone(&self.loading),
         );
         drop(runtime.spawn_blocking(move || {
-            if let Err(e) = registry.acquire(&id, since) {
-                tracing::warn!(model = %id, error = %e, "the streaming model did not load at the claim");
+            match registry.acquire(&id, since) {
+                // A claim that ended while the model loaded released nothing (a loading model is
+                // not idle): with no claim left, the model goes now.
+                Ok(handle) => {
+                    drop(handle);
+                    if registry.release_if_idle(&id) {
+                        tracing::info!(model = %id, "the streaming model was given back: its sessions ended while it loaded");
+                    }
+                }
+                Err(e) => {
+                    tracing::warn!(model = %id, error = %e, "the streaming model did not load at the claim");
+                }
             }
             loading.store(false, Ordering::Release);
         }));
@@ -588,6 +598,55 @@ mod tests {
         let claim = s.hold().unwrap();
         drop(s.open_stream(&claim, None).unwrap());
         assert_eq!(card.loads.load(Ordering::SeqCst), 2);
+    }
+
+    /// A session that ends while the model it claimed is still loading (the client went away)
+    /// leaves no claim behind: the model is given back as soon as its load ends, not kept loaded
+    /// for nobody until the idle reaper or another load takes it.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_model_whose_last_claim_ended_while_it_loaded_is_given_back_once_loaded() {
+        let card = card(4_000);
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        let wait = std::sync::Mutex::new(wait);
+        let s = register(&card.registry, &settings(6, 2_358), None, move || {
+            // A closed channel (the test ended) also lets the load finish.
+            let _ = wait
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .recv();
+            Ok(Fake {
+                chunk: chunk_samples(6),
+            })
+        })
+        .unwrap();
+        let id = model_id("nemotron-speech-streaming-en-0_6b", 6);
+        let until = |state: ModelState| {
+            let registry = card.registry.clone();
+            let id = id.clone();
+            async move {
+                let give_up = Instant::now() + Duration::from_secs(5);
+                while registry.state(&id) != Some(state) {
+                    if Instant::now() > give_up {
+                        return false;
+                    }
+                    tokio::time::sleep(Duration::from_millis(5)).await;
+                }
+                true
+            }
+        };
+        let claim = s.hold().unwrap();
+        assert!(
+            until(ModelState::Loading).await,
+            "the claim started the load"
+        );
+        drop(claim);
+        go.send(()).unwrap();
+        assert!(
+            until(ModelState::Absent).await,
+            "the model is given back once its load ends: {:?}",
+            card.registry.state(&id)
+        );
+        assert_eq!(card.governor.snapshot().leased_weights_bytes, 0);
     }
 
     #[test]

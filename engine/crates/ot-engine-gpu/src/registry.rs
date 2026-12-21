@@ -19,7 +19,8 @@
 //!   caller's idle limit gives its memory back without waiting for another load to need it.
 //! - **One model of an exclusive group** ([`ModelRegistry::register_exclusive`], `exclusive`):
 //!   the member a request asks for stays and its idle siblings are given back first, so choosing
-//!   another Whisper model swaps the one on the card while the engine runs.
+//!   another Whisper model swaps the one on the card while the engine runs. Only the kept member
+//!   of a [`Keep::Chosen`] group (the deployment's chosen Whisper model) stays when idle.
 //! - **Room for the whole load.** An adapter that leases more than its weights on its load (the
 //!   shared encoder arena a card's first text model opens) says so ([`ModelLoader::load_bytes`]),
 //!   and the registry makes room for weights and that together before it loads. A load the
@@ -91,6 +92,7 @@ use crate::governor::{
 };
 
 pub use error::{RegistryError, RunError, UnitError};
+pub use exclusive::{Group, Keep};
 pub use health::{FailureReason, LoadFailure, ModelHealth};
 pub use reaper::IdleReaper;
 
@@ -250,7 +252,9 @@ struct Entry {
     /// (`registry/live_yield.rs`). 0 before its first unit.
     unit_class: u32,
     /// The exclusive group the model belongs to, if any (`exclusive`).
-    group: Option<&'static str>,
+    group: Option<Group>,
+    /// The deployment's chosen member of its group ([`ModelRegistry::keep`]).
+    chosen: bool,
 }
 
 type Entries = BTreeMap<ModelId, Entry>;
@@ -392,8 +396,8 @@ impl ModelRegistry {
 
     /// [`Self::register_as`] in the exclusive group `group`: models that do the same job, of
     /// which the card holds one. A request for one gives its idle siblings back first, past their
-    /// hold and never with work in flight, even when the card has room for both; the idle reaper
-    /// keeps the group's most recently used member (module docs).
+    /// hold and never with work in flight, even when the card has room for both; what the idle
+    /// reaper keeps is the group's [`Keep`].
     ///
     /// # Errors
     ///
@@ -402,7 +406,7 @@ impl ModelRegistry {
         &self,
         spec: ModelSpec,
         class: Class,
-        group: &'static str,
+        group: Group,
     ) -> Result<(), RegistryError> {
         self.register_entry(spec, class, Some(group))
     }
@@ -411,7 +415,7 @@ impl ModelRegistry {
         &self,
         spec: ModelSpec,
         class: Class,
-        group: Option<&'static str>,
+        group: Option<Group>,
     ) -> Result<(), RegistryError> {
         let order = self
             .0
@@ -443,6 +447,7 @@ impl ModelRegistry {
                 regrown_at: None,
                 unit_class: 0,
                 group,
+                chosen: false,
             },
         );
         Ok(())
@@ -781,8 +786,8 @@ impl ModelRegistry {
     }
 
     /// Unload every lazy model with no queued or running work that has not been used for
-    /// `idle` (and is past `registry.min_residency_s`), but the most recently used member of an
-    /// exclusive group; returns the ids unloaded, in eviction order. Blocking: the adapters free
+    /// `idle` (and is past `registry.min_residency_s`), but the kept member of a [`Keep::Chosen`]
+    /// group (the deployment's chosen Whisper model); returns the ids unloaded, in eviction order. Blocking: the adapters free
     /// their memory on the calling thread.
     pub fn evict_idle(&self, idle: Duration) -> Vec<ModelId> {
         let shared = &self.0;
@@ -795,7 +800,7 @@ impl ModelRegistry {
                 entries
                     .get(id)
                     .is_some_and(|e| now.saturating_duration_since(e.last_used) >= limit)
-                    && !exclusive::is_resident_member(&entries, id)
+                    && !exclusive::is_kept(&entries, id)
             })
             .collect::<Vec<_>>();
         let unloading = ids

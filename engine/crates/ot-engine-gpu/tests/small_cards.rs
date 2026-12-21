@@ -21,7 +21,7 @@ use common::{SECOND, World};
 use ot_engine_core::Class;
 use ot_engine_gpu::fake::ManualClock;
 use ot_engine_gpu::{
-    Clock, Lease, LoadError, LoadedModel, ModelId, ModelLoader, ModelSpec, ModelState,
+    Clock, Group, Keep, Lease, LoadError, LoadedModel, ModelId, ModelLoader, ModelSpec, ModelState,
     RegistryError, Residency,
 };
 
@@ -38,13 +38,13 @@ fn card(budget_mb: u64, pinned_mb: u64, whisper_mb: u64) -> World {
         w.model("pinned", Residency::Pinned, pinned_mb, 1);
         w.reg.load_pinned().unwrap_or_else(|e| unreachable!("{e}"));
     }
-    recognition(&w, "whisper", Class::Interactive, whisper_mb);
-    recognition(&w, "streaming", Class::Live, STREAMING);
+    recognition(&w, "whisper", Class::Interactive, whisper_mb, Keep::Chosen);
+    recognition(&w, "streaming", Class::Live, STREAMING, Keep::WhileUsed);
     w
 }
 
 /// A recognition model: lazy, in its own exclusive group as the engine registers them.
-fn recognition(w: &World, name: &'static str, class: Class, mib: u64) {
+fn recognition(w: &World, name: &'static str, class: Class, mib: u64, keep: Keep) {
     w.reg
         .register_exclusive(
             ModelSpec {
@@ -53,7 +53,7 @@ fn recognition(w: &World, name: &'static str, class: Class, mib: u64) {
                 loader: Arc::new(Sized(mib, Arc::clone(&w.clock))),
             },
             class,
-            name,
+            Group::new(name, keep),
         )
         .unwrap_or_else(|e| unreachable!("{e}"));
 }

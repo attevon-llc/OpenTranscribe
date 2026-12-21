@@ -11,14 +11,19 @@ use common::{SECOND, World};
 use ot_engine_core::Class;
 use ot_engine_gpu::fake::{ManualClock, ModelEvent};
 use ot_engine_gpu::{
-    Clock, EvictReason, Lease, LoadError, LoadedModel, ModelId, ModelLoader, ModelSpec, ModelState,
-    Residency,
+    Clock, EvictReason, Group, Keep, Lease, LoadError, LoadedModel, ModelId, ModelLoader,
+    ModelSpec, ModelState, Residency,
 };
 
-const GROUP: &str = "whisper";
+const GROUP: Group = Group::new("whisper", Keep::Chosen);
 
 /// A lazy model of `weights_mib` that loads in one second, in the Whisper group.
 fn member(w: &World, name: &'static str, weights_mib: u64) {
+    member_of(w, name, weights_mib, GROUP);
+}
+
+/// As [`member`], in `group`.
+fn member_of(w: &World, name: &'static str, weights_mib: u64, group: Group) {
     let loader: Arc<dyn ModelLoader> = Arc::new(Sized {
         name,
         weights_mib,
@@ -33,7 +38,7 @@ fn member(w: &World, name: &'static str, weights_mib: u64) {
                 loader,
             },
             Class::Interactive,
-            GROUP,
+            group,
         )
         .unwrap_or_else(|e| unreachable!("{e}"));
 }
@@ -144,4 +149,45 @@ fn the_idle_reaper_keeps_the_last_used_member_and_gives_back_the_rest() {
     w.model("big", Residency::Lazy, 9_500, 1);
     w.load("big").unwrap();
     assert_eq!(w.state("small"), Some(ModelState::Absent));
+}
+
+/// Owner ruling 2026-12-21: only the chosen offline model stays resident when idle. A group kept
+/// only while used (the live streaming models) and one given back when idle (the Parakeet models)
+/// lose their last member to the idle reaper like any lazy model.
+#[test]
+fn the_idle_reaper_keeps_no_member_of_a_group_that_is_not_the_chosen_model() {
+    let w = World::new(&[]).unwrap();
+    member_of(&w, "streaming", 2_000, Group::new("live", Keep::WhileUsed));
+    member_of(&w, "parakeet", 1_000, Group::new("parakeet", Keep::Idle));
+    member(&w, "small", 1_000);
+    w.load("streaming").unwrap();
+    w.load("parakeet").unwrap();
+    w.load("small").unwrap();
+    w.clock.advance(3_600 * SECOND);
+    let mut gone = w.reg.evict_idle(900 * SECOND);
+    gone.sort();
+    assert_eq!(gone, [ModelId::new("parakeet"), ModelId::new("streaming")]);
+    assert_eq!(w.state("small"), Some(ModelState::Ready));
+}
+
+/// The deployment names its chosen model ([`ot_engine_gpu::ModelRegistry::keep`]): a model a file
+/// asked for by name is given back by the idle reaper even when it was used last, and the chosen
+/// one is kept.
+#[test]
+fn the_idle_reaper_keeps_the_chosen_member_and_not_one_a_file_asked_for() {
+    let w = World::new(&[]).unwrap();
+    member(&w, "turbo", 3_000);
+    member(&w, "small", 1_000);
+    assert!(w.reg.keep(&ModelId::new("small")));
+    assert!(!w.reg.keep(&ModelId::new("not-registered")));
+    w.load("small").unwrap();
+    w.clock.advance(10 * SECOND);
+    w.load("turbo").unwrap();
+    assert_eq!(w.state("small"), Some(ModelState::Absent));
+    w.clock.advance(3_600 * SECOND);
+    assert_eq!(w.reg.evict_idle(900 * SECOND), [ModelId::new("turbo")]);
+    w.load("small").unwrap();
+    w.clock.advance(3_600 * SECOND);
+    assert!(w.reg.evict_idle(900 * SECOND).is_empty());
+    assert_eq!(w.state("small"), Some(ModelState::Ready));
 }

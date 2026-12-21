@@ -28,8 +28,8 @@ use ot_engine_core::metrics::EngineMetrics;
 use ot_engine_gpu::batcher::{BatcherConfig, BatcherCore};
 use ot_engine_gpu::runner::ModelRunner;
 use ot_engine_gpu::{
-    ClassCap, Lease, LoadError, LoadedModel, ModelId, ModelLoader, ModelRegistry, ModelSpec,
-    Residency, SystemClock,
+    ClassCap, Group, Keep, Lease, LoadError, LoadedModel, ModelId, ModelLoader, ModelRegistry,
+    ModelSpec, Residency, SystemClock,
 };
 
 use crate::PcmRead;
@@ -165,7 +165,8 @@ impl ParakeetBackend {
             resident_bytes: (config.weights_mb + u64::from(config.scheduler.cache_budget_mb)) * MIB,
         };
         // The Parakeet models are one exclusive group of recognition models: one on the card at a
-        // time, and they yield first to every other model (`ModelRegistry::register_exclusive`).
+        // time, they yield first to every other model, and the idle reaper gives them back like
+        // any lazy model (`ModelRegistry::register_exclusive`, `Keep::Idle`).
         registry
             .register_exclusive(
                 ModelSpec {
@@ -174,7 +175,7 @@ impl ParakeetBackend {
                     loader: Arc::new(loader),
                 },
                 ot_engine_core::Class::Bulk,
-                "parakeet",
+                Group::new("parakeet", Keep::Idle),
             )
             .map_err(|e| AsrError::Backend(e.to_string()))?;
         let feed = Arc::new(Feed::new(

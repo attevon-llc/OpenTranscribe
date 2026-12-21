@@ -180,6 +180,13 @@ export NGINX_CERT_FILE="$TMP_CERT_DIR/server.crt" NGINX_CERT_KEY="$TMP_CERT_DIR/
 # caller already did.
 export ENGINE_GPU_DEVICE_ID="${ENGINE_GPU_DEVICE_ID:-1}"
 
+# A --fresh row's dry run refuses when one of its offset ports is bound on this host, and the
+# offset is added to any *_PORT the caller exported (a test gate exports POSTGRES_PORT for its own
+# database, often an ephemeral port, which lands the sum in the range any busy socket may hold).
+# Whether a port is free is the state of the moment a real `start` checks, not part of the chain,
+# so the launcher's port probe hook answers "free" here (D-067).
+export OT_PORT_PROBE=false
+
 cleanup() {
     rm -f "$TMP_CERT_DIR/server.crt" "$TMP_CERT_DIR/server.key"
     rmdir "$TMP_CERT_DIR" 2>/dev/null || true
@@ -202,8 +209,11 @@ trap cleanup EXIT
 #    Compose files:
 #      - docker-compose.yml
 #      - deploy/compose/dev/docker-compose.dev.yml
+#
+# When the dry run fails, prints why instead (opentr.sh's own ❌ lines, else its last line), the
+# whole output goes to stderr, and it returns 1.
 resolve_chain() {
-    local args="$1" out word
+    local args="$1" out word reason
     local envs=() rest=()
     for word in $args; do
         if [[ ${#rest[@]} -eq 0 && "$word" =~ ^[A-Z_][A-Z0-9_]*= ]]; then
@@ -213,8 +223,10 @@ resolve_chain() {
         fi
     done
     if ! out="$(env ${envs[@]+"${envs[@]}"} ./opentr.sh "${rest[@]}" --dry-run 2>&1)"; then
-        echo "DRY_RUN_FAILED"
         printf '%s\n' "$out" >&2
+        reason="$(printf '%s\n' "$out" | grep '❌' | head -2 | tr '\n' ' ' || true)"
+        [[ -n "$reason" ]] || reason="$(printf '%s\n' "$out" | grep -v '^[[:space:]]*$' | tail -1 || true)"
+        printf '%s\n' "${reason:-no output}"
         return 1
     fi
     printf '%s\n' "$out" |
@@ -314,16 +326,19 @@ check_documented_coverage() {
 
 validate_one() {
     local name="$1" args="$2"
-    local chain=() file compose_args=()
+    local chain=() file compose_args=() out
 
-    if ! mapfile -t chain < <(resolve_chain "$args"); then
-        as_record FAIL "$name" "opentr.sh --dry-run failed"
+    # Not `mapfile < <(resolve_chain)`: a process substitution's exit status is lost, so a failed
+    # dry run's marker line was read as a chain file ("missing file: DRY_RUN_FAILED").
+    if ! out="$(resolve_chain "$args")"; then
+        as_record FAIL "$name" "opentr.sh --dry-run failed: $out"
         return 1
     fi
-    if [[ ${#chain[@]} -eq 0 ]]; then
+    if [[ -z "$out" ]]; then
         as_record FAIL "$name" "resolved an empty compose chain"
         return 1
     fi
+    mapfile -t chain <<<"$out"
 
     for file in "${chain[@]}"; do
         [[ -n "$file" ]] || continue

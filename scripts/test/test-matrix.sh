@@ -812,6 +812,12 @@ term_background_legs() {
     done
     for pid in "${BG_RUNNING[@]}"; do
         wait "$pid" 2>/dev/null || true
+        # `wait` reaps only the group leader, which dies on the signal at once; the leg's own
+        # processes (bash -c, the hook script, cargo) got the same SIGTERM and may still be in their
+        # handlers. The leg has ended when its process group is empty: kill -0 on a group fails
+        # with ESRCH then (POSIX kill(2)). Without this the dispatcher exited before a busy host
+        # had run the leg's TERM handler (D-067).
+        while kill -0 -- "-$pid" 2>/dev/null; do sleep 0.1; done
     done
     BG_RUNNING=()
 }

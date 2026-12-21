@@ -256,10 +256,39 @@ ht_admin_password() {
     base64 -d <<<"$encoded" || ht_die 1 "INITIAL_ADMIN_PASSWORD of $HT_SECRET is not base64"
 }
 
+# ht_smoke_checks FILE_UUID: the transcript has segments and a speaker, and a search for one of its
+# words returns the file. Indexing is a follow-on task, so search is polled 20 x 3 s as the other
+# scenarios do (scripts/release-tests/test-fresh-install.sh); an empty index still fails, with the
+# last answer.
+ht_smoke_checks() {
+    local fid="$1" segs speakers word results="" try
+    segs="$(ac_segment_count "$fid")"
+    as_assert_ge "transcript segments" 1 "$segs"
+    speakers="$(ac_get_segments "$fid" | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+segs = d if isinstance(d, list) else d.get("transcript_segments") or d.get("segments") or []
+print(len({s.get("speaker_id") or s.get("speaker_label") for s in segs} - {None}))')"
+    as_assert_ge "speakers" 1 "$speakers"
+    word="$(ac_get_segments "$fid" | python3 -c '
+import json, re, sys
+d = json.load(sys.stdin)
+segs = d if isinstance(d, list) else d.get("transcript_segments") or d.get("segments") or []
+words = [w for s in segs for w in re.findall(r"[A-Za-z]{5,}", s.get("text", ""))]
+print(words[0] if words else "")')"
+    [[ -n "$word" ]] || ht_die 1 "the transcript has no word to search for"
+    for try in $(seq 1 20); do
+        results="$(ac_search "$word" 2>&1)" || true
+        grep -qF "$fid" <<<"$results" && return 0
+        ((try == 20)) || sleep 3
+    done
+    ht_die 1 "search for '$word' did not return $fid in 20 tries over 60 s; last answer: ${results:0:500}"
+}
+
 # The smoke: upload one clip through the API, wait for completed, assert segments, a speaker and a
 # search hit. Reuses scripts/release-tests/lib/{api-client,assertions}.sh unchanged.
 ht_smoke() {
-    local port="$1" media fid segs speakers word password
+    local port="$1" media fid password
     # shellcheck source=scripts/release-tests/lib/api-client.sh
     source "$HT_REPO_ROOT/scripts/release-tests/lib/api-client.sh"
     # shellcheck source=scripts/release-tests/lib/assertions.sh
@@ -274,22 +303,7 @@ ht_smoke() {
     ac_login "${OT_HELM_ADMIN_EMAIL:-admin@example.com}" "$password"
     fid="$(ac_upload_file "$media")" || ht_die 1 "upload refused"
     ac_wait_for_file_status "$fid" "${OT_HELM_JOB_TIMEOUT_S:-900}"
-    segs="$(ac_segment_count "$fid")"
-    as_assert_ge "transcript segments" 1 "$segs"
-    speakers="$(ac_curl "$API_BASE/files/$fid/segments" | python3 -c '
-import json, sys
-d = json.load(sys.stdin)
-segs = d if isinstance(d, list) else d.get("transcript_segments") or d.get("segments") or []
-print(len({s.get("speaker_id") or s.get("speaker_label") for s in segs} - {None}))')"
-    as_assert_ge "speakers" 1 "$speakers"
-    word="$(ac_get_segments "$fid" | python3 -c '
-import json, re, sys
-d = json.load(sys.stdin)
-segs = d if isinstance(d, list) else d.get("transcript_segments") or d.get("segments") or []
-words = [w for s in segs for w in re.findall(r"[A-Za-z]{5,}", s.get("text", ""))]
-print(words[0] if words else "")')"
-    [[ -n "$word" ]] || ht_die 1 "the transcript has no word to search for"
-    grep -qF "$fid" <<<"$(ac_search "$word")" || ht_die 1 "search for '$word' did not return $fid"
+    ht_smoke_checks "$fid"
     printf '%s\n' "$fid"
 }
 

@@ -316,6 +316,64 @@ def test_anything_left_after_uninstall_fails(stubs: dict[str, str]) -> None:
     assert "uninstall left: pod/ot-engine-0" in proc.stderr
 
 
+RELEASE_LIB = REPO / "scripts" / "release-tests" / "lib"
+SEGMENTS = (
+    '{"segments": [{"text": "Welcome everybody", "speaker_id": "S1"},'
+    ' {"text": "thanks", "speaker_label": "S2"}]}'
+)
+# ht_smoke_checks on stubbed API calls. ac_search runs in a command substitution, so it counts its
+# calls in a file; from call STUB_HITS_FROM on (0: never) it returns the file.
+SMOKE_CHECKS = r"""
+source "$RELEASE_LIB/api-client.sh"
+source "$RELEASE_LIB/assertions.sh"
+ac_get_segments() { printf '%s' "$STUB_SEGMENTS"; }
+ac_search() {
+    local n
+    n=$(($(cat "$HOME/search-calls" 2>/dev/null || echo 0) + 1))
+    echo "$n" >"$HOME/search-calls"
+    if ((STUB_HITS_FROM > 0 && n >= STUB_HITS_FROM)); then
+        echo '{"results": [{"file_id": "fid-1"}]}'
+    else
+        echo '{"results": [], "attempt": '"$n"'}'
+    fi
+}
+sleep() { :; }
+ht_smoke_checks fid-1
+"""
+
+
+def smoke_checks(
+    env: dict[str, str], segments: str = SEGMENTS, hits_from: int = 1
+) -> subprocess.CompletedProcess[str]:
+    stub_env = {
+        **env,
+        "RELEASE_LIB": str(RELEASE_LIB),
+        "STUB_SEGMENTS": segments,
+        "STUB_HITS_FROM": str(hits_from),
+    }
+    return source_and_call(stub_env, SMOKE_CHECKS)
+
+
+def search_calls(env: dict[str, str]) -> int:
+    return int((Path(env["HOME"]) / "search-calls").read_text())
+
+
+def test_search_is_polled_until_the_index_has_the_file(stubs: dict[str, str]) -> None:
+    proc = smoke_checks(stubs, hits_from=5)
+    assert proc.returncode == 0, proc.stderr
+    assert search_calls(stubs) == 5
+
+
+def test_search_that_never_finds_the_file_fails_with_the_last_answer(
+    stubs: dict[str, str],
+) -> None:
+    proc = smoke_checks(stubs, hits_from=0)
+    assert proc.returncode == 1
+    assert search_calls(stubs) == 20
+    assert "did not return fid-1" in proc.stderr
+    assert '"attempt": 20' in proc.stderr
+
+
 def _pins() -> dict[str, str]:
     pins = {}
     for line in (TESTS_DIR / "tool-versions.env").read_text().splitlines():

@@ -60,6 +60,16 @@ SPECS = {
         "CREATE INDEX CONCURRENTLY ix_media_file_trash_org "
         "ON media_file (organization_id, deleted_at, id) WHERE deleted_at IS NOT NULL",
     ),
+    list_indexes.STUCK_USER: (
+        MediaFile,
+        "CREATE INDEX CONCURRENTLY ix_media_file_stuck_user_id ON media_file (user_id, id) "
+        "WHERE status IN ('pending', 'processing', 'error', 'orphaned')",
+    ),
+    list_indexes.STUCK_ALL: (
+        MediaFile,
+        "CREATE INDEX CONCURRENTLY ix_media_file_stuck_id ON media_file (id) "
+        "WHERE status IN ('pending', 'processing', 'error', 'orphaned')",
+    ),
     list_indexes.CHAT_CONVERSATION_RECENCY: (
         ChatConversation,
         "CREATE INDEX CONCURRENTLY ix_chat_conversation_user_recency "
@@ -139,6 +149,8 @@ def test_the_runner_builds_every_list_index():
         list_indexes.GALLERY_USER_FILE_SIZE,
         list_indexes.TRASH_USER,
         list_indexes.TRASH_ORG,
+        list_indexes.STUCK_USER,
+        list_indexes.STUCK_ALL,
     }
 
 

@@ -733,11 +733,11 @@ ALLOWS_KINDS: dict[str, str] = {
     "api/endpoints/watch_sources/watch_sources_access.py::_get_source_or_404": "watch_source",
     "api/endpoints/watch_sources/watch_sources.py::create_watch_source": "watch_source_owner",
     "api/endpoints/summaries/prompts_sharing.py::share_prompt": "prompt",
-    "api/endpoints/files/crud.py::get_media_file_by_id": "media_file",
     "api/endpoints/files/detail_response.py::get_media_file_detail": "media_file",
     "api/endpoints/files/media_delivery.py::get_thumbnail": "thumbnail",
     "services/speakers/speaker_provenance_view.py::_can_see_actor": "media_file",
     "services/takedown/takedown_predicates.py::quarantine_exempt": "media_file",
+    "services/jobs/stuck_file_listing.py::_record_platform_reads": "media_file",
 }
 
 #: Attribute reads that widen a request's reach, and the call names that create one.

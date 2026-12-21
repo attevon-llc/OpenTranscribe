@@ -1086,6 +1086,7 @@ backend/app/services/jobs/lease_metrics.py	keep	keep	-	-	-	keep	added after the 
 backend/app/services/jobs/lost_task_reclaim.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/services/jobs/recovery_task_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-4: checked against git log on hardening/phase-2
 backend/app/services/jobs/stuck_file_listing.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+backend/app/services/jobs/stuck_file_queries.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 backend/app/services/jobs/task_row_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/services/jobs/task_row_supersede_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/services/jobs/task_status.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2

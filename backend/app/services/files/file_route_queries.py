@@ -25,7 +25,6 @@ from sqlalchemy.orm import selectinload
 
 from app.core import redaction_defaults
 from app.core.enums import FileStatus
-from app.core.tenancy import OrgScope
 from app.db.keyset import Keyset
 from app.db.keyset import split_page
 from app.models.analytics import Analytics
@@ -40,7 +39,6 @@ from app.services.access.permission_service import PermissionService
 from app.services.files.file_availability import available_pred
 from app.services.tags.tag_scope import tenant_bound_or_system
 from app.utils.db_helpers import org_stamp_is
-from app.utils.db_helpers import owned_in_tenant
 
 _logger = logging.getLogger(__name__)
 
@@ -75,18 +73,6 @@ def get_owned_file_by_uuid(db: Session, file_uuid: Any, user_id: int) -> MediaFi
     return (
         db.query(MediaFile)
         .filter(MediaFile.uuid == file_uuid, MediaFile.user_id == user_id)
-        .first()
-    )
-
-
-def get_owned_file_in_tenant(
-    db: Session, file_id: int, *, user_id: int, organization_id: OrgScope
-) -> MediaFile | None:
-    """The file with this primary key when ``user_id`` owns it inside the tenant, else None."""
-    return (
-        db.query(MediaFile)
-        .filter(MediaFile.id == file_id)
-        .filter(owned_in_tenant(MediaFile, user_id=user_id, organization_id=organization_id))
         .first()
     )
 

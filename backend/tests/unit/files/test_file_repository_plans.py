@@ -17,7 +17,6 @@ from app_plan import assert_no_seq_scan
 from app_plan import capture
 from sqlalchemy import true
 
-from app.core.tenancy import UNSCOPED
 from app.models.media import MediaFile
 from app.models.transcript_segment import TranscriptSegment
 from app.services.files import analytics_queries
@@ -70,9 +69,6 @@ def test_file_lookups_use_an_index(db_session):
         lambda: file_route_queries.get_file_by_id(db_session, 1),
         lambda: file_route_queries.get_file_by_public_uuid(db_session, _UUID),
         lambda: file_route_queries.get_owned_file_by_uuid(db_session, _UUID, 1),
-        lambda: file_route_queries.get_owned_file_in_tenant(
-            db_session, 1, user_id=1, organization_id=UNSCOPED
-        ),
         lambda: file_route_queries.get_pending_upload(
             db_session, _UUID, user_id=1, organization_id=None
         ),

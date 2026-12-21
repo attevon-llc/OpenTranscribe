@@ -555,6 +555,18 @@ class MediaFile(OwnerSinceMixin, Base):
         Index("ix_media_file_user_filename_id", "user_id", "filename", "id"),
         Index("ix_media_file_user_duration_id", "user_id", "duration", "id"),
         Index("ix_media_file_user_file_size_id", "user_id", "file_size", "id"),
+        # The stuck-file listing's keyset walk; same definitions as ``app.db.list_indexes``.
+        Index(
+            "ix_media_file_stuck_user_id",
+            "user_id",
+            "id",
+            postgresql_where=text("status IN ('pending', 'processing', 'error', 'orphaned')"),
+        ),
+        Index(
+            "ix_media_file_stuck_id",
+            "id",
+            postgresql_where=text("status IN ('pending', 'processing', 'error', 'orphaned')"),
+        ),
         # The takedown review lists (admin_file_queries.takedown_review_pred).
         Index(
             "ix_media_file_takedown_review",

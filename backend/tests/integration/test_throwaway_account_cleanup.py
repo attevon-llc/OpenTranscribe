@@ -142,6 +142,60 @@ def test_cleanup_removes_the_accounts_files_and_tasks_a_withdrawal_left(monkeypa
     assert _survivors(world) == (0, 0, 0)
 
 
+def _hold_the_world(world: erw.World) -> list[int]:
+    """Put the three holds a test can leave behind, and return the held file ids.
+
+    The takedown flag on one of the subject's files (what the retention sweep test sets), a
+    platform hold row on another, and a platform hold row on the OTHER account's file, on which
+    the subject has a comment: that comment refuses the subject's deletion too.
+    """
+    from app.models.content_hold import AUTHORITY_PLATFORM
+    from app.services.holds import content_hold_service as holds
+
+    db = SessionLocal()
+    try:
+        subject = db.get(User, world.user_id)
+        assert subject is not None
+        flagged, hold_row_file = world.file_ids
+        db.execute(text("UPDATE media_file SET legal_hold = true WHERE id = :i"), {"i": flagged})
+        for owner_file_ids in ([hold_row_file], [world.other_file_id]):
+            files = db.query(MediaFile).filter(MediaFile.id.in_(owner_file_ids)).all()
+            holds.place_file_hold(
+                db,
+                org_id=None,
+                actor=subject,
+                files=files,
+                reason="Seeded by the cleanup test",
+                authority=AUTHORITY_PLATFORM,
+            )
+        db.commit()
+        return [flagged, hold_row_file, world.other_file_id]
+    finally:
+        db.close()
+
+
+def _held_count(world: erw.World) -> int:
+    from app.services.accounts import user_deletion_queries as queries
+
+    db = SessionLocal()
+    try:
+        return len(queries.held_file_ids(db, world.user_id)) + len(
+            queries.held_file_ids(db, world.other_user_id)
+        )
+    finally:
+        db.close()
+
+
+def test_cleanup_releases_the_holds_a_test_left_and_removes_the_accounts(monkeypatch):
+    world = _database_world(monkeypatch)
+    held = _hold_the_world(world)
+    assert _held_count(world) == len(held), "the seed itself is wrong: every file must be held"
+
+    erw.cleanup(world)
+
+    assert _survivors(world) == (0, 0, 0)
+
+
 def test_cleanup_that_cannot_delete_an_account_fails_loudly(monkeypatch):
     world = _database_world(monkeypatch)
 

@@ -29,6 +29,7 @@ from playwright.sync_api import Page
 from playwright.sync_api import expect
 from watch_seed import SEED_FILES
 from watch_seed import _delete_library_file
+from watch_seed import close_settings
 from watch_seed import open_watch_sources
 from watch_seed import remove_imports
 from watch_seed import s3_credentials
@@ -128,6 +129,9 @@ def _add_s3_source_through_ui(page: Page, name: str, bucket: str) -> None:
         page.wait_for_timeout(200)
     dialog.get_by_role("button", name="Save", exact=True).click()
     expect(page.locator(".source-card", has_text=name).first).to_be_visible(timeout=10000)
+    # Settings stays open after Save and its backdrop covers the user menu; the test reopens
+    # it later as a user would, so it has to be closed first.
+    close_settings(page)
 
 
 def test_s3_source_imports_files_once(

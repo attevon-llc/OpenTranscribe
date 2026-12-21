@@ -52,18 +52,6 @@ impl Group {
     pub const fn new(name: &'static str, keep: Keep) -> Self {
         Self { name, keep }
     }
-
-    /// The group's name.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        self.name
-    }
-
-    /// What of the group stays on the card.
-    #[must_use]
-    pub const fn keep(self) -> Keep {
-        self.keep
-    }
 }
 
 /// The idle siblings of `id` past their hold, taken off the books to be unloaded.

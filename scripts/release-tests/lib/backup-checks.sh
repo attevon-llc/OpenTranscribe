@@ -202,6 +202,7 @@ phase_bc_backup_checks() {
             "see $TEST_ROOT/backup-overlay-restart.log"
         return 0
     fi
-    manager_stage="$(_stage_manager_at "$TEST_ROOT/after")"
-    bc_check_scheduled "$manager_stage"
+    # The overlay changes the compose project, so the restore recreates containers: that must run from the
+    # real install (which has secrets/ and every overlay), not from the cut-down staged manager.
+    bc_check_scheduled "$TEST_ROOT/after"
 }

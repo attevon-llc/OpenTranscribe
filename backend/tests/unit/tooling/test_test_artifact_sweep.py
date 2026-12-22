@@ -808,3 +808,51 @@ def test_any_other_inspect_error_still_raises(tmp_path: Path) -> None:
 
     with pytest.raises(RuntimeError, match="permission denied"):
         sweep.DockerPlane(docker).list_findings(_LATE)
+
+
+#: Minted container-shaped names that are not containers, with the reason. Each must still exist.
+_CONTAINER_NOT_SWEPT: dict[str, str] = {
+    "backend/tests/unit/tooling/test_guardrail_volume_prefix_match.py": (
+        "a compose project name, brought down with its volumes in the test's own finally"
+    ),
+}
+
+_CONTAINER_NAME_MINT = re.compile(
+    r"""f["'](ot-[a-z0-9-]+)-\{uuid\.uuid4\(\)\.hex\[:(\d+)\]\}["']"""
+)
+
+
+@pytest.mark.unit
+def test_every_container_name_minted_under_backend_tests_is_registered() -> None:
+    """A fixture that starts a throwaway container must register its name shape for the sweep.
+
+    A name with no shape is invisible to the sweep, so a killed worker's container runs for ever
+    (four ``ot-test-redis-lm-*`` containers did, 8 hours, until someone looked).
+    """
+    unregistered: dict[str, str] = {}
+    minted = 0
+    for path in sorted(_TESTS_DIR.rglob("*.py")):
+        for match in _CONTAINER_NAME_MINT.finditer(
+            path.read_text(encoding="utf-8", errors="ignore")
+        ):
+            minted += 1
+            sample = f"{match.group(1)}-{'a' * int(match.group(2))}"
+            rel = str(path.relative_to(_REPO_ROOT))
+            registered = any(
+                sweep.match_spec(sample, specs) is not None
+                for specs in (
+                    sweep.TEST_CONTAINER_SPECS,
+                    sweep.TEST_NETWORK_SPECS,
+                    sweep.TEST_BUCKET_SPECS,
+                )
+            )
+            if not registered and rel not in _CONTAINER_NOT_SWEPT:
+                unregistered[rel] = sample
+    assert minted > 0, "the scan matched no container name at all; it stopped seeing the fixtures"
+    assert all((_REPO_ROOT / rel).is_file() for rel in _CONTAINER_NOT_SWEPT), (
+        "a listed exception is gone"
+    )
+    assert unregistered == {}, (
+        "container names minted by tests with no shape in TEST_CONTAINER_SPECS "
+        f"(scripts/lib/test_artifact_sweep.py): {unregistered}"
+    )

@@ -452,9 +452,16 @@ TEST_CONTAINER_SPECS: list[ArtifactSpec] = [
     ),
     _spec(
         'throwaway-redis',
-        rf'ot-test-redis-(mps|backup-tasks)-{_H10}',
+        rf'ot-test-redis-(mps|backup-tasks|lm)-{_H10}',
         TIER_B,
-        'unit/embeddings/test_migration_progress_service.py, unit/backup/test_backup_tasks.py',
+        'unit/embeddings/test_migration_progress_service.py, unit/backup/test_backup_tasks.py, '
+        'fixtures/throwaway_redis.py (model-download lock)',
+    ),
+    _spec(
+        'throwaway-object-store',
+        rf'ot-test-silo-{_H10}',
+        TIER_B,
+        'integration/test_live_archive_store_live.py',
     ),
 ]
 TEST_NETWORK_SPECS: list[ArtifactSpec] = [

@@ -127,6 +127,30 @@ bc_run_scheduled() {
     [[ -n "$BC_DUMP_NAME" ]]
 }
 
+# bc_enable_scheduled_backup_overlay: the in-app scheduled backup writes to /backups, which only the opt-in
+# backup overlay mounts (BACKUP_OVERLAY_ENABLED); without it the run skips by design. Turn it on the way a
+# user does, in the install's .env, and restart through that install's own manager.
+bc_enable_scheduled_backup_overlay() {
+    local install="$TEST_ROOT/after" host="$TEST_ROOT/scheduled-backups" kv key
+    mkdir -p "$host/opensearch-snapshots"
+    chmod 0777 "$host" "$host/opensearch-snapshots"
+    for kv in "BACKUP_OVERLAY_ENABLED=true" "BACKUP_HOST_PATH=$host"; do
+        key="${kv%%=*}"
+        if grep -q "^${key}=" "$install/.env"; then
+            sed -i "s|^${key}=.*|${kv}|" "$install/.env"
+        else
+            printf '%s\n' "$kv" >>"$install/.env"
+        fi
+    done
+    pushd "$install" >/dev/null
+    ./opentranscribe.sh restart >"$TEST_ROOT/backup-overlay-restart.log" 2>&1 || {
+        popd >/dev/null
+        return 1
+    }
+    popd >/dev/null
+    ac_wait_for_health 900
+}
+
 bc_check_scheduled() {
     local manager_dir="$1" pg backend
     pg="$(sc_container postgres)"
@@ -173,5 +197,11 @@ phase_bc_backup_checks() {
     API_BASE="http://localhost:${TEST_BACKEND_PORT}/api"
     export API_BASE
     bc_check_encrypted "$manager_stage"
+    if ! bc_enable_scheduled_backup_overlay; then
+        as_record FAIL "scheduled backup: overlay enabled and the app restarted" \
+            "see $TEST_ROOT/backup-overlay-restart.log"
+        return 0
+    fi
+    manager_stage="$(_stage_manager_at "$TEST_ROOT/after")"
     bc_check_scheduled "$manager_stage"
 }

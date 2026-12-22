@@ -15,6 +15,7 @@ OFFSETS = {
     "2c": ("smoke-c", 900),
     "2d": ("smoke-d", 1000),
     "2e": ("smoke-e", 11500),
+    "speed": ("speed", 11600),
     "llm": ("llm", 2200),
     "llm-local": ("llm", 2200),
 }
@@ -481,3 +482,31 @@ def test_a_smoke_stack_is_claimed_for_its_pipeline_run_while_it_lives(tmp_path: 
     assert calls[0] == "start claim=run-x", calls
     assert calls[-1] == "fresh-destroy claim=run-x", calls
     assert not (claims / "otfresh-smoke-c.run-id").exists(), "the claim outlived the stack"
+
+
+def test_speed_mode_runs_the_benchmark_with_the_floor_on_the_first_granted_card() -> None:
+    out = _run("speed", "v1", "--dry-run", env={"OT_PIPELINE_GPU_CARDS": "2 1"}).stdout
+    start, smoke, destroy = out.splitlines()
+    assert "ENGINE_GPU_DEVICE_ID=2" in start and "--gpu-scale" not in start
+    assert smoke.endswith(
+        "scripts/bench/prelim-speed.sh --label release-v1 --min-xrt 150 --gpu 2 --fresh speed"
+    )
+    assert "fresh-destroy speed" in destroy
+    assert _run("speed", "v1", "--dry-run", env={"OT_PIPELINE_GPU_CARDS": ""}).returncode == 4
+
+
+def test_speed_mode_without_the_ami_recordings_is_not_measured_and_starts_no_stack(
+    tmp_path: Path,
+) -> None:
+    log = tmp_path / "calls.log"
+    fake = tmp_path / "opentr.sh"
+    fake.write_text(f'#!/bin/bash\necho "$@" >> {log}\n', encoding="utf-8")
+    fake.chmod(0o755)
+    result = _run(
+        "speed",
+        "v1",
+        env={"OT_SMOKE_OPENTR": str(fake), "AMI_AUDIO_DIR": str(tmp_path / "no-ami")},
+    )
+    assert result.returncode == 4, result.stdout + result.stderr
+    assert "missing recording" in result.stderr
+    assert not log.exists(), "a card was spent on a host that has no recordings"

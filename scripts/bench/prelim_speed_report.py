@@ -42,6 +42,18 @@ def summarise(run_json: dict, durations: dict[str, float]) -> dict:
     return out
 
 
+def floor_message(summary: dict, min_xrt: float) -> str | None:
+    """Why the solo pass is below the floor (times real time), or None when it holds."""
+    if min_xrt <= 0:
+        return None
+    solo = summary['solo']
+    if solo['failed']:
+        return f'solo pass had failed files, so no speed was measured (floor {min_xrt:g}x)'
+    if solo['xrt'] < min_xrt:
+        return f'solo speed {solo["xrt"]:.0f}x real time is below the floor of {min_xrt:g}x'
+    return None
+
+
 def render(summary: dict, durations: dict[str, float], meta: dict) -> str:
     """Markdown report of one run."""
     lines = [
@@ -85,7 +97,7 @@ def ledger_row(summary: dict, meta: dict, files: int) -> str:
 
 
 def main() -> int:
-    """Write the report and ledger row for one run; exit 1 when any pass had a failed file."""
+    """Write the report and ledger row for one run; exit 1 when any pass had a failed file, 5 below the floor."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--run-dir', required=True, type=Path)
     ap.add_argument('--audio', action='append', required=True, help='ID=path/to/file.wav')
@@ -96,6 +108,7 @@ def main() -> int:
     ap.add_argument('--load-end', required=True)
     ap.add_argument('--report', required=True, type=Path)
     ap.add_argument('--ledger', required=True, type=Path)
+    ap.add_argument('--min-xrt', type=float, default=0.0, help='exit 5 when solo xrt is below this')
     a = ap.parse_args()
     durations = {}
     for item in a.audio:
@@ -111,7 +124,13 @@ def main() -> int:
         f.write(ledger_row(summary, meta, len(durations)))
     print(a.report.read_text())
     failed = [m for m in ('solo', 'concurrent') if summary[m]['failed']]
-    return 1 if failed else 0
+    if failed:
+        return 1
+    below = floor_message(summary, a.min_xrt)
+    if below:
+        print(f'NOT MEASURED (speed regression): {below}', file=sys.stderr)
+        return 5
+    return 0
 
 
 if __name__ == '__main__':

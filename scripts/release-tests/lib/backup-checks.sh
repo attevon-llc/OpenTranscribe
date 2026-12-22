@@ -105,14 +105,14 @@ bc_check_encrypted() {
 # bc_run_scheduled LABEL ENCRYPT(true|false): one admin-API backup run, then returns the host path of the dump.
 bc_run_scheduled() {
     local encrypt="$1" cfg
-    local backend
-    backend="$(sc_container backend)"
     cfg="{\"enabled\":true,\"encrypt\":${encrypt}"
     if [[ "$encrypt" == true ]]; then
-        # Streamed from a host file over stdin: the passphrase is in no argument.
+        # The worker that runs the backup reads the passphrase from the mounted destination
+        # (/backups/.passphrase, as docker-compose.backup.yml documents), not from the backend container.
+        # The host copy is for the restore, which passes it to the manager as a file, never an argument.
         bc_write_passphrase_file "$BC_HOST_PASS" "$BC_PASSPHRASE"
-        docker exec -i "$backend" sh -c 'umask 077; cat >/tmp/ot-backup-passphrase' <"$BC_HOST_PASS"
-        cfg+=",\"passphrase_file\":\"/tmp/ot-backup-passphrase\""
+        bc_write_passphrase_file "$TEST_ROOT/scheduled-backups/.passphrase" "$BC_PASSPHRASE"
+        cfg+=",\"passphrase_file\":\"/backups/.passphrase\""
     fi
     cfg+="}"
     ac_curl -X PUT -H 'Content-Type: application/json' -d "$cfg" "$API_BASE/admin/backup" >/dev/null || return 1

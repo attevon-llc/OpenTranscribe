@@ -126,6 +126,8 @@ scripts/bench/lite_parity/find_key.py	keep	keep	-	-	-	keep	added after the move 
 scripts/bench/lite_parity/plan_items.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/bench/lite_parity/run-lite-parity.sh	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/bench/perf/engine-vram-sample.sh	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+scripts/bench/prelim-speed.sh	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
+scripts/bench/prelim_speed_report.py	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/bench/v070-oracle/pytest-requirements.txt	keep	keep	-	-	-	keep	added after the move map was written (check_move_ledgers.py --write)	-
 scripts/bench_common.py	scripts/bench/bench_common.py	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 scripts/bench_identity.py	scripts/bench/bench_identity.py	move	ROOT-3	-	y	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)

@@ -66,6 +66,8 @@ fails when it is stale.
 | `scripts/bench/paper_benchmark.py` | Run a leg of the Rust engine paper's benchmark, and analyse the results. |
 | `scripts/bench/parity_gate.py` | Regression gate: compare an ``ot-parity-score/v1`` file with the committed baseline. |
 | `scripts/bench/playback-load-test.py` | Load test L-1: concurrent playback viewers while one transcription runs on the GPU. |
+| `scripts/bench/prelim-speed.sh` | One command: the preliminary engine speed benchmark on the running dev stack. |
+| `scripts/bench/prelim_speed_report.py` | Turn one ``engine_baseline3.py run`` directory into a speed report and a ledger row. |
 | `scripts/bench/probe_chat_rag.py` | Live probe of the real chat-RAG HTTP path (issue #72), against a real LLM. |
 | `scripts/bench/rag_corpus_agreement.py` | Do the two evaluation corpora AGREE about which retrieval change is an improvement? |
 | `scripts/bench/reindex_eval_corpus.py` | Re-index an injected eval corpus through the production path, and wait for it. |

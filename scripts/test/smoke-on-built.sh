@@ -1,11 +1,11 @@
 #!/bin/bash
 #
-# Run one of the smoke legs (2b, 2c, 2d, 2e, llm; llm-local is opt-in) of the test pipeline on its own
+# Run one of the smoke legs (2b, 2c, 2d, 2e, speed, llm; llm-local is opt-in) of the test pipeline on its own
 # fresh stack built from the release images: start the stack on the leg's port block, run the existing
 # smoke against it, and always destroy the stack afterwards.
 #
 # Usage:
-#   scripts/test/smoke-on-built.sh <2b|2c|2d|2e|llm|llm-local> <version> [--dry-run]
+#   scripts/test/smoke-on-built.sh <2b|2c|2d|2e|speed|llm|llm-local> <version> [--dry-run]
 #   scripts/test/smoke-on-built.sh --help
 #
 #   2b  GPU scaling smoke     block smoke-b, --gpu-scale on the cards of OT_PIPELINE_GPU_CARDS
@@ -19,6 +19,11 @@
 #                             clip inside the card profile's VRAM budget, scripts/test/model-matrix-smoke.sh.
 #                             A model not provisioned in the host cache is NOT MEASURED (exit 4,
 #                             checked before the stack starts), never a pass
+#   speed preliminary speed    block speed, one card (the first of OT_PIPELINE_GPU_CARDS; default 1): six AMI
+#                             recordings solo then concurrent through the stack's engine, a report and a ledger
+#                             row, scripts/bench/prelim-speed.sh --fresh speed. Solo below the floor (150x real
+#                             time, --min-xrt) or the AMI audio missing is NOT MEASURED (exit 4); the engine
+#                             or the run failing is exit 1
 #   llm real-model LLM leg    block llm, ONE engine card (the first of OT_PIPELINE_GPU_CARDS; default 1),
 #                             no vLLM: the full pipeline smoke (test_full_pipeline_smoke.py) with the
 #                             LLM provider = Anthropic, registered through the stack's own LLM
@@ -51,7 +56,7 @@
 # scripts/test/e2e/run-e2e.sh, modes llm and llm-local), OT_SMOKE_PREPARE (default the isolated-tree script),
 # OT_SMOKE_ENV_FILE (the env file the key is read from).
 #
-# Exit codes: the smoke's (0 pass, 1 fail, 4 not measured); 2 for a misuse; the start's code when
+# Exit codes: the smoke's (0 pass, 1 fail, 4 not measured; speed maps its floor exit 5 to 4); 2 for a misuse; the start's code when
 # the stack does not come up.
 
 set -euo pipefail
@@ -152,6 +157,18 @@ case "$MODE" in
         # The engine takes its card's own profile budget (header of scripts/lib/gpu_slots.py).
         START_ENV=("ENGINE_GPU_DEVICE_ID=${CARDS[0]}")
         ;;
+    speed)
+        BLOCK="speed"
+        SMOKE=(scripts/bench/prelim-speed.sh --label "release-$VERSION" --min-xrt "${OT_SPEED_MIN_XRT:-150}")
+        read -r -a CARDS <<<"${OT_PIPELINE_GPU_CARDS-1}"
+        distinct_cards
+        ((${#CARDS[@]} >= 1)) || {
+            echo "mode speed needs one card in OT_PIPELINE_GPU_CARDS: not measured" >&2; exit 4
+        }
+        # The benchmark's own --gpu is the card whose VRAM it samples: the one the engine runs on.
+        SMOKE+=(--gpu "${CARDS[0]}")
+        START_ENV=("ENGINE_GPU_DEVICE_ID=${CARDS[0]}")
+        ;;
     llm)
         BLOCK="llm"
         read -r -a CARDS <<<"${OT_PIPELINE_GPU_CARDS-1}"
@@ -173,7 +190,7 @@ case "$MODE" in
         START_ENV=("ENGINE_GPU_DEVICE_ID=${CARDS[0]}" "LLM_TEST_GPU_DEVICE_ID=${CARDS[1]}")
         ;;
     *)
-        echo "unknown mode: $MODE (2b, 2c, 2d, 2e, llm or llm-local)" >&2; exit 2
+        echo "unknown mode: $MODE (2b, 2c, 2d, 2e, speed, llm or llm-local)" >&2; exit 2
         ;;
 esac
 
@@ -208,6 +225,14 @@ if [[ "$MODE" == 2e ]] && ((! DRY_RUN)); then
     # Before a card is spent: a cache that holds none of the matrix, or a card with no profile, is
     # NOT MEASURED, and the report names the sets and the provisioning command.
     "${SMOKE[0]}" --preflight || exit $?
+fi
+
+if [[ "$MODE" == speed ]] && ((! DRY_RUN)); then
+    # Before a card is spent: a host without the AMI recordings cannot measure speed (exit 5 maps to 4).
+    rc=0
+    "${SMOKE[0]}" --check-audio || rc=$?
+    ((rc != 5)) || exit 4
+    ((rc == 0)) || exit "$rc"
 fi
 
 # Where mode llm reads ANTHROPIC_API_KEY: the main checkout's .env (a worktree has none of its own).
@@ -296,4 +321,8 @@ if [[ "$MODE" == llm || "$MODE" == llm-local ]]; then
     exit "$rc"
 fi
 "${SMOKE_CMD[@]}" || rc=$?
+# The speed floor is the benchmark's exit 5; a smoke leg knows only 0 pass, 4 not measured.
+if [[ "$MODE" == speed && "$rc" == 5 ]]; then
+    rc=4
+fi
 exit "$rc"

@@ -149,7 +149,7 @@ interrupt, running legs are recorded ABORT and legs that never started NOT-RUN.
   `scripts/lib/port_blocks.py`) from the built images (`--local-images`), runs the existing smoke against it,
   and always removes the stack from an `EXIT` trap with `--keep-images`, so later legs keep the images. The
   exit code is the smoke's (0 pass, 4 not measured). `2b` adds `--gpu-scale` on the granted cards, `2d`
-  starts the lite (CPU-only) profile. `llm-real` (`smoke-on-built.sh llm`) runs the full pipeline smoke on one card with the LLM provider set to Anthropic, key read by name from the main `.env` (no key: NOT MEASURED); the local vLLM is the opt-in `llm-local` mode, no leg ([detail](./testing.md)).
+  starts the lite (CPU-only) profile. `llm-real` (`smoke-on-built.sh llm`) runs the full pipeline smoke on one card with the LLM provider set to Anthropic, key read by name from the main `.env` (no key: NOT MEASURED); the local vLLM is the opt-in `llm-local` mode, no leg ([detail](./testing.md)). The pipeline-only `speed` leg (`smoke-on-built.sh speed`, port block `speed`, one card) is the preliminary speed benchmark with a regression floor ([detail](./speed-leg.md)).
 - `3-pki` runs on the `pki` port block of its own fresh stack with one GPU slot, not the stock names.
 - `l2-closure` (prep, after the `1.1e` legs) runs `cache.py closure` over the cargo dep-info files and
   demotes the engine leg's result key from L2 to L1 when the build read a file outside its globs;
@@ -170,7 +170,7 @@ distinct cards. `OT_PIPELINE_GPU_SLOTS=1:1,2:2+1` (own+lazy) overrides the cards
 |---|---|
 | `OT_PIPELINE_GPU_SLOTS` | input: booked cards and slots, `card:own[+lazy],...`; a `gpu:shards` leg gets `OT_TEST_SHARD_CARDS` and `OT_TEST_SHARD_KINDS` |
 | `OT_PIPELINE_LEG`, `OT_PIPELINE_OUT` | set for every leg: its id and the run directory |
-| `OT_PIPELINE_GPU_CARDS` | read by `smoke-on-built.sh`: the granted cards, a space list (default `1 2` for `2b`, `1` for `2e` and `llm`) |
+| `OT_PIPELINE_GPU_CARDS` | read by `smoke-on-built.sh`: the granted cards, a space list (default `1 2` for `2b`, `1` for `2e`, `speed` and `llm`) |
 | `OT_ARTIFACTS_DIR` | read by `scripts/lib/artifacts-dir.sh`: where a runner writes its artifacts |
 | `OT_SMOKE_OPENTR` | tests only: the `opentr.sh` that `smoke-on-built.sh` calls |
 

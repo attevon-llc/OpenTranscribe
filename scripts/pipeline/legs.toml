@@ -372,6 +372,21 @@ expected_s = 900
 timeout_s = 3600
 
 [[leg]]
+id = "speed"
+description = "preliminary engine speed benchmark: six AMI recordings solo and concurrent on its own fresh stack; solo below 150x real time is NOT MEASURED"
+command = 'scripts/test/smoke-on-built.sh speed {version}'
+modes = ["prep", "round"]
+deps = ["build", "pre"]
+cpu = 2
+track = "D"
+resources = ["gpu", "ports:speed"]
+contract = "smoke"
+inputs = "S"
+env_class = "stack"
+expected_s = 600
+timeout_s = 2400
+
+[[leg]]
 id = "llm-real"
 description = "real-model LLM leg: full pipeline smoke on its own fresh stack with one engine card and the LLM provider = Anthropic (key read by name from the main .env; no key is NOT MEASURED; the local vLLM is the opt-in llm-local mode of smoke-on-built.sh)"
 command = 'scripts/test/smoke-on-built.sh llm {version}'

@@ -49,3 +49,13 @@ def test_the_port_block_of_2e_is_registered_and_collides_with_no_other() -> None
     spec.loader.exec_module(port_blocks)
     assert port_blocks.BLOCKS["smoke-e"] == 11500
     assert port_blocks.overlaps(ROOT) == []
+
+
+def test_speed_is_a_pipeline_only_smoke_leg_on_its_own_port_block() -> None:
+    table = _table()
+    leg = table.legs["speed"]
+    assert set(leg.modes) == {"prep", "round"} and leg.contract == "smoke"
+    assert "ports:speed" in leg.resources and "gpu" in leg.resources
+    assert leg.command == "scripts/test/smoke-on-built.sh speed {version}"
+    assert leg.deps == ("build", "pre") and leg.gpu_slots == 1 and not leg.sharded
+    assert leg.matrix in (None, "")

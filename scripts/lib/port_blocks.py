@@ -12,7 +12,7 @@ Usage:
     port_blocks.py probe <block>    # exit 1 and name each port already bound on this host
     port_blocks.py check            # exit 1 when two blocks would publish the same host port
     --repo DIR points at another checkout (default: the one holding this file).
-The smoke-e block serves leg 2e (the model matrix). The zap, wizard, validate, docs, ux, llm, rh-o and mut-1..mut-10 blocks serve the baseline scan, the
+The smoke-e block serves leg 2e (the model matrix) and the speed block the speed leg (the preliminary benchmark). The zap, wizard, validate, docs, ux, llm, rh-o and mut-1..mut-10 blocks serve the baseline scan, the
 first-run wizard, the deployment validator, the capture and audit stacks, the real-model leg, the
 offline scenario and the mutation stacks.
 """
@@ -39,6 +39,7 @@ BLOCKS: dict[str, int] = {
     'smoke-c': 900,
     'smoke-d': 1000,
     'smoke-e': 11500,  # 2e: the Whisper and Parakeet model matrix; 2900 collides with mut-6's OpenSearch port
+    'speed': 11600,  # speed leg: the preliminary engine benchmark on one card
     'rh-b-1': 1100,
     'rh-b-2': 1200,
     'rh-a-tiny': 1300,

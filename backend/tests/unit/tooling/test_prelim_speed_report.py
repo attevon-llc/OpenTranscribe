@@ -70,3 +70,16 @@ def test_audio_seconds_reads_the_wav_header(tmp_path: Path) -> None:
         w.setframerate(16000)
         w.writeframes(b"\x00\x00" * 32000)
     assert report.audio_seconds(p) == pytest.approx(2.0)
+
+
+def test_floor_passes_at_or_above_and_names_the_regression_below() -> None:
+    s = report.summarise(_run_json(), {"a": 1000.0, "b": 2600.0})  # solo 100 times real time
+    assert report.floor_message(s, 100.0) is None
+    assert report.floor_message(s, 0.0) is None
+    below = report.floor_message(s, 150.0)
+    assert below is not None and "100" in below and "150" in below
+
+
+def test_floor_treats_a_failed_solo_pass_as_below_any_floor() -> None:
+    s = report.summarise(_run_json({"a": "boom"}), {"a": 1000.0, "b": 2600.0})
+    assert "failed files" in (report.floor_message(s, 1.0) or "")

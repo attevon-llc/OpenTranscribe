@@ -53,6 +53,7 @@
     "css-what ^8.1.0: GHSA-2xp8-p559-r942, GHSA-4x64-245j-54h4, GHSA-9j36-46c5-8qff (medium, call-stack overflow and selector re-emit). Consumers css-select@5, cheerio-select, svgo@3 and renderkid pin ^6; the 8.x line exports the parse, stringify, isTraversal, SelectorType and AttributeAction used by them. 8.x is ESM-only and needs Node >=20.19 (require(esm)); the docs-site engine is Node >=24. Drop when svgo, css-select and cheerio-select move to a release that depends on css-what 8."
   ],
   "overrides": {
+    "parse5": "^8.1.1",
     "nanoid": "^3.3.18",
     "dompurify": "^3.4.17",
     "fast-uri": "^3.1.9",

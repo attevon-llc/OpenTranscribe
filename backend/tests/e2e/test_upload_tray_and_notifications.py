@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import re
 import uuid
 from datetime import UTC
 from datetime import datetime
@@ -200,8 +201,10 @@ class TestNotificationCard:
         expect(state_of("processing")).to_have_text("Processing")
         expect(state_of("finishing")).to_have_text("Finishing up")
         expect(state_of("failed")).to_have_text("Needs attention")
-        # One card per file, however many records fold into it.
-        expect(panel.locator(".processing-job")).to_have_count(3)
+        # One card per file, however many records fold into it. The panel lists every job of the
+        # account, and a sibling worker's upload can add one, so count only this test's three files.
+        ours = re.compile("|".join(re.escape(name) for name in names.values()))
+        expect(panel.locator(".processing-job").filter(has_text=ours)).to_have_count(3)
 
     def test_retention_choice_persists_across_reload(self, card_page: Page) -> None:
         card_page.locator(".notifications-btn").click()
